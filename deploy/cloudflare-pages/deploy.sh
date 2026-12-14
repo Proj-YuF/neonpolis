@@ -10,7 +10,11 @@ cp static/_headers static/_routes.json dist/
 # Pages rejects files over 25 MiB; the development Wasm bundle is
 # larger. Optimize oversized Wasm with Binaryen, enabling only the
 # features the Kotlin/Wasm module uses. Enabling all features
-# rewrites the module into a form V8 rejects.
+# rewrites the module into a form V8 rejects. In particular, do
+# not enable custom-descriptors: wasm-opt then emits exact heap
+# types, which browsers reject without a flag, even though the
+# input module does not need them. Tail-call and extended-const
+# are likewise left off; the input does not use them.
 for wasm in dist/*.wasm; do
   size=$(stat -c%s "$wasm")
   if [ "$size" -gt 26214400 ]; then
@@ -19,8 +23,7 @@ for wasm in dist/*.wasm; do
       --enable-multivalue --enable-bulk-memory \
       --enable-exception-handling \
       --enable-nontrapping-float-to-int --enable-sign-ext \
-      --enable-mutable-globals --enable-custom-descriptors \
-      --enable-tail-call --enable-extended-const \
+      --enable-mutable-globals \
       -Os --strip-debug --strip-producers \
       "$wasm" -o "$wasm.opt"
     mv "$wasm.opt" "$wasm"
