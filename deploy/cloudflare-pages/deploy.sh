@@ -51,16 +51,39 @@ for wasm in dist/*.wasm; do
 done
 
 # Stamp the build hash into /version.txt, index.html, and
-# sw.js, and inject real load totals for the initial-load
-# card. The hash covers every assembled file except
-# version.txt itself, computed before stamping, so identical
-# content deploys under an identical hash. Clients fetch
+# sw.js, and inject load totals for the initial-load card.
+# The hash covers every assembled file except version.txt
+# itself, computed before stamping, so identical content
+# deploys under an identical hash. Clients fetch
 # /version.txt no-store and prompt when it differs from the
 # hash baked into their shell.
+#
+# Locale payload: composeResources ships one .cvr per
+# locale (61 files, about 6.0 MB raw in the 2026-12-14
+# audit), but Compose fetches only the active locale's
+# file plus the base values fallback, and the service
+# worker precaches no locale files. The other locales
+# must stay in dist: the in-app language picker offers
+# every bundled tag, and a missing .cvr is a 404, not a
+# fallback. So subsetting dist would break languages;
+# what was wrong was the load card counting every locale,
+# screenshot, and license file as initial load. Totals
+# below count the initial-load estimate instead: shell,
+# bundle, sqlite, drawables, and base + en strings.
 python3 - <<'PYEOF'
-import hashlib,pathlib,re
+import hashlib,pathlib,re,sys
 dist=pathlib.Path('dist')
 files=sorted(p for p in dist.rglob('*') if p.is_file())
+res=dist/'composeResources/com.metrolist.shared.generated.resources'
+for needed in ('values/strings.commonMain.cvr',
+               'values-en/strings.commonMain.cvr'):
+    if not (res/needed).is_file():
+        sys.exit(f'missing locale fallback file: {needed}')
+locales=[p for p in files if '/values-' in p.as_posix()
+         and p.suffix=='.cvr']
+print('Locale .cvr files: %d, %d bytes (active locale '
+      'only is fetched)'%(len(locales),
+      sum(p.stat().st_size for p in locales)))
 h=hashlib.sha256()
 for p in files:
     rel=p.relative_to(dist).as_posix()
@@ -72,8 +95,19 @@ idx=dist/'index.html';s=idx.read_text()
 s=re.sub(r'window\.__BUILD_HASH__="[^"]*"',
          'window.__BUILD_HASH__="%s"'%build,s,count=1)
 files=sorted(p for p in dist.rglob('*') if p.is_file())
-total=sum(p.stat().st_size for p in files)
-totals='<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script>'%(len(files),total)
+def initial_load(p):
+    rel=p.relative_to(dist).as_posix()
+    if rel.startswith('screenshots/'): return False
+    if '/files/' in rel: return False
+    if '/values-' in rel:
+        return rel.endswith('/values-en/strings.commonMain.cvr')
+    return True
+initial=[p for p in files if initial_load(p)]
+total=sum(p.stat().st_size for p in initial)
+print('Initial-load estimate: %d of %d files, %d of %d '
+      'bytes'%(len(initial),len(files),total,
+      sum(p.stat().st_size for p in files)))
+totals='<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script>'%(len(initial),total)
 if re.search(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',s):
     s=re.sub(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',totals,s,count=1)
 else:
