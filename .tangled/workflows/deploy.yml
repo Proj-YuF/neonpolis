@@ -18,7 +18,11 @@ engine: microvm
 # fight (stale nixpkgs JDK below the CVE floor, generic
 # Linux binaries that cannot execute). Non-NixOS images
 # ignore the workflow dependencies field, so the first
-# step installs the toolchain with apk instead.
+# step installs the toolchain with apk instead. Steps
+# run unprivileged and the image has no sudo/doas, so
+# apk installs into a user-local prefix (--usermode);
+# a passwordless sudo/doas, if one ever appears, is
+# used for a plain system install instead.
 image: alpine
 
 cache:
@@ -43,36 +47,78 @@ steps:
       # requires 25.0.5.1 or newer for CVE-2026-114938,
       # which stable does not ship yet. The VM is
       # disposable, so edge is safe here.
-      run_root() {
-        if [ "$(id -u)" -eq 0 ]; then
-          "$@"
-        elif command -v sudo >/dev/null; then
-          sudo -n "$@"
-        elif command -v doas >/dev/null; then
-          doas -n "$@"
-        else
-          "$@"
-        fi
-      }
-      printf '%s\n' \
-        https://dl-cdn.alpinelinux.org/alpine/edge/main \
-        https://dl-cdn.alpinelinux.org/alpine/edge/community \
-        | run_root tee /etc/apk/repositories >/dev/null
       # GNU coreutils/findutils/grep/sed and flock:
       # compose.sh and deploy.sh use GNU flags
       # (stat -c, find -printf) BusyBox lacks.
-      run_root apk add --no-cache --upgrade \
-        bash binaryen ca-certificates coreutils curl \
-        findutils flock git grep nodejs npm \
-        openjdk25-jdk python3 sed yarn zstd
+      pkgs="bash binaryen ca-certificates coreutils curl
+        findutils flock git grep nodejs npm
+        openjdk25-jdk python3 sed yarn zstd"
+      mkdir -p .toolchain
+      printf '%s\n' \
+        https://dl-cdn.alpinelinux.org/alpine/edge/main \
+        https://dl-cdn.alpinelinux.org/alpine/edge/community \
+        > .toolchain/repositories
+      # Prefer a system install when root is reachable
+      # without a password; the hosted image currently
+      # offers neither sudo nor doas, so this normally
+      # falls through to the user-local prefix below.
+      root_cmd=""
+      if [ "$(id -u)" -eq 0 ]; then
+        root_cmd="env"
+      elif command -v sudo >/dev/null && sudo -n true; then
+        root_cmd="sudo -n"
+      elif command -v doas >/dev/null && doas -n true; then
+        root_cmd="doas -n"
+      fi
+      if [ -n "$root_cmd" ]; then
+        echo "installing toolchain system-wide"
+        $root_cmd cp .toolchain/repositories \
+          /etc/apk/repositories
+        # shellcheck disable=SC2086
+        $root_cmd apk add --no-cache --upgrade $pkgs
+        : > .toolchain/env.sh
+      else
+        echo "no passwordless root; user-local prefix"
+        root="$PWD/.toolchain/root"
+        mkdir -p "$root"
+        # --usermode lets apk build its database as a
+        # non-root user under --root. Package scripts
+        # and triggers run unprivileged; the ones in
+        # this set only create symlinks and caches.
+        # shellcheck disable=SC2086
+        apk add --usermode --root "$root" --initdb \
+          --repositories-file "$PWD/.toolchain/repositories" \
+          --keys-dir /etc/apk/keys \
+          --no-cache --upgrade $pkgs
+        # The yarn package links to an absolute path,
+        # which dangles inside a prefix; repoint it.
+        ln -sf ../share/node_modules/yarn/bin/yarn \
+          "$root/usr/bin/yarn"
+        ln -sf ../share/node_modules/yarn/bin/yarn \
+          "$root/usr/bin/yarnpkg"
+        # Later steps start with a fresh environment,
+        # so persist everything the prefix needs:
+        # PATH, library search (musl does not look in
+        # the prefix), git's helper directory (compiled
+        # in as /usr/libexec/git-core), and JAVA_HOME.
+        cat > .toolchain/env.sh <<EOF
+      export PATH="$root/usr/bin:$root/bin:\$PATH"
+      export LD_LIBRARY_PATH="$root/usr/lib:$root/lib"
+      export GIT_EXEC_PATH="$root/usr/libexec/git-core"
+      export JAVA_HOME="$root/usr/lib/jvm/default-jvm"
+      EOF
+      fi
+      . ./.toolchain/env.sh
       java -version
       node --version
       yarn --version
       wasm-opt --version
+      git --version
 
   - name: Compose patchset
     command: |
       set -euo pipefail
+      . ./.toolchain/env.sh
       date -u +"compose start %H:%M:%S"
       ./compose.sh composed
       date -u +"compose done %H:%M:%S"
@@ -80,6 +126,7 @@ steps:
   - name: Build production distribution
     command: |
       set -euo pipefail
+      . ./.toolchain/env.sh
       export GRADLE_USER_HOME="$PWD/.gradle-home"
       export JAVA_HOME="$(dirname "$(dirname \
         "$(readlink -f "$(command -v java)")")")"
@@ -164,6 +211,7 @@ steps:
   - name: HEAD guard
     command: |
       set -euo pipefail
+      . ./.toolchain/env.sh
       # Two pushes can run in parallel and the older build
       # can finish last. Refuse to deploy a commit that is
       # no longer main HEAD; the newer run deploys instead.
@@ -179,6 +227,7 @@ steps:
   - name: Deploy to Cloudflare Pages
     command: |
       set -euo pipefail
+      . ./.toolchain/env.sh
       : "${CLOUDFLARE_API_TOKEN:?secret not set}"
       : "${CLOUDFLARE_ACCOUNT_ID:?secret not set}"
       export npm_config_cache="$PWD/.npm-cache"
