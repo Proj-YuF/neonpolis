@@ -16,7 +16,10 @@ when:
 engine: microvm
 image: nixos
 dependencies:
-  - jdk21
+  # The patchset pins a Java 25 toolchain in several
+  # modules. Provide it from nixpkgs; Gradle's toolchain
+  # auto-download cannot unpack a JDK in this image.
+  - jdk25
   - nodejs_22
   - binaryen
   - python3
@@ -47,9 +50,15 @@ steps:
     command: |
       set -euo pipefail
       export GRADLE_USER_HOME="$PWD/.gradle-home"
+      export JAVA_HOME="$(dirname "$(dirname \
+        "$(readlink -f "$(command -v java)")")")"
+      echo "JAVA_HOME=$JAVA_HOME"
+      java -version
       date -u +"prod build start %H:%M:%S"
       time ./composed/gradlew -p composed \
         :webApp:wasmJsBrowserDistribution \
+        -Dorg.gradle.java.installations.paths="$JAVA_HOME" \
+        -Dorg.gradle.java.installations.auto-download=false \
         --console=plain
       date -u +"prod build done %H:%M:%S"
       find composed/webApp/build/dist -maxdepth 3 \
