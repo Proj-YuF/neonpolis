@@ -123,6 +123,82 @@ removal that needs them.
    wasmJs, so common code uses an `ioDispatcher`
    expect/actual.
 
+## The web host patches (10-16)
+
+Patches 10-16 build the web host on the seam: the PWA
+shell and playback, offline storage, browser history,
+the OPFS database, and same-origin serving from the
+proxy.
+
+10. `0010-Add-webApp-host-module.patch`
+    A `webApp` module owns `browser()` and the executable
+    binary; shared stays a library. The host renders the
+    shared `MobileApp` through `ComposeViewport` into a
+    minimal inline HTML skeleton with an M3 loading
+    indicator, manifest, and icons, removed on the first
+    frame. Playback is one reused HTML audio element with
+    Media Session, resolving signed media URLs through
+    the proxy. Lyrics fetch through the proxy. Sign-in
+    stays present but disabled; the MVP is logged out.
+    The root clean task moves to the base plugin:
+    registering it by hand breaks `browser()` with a
+    LifecycleBasePlugin clean collision.
+
+11. `0011-Add-service-worker-and-OPFS-downloads.patch`
+    Versioned precache of the shell, runtime cache-first
+    for bundler assets and artwork, proxy API and media
+    never cached. Updates wait for the user: no blind
+    `skipWaiting`, an update prompt applies on restart.
+    Downloads stream into OPFS files; the worker serves
+    them under `/downloads/` with byte ranges (spike 05).
+    Playback prefers the downloaded copy.
+
+12. `0012-Bind-hierarchical-browser-navigation.patch`
+    Browser Back pops the app hierarchy via
+    navigation3-browser hierarchical mode, bound once in
+    the same dispatcher subtree as the app back handlers,
+    with no always-on root handler (spike 03 adapter
+    rules). The fragment is display-only and does not
+    track the internal route stack. Song deep links
+    apply after the binding and start playback.
+
+13. `0013-Add-sqlite-web-OPFS-database-driver.patch`
+    Room installs the sqlite-web worker driver over a
+    host-supplied worker implementing the driver protocol
+    on the official sqlite-wasm build, persisting to
+    OPFS (spike 04). The npm package is pinned by version
+    and SHA-256 and fetched at build time; assets are not
+    vendored. Cross-origin isolation headers are
+    load-bearing.
+
+14. `0014-Serve-web-distribution-from-proxy.patch`
+    The proxy hosts the web distribution same-origin from
+    `WEB_ROOT` (bundled by `installDist`), with SPA
+    fallback, COOP/COEP/CORP isolation headers on every
+    response, and cache policy: shell and bundle
+    revalidate, icons and sqlite assets cacheable, API
+    and media no-store. API-only when no distribution is
+    present.
+
+15. `0015-Configure-wasmJs-browser-distribution.patch`
+    Shared declares the browser environment so npm
+    resolution works through it, and settings declares
+    the Node, Yarn, and Binaryen distribution
+    repositories as ivy with content filters under
+    PREFER_SETTINGS, because the Kotlin JS plugin's
+    project repositories are rejected by
+    FAIL_ON_PROJECT_REPOS.
+
+16. `0016-Fix-proxy-serialization-and-static-hosting.patch`
+    Live verification fixes: the proxy contract uses
+    `kind` as the polymorphic discriminator because
+    `AlbumItem.type` collides with the default, which
+    broke search serialization; static hosting serves
+    existing files itself instead of the shell for every
+    path, with explicit wasm, module script, and
+    manifest content types.
+
+
 ## Compose
 
 From the repository root:
@@ -152,7 +228,8 @@ composed tree:
 ```bash
 ./gradlew :shared:compileKotlinDesktop \
     :desktopApp:compileKotlinJvm \
-    :shared:compileKotlinWasmJs :proxy:compileKotlin \
+    :shared:compileKotlinWasmJs \
+    :webApp:compileKotlinWasmJs :proxy:compileKotlin \
     :shared:desktopTest
 ```
 
@@ -172,6 +249,37 @@ Gate evidence recorded when patches 1-9 landed:
   The source-set moves are structured so all three existing
   platforms include `nonWebMain`, but that is reasoning, not
   a build result.
+
+Gate evidence recorded when patches 10-16 landed, on the
+build host in a capped rootless Podman JDK container:
+
+- Desktop, desktop app, shared wasmJs, webApp wasmJs, and
+  proxy compile in one run. The development browser
+  distribution builds and bundles: app Wasm about 64 MiB,
+  Skiko Wasm about 7 MiB, JS about 4 MiB, before
+  production optimization. Locale subsetting is still
+  open work; the bundle is not yet small.
+- The production distribution did not finish: the
+  Binaryen optimization pass over the unoptimized app
+  Wasm ran past twenty minutes under the container caps
+  and was stopped. Production bundle size is unmeasured.
+- `:shared:desktopTest` ran 647 tests with 6 failures and
+  3 skipped, all environmental: Skiko and video native
+  library loading, and settings-corruption tests that
+  assume a non-root user. No regressions against the
+  seam baseline. The reflection-free server suite has
+  the same Skiko load failure.
+- Live proxy verification against the development
+  distribution, logged out: shell, service worker,
+  manifest, icons, and sqlite Wasm serve with COOP/COEP
+  and correct content types; session hello, home, and
+  search return live data; player resolution returns an
+  AAC signed media URL and a range request answers 206
+  with Content-Range; lyrics return timed lyrics through
+  the proxy. One track and locale; age, region, and
+  long-run behaviour untested.
+- `compose.sh` applies all sixteen patches to the pin
+  with clean `git am`.
 
 Re-run the gate after any patch change and update this
 section with what actually ran.
@@ -225,14 +333,18 @@ the new file as its own commit.
   album cache emission, song metadata offline supplement,
   and session-keyed remote caches. They move only when the
   parsing boundary moves.
-- The web database builder is a stub: no sqlite-web
-  driver yet, so opening the database on web fails until
-  the OPFS driver lands. Downloads, the web host app,
-  and systematic capability gating in the UI are later
-  work; unsupported calls already throw notice text.
-- Proxy endpoints are compile-verified and smoke-tested
-  for health, hello, unsupported, and bad-token paths.
-  Live upstream search, playback, and lyrics through the
-  proxy are not yet verified end to end.
+- The web host is compile-verified and the proxy is
+  live-verified, but the PWA itself has not been run in
+  a browser end to end: first frame, database open in
+  OPFS, service worker control, download range playback,
+  and hierarchical Back are wired per spikes 03-05 and
+  still need a real browser pass, including Safari and
+  an installed iOS PWA.
+- The bundle is large and production optimization is
+  unverified (above). Locale subsetting, artwork
+  proxying same-origin, systematic capability gating in
+  the UI, paste-cookies login, and backup export/import
+  through file APIs are later work. Unsupported calls
+  already throw notice text.
 - Nothing is deployed. Existing platforms keep the direct
   implementation; the proxy and web client are additive.

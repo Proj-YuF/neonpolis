@@ -101,6 +101,7 @@ if [ "$verify" -eq 1 ]; then
         :shared:compileKotlinDesktop \
         :desktopApp:compileKotlinJvm \
         :shared:compileKotlinWasmJs \
+        :webApp:compileKotlinWasmJs \
         :proxy:compileKotlin \
         :shared:desktopTest)
 fi
