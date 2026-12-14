@@ -1,0 +1,61 @@
+From 9051962935a27115da943405cfe560c3ecb9d414 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 19:04:14 +0000
+Subject: [PATCH] Hold tab and player state as state objects
+
+The route-fragment snapshotFlow captured the delegated
+tab and player vars and read their initial values
+forever, so the URL never left #home. Hold both in
+explicit state objects and read their values in the
+snapshotFlow; the delegates keep every existing use
+site unchanged.
+
+
+Assisted-By: Meta
+---
+ .../com/metrolist/shared/ui/mobile/MobileApp.kt     | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index b299674..f7ece03 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -478,7 +478,11 @@ fun MobileApp(
+             "LIBRARY" -> MobileRoute.Library
+             else -> MobileRoute.Home
+         }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
+-    var selectedTab by remember { mutableStateOf(defaultTab) }
++    // State objects, not delegates alone: the route-fragment
++    // snapshotFlow below captures them and must read live
++    // values, where a captured delegate reads stale.
++    val selectedTabState = remember { mutableStateOf(defaultTab) }
++    var selectedTab by selectedTabState
+     val downloadsTitle = stringResource(Res.string.downloaded)
+     val routeStack =
+         remember {
+@@ -503,7 +507,8 @@ fun MobileApp(
+     val detailStates = remember(scope, detailSession) { MobileDetailStateStore(scope) }
+     DisposableEffect(detailStates) { onDispose { detailStates.close() } }
+     LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
+-    var showPlayer by remember { mutableStateOf(false) }
++    val showPlayerState = remember { mutableStateOf(false) }
++    var showPlayer by showPlayerState
+     // Browser hosts mirror the current destination into the
+     // URL fragment; the expanded player sheet is its own
+     // destination so Back and copied links agree.
+@@ -512,10 +517,10 @@ fun MobileApp(
+     // the selected tab changes.
+     LaunchedEffect(Unit) {
+         snapshotFlow {
+-            if (showPlayer) {
++            if (showPlayerState.value) {
+                 "player"
+             } else {
+-                (routeStack.lastOrNull()?.route ?: selectedTab).urlFragment()
++                (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
+             }
+         }.collect { fragment -> onRouteFragmentChanged(fragment) }
+     }
+-- 
+2.43.0
+
