@@ -21,11 +21,11 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0060 (63 patch files;
+- The series runs to patch 0061 (64 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0061). MVP fixes are patches
-  17-23; patches 24-60 cover service-worker updates,
+  the next free number is 0062). MVP fixes are patches
+  17-23; patches 24-61 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
   the only proxy playback path, keyboard-aware
@@ -33,7 +33,8 @@ downstream permanently.
   Binaryen arguments, capability gating for
   post-MVP surfaces, web file picker and export
   actuals with real storage and backup pages, and
-  screen wake lock in the player. Known
+  screen wake lock in the player, and fullscreen
+  lyrics with browser-fullscreen sync. Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 
 ## Start here

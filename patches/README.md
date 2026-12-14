@@ -627,6 +627,32 @@ one the last patch in each chain leaves.
   compile failure in that copied tree (unresolved
   Listen Together proto import) is pre-existing there.
 
+- `0061-Add-fullscreen-lyrics-view-on-web.patch`
+  Expanded lyrics were fullscreen only inside the app.
+  Expanding now requests browser fullscreen for the app
+  root and collapsing exits it; leaving browser
+  fullscreen by Esc or system gesture collapses the
+  in-app view too. A refused or unavailable request (no
+  user activation, iPhone Safari) leaves the expanded
+  view up, and Esc still collapses it. F toggles
+  expansion while lyrics are visible, ignoring modified
+  keys and text entry, and only fullscreen this sync
+  entered is exited by it, so F11 and video fullscreen
+  are left alone. Landscape lyrics expansion and
+  overlay controls are enabled in the mobile host, as
+  on Android phones, so wide windows get the view; the
+  fullscreen root pads by the safe-area insets over the
+  100dvw/100dvh shell. The lyrics are the shared view,
+  word-timed sync included, and non-web platforms keep
+  their in-app fullscreen through a no-op actual.
+  Verified on the build host in a rootless Podman JDK
+  25 container: desktop, desktop app, shared wasmJs,
+  webApp wasmJs, and proxy compile in one run, and the
+  sync logic passes a headless DOM test (enter, browser
+  exit, collapse without echo, refused request, Esc, F,
+  foreign fullscreen, unsupported browser). Real-browser
+  fullscreen behaviour is unverified.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -646,8 +672,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0061. After it
-lands, the next free number is 0062, and so on; the
+next patch takes the next free number: 0062. After it
+lands, the next free number is 0063, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -783,7 +809,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0061 at the time of
+the export to the next free number (0062 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
