@@ -1,0 +1,100 @@
+From 0a32bcfd89fce3a2b10212aaeec1bee4072474f3 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:56:50 +0000
+Subject: [PATCH] Back off sessionHello retries on origin failure
+
+Every API call funnels through ensureHello and failures
+were not cached, so a proxy outage (530 Error 1016)
+turned each caller into an immediate retry loop.
+Negative-cache the failure with exponential backoff
+from 5s capped at 60s, reset on success.
+
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/api/ProxyMusicService.kt | 49 ++++++++++++++-----
+ 1 file changed, 37 insertions(+), 12 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index c38147d..95490a0 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -101,6 +101,7 @@ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import kotlinx.serialization.json.Json
+ import kotlinx.serialization.serializer
++import kotlin.time.Clock
+ 
+ /**
+  * [MusicService] over the companion proxy: typed JSON POSTs
+@@ -154,6 +155,9 @@ class ProxyMusicService(
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+     private val helloMutex = Mutex()
+     private var hello: SessionHelloResponse? = null
++    private var helloFailure: Exception? = null
++    private var helloRetryAtMs = 0L
++    private var helloBackoffMs = HELLO_BACKOFF_START_MS
+ 
+     private val sessionFlow =
+         MutableStateFlow(
+@@ -195,18 +199,37 @@ class ProxyMusicService(
+         hello?.let { return it }
+         return helloMutex.withLock {
+             hello?.let { return@withLock it }
+-            val response =
+-                post<SessionHelloResponse, SessionHelloRequest>(
+-                    "sessionHello",
+-                    SessionHelloRequest(
+-                        locale = sessionFlow.value.locale,
+-                        cookiePresent = storedCookie() != null,
+-                    ),
+-                )
+-            hello = response
+-            sessionFlow.value = response.session
+-            lastAccountInfo = response.account
+-            response
++            // Negative-cache failures with capped exponential
++            // backoff: every API call funnels through here, so
++            // an origin outage must not become a retry loop.
++            helloFailure?.let { failure ->
++                if (Clock.System.now().toEpochMilliseconds() < helloRetryAtMs) {
++                    throw failure
++                }
++            }
++            try {
++                val response =
++                    post<SessionHelloResponse, SessionHelloRequest>(
++                        "sessionHello",
++                        SessionHelloRequest(
++                            locale = sessionFlow.value.locale,
++                            cookiePresent = storedCookie() != null,
++                        ),
++                    )
++                hello = response
++                helloFailure = null
++                helloBackoffMs = HELLO_BACKOFF_START_MS
++                sessionFlow.value = response.session
++                lastAccountInfo = response.account
++                response
++            } catch (e: Exception) {
++                helloFailure = e
++                helloRetryAtMs =
++                    Clock.System.now().toEpochMilliseconds() + helloBackoffMs
++                helloBackoffMs =
++                    (helloBackoffMs * 2).coerceAtMost(HELLO_BACKOFF_MAX_MS)
++                throw e
++            }
+         }
+     }
+ 
+@@ -959,5 +982,7 @@ class ProxyMusicService(
+     companion object {
+         const val COOKIE_STORAGE_KEY = "metrolist.cookies"
+         const val COOKIE_HEADER = "X-Metrolist-Cookie"
++        const val HELLO_BACKOFF_START_MS = 5_000L
++        const val HELLO_BACKOFF_MAX_MS = 60_000L
+     }
+ }
+-- 
+2.43.0
+

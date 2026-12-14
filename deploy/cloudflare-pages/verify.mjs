@@ -108,17 +108,22 @@ if (root + "/" !== CANONICAL)
 // API proxy contract: sessionHello must reach the real proxy
 // origin. A placeholder API_ORIGIN surfaces here as Cloudflare
 // Error 1003/1016 instead of the session DTO.
-const helloRes = await fetch(`${root}/api/music/sessionHello`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: "{}",
-});
-const helloText = await helloRes.text();
-let hello = null;
-try { hello = JSON.parse(helloText); } catch {}
-if (helloRes.status !== 200 || !hello?.session)
-  fail(`sessionHello status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
-else console.log("ok sessionHello reaches proxy origin");
+// Repeated, not once: a flapping proxy origin (530
+// Error 1016) must fail the gate, not slip through on
+// a single lucky request.
+for (let attempt = 1; attempt <= 5; attempt++) {
+  const helloRes = await fetch(`${root}/api/music/sessionHello`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  const helloText = await helloRes.text();
+  let hello = null;
+  try { hello = JSON.parse(helloText); } catch {}
+  if (helloRes.status !== 200 || !hello?.session)
+    fail(`sessionHello #${attempt} status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
+}
+console.log("ok sessionHello reaches proxy origin (5/5)");
 
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
