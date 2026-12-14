@@ -248,6 +248,14 @@ not match the app layout.
     log and degrade instead of turning a successful
     remote load into the error state.
 
+23. `0023-Match-shell-skeleton-to-home-placeholder.patch`
+    The HTML shell rebuilds HomeLoadingPlaceholder with
+    its own formulas (chip widths, speed-dial layout,
+    carousel tile size) inside the scaffold chrome, and
+    colors come from Material Web --md-sys-color-*
+    tokens. No banner or mini-player: neither exists
+    in the placeholder or at boot.
+
 Gate evidence recorded when patches 17-22 landed, on
 the build host in a rootless Podman JDK container:
 
