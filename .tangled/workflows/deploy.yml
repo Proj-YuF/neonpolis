@@ -17,9 +17,11 @@ engine: microvm
 image: nixos
 dependencies:
   # The patchset pins a Java 25 toolchain in several
-  # modules. Provide it from nixpkgs; Gradle's toolchain
-  # auto-download cannot unpack a JDK in this image.
-  - jdk25
+  # modules and its root build requires 25.0.5.1 or
+  # newer for CVE-2026-114938. nixpkgs openjdk25 lags
+  # that; temurin-bin-25 is exactly 25.0.5.1. Gradle's
+  # toolchain auto-download cannot unpack a JDK here.
+  - temurin-bin-25
   - nodejs_22
   - binaryen
   - python3
@@ -54,6 +56,11 @@ steps:
         "$(readlink -f "$(command -v java)")")")"
       echo "JAVA_HOME=$JAVA_HOME"
       java -version
+      # Fail fast with a clear message if the spindle
+      # nixpkgs pin ever lags the CVE floor again.
+      java -version 2>&1 | grep -Eq \
+        'version "25\.([1-9]|0\.([6-9]|[0-9]{2,})|0\.5\.[1-9])' \
+        || { echo "JDK below 25.0.5.1 CVE floor"; exit 1; }
       date -u +"prod build start %H:%M:%S"
       time ./composed/gradlew -p composed \
         :webApp:wasmJsBrowserDistribution \
