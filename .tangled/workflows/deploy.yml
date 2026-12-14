@@ -18,10 +18,12 @@ image: nixos
 dependencies:
   # The patchset pins a Java 25 toolchain in several
   # modules and its root build requires 25.0.5.1 or
-  # newer for CVE-2026-114938. nixpkgs openjdk25 lags
-  # that; temurin-bin-25 is exactly 25.0.5.1. Gradle's
-  # toolchain auto-download cannot unpack a JDK here.
-  - temurin-bin-25
+  # newer for CVE-2026-114938. The image's nixpkgs is
+  # stable and ships temurin-bin-25 25.0.3, below the
+  # floor, so take the latest temurin-bin-25 from
+  # nixpkgs-unstable instead. Gradle's toolchain
+  # auto-download cannot unpack a JDK here.
+  - github:nixos/nixpkgs/nixpkgs-unstable#temurin-bin-25
   - nodejs_22
   - binaryen
   - python3
