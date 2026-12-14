@@ -1,0 +1,111 @@
+From 1c8b062223b9016699941e2b2e85411fc8e8a04d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:30:40 +0000
+Subject: [PATCH] Add initial-load progress card to shell
+
+Centered surface-bright card over the skeleton tracks
+elapsed time, resources and bytes via PerformanceObserver,
+with totals injected at deploy time. It fades when the
+first Compose frame removes the shell and offers retry
+after a 30 second stall.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/index.html | 59 ++++++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index 48ee5b9..bab248f 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -24,6 +24,7 @@
+   --md-sys-color-secondary-container:light-dark(#e8def8,#4a4458);
+   --md-sys-color-on-secondary-container:light-dark(#1d192b,#e8def8);
+   --md-sys-color-surface:light-dark(#fef7ff,#141218);
++  --md-sys-color-surface-bright:light-dark(#fef7ff,#3b383e);
+   --md-sys-color-surface-container:light-dark(#f3edf7,#211f26);
+   --md-sys-color-surface-container-highest:light-dark(#e6e0e9,#36343b);
+   --md-sys-color-on-surface:light-dark(#1d1b20,#e6e0e9);
+@@ -72,6 +73,17 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+ #shell .nav .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
+ #shell .nav .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+ #shell svg{width:24px;height:24px;fill:currentColor}
++
++#load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:28px;background:var(--md-sys-color-surface-bright);color:var(--md-sys-color-on-surface);font-family:Roboto,system-ui,sans-serif;box-shadow:0 4px 16px color-mix(in srgb,var(--md-sys-color-on-surface) 18%,transparent);transition:opacity .3s ease}
++#load-card.fade{opacity:0;pointer-events:none}
++#load-card .t{font-size:16px;line-height:24px;font-weight:500}
++#load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
++#load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
++#load-card .fill{height:100%;width:0;border-radius:2px;background:var(--md-sys-color-primary);transition:width .2s ease}
++#load-card .err{display:none;margin-top:12px;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface)}
++#load-card.stalled .err{display:block}
++#load-card button{margin-top:8px;border:0;border-radius:20px;padding:10px 24px;background:var(--md-sys-color-primary);color:var(--md-sys-color-surface-bright);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer}
++@media(prefers-reduced-motion:reduce){#load-card,#load-card .fill{transition:none}}
+ @media(min-width:600px){
+   #shell .rail{display:flex}
+   #shell .nav{display:none}
+@@ -113,6 +125,13 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+     </div>
+   </div>
+ </div>
++<div id="load-card" role="status" aria-live="polite">
++  <div class="t">Loading Metrolist</div>
++  <div class="row"><span id="lc-time">0.0s</span><span id="lc-count">0 resources</span></div>
++  <div class="row"><span id="lc-bytes">0 B</span><span id="lc-pct"></span></div>
++  <div class="bar"><div class="fill" id="lc-fill"></div></div>
++  <div class="err">Loading seems stalled.<br><button id="lc-retry" type="button">Retry</button></div>
++</div>
+ <noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
+ <script>
+ // Builds HomeLoadingPlaceholder geometry with its own formulas:
+@@ -178,6 +197,46 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+   var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
+ })();
+ </script>
++<script>
++// Initial-load card: PerformanceObserver resource tracking.
++// Deploy injects window.__LOAD_TOTALS__ {files,bytes} for the
++// assembled distribution; without it totals track what has
++// been observed so far.
++(function(){
++  var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
++  var totals=window.__LOAD_TOTALS__||null;
++  var el=function(id){return document.getElementById(id);};
++  function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
++  function render(){
++    if(done)return;
++    el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
++    el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
++    el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
++    var pct=totals&&totals.bytes?Math.min(100,bytes/totals.bytes*100):0;
++    el('lc-fill').style.width=pct+'%';
++    el('lc-pct').textContent=totals?Math.floor(pct)+'%':'';
++    if(Date.now()-last>30000)el('load-card').classList.add('stalled');
++  }
++  function add(e){count++;bytes+=e.transferSize||e.encodedBodySize||e.decodedBodySize||0;last=Date.now();render();}
++  try{
++    var po=new PerformanceObserver(function(l){l.getEntries().forEach(add);});
++    po.observe({type:'resource',buffered:true});
++    po.observe({type:'navigation',buffered:true});
++  }catch(e){}
++  window.addEventListener('error',function(){var c=el('load-card');if(c&&!done)c.classList.add('stalled');},true);
++  el('lc-retry').addEventListener('click',function(){location.reload();});
++  var iv=setInterval(render,100);render();
++  // First Compose frame removes #shell; fade with it.
++  new MutationObserver(function(){
++    if(!document.getElementById('shell'))window.__loadCardDone();
++  }).observe(document.body,{childList:true});
++  window.__loadCardDone=function(){
++    done=true;clearInterval(iv);
++    var c=el('load-card');if(!c)return;
++    c.classList.add('fade');setTimeout(function(){c.remove();},350);
++  };
++})();
++</script>
+ <script src="metrolist.js"></script>
+ </body>
+ </html>
+-- 
+2.43.0
+

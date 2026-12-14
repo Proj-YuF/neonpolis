@@ -29,6 +29,17 @@ for wasm in dist/*.wasm; do
     mv "$wasm.opt" "$wasm"
   fi
 done
+
+# Inject real load totals for the initial-load card.
+python3 - <<'PYEOF'
+import os,pathlib
+files=[p for p in pathlib.Path('dist').rglob('*') if p.is_file()]
+total=sum(p.stat().st_size for p in files)
+idx=pathlib.Path('dist/index.html');s=idx.read_text()
+s=s.replace('</head>',
+ '<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script></head>'%(len(files),total),1)
+idx.write_text(s)
+PYEOF
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
 npx --yes wrangler@4 pages deploy dist --project-name metrolist-web
