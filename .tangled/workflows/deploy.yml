@@ -158,33 +158,64 @@ steps:
           }
       }
       JAVAEOF
+      # The spindle workspace refuses to replace
+      # apk-created symlinks (ln: Permission denied on
+      # usr/bin/yarn), though plain containers allow it.
+      # So the yarn relink, default-jvm link, and program
+      # links are best-effort, with fallbacks that need no
+      # writes into apk-owned directories: a yarn shim in
+      # .toolchain/shim, JAVA_HOME/PATH pointed at the real
+      # JDK directory, and the generated cacerts handed to
+      # the JVM via JAVA_TOOL_OPTIONS instead of replacing
+      # the JDK cacerts symlink. In a system install the
+      # direct links and cacerts copy work as root.
       cat > .toolchain/manual.sh <<'MANUALEOF'
       set -eu
       root="$ROOT_PREFIX"
+      yarn_ok=1
       ln -sf ../share/node_modules/yarn/bin/yarn \
-        "$root/usr/bin/yarn"
+        "$root/usr/bin/yarn" || yarn_ok=0
       ln -sf ../share/node_modules/yarn/bin/yarn \
-        "$root/usr/bin/yarnpkg"
+        "$root/usr/bin/yarnpkg" || yarn_ok=0
+      if [ "$yarn_ok" -eq 0 ]; then
+        mkdir -p .toolchain/shim
+        printf '#!/bin/sh\nexec "%s/usr/share/node_modules/yarn/bin/yarn" "$@"\n' \
+          "$root" > .toolchain/shim/yarn
+        printf '#!/bin/sh\nexec "%s/usr/share/node_modules/yarn/bin/yarnpkg" "$@"\n' \
+          "$root" > .toolchain/shim/yarnpkg
+        chmod +x .toolchain/shim/yarn .toolchain/shim/yarnpkg
+        echo "export PATH=\"$PWD/.toolchain/shim:\$PATH\"" \
+          >> .toolchain/env.sh
+      fi
       jvm_dir="$root/usr/lib/jvm"
       latest="$(cd "$jvm_dir" && ls -d java-*/bin/java \
         | sort -Vr | head -1 | cut -d/ -f1)"
       test -n "$latest"
-      ln -sfn "$latest" "$jvm_dir/default-jvm"
-      for f in "$root/usr/lib/jvm/default-jvm/bin"/*; do
+      ln -sfn "$latest" "$jvm_dir/default-jvm" || true
+      for f in "$root/usr/lib/jvm/$latest/bin"/*; do
         [ -f "$f" ] || continue
         name="$(basename "$f")"
-        ln -sf "../lib/jvm/default-jvm/bin/$name" \
-          "$root/usr/bin/$name"
+        ln -sf "../lib/jvm/$latest/bin/$name" \
+          "$root/usr/bin/$name" || true
       done
-      mkdir -p "$root/etc/ssl/certs/java"
-      java .toolchain/Cacerts.java \
+      "$jvm_dir/$latest/bin/java" .toolchain/Cacerts.java \
         "$root/etc/ssl/certs/ca-certificates.crt" \
-        "$root/etc/ssl/certs/java/cacerts"
-      cacerts_link="$root/usr/lib/jvm/default-jvm/lib/security/cacerts"
-      rm -f "$cacerts_link"
-      cp "$root/etc/ssl/certs/java/cacerts" "$cacerts_link"
+        .toolchain/cacerts
+      if [ -n "$root" ]; then
+        echo "export JAVA_HOME=\"$jvm_dir/$latest\"" \
+          >> .toolchain/env.sh
+        echo "export PATH=\"$jvm_dir/$latest/bin:\$PATH\"" \
+          >> .toolchain/env.sh
+        echo "export JAVA_TOOL_OPTIONS=\"-Djavax.net.ssl.trustStore=$PWD/.toolchain/cacerts -Djavax.net.ssl.trustStorePassword=changeit\"" \
+          >> .toolchain/env.sh
+      else
+        cacerts_link="$jvm_dir/$latest/lib/security/cacerts"
+        rm -f "$cacerts_link"
+        cp .toolchain/cacerts "$cacerts_link"
+      fi
       MANUALEOF
       $root_cmd env ROOT_PREFIX="$root" sh .toolchain/manual.sh
+      . ./.toolchain/env.sh
       # Node finds ICU data at the host path /usr/share/icu,
       # which is the prefix path only in a system install.
       # In the user-local prefix that path is empty and
