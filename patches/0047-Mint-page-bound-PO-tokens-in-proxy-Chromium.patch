@@ -1,4 +1,4 @@
-From 1cb628f509e4aef4895785979c80ab5da7c20c20 Mon Sep 17 00:00:00 2001
+From 5b00127d0165a273c93c68b961bc906f7c24715d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:04:46 +0000
 Subject: [PATCH] Mint page-bound PO tokens in proxy Chromium
@@ -54,12 +54,12 @@ Assisted-By: Meta
 ---
  proxy/Containerfile                           |  32 ++
  proxy/README.md                               |  58 +-
- .../metrolist/proxy/ChromiumPoTokenRuntime.kt | 502 ++++++++++++++++++
+ .../metrolist/proxy/ChromiumPoTokenRuntime.kt | 514 ++++++++++++++++++
  .../main/kotlin/com/metrolist/proxy/Main.kt   |  61 ++-
  .../main/kotlin/com/metrolist/proxy/Media.kt  |  68 ++-
  .../kotlin/com/metrolist/proxy/Sessions.kt    |  52 +-
  .../youtube/playback/DesktopTokenProvider.kt  |   5 +-
- 7 files changed, 739 insertions(+), 39 deletions(-)
+ 7 files changed, 751 insertions(+), 39 deletions(-)
  create mode 100644 proxy/Containerfile
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 
@@ -186,10 +186,10 @@ index 2d242be..037a447 100644
    bind them to a client.
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 new file mode 100644
-index 0000000..7f0f36a
+index 0000000..5b336e7
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
-@@ -0,0 +1,502 @@
+@@ -0,0 +1,514 @@
 +package com.metrolist.proxy
 +
 +import com.metrolist.shared.youtube.playback.PAGE_BOUND_TOKEN_ORIGIN_URL
@@ -249,8 +249,10 @@ index 0000000..7f0f36a
 + * proxy's own HTTP client, outside the browser.
 + *
 + * Chromium starts lazily on first use and [reset] tears the whole
-+ * browser and its throwaway profile down, so an idle proxy holds no
-+ * browser process. [available] only reports whether the Chromium
++ * browser down, so an idle proxy holds no browser process. The
++ * throwaway profile survives resets for the life of the session,
++ * like the desktop WebView's data directory, and [close] deletes
++ * it. [available] only reports whether the Chromium
 + * and Node executables exist; a launch failure surfaces from
 + * [evaluate] and the caller falls back to progressive streams.
 + */
@@ -272,6 +274,7 @@ index 0000000..7f0f36a
 +
 +    private val mutex = Mutex()
 +    private var browser: Browser? = null
++    private var profile: Path? = null
 +
 +    // Containers commonly deny the user namespaces Chromium's
 +    // sandbox needs. Remember a sandbox launch failure for the
@@ -297,12 +300,42 @@ index 0000000..7f0f36a
 +        mutex.withLock { closeBrowser() }
 +    }
 +
++    /** Tear the browser down and delete its profile. */
++    suspend fun close() {
++        mutex.withLock {
++            closeBrowser()
++            profile?.let { dir ->
++                val _ = runCatching {
++                    Files.walk(dir).use { paths ->
++                        paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
++                    }
++                }
++            }
++            profile = null
++        }
++    }
++
++    private fun profileDir(): Path =
++        profile ?: Files.createTempDirectory("metrolist-po-token-").also { dir ->
++            val _ = runCatching {
++                Files.setPosixFilePermissions(
++                    dir,
++                    setOf(
++                        PosixFilePermission.OWNER_READ,
++                        PosixFilePermission.OWNER_WRITE,
++                        PosixFilePermission.OWNER_EXECUTE,
++                    ),
++                )
++            }
++            profile = dir
++        }
++
 +    private suspend fun startBrowser(): Browser {
 +        val chromium = checkNotNull(chromiumExecutable)
 +        val node = checkNotNull(nodeExecutable)
 +        if (!sandboxUnavailable) {
 +            try {
-+                return Browser(chromium, node, noSandbox = false).also { it.start() }
++                return Browser(chromium, node, profileDir(), noSandbox = false).also { it.start() }
 +            } catch (error: CancellationException) {
 +                throw error
 +            } catch (error: Exception) {
@@ -313,7 +346,7 @@ index 0000000..7f0f36a
 +                )
 +            }
 +        }
-+        return Browser(chromium, node, noSandbox = true).also { it.start() }
++        return Browser(chromium, node, profileDir(), noSandbox = true).also { it.start() }
 +    }
 +
 +    private fun closeBrowser() {
@@ -325,9 +358,9 @@ index 0000000..7f0f36a
 +    private inner class Browser(
 +        private val chromium: String,
 +        private val node: String,
++        private val profile: Path,
 +        private val noSandbox: Boolean,
 +    ) {
-+        private var profile: Path? = null
 +        private var process: Process? = null
 +        private var reader: Thread? = null
 +        private var session: String? = null
@@ -339,19 +372,6 @@ index 0000000..7f0f36a
 +
 +        suspend fun start() {
 +            try {
-+                profile =
-+                    Files.createTempDirectory("metrolist-po-token-").also {
-+                        val _ = runCatching {
-+                            Files.setPosixFilePermissions(
-+                                it,
-+                                setOf(
-+                                    PosixFilePermission.OWNER_READ,
-+                                    PosixFilePermission.OWNER_WRITE,
-+                                    PosixFilePermission.OWNER_EXECUTE,
-+                                ),
-+                            )
-+                        }
-+                    }
 +                // Node only forwards NUL-delimited CDP messages; no
 +                // token or cookie is placed in argv or on disk.
 +                process =
@@ -360,7 +380,7 @@ index 0000000..7f0f36a
 +                        "-e",
 +                        PIPE_BRIDGE,
 +                        chromium,
-+                        requireNotNull(profile).toString(),
++                        profile.toString(),
 +                        userAgent,
 +                        if (noSandbox) "no-sandbox" else "sandbox",
 +                    ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
@@ -599,14 +619,6 @@ index 0000000..7f0f36a
 +            session = null
 +            pageTarget = null
 +            pageSessions.clear()
-+            profile?.let { dir ->
-+                val _ = runCatching {
-+                    Files.walk(dir).use { paths ->
-+                        paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
-+                    }
-+                }
-+            }
-+            profile = null
 +        }
 +    }
 +
@@ -932,7 +944,7 @@ index 820114e..bf21ff0 100644
                  if (attestationRequired ||
                      error.message.orEmpty().contains("attestation", ignoreCase = true)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 10ae463..72f69af 100644
+index 10ae463..f855306 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.youtube.di.sharedModule
@@ -1013,7 +1025,7 @@ index 10ae463..72f69af 100644
          scope.launch {
              val _ = runCatching { streamResolver.close() }
 +            val _ = runCatching { tokenProvider?.close() }
-+            val _ = runCatching { poTokenRuntime.reset() }
++            val _ = runCatching { poTokenRuntime.close() }
              val _ = runCatching { cipherService.dispose() }
              val _ = runCatching { innerTube.close() }
              val _ = runCatching { httpClient.close() }
