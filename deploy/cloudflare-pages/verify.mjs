@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// Anti-regression deploy gate. The Wasm MIME compile error has
+// bitten twice: a poisoned service-worker cache entry or an SPA
+// fallback HTML body served for a .wasm URL both surface as
+// "Incorrect response MIME type. Expected 'application/wasm'".
+// This gate fails the deploy unless every .wasm asset is served
+// with exactly that type, validates as a module, and a fresh
+// browser profile boots with no CompileError or MIME error.
+//
+// Usage: node verify.mjs <base-url> <dist-dir>
+// Env: PLAYWRIGHT_CORE=/path/to/playwright-core (optional; when
+// unset the browser boot check is skipped with a warning, but
+// the header and validate checks still run and still gate).
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const [base, dist] = process.argv.slice(2);
+if (!base || !dist) {
+  console.error("usage: node verify.mjs <base-url> <dist-dir>");
+  process.exit(2);
+}
+const root = base.replace(/\/$/, "");
+let failures = 0;
+const fail = (msg) => { failures++; console.error("FAIL", msg); };
+
+function wasmFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory()
+      ? wasmFiles(path)
+      : name.endsWith(".wasm") ? [path] : [];
+  });
+}
+
+const files = wasmFiles(dist);
+if (files.length === 0) fail(`no .wasm files under ${dist}`);
+for (const file of files) {
+  const rel = relative(dist, file);
+  const bytes = readFileSync(file);
+  if (!WebAssembly.validate(bytes)) fail(`${rel}: local module does not validate`);
+  const res = await fetch(`${root}/${rel}`, { method: "HEAD" });
+  const type = res.headers.get("content-type");
+  if (res.status !== 200) fail(`${rel}: live status ${res.status}`);
+  if (type !== "application/wasm")
+    fail(`${rel}: live Content-Type ${JSON.stringify(type)}, want exactly application/wasm`);
+  else console.log(`ok ${rel} ${bytes.length} bytes, application/wasm, validates`);
+}
+
+// A missing asset must 404, never SPA-fallback to HTML 200: that
+// HTML body is what poisons caches and breaks streaming compile.
+const missing = await fetch(`${root}/verify-missing-asset.wasm`, { method: "HEAD" });
+if (missing.status !== 404)
+  fail(`missing .wasm returned ${missing.status}, want 404 (SPA fallback poisons caches)`);
+else console.log("ok missing .wasm returns 404");
+
+const pwPath = process.env.PLAYWRIGHT_CORE;
+if (!pwPath) {
+  console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
+} else {
+  const { chromium } = await import(pwPath);
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext()).newPage();
+  const errors = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(root + "/", { waitUntil: "load", timeout: 60000 });
+  await page.waitForTimeout(20000);
+  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly/i.test(e));
+  for (const e of bad) fail(`fresh-profile console: ${e}`);
+  if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
+  await browser.close();
+}
+
+if (failures > 0) { console.error(`${failures} gate failure(s)`); process.exit(1); }
+console.log("deploy gate passed");

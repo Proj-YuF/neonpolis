@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 : "${DIST_SRC:?set DIST_SRC to the built static distribution directory}"
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
-cp static/_headers static/_routes.json dist/
+cp static/_headers static/_routes.json static/404.html dist/
 # Pages rejects files over 25 MiB; the development Wasm bundle is
 # larger. Optimize oversized Wasm with Binaryen, enabling only the
 # features the Kotlin/Wasm module uses. Enabling all features
@@ -43,3 +43,6 @@ PYEOF
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
 npx --yes wrangler@4 pages deploy dist --project-name metrolist-web
+# Anti-regression gate: Wasm MIME, module validity, missing
+# asset 404, fresh-profile boot. A failed gate fails the deploy.
+node verify.mjs "${VERIFY_BASE:-https://metrolist-web.pages.dev}" dist
