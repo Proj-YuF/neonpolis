@@ -1,0 +1,42 @@
+# Dependencies and caches
+node_modules/
+.npm-cache/
+.gradle/
+.caches/
+
+# Build output
+build/
+out/
+dist/
+target/
+*.class
+*.klib
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Browser profiles and test scratch
+.tmp/
+profile/
+test-results/
+playwright-report/
+
+# Generated media fixtures (regenerate with make-fixture.py)
+spikes/*/fixture/*.wav
+spikes/*/fixture/*.opus
+spikes/*/fixture/*.m4a
+spikes/07-ios-background-audio/app/audio/*.wav
+
+# Generated WebAssembly and bundles
+*.wasm
+sqlite3-bundler-friendly-*.mjs
+
+# Upstream clones are pinned in README.md, never vendored
+repo/
+innertubex/
+navigation3-browser/
+spikes/02-wasm-compile/work/
+
+# Local environment
+.env
+*.local
+.DS_Store
