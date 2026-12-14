@@ -1,0 +1,369 @@
+From d7f93d2b64afdc55243700040d114b1568dd1b52 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:24:38 +0000
+Subject: [PATCH 13/16] Add sqlite-web OPFS database driver
+
+The web database builder was a stub with no driver, so
+opening the database on web failed. It now installs
+the sqlite-web WebWorkerSQLiteDriver over a worker the
+host supplies, because sqlite-web ships the protocol
+but no worker script or Wasm assets (spike 04). The
+worker implements the protocol on the official
+sqlite-wasm build and persists through the OPFS VFS.
+
+The sqlite-wasm npm package is pinned by version and
+SHA-256 and fetched at build time into the
+distribution under sqlite/, next to the worker. The
+assets are not vendored. Cross-origin isolation
+headers from the proxy are load-bearing: OPFS sync
+access handles are worker-only and gated on them.
+Transactions stay short; a long write transaction
+makes another tab fail with SQLITE_BUSY.
+
+Assisted-By: Meta
+---
+ gradle/libs.versions.toml                     |   2 +
+ shared/build.gradle.kts                       |   2 +
+ .../metrolist/shared/db/MusicDatabase.web.kt  |  25 ++-
+ webApp/build.gradle.kts                       |  88 ++++++++++
+ .../src/wasmJsMain/resources/sqlite-worker.js | 161 ++++++++++++++++++
+ 5 files changed, 271 insertions(+), 7 deletions(-)
+ create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
+
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 09e1766..12db1d8 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -142,6 +142,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
+ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+ sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
+ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-alpha04" }
++sqlite-web = { module = "androidx.sqlite:sqlite-web", version = "2.7.1" }
++kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.5.0" }
+ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+ ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 311e73b..22788b1 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -543,6 +543,8 @@ kotlin {
+             maybeCreate("webMain").apply {
+                 dependsOn(skikoMain)
+                 dependencies {
++                    implementation(libs.sqlite.web)
++                    implementation(libs.kotlinx.browser)
+                     implementation(libs.ktor.client.js)
+                     implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
+                         exclude(group = "org.jetbrains.skiko", module = "skiko")
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
+index f7d0458..236d817 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
+@@ -1,18 +1,29 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
+ package com.metrolist.shared.db
+ 
+ import androidx.room3.Room
+ import androidx.room3.RoomDatabase
++import androidx.sqlite.driver.web.WebWorkerSQLiteDriver
++import kotlinx.coroutines.Dispatchers
++import org.w3c.dom.Worker
++
++@JsFun("() => new Worker(new URL('sqlite-worker.js', document.baseURI), { type: 'module' })")
++private external fun createSqliteWorker(): Worker
+ 
+ /**
+- * TODO(sqlite-web): Room needs a SQLite driver backed by
+- * OPFS (sqlite-wasm) before the web database can open. The
+- * builder is returned without a driver so configuration and
+- * KSP wiring compile; building it will fail until the driver
+- * lands; the synchronous recovery callbacks the direct
+- * platforms install need async forms then too. Do not ship
+- * a web host that opens the database before then.
++ * Room over the sqlite-web worker driver, persisting to
++ * OPFS (spike 04). The worker script and sqlite-wasm assets
++ * ship with the web host; cross-origin isolation headers
++ * from the proxy are load-bearing, because OPFS sync access
++ * handles are worker-only and gated on them.
++ *
++ * The synchronous recovery callbacks the direct platforms
++ * install have no web form yet; migrations run as declared.
+  */
+ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> =
+     Room
+         .databaseBuilder<MusicDatabase>(name = "metrolist.db")
++        .setDriver(WebWorkerSQLiteDriver(createSqliteWorker()))
++        .setQueryCoroutineContext(Dispatchers.Default)
+         .addMigrations(*DATABASE_MIGRATIONS)
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 784ac27..210d09b 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -1,3 +1,12 @@
++import org.gradle.api.DefaultTask
++import org.gradle.api.file.DirectoryProperty
++import org.gradle.api.provider.Property
++import org.gradle.api.tasks.Input
++import org.gradle.api.tasks.OutputDirectory
++import org.gradle.api.tasks.TaskAction
++import java.net.URI
++import java.security.MessageDigest
++
+ plugins {
+     alias(libs.plugins.kotlin.multiplatform)
+     alias(libs.plugins.compose.multiplatform)
+@@ -46,3 +55,82 @@ kotlin {
+         }
+     }
+ }
++
++// sqlite-wasm assets for the Room worker. The npm package is
++// pinned by version and SHA-256 and fetched at build time;
++// its dist files land under sqlite/ in the distribution,
++// next to sqlite-worker.js which imports them. The assets
++// are not vendored in the patchset.
++val sqliteWasmVersion = "3.55.0-build1"
++val sqliteWasmSha256 =
++    "cb8a26df81c9f9673922d58c09af23454ca6c38a4f0910db09ce38d5f3c1cacb"
++val sqliteAssetsDir = layout.buildDirectory.dir("generated/sqlite-assets")
++
++abstract class FetchSqliteWasm : DefaultTask() {
++    @get:Input
++    abstract val version: Property<String>
++
++    @get:Input
++    abstract val sha256: Property<String>
++
++    @get:OutputDirectory
++    abstract val outputDir: DirectoryProperty
++
++    @TaskAction
++    fun fetch() {
++        val url =
++            "https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/" +
++                "sqlite-wasm-${version.get()}.tgz"
++        val tarball = temporaryDir.resolve("sqlite-wasm.tgz")
++        URI(url).toURL().openStream().use { input ->
++            tarball.outputStream().use { output -> input.copyTo(output) }
++        }
++        val digest =
++            MessageDigest.getInstance("SHA-256")
++                .digest(tarball.readBytes())
++                .joinToString("") { "%02x".format(it) }
++        check(digest == sha256.get()) {
++            "sqlite-wasm tarball checksum mismatch: $digest"
++        }
++        val target = outputDir.get().asFile.resolve("sqlite")
++        target.mkdirs()
++        val wanted =
++            setOf(
++                "index.mjs",
++                "sqlite3.wasm",
++                "sqlite3-opfs-async-proxy.js",
++                "sqlite3-worker1.mjs",
++                "sqlite3-worker1-promiser.mjs",
++                "LICENSE.md",
++            )
++        // The bundler-friendly chunk name carries a hash;
++        // index.mjs imports it, so take every dist .mjs.
++        val extract = ProcessBuilder(
++            "tar", "-xzf", tarball.absolutePath, "-C", temporaryDir.absolutePath,
++        ).inheritIO().start()
++        check(extract.waitFor() == 0) { "tar extraction failed" }
++        temporaryDir.resolve("package/dist").listFiles()?.forEach { file ->
++            if (file.name in wanted || file.name.endsWith(".mjs")) {
++                file.copyTo(target.resolve(file.name), overwrite = true)
++            }
++        }
++        check(target.resolve("sqlite3.wasm").exists()) {
++            "sqlite3.wasm missing after extraction"
++        }
++    }
++}
++
++val fetchSqliteWasm =
++    tasks.register<FetchSqliteWasm>("fetchSqliteWasm") {
++        version.set(sqliteWasmVersion)
++        sha256.set(sqliteWasmSha256)
++        outputDir.set(sqliteAssetsDir)
++    }
++
++kotlin.sourceSets.getByName("wasmJsMain") {
++    resources.srcDir(sqliteAssetsDir)
++}
++
++tasks.named("wasmJsProcessResources") {
++    dependsOn(fetchSqliteWasm)
++}
+diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
+new file mode 100644
+index 0000000..718693b
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
+@@ -0,0 +1,161 @@
++// SQLite worker for Room on web.
++//
++// androidx.sqlite:sqlite-web ships the WebWorkerSQLiteDriver
++// protocol but no worker script or Wasm assets (spike 04);
++// the app supplies this worker. It implements the driver
++// protocol on the official @sqlite.org/sqlite-wasm build,
++// persisting through the OPFS VFS (oo1.OpfsDb). OPFS sync
++// access handles require cross-origin isolation, so the
++// proxy serves COOP same-origin and COEP require-corp;
++// without them open fails.
++//
++// Protocol: request  { id, data: { cmd, ... } }
++//           success  { id, data: { ... } }
++//           error    { id, error: "<message>" }
++//           close    one-way, no response
++// Commands: open {fileName} -> {databaseId}
++//           prepare {databaseId, sql} ->
++//             {statementId, parameterCount, columnNames}
++//           step {statementId, bindings} ->
++//             {rows, columnTypes}
++//           close {statementId?, databaseId?}
++//
++// Multi-tab: concurrent writes serialize in the OPFS VFS.
++// A long BEGIN IMMEDIATE makes another tab fail with
++// SQLITE_BUSY after a few seconds and drop its write
++// (spike 04), so transactions stay short.
++
++import sqlite3InitModule from './sqlite/index.mjs';
++
++const log = (...args) => console.debug('[sqlite-worker]', ...args);
++
++let sqlite3 = null;
++const initPromise = (async () => {
++  sqlite3 = await sqlite3InitModule({
++    print: (...a) => log('[sqlite3]', ...a),
++    printErr: (...a) => log('[sqlite3-err]', ...a),
++  });
++  log(
++    'worker init: crossOriginIsolated=' + self.crossOriginIsolated,
++    'sqliteVersion=' + sqlite3.version.libVersion,
++    'opfs=' + !!sqlite3.oo1.OpfsDb,
++  );
++  return sqlite3;
++})();
++
++const databases = new Map(); // databaseId -> oo1 DB
++const statements = new Map(); // statementId -> { stmt, databaseId }
++let nextDatabaseId = 1;
++let nextStatementId = 1;
++
++async function handle(data) {
++  const s3 = await initPromise;
++  switch (data.cmd) {
++    case 'open': {
++      if (!s3.oo1.OpfsDb) {
++        throw new Error('OPFS VFS unavailable (oo1.OpfsDb missing); crossOriginIsolated=' +
++          self.crossOriginIsolated);
++      }
++      const path = data.fileName.startsWith('/') ? data.fileName : '/' + data.fileName;
++      const db = new s3.oo1.OpfsDb(path);
++      const databaseId = nextDatabaseId++;
++      databases.set(databaseId, db);
++      log('open', path, 'databaseId=' + databaseId);
++      return { databaseId };
++    }
++    case 'prepare': {
++      const db = databases.get(data.databaseId);
++      if (!db) throw new Error('unknown databaseId ' + data.databaseId);
++      const stmt = db.prepare(data.sql);
++      const statementId = nextStatementId++;
++      statements.set(statementId, { stmt, databaseId: data.databaseId });
++      let columnNames = [];
++      try {
++        columnNames = stmt.getColumnNames() || [];
++      } catch (_) {
++        columnNames = [];
++      }
++      return {
++        statementId,
++        parameterCount: stmt.parameterCount,
++        columnNames,
++      };
++    }
++    case 'step': {
++      const entry = statements.get(data.statementId);
++      if (!entry) throw new Error('unknown statementId ' + data.statementId);
++      const { stmt } = entry;
++      stmt.reset();
++      stmt.clearBindings();
++      const bindings = Array.from(data.bindings || [], (v) => (v === undefined ? null : v));
++      if (bindings.length > 0) stmt.bind(bindings);
++      const rows = [];
++      let columnTypes = [];
++      while (stmt.step()) {
++        const columnCount = stmt.columnCount;
++        if (rows.length === 0) {
++          columnTypes = [];
++          for (let i = 0; i < columnCount; i++) {
++            // SQLITE_DATA_* values: INTEGER=1 FLOAT=2 TEXT=3 BLOB=4 NULL=5
++            columnTypes.push(s3.capi.sqlite3_column_type(stmt.pointer, i));
++          }
++        }
++        const row = [];
++        for (let i = 0; i < columnCount; i++) row.push(stmt.get(i));
++        rows.push(row);
++      }
++      if (rows.length === 0) {
++        // Still report a type per column so the driver can index safely.
++        columnTypes = new Array(stmt.columnCount).fill(5);
++      }
++      stmt.reset();
++      return { rows, columnTypes };
++    }
++    case 'close': {
++      if (data.statementId != null) {
++        const entry = statements.get(data.statementId);
++        if (entry) {
++          try { entry.stmt.finalize(); } catch (_) { /* already finalized */ }
++          statements.delete(data.statementId);
++        }
++      }
++      if (data.databaseId != null) {
++        for (const [sid, entry] of statements) {
++          if (entry.databaseId === data.databaseId) {
++            try { entry.stmt.finalize(); } catch (_) { /* ignore */ }
++            statements.delete(sid);
++          }
++        }
++        const db = databases.get(data.databaseId);
++        if (db) {
++          db.close();
++          databases.delete(data.databaseId);
++        }
++      }
++      return undefined; // one-way per protocol
++    }
++    default:
++      throw new Error('unknown cmd ' + data.cmd);
++  }
++}
++
++// Serialize requests so open/prepare/step/close cannot interleave.
++let queue = Promise.resolve();
++self.onmessage = (event) => {
++  const { id, data } = event.data;
++  queue = queue.then(async () => {
++    try {
++      const result = await handle(data);
++      if (result === undefined) return;
++      if (result && result.__transfer) {
++        self.postMessage({ id, data: result.data }, [result.__transfer]);
++      } else {
++        self.postMessage({ id, data: result });
++      }
++    } catch (err) {
++      const message = String((err && err.message) || err);
++      log('error handling', data && data.cmd, message);
++      self.postMessage({ id, error: message });
++    }
++  });
++};
+-- 
+2.43.0
+
