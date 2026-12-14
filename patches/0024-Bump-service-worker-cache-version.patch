@@ -1,0 +1,29 @@
+From 491393c3ce894f3bb597d2adf415d6548385dc88 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:23:28 +0000
+Subject: [PATCH] Bump service worker cache version
+
+The Pages Wasm bundle changed content under the same
+file name when its optimization flags were corrected.
+Runtime cache-first serving would keep the broken bundle,
+so bump the cache version to evict it.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/sw.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 8ea454d..f7e5798 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -19,7 +19,7 @@
+ // prompt. First install claims clients so the first load is
+ // controlled without a reload.
+ 
+-const VERSION = "v1";
++const VERSION = "v2";
+ const PRECACHE = `metrolist-precache-${VERSION}`;
+ const RUNTIME = `metrolist-runtime-${VERSION}`;
+ const ARTWORK = `metrolist-artwork-${VERSION}`;
