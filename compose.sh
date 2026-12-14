@@ -64,6 +64,77 @@ if [ "${#patches[@]}" -eq 0 ]; then
     exit 1
 fi
 
+# Apply order is deterministic: plain bytewise (LC_ALL=C)
+# filename order, independent of the caller's locale. Bash
+# glob order follows LC_COLLATE, so sort explicitly.
+mapfile -t patches < <(printf '%s\n' "${patches[@]}" |
+    LC_ALL=C sort)
+
+# Numbers 0031, 0038, and 0045 each name two patches. That
+# is a legacy collision from parallel work, kept because
+# renumbering would rewrite every later patch file for no
+# behavioural gain; within a duplicated number the bytewise
+# filename order above decides, and the series applies
+# cleanly in that order. Any other duplicated number is a
+# mistake: fail before touching the target tree, and name
+# the next free number so the new patch can take it.
+legacy_duplicates=" 0031 0038 0045 "
+highest_number=0
+for patch in "${patches[@]}"; do
+    base="$(basename "$patch")"
+    number="${base%%-*}"
+    case "$number" in
+        ''|*[!0-9]*)
+            echo "error: patch file has no numeric prefix:" \
+                "$base" >&2
+            exit 1
+            ;;
+    esac
+    numeric=$((10#$number))
+    if [ "$numeric" -gt "$highest_number" ]; then
+        highest_number="$numeric"
+    fi
+done
+seen_numbers=" "
+for patch in "${patches[@]}"; do
+    base="$(basename "$patch")"
+    number="${base%%-*}"
+    case "$seen_numbers" in
+        *" $number "*)
+            case "$legacy_duplicates" in
+                *" $number "*)
+                    # Second file at a legacy number: only
+                    # two are grandfathered, so a third
+                    # falls through to the error below via
+                    # the seen-twice marker.
+                    case "$seen_numbers" in
+                        *" ${number}x "*)
+                            echo "error: third patch numbered" \
+                                "$number: $base" >&2
+                            printf 'error: next free number' \
+                                >&2
+                            printf ' is %04d\n' \
+                                "$((highest_number + 1))" >&2
+                            exit 1
+                            ;;
+                    esac
+                    seen_numbers="${seen_numbers}${number}x "
+                    ;;
+                *)
+                    echo "error: duplicate patch number" \
+                        "$number: $base" >&2
+                    printf 'error: next free number is %04d\n' \
+                        "$((highest_number + 1))" >&2
+                    exit 1
+                    ;;
+            esac
+            ;;
+        *)
+            seen_numbers="${seen_numbers}${number} "
+            ;;
+    esac
+done
+
 if [ -d "$target/.git" ]; then
     if [ -n "$(git -C "$target" status --porcelain)" ]; then
         echo "error: $target has uncommitted changes; refusing" >&2
