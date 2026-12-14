@@ -1,0 +1,1233 @@
+From ee57728e52fab923eaf9db0c4158f7623f72f73d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 04:22:09 +0000
+Subject: [PATCH 3/4] Split client decorator out of repository
+
+The repository mixes remote calls with offline database
+fallback, blocked-content filtering, and settings reads. A
+proxy-backed implementation must not replicate those, and
+they must behave the same on every platform.
+
+Add ClientMusicService, a common-code decorator wrapping
+any MusicService, and wire the facade through it. It owns
+offline fallback for artist, playlist, and search reads,
+blocked-content filtering for radio, playlist suggestion,
+and podcast episode results, and settings and session
+defaults for classic recommendations and login-for-browse.
+The corresponding logic leaves the repository, which now
+throws or reports failure where the decorator falls back.
+
+Filtering and fallback intertwined with remote parsing
+stay in the direct implementation for now: playlist and
+album page section filtering, like-state vote checks
+during browse parsing, album cache emission, song
+metadata offline supplement, and session-keyed remote
+caches. They move only when the parsing boundary moves.
+
+Split the service DTOs and playlist helpers out of the
+repository file into MusicServiceModels, make the playlist
+membership snapshot opaque, split response decoding
+helpers into their own file, and construct the direct
+implementation through an expect/actual factory. The
+direct implementation file can then move behind the
+interface as a pure rename.
+
+Assisted-By: Meta
+---
+ .../shared/api/ClientMusicService.kt          | 284 +++++++++++++++
+ .../shared/api/DirectMusicService.kt          |  22 ++
+ .../shared/api/MusicServiceModels.kt          | 184 ++++++++++
+ .../com/metrolist/shared/api/PlaylistPage.kt  |   5 +-
+ .../metrolist/shared/api/ResponseDecoding.kt  |  29 ++
+ .../shared/api/YouTubePlaylistMembership.kt   |   2 +-
+ .../metrolist/shared/api/YouTubeRepository.kt | 323 ++----------------
+ .../com/metrolist/shared/auth/AuthManager.kt  |   5 +-
+ .../metrolist/shared/state/GlobalYouTube.kt   |  11 +-
+ .../shared/api/DirectMusicService.kt          |  27 ++
+ .../shared/api/DirectMusicService.kt          |  27 ++
+ 11 files changed, 612 insertions(+), 307 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
+ create mode 100644 shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+ create mode 100644 shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
+new file mode 100644
+index 0000000..c16c263
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
+@@ -0,0 +1,284 @@
++package com.metrolist.shared.api
++
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.OfflineSongAvailability
++import com.metrolist.shared.db.loadOfflineArtist
++import com.metrolist.shared.db.loadOfflinePlaylist
++import com.metrolist.shared.db.searchOfflineMedia
++import com.metrolist.shared.generated.resources.Res
++import com.metrolist.shared.generated.resources.albums
++import com.metrolist.shared.generated.resources.artists
++import com.metrolist.shared.generated.resources.playlists
++import com.metrolist.shared.generated.resources.songs
++import com.metrolist.shared.model.AlbumItem
++import com.metrolist.shared.model.ArtistItem
++import com.metrolist.shared.model.ArtistPageResult
++import com.metrolist.shared.model.HomePageData
++import com.metrolist.shared.model.ItemsPage
++import com.metrolist.shared.model.PlaylistItem
++import com.metrolist.shared.model.RadioQueuePage
++import com.metrolist.shared.model.SearchFilter
++import com.metrolist.shared.model.SearchResultPage
++import com.metrolist.shared.model.SearchSummary
++import com.metrolist.shared.model.SearchSummaryPage
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.model.YTItem
++import com.metrolist.shared.model.isPodcast
++import com.metrolist.shared.model.isVideoSong
++import com.metrolist.shared.settings.BlockedContent
++import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
++import kotlinx.coroutines.CancellationException
++import org.jetbrains.compose.resources.getString
++
++/**
++ * Client-side decorator around a [MusicService].
++ *
++ * The delegate performs remote operations only. This layer
++ * owns the concerns that must behave the same regardless of
++ * how the delegate reaches the catalogue:
++ *
++ * - offline fallback to the local database for artist,
++ *   playlist, and search reads;
++ * - blocked-content filtering of radio, suggestion, and
++ *   podcast episode results;
++ * - settings and session defaults (`classic`
++ *   recommendations, login-for-browse).
++ *
++ * Filtering and fallback that are intertwined with remote
++ * parsing (playlist and album page sections, like-state
++ * vote checks during browse parsing, session-keyed remote
++ * caches) still live in the direct implementation; they
++ * move only when the parsing boundary moves.
++ */
++class ClientMusicService(
++    private val delegate: MusicService,
++    private val databaseProvider: () -> MusicDatabase? = { null },
++    private val offlineSongAvailabilityProvider: () -> OfflineSongAvailability? = { null },
++) : MusicService by delegate {
++    override suspend fun getHomePageData(
++        params: String?,
++        browseId: String,
++        setLogin: Boolean?,
++    ): HomePageData =
++        delegate.getHomePageData(
++            params,
++            browseId,
++            setLogin ?: delegate.sessionState().useLoginForBrowse,
++        )
++
++    override suspend fun getBrowseShelfContinuation(
++        token: String,
++        setLogin: Boolean?,
++    ): ItemsPage<YTItem> =
++        delegate.getBrowseShelfContinuation(
++            token,
++            setLogin ?: delegate.sessionState().useLoginForBrowse,
++        )
++
++    override suspend fun getArtist(channelId: String): ArtistPageResult {
++        if (!PlaybackNetworkStateStore.current.connected) return offlineArtist(channelId)
++        return try {
++            delegate.getArtist(channelId)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (error: Exception) {
++            offlineArtist(channelId).takeIf { it.sections.isNotEmpty() } ?: throw error
++        }
++    }
++
++    override suspend fun getArtistSongs(
++        channelId: String,
++        page: ArtistPageResult?,
++        onFailure: suspend () -> Unit,
++    ): List<SongItem> =
++        try {
++            delegate.getArtistSongs(channelId, page ?: getArtist(channelId), onFailure)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            onFailure()
++            emptyList()
++        }
++
++    override suspend fun getPlaylistPageData(
++        playlistId: String,
++        applyContentFilters: Boolean,
++    ): PlaylistPage {
++        if (!PlaybackNetworkStateStore.current.connected) {
++            offlinePlaylistPage(playlistId, applyContentFilters)?.let { return it }
++        }
++        return try {
++            delegate.getPlaylistPageData(playlistId, applyContentFilters)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (error: Exception) {
++            if (error is PlaylistNotFoundException) throw error
++            offlinePlaylistPage(playlistId, applyContentFilters) ?: throw error
++        }
++    }
++
++    override suspend fun getPlaylistSuggestions(
++        playlistId: String,
++        previous: PlaylistSuggestions?,
++    ): PlaylistSuggestions? =
++        delegate.getPlaylistSuggestions(playlistId, previous)?.let { suggestions ->
++            PlaylistSuggestions(
++                BlockedContent.filterSongs(suggestions.songs),
++                suggestions.reloadToken,
++                suggestions.session,
++                suggestions.browseId,
++            )
++        }
++
++    override suspend fun search(
++        query: String,
++        recordSearchHistory: Boolean,
++    ): List<YTItem> {
++        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query)
++        return try {
++            delegate.search(query, recordSearchHistory)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            searchOffline(query)
++        }
++    }
++
++    override suspend fun getSearchSummary(
++        query: String,
++        recordSearchHistory: Boolean,
++    ): SearchSummaryPage {
++        val wasConnected = PlaybackNetworkStateStore.current.connected
++        val remote =
++            if (wasConnected) {
++                delegate.getSearchSummary(query, recordSearchHistory)
++            } else {
++                null
++            }
++        if (remote != null && !remote.onlineSearchFailed) return remote
++        val local = searchOffline(query)
++        return SearchSummaryPage(
++            listOf(
++                SearchSummary(getString(Res.string.songs), local.filterIsInstance<SongItem>()),
++                SearchSummary(getString(Res.string.albums), local.filterIsInstance<AlbumItem>()),
++                SearchSummary(getString(Res.string.artists), local.filterIsInstance<ArtistItem>()),
++                SearchSummary(getString(Res.string.playlists), local.filterIsInstance<PlaylistItem>()),
++            ).filter { it.items.isNotEmpty() },
++            onlineSearchFailed = wasConnected,
++            onlineSearchError = remote?.onlineSearchError,
++        )
++    }
++
++    override suspend fun searchFiltered(
++        query: String,
++        filter: SearchFilter,
++        continuation: String?,
++        recordSearchHistory: Boolean,
++        allowOfflineFallback: Boolean,
++        applyContentFilters: Boolean,
++    ): SearchResultPage {
++        check(allowOfflineFallback || PlaybackNetworkStateStore.current.connected) {
++            "Network unavailable for track resolution"
++        }
++        val wasConnected = PlaybackNetworkStateStore.current.connected
++        val remote =
++            if (wasConnected) {
++                delegate.searchFiltered(
++                    query,
++                    filter,
++                    continuation,
++                    recordSearchHistory,
++                    allowOfflineFallback,
++                    applyContentFilters,
++                )
++            } else {
++                null
++            }
++        if (remote != null && !remote.onlineSearchFailed) return remote
++        check(continuation == null) { "Search continuation failed" }
++        val local =
++            searchOffline(query).filter {
++                when (filter) {
++                    SearchFilter.SONG -> it is SongItem && !it.isPodcast && !it.isVideoSong
++                    SearchFilter.VIDEO -> it is SongItem && it.isVideoSong
++                    SearchFilter.EPISODE -> it is SongItem && it.isPodcast
++                    SearchFilter.ALBUM -> it is AlbumItem
++                    SearchFilter.ARTIST -> it is ArtistItem
++                    SearchFilter.FEATURED_PLAYLIST, SearchFilter.COMMUNITY_PLAYLIST -> it is PlaylistItem
++                    SearchFilter.PODCAST, SearchFilter.PROFILE -> false
++                }
++            }
++        return SearchResultPage(local, onlineSearchFailed = wasConnected, onlineSearchError = remote?.onlineSearchError)
++    }
++
++    override suspend fun getNewPodcastEpisodes(): List<SongItem> =
++        BlockedContent.filterSongs(delegate.getNewPodcastEpisodes())
++
++    override suspend fun startRadio(videoId: String): List<SongItem> =
++        if (Settings.shared.classicRecommendations) {
++            delegate.startRadioQueue(videoId, classic = true).songs
++        } else {
++            delegate.startRadioQueue(videoId, playlistId = "RDAMVM$videoId").songs
++        }.let(BlockedContent::filterSongs)
++
++    override suspend fun startRadioQueue(
++        videoId: String,
++        classic: Boolean?,
++    ): RadioQueuePage {
++        val page =
++            delegate.startRadioQueue(
++                videoId,
++                classic = classic ?: Settings.shared.classicRecommendations,
++            )
++        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++    }
++
++    override suspend fun startRadioQueue(
++        videoId: String,
++        playlistId: String?,
++        params: String?,
++    ): RadioQueuePage {
++        val page = delegate.startRadioQueue(videoId, playlistId, params)
++        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++    }
++
++    override suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
++        val page = delegate.continueRadioQueue(continuation)
++        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++    }
++
++    override suspend fun startArtistRadio(channelId: String): List<SongItem> =
++        BlockedContent.filterSongs(delegate.startArtistRadio(channelId))
++
++    private suspend fun offlineArtist(channelId: String): ArtistPageResult =
++        databaseProvider()
++            ?.loadOfflineArtist(channelId, offlineSongAvailabilityProvider()?.songIds())
++            ?.let(BlockedContent::filterArtistPage) ?: ArtistPageResult(emptyMap())
++
++    private suspend fun offlinePlaylistPage(
++        playlistId: String,
++        applyContentFilters: Boolean,
++    ): PlaylistPage? =
++        databaseProvider()
++            ?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
++            ?.let { sections ->
++                PlaylistPage(
++                    if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
++                    emptyList(),
++                    emptySet(),
++                    delegate.sessionState(),
++                    isOffline = true,
++                )
++            }
++
++    private suspend fun searchOffline(query: String): List<YTItem> {
++        val database = databaseProvider() ?: return emptyList()
++        return BlockedContent.filterItems(
++            database.searchOfflineMedia(
++                query,
++                offlineSongAvailabilityProvider()?.songIds(),
++            ),
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+new file mode 100644
+index 0000000..ba660fd
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+@@ -0,0 +1,22 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.OfflineSongAvailability
++import com.metrolist.shared.youtube.playback.StreamResolver
++
++/**
++ * Creates the direct [MusicService] implementation for this
++ * platform, wrapped in the client decorator. The direct
++ * implementation lives outside common code; this factory is
++ * the only construction point common code needs.
++ */
++internal expect fun createDirectMusicService(
++    innerTube: InnerTube,
++    streamResolverProvider: () -> StreamResolver?,
++    databaseProvider: () -> MusicDatabase?,
++    offlineSongAvailabilityProvider: () -> OfflineSongAvailability?,
++): MusicService
++
++/** Creates a bare direct service for a candidate session. */
++internal expect fun createCandidateMusicService(innerTube: InnerTube): MusicService
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+new file mode 100644
+index 0000000..76d538c
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+@@ -0,0 +1,184 @@
++package com.metrolist.shared.api
++
++import com.metrolist.shared.model.AlbumItem
++import com.metrolist.shared.model.ArtistItem
++import com.metrolist.shared.model.EpisodeItem
++import com.metrolist.shared.model.PlaylistItem
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.model.YTItem
++import com.metrolist.shared.model.toSongItem
++
++/**
++ * Project DTOs and helpers for the [MusicService] surface.
++ * These stay in common code when the direct implementation
++ * moves behind the service interface.
++ */
++
++internal class YouTubeSessionExpiredException : Exception()
++
++class PlaylistRemovalFailedException : Exception()
++
++class PlaylistSongAlreadyPresentException : Exception()
++
++data class YouTubeHistoryEntry(
++    val song: SongItem,
++    val playedText: String,
++    val feedbackToken: String?,
++)
++
++data class YouTubeHistoryResult(
++    val entries: List<YouTubeHistoryEntry>,
++    val complete: Boolean,
++)
++
++data class YouTubeSearchHistoryEntry(
++    val query: String,
++    val feedbackToken: String?,
++)
++
++data class SongPlayerInformation(
++    val title: String? = null,
++    val artist: String? = null,
++    val thumbnail: String? = null,
++    val durationSeconds: Long? = null,
++    val viewCount: Long? = null,
++    val musicVideoType: String? = null,
++    val isLive: Boolean = false,
++)
++
++data class SongWatchInformation(
++    val artist: String? = null,
++    val subscriberCount: String? = null,
++    val likeCount: Long? = null,
++    val viewCount: Long? = null,
++    val uploadDate: String? = null,
++    val description: String? = null,
++)
++
++data class SongVoteBatchResult(
++    val authenticated: Boolean,
++    val succeededIds: List<String>,
++)
++
++data class UploadSongResult(
++    val success: Boolean,
++    val failure: UploadFailure? = null,
++    val httpStatus: Int? = null,
++)
++
++enum class UploadFailure {
++    SIGN_IN_REQUIRED,
++    UNSUPPORTED_TYPE,
++    EMPTY_FILE,
++    TOO_LARGE,
++    ALREADY_UPLOADED,
++    HTTP,
++    UNKNOWN,
++}
++
++data class LibraryItemsResult(
++    val items: List<YTItem>,
++    val complete: Boolean,
++    val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
++    val uploadedSongs: List<SongItem>? = null,
++)
++
++fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
++    val songs = playlistSongOccurrences()
++    val playlist = get("header")?.filterIsInstance<PlaylistItem>()?.firstOrNull()
++    if (playlist?.id?.isMixPlaylistId() == true) return songs.distinctBy { it.id }
++    val seen = mutableSetOf<List<Any?>>()
++    return songs.filter {
++        if (it.playlistSetVideoId == null && it.playlistLocalMappingId == null && it.playlistAddedOrder == null) {
++            true
++        } else {
++            seen.add(listOf(it.id, it.playlistSetVideoId, it.playlistLocalMappingId, it.playlistAddedOrder))
++        }
++    }
++}
++
++internal fun Map<String, List<YTItem>>.playlistSongOccurrences(): List<SongItem> {
++    fun List<YTItem>.asSongs(): List<SongItem> =
++        mapNotNull { item ->
++            when (item) {
++                is SongItem -> item
++                is EpisodeItem -> item.toSongItem()
++                else -> null
++            }
++        }
++
++    val namedTracks = (get("Tracks").orEmpty() + get("Continuation").orEmpty()).asSongs()
++    if (namedTracks.isNotEmpty()) return namedTracks
++
++    return entries
++        .asSequence()
++        .filterNot { (section) ->
++            section.equals("header", ignoreCase = true) || section.contains("suggest", ignoreCase = true)
++        }.flatMap { (_, items) -> items.asSequence() }
++        .mapNotNull { item ->
++            when (item) {
++                is SongItem -> item
++                is EpisodeItem -> item.toSongItem()
++                else -> null
++            }
++        }.toList()
++}
++
++fun Map<String, List<YTItem>>.playlistSuggestions(): List<SongItem> {
++    val playlistSongIds = playlistSongs().mapTo(mutableSetOf()) { it.id }
++    return entries
++        .asSequence()
++        .filter { (title) -> title.contains("suggest", ignoreCase = true) }
++        .flatMap { (_, items) -> items.asSequence().filterIsInstance<SongItem>() }
++        .filterNot { it.id in playlistSongIds }
++        .distinctBy { it.id }
++        .toList()
++}
++
++private const val PLAYLIST_RECOMMENDATION_BATCH_SIZE = 6
++
++fun playlistRecommendationBatch(
++    candidates: List<SongItem>,
++    playlistSongs: List<SongItem>,
++    shownIds: Set<String> = emptySet(),
++): List<SongItem> {
++    val excluded = playlistSongs.mapTo(shownIds.toMutableSet()) { it.id }
++    return candidates
++        .asSequence()
++        .filter { !it.isUnavailable && excluded.add(it.id) }
++        .take(PLAYLIST_RECOMMENDATION_BATCH_SIZE)
++        .toList()
++}
++
++internal fun String.isMixPlaylistId(): Boolean = removePrefix("VL").let { it.startsWith("RD") && !it.startsWith("RDCL") && it != "RDPN" }
++
++internal fun String?.isAlbumBrowseId(): Boolean = this != null && (startsWith("MPREb") || startsWith("FEmusic_release_detail"))
++
++internal fun String.toPlaylistBrowseId(): String =
++    if (
++        startsWith("FEmusic_library_") ||
++        startsWith("VL") ||
++        startsWith("LM:")
++    ) {
++        this
++    } else {
++        "VL$this"
++    }
++
++internal fun artistSectionsWithLatestRelease(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> {
++    // shortcut: Year-only cards use server order for ties; use full dates when the API exposes them.
++    val artist = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()
++    val latest =
++        sections.values
++            .flatten()
++            .filterIsInstance<AlbumItem>()
++            .filter { album ->
++                artist == null || album.artists.isEmpty() ||
++                    album.artists.any { it.id == artist.id || it.name == artist.title }
++            }.maxWithOrNull(compareBy { it.year?.toIntOrNull() })
++            ?: return sections.filterKeys { it != "latest_release" }
++    return linkedMapOf<String, List<YTItem>>("latest_release" to listOf(latest)).apply {
++        putAll(sections.filterKeys { it != "latest_release" })
++    }
++}
++
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
+index ed77085..3154040 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
+@@ -7,6 +7,9 @@ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import kotlinx.coroutines.sync.Mutex
+ 
++/** Opaque playlist membership snapshot owned by the direct implementation. */
++internal interface PlaylistMembershipSnapshot
++
+ internal class PlaylistContinuation(
+     val visitorData: String? = null,
+ ) {
+@@ -23,7 +26,7 @@ data class PlaylistPage internal constructor(
+     internal val album: AlbumItem? = null,
+     val isOffline: Boolean = false,
+     internal val continuation: PlaylistContinuation = PlaylistContinuation(),
+-    internal val membershipSnapshot: YouTubePlaylistMembership.Snapshot? = null,
++    internal val membershipSnapshot: PlaylistMembershipSnapshot? = null,
+ ) {
+     val hasMore: Boolean get() = pending.isNotEmpty()
+     val songs: List<SongItem> = sections.playlistSongs()
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
+new file mode 100644
+index 0000000..0c1ad83
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
+@@ -0,0 +1,29 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.bodyAsTextLimited
++import io.ktor.client.statement.HttpResponse
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import kotlinx.serialization.decodeFromString
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonObject
++
++internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
++internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
++internal const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
++internal val repositoryJson =
++    Json {
++        ignoreUnknownKeys = true
++        explicitNulls = false
++    }
++
++internal var responseDecodeDispatcher: CoroutineDispatcher = Dispatchers.Default
++
++internal suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T {
++    val text = bodyAsTextLimited(maxBytes)
++    return withContext(responseDecodeDispatcher) {
++        if (T::class == JsonObject::class) decodeYouTubeJson(text) as T else repositoryJson.decodeFromString(text)
++    }
++}
++
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
+index f7ec563..26e29cc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
+@@ -27,7 +27,7 @@ internal class YouTubePlaylistMembership(
+         val entry: Entry,
+         val revision: Long,
+         val observedAt: Long,
+-    )
++    ) : PlaylistMembershipSnapshot
+ 
+     private val lock = SynchronizedObject()
+     private val entries = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Entry>()
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+index e666ef6..87fdbda 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+@@ -47,10 +47,7 @@ import com.metrolist.shared.db.entities.toSongItem
+ import com.metrolist.shared.db.isAvailableOffline
+ import com.metrolist.shared.db.loadCachedAlbum
+ import com.metrolist.shared.db.loadOfflineAlbum
+-import com.metrolist.shared.db.loadOfflineArtist
+-import com.metrolist.shared.db.loadOfflinePlaylist
+ import com.metrolist.shared.db.removeUnavailableRemotePlaylist
+-import com.metrolist.shared.db.searchOfflineMedia
+ import com.metrolist.shared.db.storeAlbumPage
+ import com.metrolist.shared.db.syncYouTubeHistory
+ import com.metrolist.shared.generated.resources.Res
+@@ -94,7 +91,6 @@ import com.metrolist.shared.playlist.LibraryBookmarkMutations
+ import com.metrolist.shared.playlist.LibraryDeletionTracker
+ import com.metrolist.shared.playlist.PlaylistChanges
+ import com.metrolist.shared.settings.BlockedContent
+-import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.youTubeLanguage
+ import com.metrolist.shared.utils.Logger
+@@ -144,163 +140,9 @@ import kotlinx.serialization.json.jsonObject
+ import kotlinx.serialization.json.jsonPrimitive
+ import org.jetbrains.compose.resources.getString
+ 
+-internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
+-internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
+-internal const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
+ private const val PLAYLIST_EDITABILITY_CONCURRENCY = 6
+ private const val COUNTERPART_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
+ 
+-internal class YouTubeSessionExpiredException : Exception()
+-
+-class PlaylistRemovalFailedException : Exception()
+-
+-class PlaylistSongAlreadyPresentException : Exception()
+-
+-internal val repositoryJson =
+-    Json {
+-        ignoreUnknownKeys = true
+-        explicitNulls = false
+-    }
+-
+-internal var responseDecodeDispatcher: CoroutineDispatcher = Dispatchers.Default
+-
+-internal suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T {
+-    val text = bodyAsTextLimited(maxBytes)
+-    return withContext(responseDecodeDispatcher) {
+-        if (T::class == JsonObject::class) decodeYouTubeJson(text) as T else repositoryJson.decodeFromString(text)
+-    }
+-}
+-
+-data class YouTubeHistoryEntry(
+-    val song: SongItem,
+-    val playedText: String,
+-    val feedbackToken: String?,
+-)
+-
+-data class YouTubeHistoryResult(
+-    val entries: List<YouTubeHistoryEntry>,
+-    val complete: Boolean,
+-)
+-
+-data class YouTubeSearchHistoryEntry(
+-    val query: String,
+-    val feedbackToken: String?,
+-)
+-
+-data class SongPlayerInformation(
+-    val title: String? = null,
+-    val artist: String? = null,
+-    val thumbnail: String? = null,
+-    val durationSeconds: Long? = null,
+-    val viewCount: Long? = null,
+-    val musicVideoType: String? = null,
+-    val isLive: Boolean = false,
+-)
+-
+-data class SongWatchInformation(
+-    val artist: String? = null,
+-    val subscriberCount: String? = null,
+-    val likeCount: Long? = null,
+-    val viewCount: Long? = null,
+-    val uploadDate: String? = null,
+-    val description: String? = null,
+-)
+-
+-data class SongVoteBatchResult(
+-    val authenticated: Boolean,
+-    val succeededIds: List<String>,
+-)
+-
+-data class UploadSongResult(
+-    val success: Boolean,
+-    val failure: UploadFailure? = null,
+-    val httpStatus: Int? = null,
+-)
+-
+-enum class UploadFailure {
+-    SIGN_IN_REQUIRED,
+-    UNSUPPORTED_TYPE,
+-    EMPTY_FILE,
+-    TOO_LARGE,
+-    ALREADY_UPLOADED,
+-    HTTP,
+-    UNKNOWN,
+-}
+-
+-data class LibraryItemsResult(
+-    val items: List<YTItem>,
+-    val complete: Boolean,
+-    val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
+-    val uploadedSongs: List<SongItem>? = null,
+-)
+-
+-fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
+-    val songs = playlistSongOccurrences()
+-    val playlist = get("header")?.filterIsInstance<PlaylistItem>()?.firstOrNull()
+-    if (playlist?.id?.isMixPlaylistId() == true) return songs.distinctBy { it.id }
+-    val seen = mutableSetOf<List<Any?>>()
+-    return songs.filter {
+-        if (it.playlistSetVideoId == null && it.playlistLocalMappingId == null && it.playlistAddedOrder == null) {
+-            true
+-        } else {
+-            seen.add(listOf(it.id, it.playlistSetVideoId, it.playlistLocalMappingId, it.playlistAddedOrder))
+-        }
+-    }
+-}
+-
+-internal fun Map<String, List<YTItem>>.playlistSongOccurrences(): List<SongItem> {
+-    fun List<YTItem>.asSongs(): List<SongItem> =
+-        mapNotNull { item ->
+-            when (item) {
+-                is SongItem -> item
+-                is EpisodeItem -> item.toSongItem()
+-                else -> null
+-            }
+-        }
+-
+-    val namedTracks = (get("Tracks").orEmpty() + get("Continuation").orEmpty()).asSongs()
+-    if (namedTracks.isNotEmpty()) return namedTracks
+-
+-    return entries
+-        .asSequence()
+-        .filterNot { (section) ->
+-            section.equals("header", ignoreCase = true) || section.contains("suggest", ignoreCase = true)
+-        }.flatMap { (_, items) -> items.asSequence() }
+-        .mapNotNull { item ->
+-            when (item) {
+-                is SongItem -> item
+-                is EpisodeItem -> item.toSongItem()
+-                else -> null
+-            }
+-        }.toList()
+-}
+-
+-fun Map<String, List<YTItem>>.playlistSuggestions(): List<SongItem> {
+-    val playlistSongIds = playlistSongs().mapTo(mutableSetOf()) { it.id }
+-    return entries
+-        .asSequence()
+-        .filter { (title) -> title.contains("suggest", ignoreCase = true) }
+-        .flatMap { (_, items) -> items.asSequence().filterIsInstance<SongItem>() }
+-        .filterNot { it.id in playlistSongIds }
+-        .distinctBy { it.id }
+-        .toList()
+-}
+-
+-private const val PLAYLIST_RECOMMENDATION_BATCH_SIZE = 6
+-
+-fun playlistRecommendationBatch(
+-    candidates: List<SongItem>,
+-    playlistSongs: List<SongItem>,
+-    shownIds: Set<String> = emptySet(),
+-): List<SongItem> {
+-    val excluded = playlistSongs.mapTo(shownIds.toMutableSet()) { it.id }
+-    return candidates
+-        .asSequence()
+-        .filter { !it.isUnavailable && excluded.add(it.id) }
+-        .take(PLAYLIST_RECOMMENDATION_BATCH_SIZE)
+-        .toList()
+-}
+-
+ internal fun podcastLikePlaylistId(podcastId: String): String = podcastId.removePrefix("VL").removePrefix("MPSP")
+ 
+ internal data class SearchContinuationShelf(
+@@ -858,14 +700,8 @@ class YouTubeRepository(
+         return processed
+     }
+ 
+-    private suspend fun offlineArtist(channelId: String): ArtistPageResult =
+-        databaseProvider()
+-            ?.loadOfflineArtist(channelId, offlineSongAvailabilityProvider()?.songIds())
+-            ?.let(BlockedContent::filterArtistPage) ?: ArtistPageResult(emptyMap())
+-
+     override suspend fun getArtist(channelId: String): ArtistPageResult {
+         val requestSession = innerTube.sessionSnapshot()
+-        if (!PlaybackNetworkStateStore.current.connected) return offlineArtist(channelId)
+         var failureStage = "artist_browse"
+         var httpStatus: Int? = null
+         return try {
+@@ -890,7 +726,7 @@ class YouTubeRepository(
+                     ),
+                 error = error,
+             )
+-            offlineArtist(channelId).takeIf { it.sections.isNotEmpty() } ?: throw error
++            throw error
+         }
+     }
+ 
+@@ -942,19 +778,6 @@ class YouTubeRepository(
+         val voteRevision = SongLikeState.voteObservationRevision()
+         val requestSession = innerTube.sessionSnapshot()
+         val membershipSnapshot = if (applyContentFilters) null else playlistMembership.snapshot(requestSession, playlistId)
+-        if (!PlaybackNetworkStateStore.current.connected) {
+-            databaseProvider()
+-                ?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
+-                ?.let { sections ->
+-                    return PlaylistPage(
+-                        if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
+-                        emptyList(),
+-                        emptySet(),
+-                        requestSession.toSessionState(innerTube.hasSapCookieAuth(requestSession)),
+-                        isOffline = true,
+-                    )
+-                }
+-        }
+         return try {
+             requireCurrentSession(requestSession)
+             val httpResponse =
+@@ -1001,16 +824,7 @@ class YouTubeRepository(
+                 throw PlaylistNotFoundException(playlistId)
+             }
+             Logger.w(TAG, "Playlist browse failed browseId=$id type=${e::class.simpleName}")
+-            val sections =
+-                databaseProvider()?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
+-                    ?: throw e
+-            PlaylistPage(
+-                if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
+-                emptyList(),
+-                emptySet(),
+-                requestSession.toSessionState(innerTube.hasSapCookieAuth(requestSession)),
+-                isOffline = true,
+-            )
++            throw e
+         }
+     }
+ 
+@@ -1258,7 +1072,7 @@ class YouTubeRepository(
+         page: PlaylistPage,
+         applyContentFilters: Boolean,
+     ) {
+-        val snapshot = page.membershipSnapshot ?: return
++        val snapshot = page.membershipSnapshot as? YouTubePlaylistMembership.Snapshot ?: return
+         if (applyContentFilters || page.isOffline || page.hasMore || page.sections["header"]?.firstOrNull() !is PlaylistItem) return
+         playlistMembership.remember(snapshot, PlaylistMembership(page.songs.mapTo(mutableSetOf()) { it.id }, true, true))
+     }
+@@ -1814,45 +1628,16 @@ class YouTubeRepository(
+     override suspend fun search(
+         query: String,
+         recordSearchHistory: Boolean,
+-    ): List<YTItem> {
+-        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query)
+-        return readSearch(recordSearchHistory) { searchOperations.search(query, recordSearchHistory) } ?: searchOffline(query)
+-    }
+-
+-    private suspend fun searchOffline(query: String): List<YTItem> {
+-        val database = databaseProvider() ?: return emptyList()
+-        return BlockedContent.filterItems(
+-            database.searchOfflineMedia(
+-                query,
+-                offlineSongAvailabilityProvider()?.songIds(),
+-            ),
+-        )
+-    }
++    ): List<YTItem> =
++        readSearch(recordSearchHistory) { searchOperations.search(query, recordSearchHistory) }
++            ?: throw IllegalStateException("Search failed")
+ 
+     override suspend fun getSearchSummary(
+         query: String,
+         recordSearchHistory: Boolean,
+-    ): SearchSummaryPage {
+-        val wasConnected = PlaybackNetworkStateStore.current.connected
+-        val remote =
+-            if (wasConnected) {
+-                readSearch(recordSearchHistory) { searchOperations.getSearchSummary(query, recordSearchHistory) }
+-            } else {
+-                null
+-            }
+-        if (remote != null && !remote.onlineSearchFailed) return remote
+-        val local = searchOffline(query)
+-        return SearchSummaryPage(
+-            listOf(
+-                SearchSummary(getString(Res.string.songs), local.filterIsInstance<SongItem>()),
+-                SearchSummary(getString(Res.string.albums), local.filterIsInstance<AlbumItem>()),
+-                SearchSummary(getString(Res.string.artists), local.filterIsInstance<ArtistItem>()),
+-                SearchSummary(getString(Res.string.playlists), local.filterIsInstance<PlaylistItem>()),
+-            ).filter { it.items.isNotEmpty() },
+-            onlineSearchFailed = wasConnected,
+-            onlineSearchError = remote?.onlineSearchError,
+-        )
+-    }
++    ): SearchSummaryPage =
++        readSearch(recordSearchHistory) { searchOperations.getSearchSummary(query, recordSearchHistory) }
++            ?: SearchSummaryPage(emptyList(), onlineSearchFailed = true)
+ 
+     override suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
+ 
+@@ -1915,40 +1700,17 @@ class YouTubeRepository(
+         recordSearchHistory: Boolean,
+         allowOfflineFallback: Boolean,
+         applyContentFilters: Boolean,
+-    ): SearchResultPage {
+-        check(allowOfflineFallback || PlaybackNetworkStateStore.current.connected) { "Network unavailable for track resolution" }
+-        val wasConnected = PlaybackNetworkStateStore.current.connected
+-        val remote =
+-            if (wasConnected) {
+-                readSearch(recordSearchHistory) {
+-                    searchOperations.searchFiltered(
+-                        query,
+-                        filter,
+-                        continuation,
+-                        recordSearchHistory,
+-                        throwOnFailure = !allowOfflineFallback,
+-                        applyContentFilters = applyContentFilters,
+-                    )
+-                }
+-            } else {
+-                null
+-            }
+-        if (remote != null && !remote.onlineSearchFailed) return remote
+-        check(continuation == null) { "Search continuation failed" }
+-        val local =
+-            searchOffline(query).filter {
+-                when (filter) {
+-                    SearchFilter.SONG -> it is SongItem && !it.isPodcast && !it.isVideoSong
+-                    SearchFilter.VIDEO -> it is SongItem && it.isVideoSong
+-                    SearchFilter.EPISODE -> it is SongItem && it.isPodcast
+-                    SearchFilter.ALBUM -> it is AlbumItem
+-                    SearchFilter.ARTIST -> it is ArtistItem
+-                    SearchFilter.FEATURED_PLAYLIST, SearchFilter.COMMUNITY_PLAYLIST -> it is PlaylistItem
+-                    SearchFilter.PODCAST, SearchFilter.PROFILE -> false
+-                }
+-            }
+-        return SearchResultPage(local, onlineSearchFailed = wasConnected, onlineSearchError = remote?.onlineSearchError)
+-    }
++    ): SearchResultPage =
++        readSearch(recordSearchHistory) {
++            searchOperations.searchFiltered(
++                query,
++                filter,
++                continuation,
++                recordSearchHistory,
++                throwOnFailure = !allowOfflineFallback,
++                applyContentFilters = applyContentFilters,
++            )
++        } ?: SearchResultPage(emptyList(), onlineSearchFailed = true)
+ 
+     override suspend fun getNewPodcastEpisodes(): List<SongItem> =
+         try {
+@@ -1960,7 +1722,7 @@ class YouTubeRepository(
+                         setLogin = true,
+                     ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+ 
+-            BlockedContent.filterSongs(YouTubePodcastEpisodeParser.parseNewPodcastEpisodes(response))
++            YouTubePodcastEpisodeParser.parseNewPodcastEpisodes(response)
+         } catch (e: CancellationException) {
+             throw e
+         } catch (e: Exception) {
+@@ -2821,14 +2583,14 @@ class YouTubeRepository(
+     }
+ 
+     override suspend fun startRadio(videoId: String): List<SongItem> =
+-        startRadioQueue(videoId, playlistId = if (Settings.shared.classicRecommendations) null else "RDAMVM$videoId").songs
++        startRadioQueue(videoId, playlistId = "RDAMVM$videoId").songs
+ 
+     override suspend fun startRadioQueue(
+         videoId: String,
+         classic: Boolean?,
+     ): RadioQueuePage {
+         val mixPlaylistId = "RDAMVM$videoId"
+-        if (!(classic ?: Settings.shared.classicRecommendations)) {
++        if (classic != true) {
+             return startRadioQueue(videoId, playlistId = mixPlaylistId)
+         }
+ 
+@@ -2858,7 +2620,7 @@ class YouTubeRepository(
+                 firstPage
+             }
+         requireCurrentSession(session)
+-        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page
+     }
+ 
+     override suspend fun startRadioQueue(
+@@ -2867,12 +2629,12 @@ class YouTubeRepository(
+         params: String?,
+     ): RadioQueuePage {
+         val page = parseRadioQueueResponse(nextResponse(videoId, playlistId, params))
+-        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page
+     }
+ 
+     override suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
+         val page = parseRadioQueueResponse(nextResponse(continuation = continuation))
+-        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page
+     }
+ 
+     override suspend fun getMusicVideoCounterpart(
+@@ -2908,7 +2670,7 @@ class YouTubeRepository(
+                     params = endpoint["params"]?.jsonPrimitive?.contentOrNull,
+                 )
+             requireCurrentSession(session)
+-            BlockedContent.filterSongs(parseRadioResponse(response))
++            parseRadioResponse(response)
+         } catch (e: CancellationException) {
+             throw e
+         } catch (_: Exception) {
+@@ -3135,23 +2897,6 @@ class YouTubeRepository(
+         }
+ }
+ 
+-internal fun artistSectionsWithLatestRelease(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> {
+-    // shortcut: Year-only cards use server order for ties; use full dates when the API exposes them.
+-    val artist = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()
+-    val latest =
+-        sections.values
+-            .flatten()
+-            .filterIsInstance<AlbumItem>()
+-            .filter { album ->
+-                artist == null || album.artists.isEmpty() ||
+-                    album.artists.any { it.id == artist.id || it.name == artist.title }
+-            }.maxWithOrNull(compareBy { it.year?.toIntOrNull() })
+-            ?: return sections.filterKeys { it != "latest_release" }
+-    return linkedMapOf<String, List<YTItem>>("latest_release" to listOf(latest)).apply {
+-        putAll(sections.filterKeys { it != "latest_release" })
+-    }
+-}
+-
+ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+     !id.equals("LM", ignoreCase = true) &&
+         !id.equals("VLLM", ignoreCase = true) &&
+@@ -3160,20 +2905,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+         !id.equals("SE", ignoreCase = true) &&
+         !id.equals("VLSE", ignoreCase = true)
+ 
+-internal fun String.isMixPlaylistId(): Boolean = removePrefix("VL").let { it.startsWith("RD") && !it.startsWith("RDCL") && it != "RDPN" }
+-
+-internal fun String.toPlaylistBrowseId(): String =
+-    if (
+-        startsWith("FEmusic_library_") ||
+-        startsWith("VL") ||
+-        startsWith("LM:")
+-    ) {
+-        this
+-    } else {
+-        "VL$this"
+-    }
+-
+-internal fun String?.isAlbumBrowseId(): Boolean = this != null && (startsWith("MPREb") || startsWith("FEmusic_release_detail"))
+ 
+ internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
+     val context = this["responseContext"].asObject() ?: return false
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
+index 2e62a42..9bfe908 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
+@@ -3,7 +3,8 @@ package com.metrolist.shared.auth
+ import com.metrolist.innertubex.InnerTube
+ import com.metrolist.innertubex.utils.parseCookieString
+ import com.metrolist.innertubex.utils.sanitizeCookieString
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.MusicService
++import com.metrolist.shared.api.createCandidateMusicService
+ import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
+ import com.metrolist.shared.constants.DelegatedSessionIdKey
+ import com.metrolist.shared.model.AccountInfo
+@@ -563,7 +564,7 @@ class AuthManager {
+         visitorData: String,
+         dataSyncId: String,
+         authUser: String,
+-    ): YouTubeRepository = YouTubeRepository(candidateInnerTube(cookie, visitorData, dataSyncId, authUser))
++    ): MusicService = createCandidateMusicService(candidateInnerTube(cookie, visitorData, dataSyncId, authUser))
+ 
+     // account_menu rejects raw system locale extensions with HTTP 400; use the resolved content locale.
+     internal fun candidateInnerTube(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
+index 10b47c5..af0a1ba 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
+@@ -7,9 +7,8 @@ import com.metrolist.innertubex.models.YouTubeLocale
+ import com.metrolist.shared.BuildConfig
+ import com.metrolist.shared.api.MusicLocale
+ import com.metrolist.shared.api.MusicService
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.createDirectMusicService
+ import com.metrolist.shared.api.SessionState
+-import com.metrolist.shared.api.toSessionState
+ import com.metrolist.shared.auth.replaceSessionWithStoredDelegation
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.db.OfflineSongAvailability
+@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.MutableSharedFlow
+ import kotlinx.coroutines.flow.SharedFlow
+ import kotlinx.coroutines.flow.asSharedFlow
+-import kotlinx.coroutines.flow.map
+ import org.koin.dsl.module
+ import org.koin.mp.KoinPlatform
+ 
+@@ -68,14 +66,13 @@ object GlobalYouTube {
+     val contentLocale: MusicLocale get() = resolvedContentLocale.value
+ 
+     /** Project-owned session surface; see [SessionState]. */
+-    fun sessionState(): SessionState =
+-        innerTube.sessionSnapshot().toSessionState(innerTube.hasSapCookieAuth())
++    fun sessionState(): SessionState = repository.sessionState()
+ 
+     val sessionStateFlow: Flow<SessionState>
+-        get() = innerTube.sessionFlow.map { it.toSessionState(innerTube.hasSapCookieAuth(it)) }
++        get() = repository.sessionStateFlow
+ 
+     val repository: MusicService =
+-        YouTubeRepository(
++        createDirectMusicService(
+             innerTube,
+             ::currentStreamResolver,
+             databaseProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() },
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+new file mode 100644
+index 0000000..68bdafd
+--- /dev/null
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+@@ -0,0 +1,27 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.OfflineSongAvailability
++import com.metrolist.shared.youtube.playback.StreamResolver
++
++internal actual fun createDirectMusicService(
++    innerTube: InnerTube,
++    streamResolverProvider: () -> StreamResolver?,
++    databaseProvider: () -> MusicDatabase?,
++    offlineSongAvailabilityProvider: () -> OfflineSongAvailability?,
++): MusicService =
++    ClientMusicService(
++        delegate =
++            YouTubeRepository(
++                innerTube,
++                streamResolverProvider,
++                databaseProvider = databaseProvider,
++                offlineSongAvailabilityProvider = offlineSongAvailabilityProvider,
++            ),
++        databaseProvider = databaseProvider,
++        offlineSongAvailabilityProvider = offlineSongAvailabilityProvider,
++    )
++
++internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
++    YouTubeRepository(innerTube)
+diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+new file mode 100644
+index 0000000..68bdafd
+--- /dev/null
++++ b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
+@@ -0,0 +1,27 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.OfflineSongAvailability
++import com.metrolist.shared.youtube.playback.StreamResolver
++
++internal actual fun createDirectMusicService(
++    innerTube: InnerTube,
++    streamResolverProvider: () -> StreamResolver?,
++    databaseProvider: () -> MusicDatabase?,
++    offlineSongAvailabilityProvider: () -> OfflineSongAvailability?,
++): MusicService =
++    ClientMusicService(
++        delegate =
++            YouTubeRepository(
++                innerTube,
++                streamResolverProvider,
++                databaseProvider = databaseProvider,
++                offlineSongAvailabilityProvider = offlineSongAvailabilityProvider,
++            ),
++        databaseProvider = databaseProvider,
++        offlineSongAvailabilityProvider = offlineSongAvailabilityProvider,
++    )
++
++internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
++    YouTubeRepository(innerTube)
+-- 
+2.43.0
+
