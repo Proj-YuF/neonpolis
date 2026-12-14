@@ -38,6 +38,11 @@ Rules for anyone, human or agent, working in this repository.
   the lock releases if a holder dies.
 - Never run wrangler pages deploy directly, and never
   bypass or delete the lock file to jump the queue.
+- The Tangled Spindle workflow
+  (.tangled/workflows/deploy.yml) is the full deploy
+  path: clean checkout, compose, production build, HEAD
+  guard, then the same deploy.sh. Local deploys remain
+  the fallback until the spindle path is proven.
 
 ## Upstream pins
 

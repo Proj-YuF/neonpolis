@@ -1,0 +1,88 @@
+# Full deploy: compose the patchset from a clean checkout,
+# build the production Wasm distribution, and deploy it to
+# Cloudflare Pages. A clean checkout per run is the point:
+# no stale dist, no shared tree, no agent overwriting
+# another agent's deploy.
+#
+# Secrets (repository Settings -> Pipelines -> Secrets):
+#   CLOUDFLARE_API_TOKEN   Pages-scoped API token
+#   CLOUDFLARE_ACCOUNT_ID  account that owns the project
+# Secrets are environment variables in every step. Never
+# put their values in this file.
+when:
+  - event: ["push", "manual"]
+    branch: ["main"]
+
+engine: microvm
+image: nixos
+dependencies:
+  - jdk21
+  - nodejs_22
+  - binaryen
+  - python3
+  - git
+  - curl
+  - zstd
+
+cache:
+  - key: gradle-home
+    hash: [compose.sh]
+    fallback: true
+    paths: [.gradle-home]
+    when: always
+  - key: npm-cache
+    fallback: true
+    paths: [.npm-cache]
+    when: always
+
+steps:
+  - name: Compose patchset
+    command: |
+      set -euo pipefail
+      date -u +"compose start %H:%M:%S"
+      ./compose.sh composed
+      date -u +"compose done %H:%M:%S"
+
+  - name: Build production distribution
+    command: |
+      set -euo pipefail
+      export GRADLE_USER_HOME="$PWD/.gradle-home"
+      date -u +"prod build start %H:%M:%S"
+      time ./composed/gradlew -p composed \
+        :webApp:wasmJsBrowserDistribution \
+        --console=plain
+      date -u +"prod build done %H:%M:%S"
+      find composed/webApp/build/dist -maxdepth 3 \
+        -type d | sort
+      du -sh composed/webApp/build/dist/*/* 2>/dev/null \
+        || du -sh composed/webApp/build/dist/*
+
+  - name: HEAD guard
+    command: |
+      set -euo pipefail
+      # Two pushes can run in parallel and the older build
+      # can finish last. Refuse to deploy a commit that is
+      # no longer main HEAD; the newer run deploys instead.
+      remote=$(git ls-remote "$TANGLED_REPO_URL" \
+        refs/heads/main | cut -f1)
+      echo "workflow sha: $TANGLED_SHA"
+      echo "remote main:  $remote"
+      if [ "$remote" != "$TANGLED_SHA" ]; then
+        echo "Superseded by a newer push; not deploying."
+        exit 1
+      fi
+
+  - name: Deploy to Cloudflare Pages
+    command: |
+      set -euo pipefail
+      : "${CLOUDFLARE_API_TOKEN:?secret not set}"
+      : "${CLOUDFLARE_ACCOUNT_ID:?secret not set}"
+      export npm_config_cache="$PWD/.npm-cache"
+      dist=$(find composed/webApp/build/dist \
+        -maxdepth 2 -name index.html -printf '%h\n' \
+        | head -1)
+      test -n "$dist"
+      echo "distribution: $dist"
+      DIST_SRC="$PWD/$dist" \
+        WASM_OPT="$(command -v wasm-opt)" \
+        ./deploy/cloudflare-pages/deploy.sh
