@@ -8,12 +8,16 @@ downstream permanently.
 
 - Design is complete. See DESIGN.md.
 - Verification spikes are complete. See spikes/.
-- The patchset itself has not started.
-- Nothing is deployed.
+- The patchset has started: seam patches 1-4 have landed in
+  patches/. They carve the service seam a web target needs
+  and change no user-visible behaviour. See patches/README.md.
+- No web target exists yet, and nothing is deployed.
 
 ## Start here
 
 - Read DESIGN.md first. It records every ruling and why.
+- Read patches/README.md to compose, verify, and rebase the
+  patchset.
 - Read READING-NOTES.md for the platform guidance behind the design.
 - Read the spike reports for what was proven and what was not.
 
@@ -32,6 +36,13 @@ These are recorded, not vendored. Clone them separately.
 
 - DESIGN.md. The design record.
 - READING-NOTES.md. Platform guidance notes.
+- compose.sh. Clones or fetches the pinned Metrolist commit
+  into a target directory and applies patches/ in order.
+  `./compose.sh --help` shows usage; `--verify` also runs
+  the desktop compile/test gate.
+- patches/. The numbered patchset. Seam patches 1-4 have
+  landed; patches/README.md lists each patch and its
+  purpose, the gate evidence, and the known limits.
 - spikes/. Throwaway verification test builds, one folder each.
   - 01-dependency-wasm-audit. Which libraries publish a Wasm variant.
   - 02-wasm-compile. How far the shared code compiles for web.
