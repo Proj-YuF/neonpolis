@@ -14,28 +14,12 @@ when:
     branch: ["main"]
 
 engine: microvm
-image: nixos
-dependencies:
-  # The patchset pins a Java 25 toolchain in several
-  # modules and its root build requires 25.0.5.1 or
-  # newer for CVE-2026-114938. The image's nixpkgs is
-  # stable and ships temurin-bin-25 25.0.3, below the
-  # floor, so take the latest temurin-bin-25 from
-  # nixpkgs-unstable instead. Gradle's toolchain
-  # auto-download cannot unpack a JDK here.
-  - github:nixos/nixpkgs/nixpkgs-unstable#temurin-bin-25
-  # Latest Node, Yarn, and Binaryen from nixpkgs-unstable.
-  # The Kotlin plugin otherwise downloads generic Linux
-  # Node/Yarn/Binaryen binaries, which cannot run on the
-  # NixOS microVM (dynamically linked, no stub loader).
-  # The build step points the plugin at these instead.
-  - github:nixos/nixpkgs/nixpkgs-unstable#nodejs
-  - github:nixos/nixpkgs/nixpkgs-unstable#yarn
-  - github:nixos/nixpkgs/nixpkgs-unstable#binaryen
-  - python3
-  - git
-  - curl
-  - zstd
+# Alpine, not NixOS: the NixOS image made every tool a
+# fight (stale nixpkgs JDK below the CVE floor, generic
+# Linux binaries that cannot execute). Non-NixOS images
+# ignore the workflow dependencies field, so the first
+# step installs the toolchain with apk instead.
+image: alpine
 
 cache:
   - key: gradle-home
@@ -49,6 +33,43 @@ cache:
     when: always
 
 steps:
+  - name: Install toolchain
+    command: |
+      set -euo pipefail
+      id
+      cat /etc/alpine-release
+      # Latest packages from Alpine edge: the patchset
+      # pins a Java 25 toolchain and its root build
+      # requires 25.0.5.1 or newer for CVE-2026-114938,
+      # which stable does not ship yet. The VM is
+      # disposable, so edge is safe here.
+      run_root() {
+        if [ "$(id -u)" -eq 0 ]; then
+          "$@"
+        elif command -v sudo >/dev/null; then
+          sudo -n "$@"
+        elif command -v doas >/dev/null; then
+          doas -n "$@"
+        else
+          "$@"
+        fi
+      }
+      printf '%s\n' \
+        https://dl-cdn.alpinelinux.org/alpine/edge/main \
+        https://dl-cdn.alpinelinux.org/alpine/edge/community \
+        | run_root tee /etc/apk/repositories >/dev/null
+      # GNU coreutils/findutils/grep/sed and flock:
+      # compose.sh and deploy.sh use GNU flags
+      # (stat -c, find -printf) BusyBox lacks.
+      run_root apk add --no-cache --upgrade \
+        bash binaryen ca-certificates coreutils curl \
+        findutils flock git grep nodejs npm \
+        openjdk25-jdk python3 sed yarn zstd
+      java -version
+      node --version
+      yarn --version
+      wasm-opt --version
+
   - name: Compose patchset
     command: |
       set -euo pipefail
@@ -64,22 +85,23 @@ steps:
         "$(readlink -f "$(command -v java)")")")"
       echo "JAVA_HOME=$JAVA_HOME"
       java -version
-      # Fail fast with a clear message if the spindle
-      # nixpkgs pin ever lags the CVE floor again.
+      # Fail fast with a clear message if Alpine edge
+      # ever lags the CVE floor.
       java -version 2>&1 | grep -Eq \
         'version "25\.([1-9]|0\.([6-9]|[0-9]{2,})|0\.5\.[1-9])' \
         || { echo "JDK below 25.0.5.1 CVE floor"; exit 1; }
       node --version
       yarn --version
       wasm-opt --version
-      # Use the Nix-provided tools above instead of the
+      # Use the apk-provided tools above instead of the
       # Kotlin plugin's downloaded generic Linux binaries,
-      # which cannot execute on NixOS. This appends to the
+      # which are glibc and cannot execute on Alpine's
+      # musl. This appends to the
       # composed tree only; the patchset itself is
       # unchanged, and other hosts keep the defaults.
       cat >> composed/build.gradle.kts <<'EOF'
 
-      // Spindle NixOS: system Node/Yarn/Binaryen, no
+      // Spindle Alpine: system Node/Yarn/Binaryen, no
       // downloaded dynamically linked executables.
       allprojects {
           plugins.withType<
