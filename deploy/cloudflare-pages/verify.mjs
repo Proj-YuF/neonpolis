@@ -126,6 +126,15 @@ for (let attempt = 1; attempt <= 5; attempt++) {
     fail(`sessionHello #${attempt} status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
 }
 console.log("ok sessionHello reaches proxy origin (5/5)");
+// Artwork proxy: ytimg sends no CORS headers; /artwork must
+// return the image same-origin, and refuse other hosts.
+const art = await fetch(`${root}/artwork?u=${encodeURIComponent("https://i.ytimg.com/vi/twOUyTZDYvs/hqdefault.jpg")}`);
+if (art.status !== 200 || !(art.headers.get("content-type") || "").startsWith("image/"))
+  fail(`artwork proxy ytimg: status ${art.status} type ${art.headers.get("content-type")}`);
+else console.log("ok artwork proxy serves ytimg same-origin");
+const artBad = await fetch(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
+if (artBad.status !== 403) fail(`artwork proxy open-proxy check: status ${artBad.status}, want 403`);
+else console.log("ok artwork proxy refuses non-allowlisted host");
 
 // Font/text contract. Compose strings are sliced by byte offset
 // from .cvr files at stable URLs; a stale or HTML-poisoned .cvr
@@ -160,7 +169,11 @@ if (!pwPath) {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(root + "/", { waitUntil: "load", timeout: 60000 });
   await page.waitForTimeout(20000);
-  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly|Content Security Policy|Refused to/i.test(e));
+  // Resize after boot: shell builder must not throw once the
+  // shell is removed (null textContent regression).
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.waitForTimeout(500);
+  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly|Content Security Policy|Refused to|CORS|textContent|Cache.*match|502/i.test(e));
   for (const e of bad) fail(`fresh-profile console: ${e}`);
   if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
   // A Noto fallback subset must actually load from the page
