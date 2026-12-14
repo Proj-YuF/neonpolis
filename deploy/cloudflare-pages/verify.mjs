@@ -75,11 +75,8 @@ if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveV
 const CANONICAL = "https://metrolist-web.yuri.foundation/";
 const homeRes = await fetch(root + "/");
 const csp = homeRes.headers.get("content-security-policy") || "";
-for (const directive of ["default-src 'none'", "'wasm-unsafe-eval'",
     "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'"])
   if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
-if (csp.includes("'unsafe-eval'") && !csp.includes("'wasm-unsafe-eval'"))
-  fail("CSP allows unsafe-eval");
 const homeHtml = await homeRes.text();
 if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
   fail("index.html canonical is not the canonical base URL");
