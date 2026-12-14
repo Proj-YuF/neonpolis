@@ -1,0 +1,59 @@
+From 3517aaa961d1ed18c402ebbd256e7681823866d5 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:15:17 +0000
+Subject: [PATCH 20/21] Log home load failures with their exception
+
+Home showed its error state with no exception anywhere
+in the console: homeRequestResult logged "completed" in
+a finally block on failure too, and the loadHomeData
+catch converted the exception to a UI error without
+logging it. A failing home load was undiagnosable from
+outside.
+
+homeRequestResult now logs the request name and the
+exception before returning the failure, and loadHomeData
+logs the exception it converts to the error state. The
+web Logger now appends the full stack trace instead of
+only the exception type and message, matching what a
+browser console is for.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt     | 2 ++
+ .../src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt | 2 +-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+index 04f2d97..a314b6c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+@@ -238,6 +238,7 @@ internal suspend fun <T> homeRequestResult(
+         } catch (error: CancellationException) {
+             throw error
+         } catch (error: Exception) {
++            Logger.e(HOME_LOG_TAG, "$requestName failed", error)
+             Result.failure(error)
+         } finally {
+             Logger.d(HOME_LOG_TAG, "$requestName completed elapsedMs=${startedAt.elapsedNow().inWholeMilliseconds}")
+@@ -1126,6 +1127,7 @@ class HomeViewModel(
+                             )
+                         }
+                     } catch (e: Exception) {
++                        Logger.e(HOME_LOG_TAG, "home load failed", e)
+                         val errorMessage = e.toYouTubeRequestError()
+                         quickPicksRebuildMutex.withLock {
+                             if (generation != contentLoadGeneration ||
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
+index fb33c48..c10b184 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
+@@ -29,5 +29,5 @@ actual object Logger {
+         throwable: Throwable?,
+     ) = jsConsoleError("$tag: $message${throwable.suffix()}".toJs())
+ 
+-    private fun Throwable?.suffix(): String = this?.let { "\n${it::class.simpleName}: ${it.message}" }.orEmpty()
++    private fun Throwable?.suffix(): String = this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
+ }
+-- 
+2.43.0
+
