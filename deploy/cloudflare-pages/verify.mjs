@@ -173,6 +173,52 @@ if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
 if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
   fail(`metrolist.js Cache-Control ${JSON.stringify(jsCache)}, want no-store`);
 else console.log("ok metrolist.js no-store");
+// Single-build string consistency. Compose string accessors in
+// the Wasm slice values out of .cvr files by offset, so a dist
+// assembled from a Wasm and composeResources of different builds
+// garbles every key after the first added/removed one (the
+// form_factor addition garbled Library chips, the New playlist
+// FAB, and the Library nav label while earlier keys stayed
+// intact). The base .cvr must carry the Library sentinel keys
+// with their exact values, every .cvr key must be known to the
+// app Wasm, and sentinel keys the Wasm knows must exist in the
+// .cvr. A mixed dist fails here, before it ships.
+function parseCvr(path) {
+  const map = new Map();
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const m = line.match(/^string\|([^|]+)\|(.*)$/);
+    if (m) map.set(m[1], Buffer.from(m[2], "base64").toString("utf8"));
+  }
+  return map;
+}
+const resDir = join(dist, "composeResources/com.metrolist.shared.generated.resources");
+const baseStrings = parseCvr(join(resDir, "values/strings.commonMain.cvr"));
+const enStrings = parseCvr(join(resDir, "values-en/strings.commonMain.cvr"));
+const sentinels = {
+  tracks: "Tracks", artists: "Artists", albums: "Albums",
+  playlists: "Playlists", filter_downloaded: "Downloaded",
+  podcasts: "Podcasts", liked: "Liked",
+  new_playlist: "New playlist", library: "Library",
+  form_factor: "Form factor",
+};
+for (const [key, want] of Object.entries(sentinels)) {
+  const got = enStrings.get(key) ?? baseStrings.get(key);
+  if (got !== want)
+    fail(`strings sentinel ${key}: dist .cvr has ${JSON.stringify(got)}, want ${JSON.stringify(want)} (mixed-build dist?)`);
+}
+const appWasm = files.map((f) => readFileSync(f))
+  .sort((a, b) => b.length - a.length)[0];
+for (const key of Object.keys(sentinels))
+  if (!appWasm.includes(Buffer.from(key)))
+    fail(`strings sentinel ${key}: app Wasm does not know this key (mixed-build dist?)`);
+let unknownKeys = 0;
+for (const key of baseStrings.keys())
+  if (!appWasm.includes(Buffer.from(key))) unknownKeys++;
+if (unknownKeys > 0)
+  fail(`strings .cvr has ${unknownKeys} keys the app Wasm does not know (mixed-build dist?)`);
+else if (failures === 0)
+  console.log(`ok strings .cvr/Wasm single-build consistency (${baseStrings.size} base keys, Library sentinels exact)`);
+
 // Dynamic glyph fallback (Noto subsets from fonts.gstatic.com)
 // must not be CSP/COEP-blocked, or non-Roboto glyphs are tofu.
 if (!csp.includes("font-src") || !csp.includes("https://fonts.gstatic.com"))
@@ -207,19 +253,35 @@ if (!pwPath) {
   });
   if (fontStatus !== 200) fail(`gstatic font fallback fetch from page: ${fontStatus}`);
   else console.log("ok gstatic font fallback loads from page");
-  // No-tofu sample: OCR the booted home screenshot when
-  // tesseract is available; nav text must read intact.
-  const shot = await page.screenshot();
+  // No-tofu sample: OCR home and Library screenshots when
+  // tesseract is available. Library is the mixed-build canary:
+  // its chips, FAB, and nav label garble first when the Wasm
+  // and .cvr come from different builds.
   const { execFileSync } = await import("node:child_process");
-  try {
-    const text = execFileSync("tesseract", ["stdin", "stdout"], { input: shot }).toString();
-    const words = ["Home", "Search", "Library"].filter((w) => text.includes(w));
-    if (words.length < 2)
-      fail(`home screenshot OCR found ${JSON.stringify(words)}, want nav text intact; OCR starts ${JSON.stringify(text.slice(0, 200))}`);
-    else console.log(`ok home screenshot text intact (${words.join(", ")})`);
-  } catch (e) {
-    if (e.code !== "ENOENT") throw e;
+  const ocr = (shot) => {
+    try {
+      return execFileSync("tesseract", ["stdin", "stdout"], { input: shot }).toString();
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+      return null;
+    }
+  };
+  const homeText = ocr(await page.screenshot());
+  if (homeText === null) {
     console.warn("WARN tesseract absent: screenshot text check skipped");
+  } else {
+    const words = ["Home", "Search", "Library"].filter((w) => homeText.includes(w));
+    if (words.length < 2)
+      fail(`home screenshot OCR found ${JSON.stringify(words)}, want nav text intact; OCR starts ${JSON.stringify(homeText.slice(0, 200))}`);
+    else console.log(`ok home screenshot text intact (${words.join(", ")})`);
+    await page.goto(root + "/#library", { waitUntil: "load", timeout: 60000 });
+    await page.waitForTimeout(8000);
+    const libText = ocr(await page.screenshot());
+    const chips = ["Tracks", "Artists", "Albums", "Playlists", "Downloaded", "New playlist"]
+      .filter((w) => libText.includes(w));
+    if (!libText.includes("Library") || chips.length < 4)
+      fail(`Library screenshot OCR found Library=${libText.includes("Library")} chips=${JSON.stringify(chips)}, want Library title and at least 4 intact chips/FAB; OCR starts ${JSON.stringify(libText.slice(0, 300))}`);
+    else console.log(`ok Library screenshot text intact (${chips.join(", ")})`);
   }
   await browser.close();
 }
