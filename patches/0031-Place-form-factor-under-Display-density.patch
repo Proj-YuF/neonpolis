@@ -1,0 +1,64 @@
+From 754968dcfa66dbe3114c9eec2cdf712f28377e5a Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:52:05 +0000
+Subject: [PATCH] Place form factor under Display density
+
+
+Assisted-By: Meta
+---
+ .../AppearanceSettingsRegistration.kt         | 32 +++++++++----------
+ 1 file changed, 16 insertions(+), 16 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
+index 774096f..dea1091 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
+@@ -188,22 +188,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+             }
+         }
+         group("listAppearance", stringResource(Res.string.appearance_misc)) {
+-            val formFactorChoices =
+-                listOf(
+-                    SettingsChoice(FormFactorOverride.AUTO.name, stringResource(Res.string.audio_quality_auto)),
+-                    SettingsChoice(FormFactorOverride.TOUCH.name, stringResource(Res.string.form_factor_touch)),
+-                    SettingsChoice(FormFactorOverride.DESKTOP.name, stringResource(Res.string.form_factor_desktop)),
+-                    SettingsChoice(FormFactorOverride.TELEVISION.name, stringResource(Res.string.form_factor_television)),
+-                    SettingsChoice(FormFactorOverride.AUTOMOTIVE.name, stringResource(Res.string.form_factor_automotive)),
+-                )
+-            choice(
+-                id = "formFactorOverride",
+-                title = stringResource(Res.string.form_factor),
+-                description = stringResource(Res.string.form_factor_description),
+-                valueLabel = formFactorChoices.first { it.id == settings.formFactorOverride.name }.label,
+-                choices = formFactorChoices,
+-                selectedChoiceId = settings.formFactorOverride.name,
+-            ) { settings.formFactorOverride = FormFactorOverride.valueOf(it) }
+             switch(
+                 id = "multilineSongTitles",
+                 title = stringResource(Res.string.multiline_song_titles),
+@@ -256,6 +240,22 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+                     selectedChoiceId = selectedDensity.name,
+                     description = stringResource(Res.string.settings_interface_density_summary),
+                 ) { settings.densityScaleFactor = DensityScale.valueOf(it).value }
++            val formFactorChoices =
++                listOf(
++                    SettingsChoice(FormFactorOverride.AUTO.name, stringResource(Res.string.audio_quality_auto)),
++                    SettingsChoice(FormFactorOverride.TOUCH.name, stringResource(Res.string.form_factor_touch)),
++                    SettingsChoice(FormFactorOverride.DESKTOP.name, stringResource(Res.string.form_factor_desktop)),
++                    SettingsChoice(FormFactorOverride.TELEVISION.name, stringResource(Res.string.form_factor_television)),
++                    SettingsChoice(FormFactorOverride.AUTOMOTIVE.name, stringResource(Res.string.form_factor_automotive)),
++                )
++            choice(
++                id = "formFactorOverride",
++                title = stringResource(Res.string.form_factor),
++                description = stringResource(Res.string.form_factor_description),
++                valueLabel = formFactorChoices.first { it.id == settings.formFactorOverride.name }.label,
++                choices = formFactorChoices,
++                selectedChoiceId = settings.formFactorOverride.name,
++            ) { settings.formFactorOverride = FormFactorOverride.valueOf(it) }
+                 if (host.platform == SettingsPlatform.ANDROID) {
+                     switch(
+                         id = "enableLandscapeScaling",
+-- 
+2.43.0
+
