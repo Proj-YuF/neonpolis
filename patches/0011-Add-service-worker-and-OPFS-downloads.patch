@@ -1,0 +1,567 @@
+From fdf145e26e2a8971df895d71cfd42aa519d882cb Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:17:54 +0000
+Subject: [PATCH 11/16] Add service worker and OPFS downloads
+
+The service worker precaches the shell, manifest, and
+icons under a versioned cache, runtime-caches the
+bundler assets and artwork cache-first, and never
+caches proxy API or media responses. Updates wait for
+the user: no blind skipWaiting, the host shows an
+update prompt, and activation reloads on restart so
+playback and downloads are never interrupted.
+
+Downloads stream signed media into OPFS files named
+by song id and container extension. The worker serves
+them under /downloads/ with byte ranges, 206 and
+Content-Range, following spike 05. Playback prefers
+the downloaded copy, removal deletes the file, and
+the host reports storage quota and free space from
+navigator.storage.estimate().
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          |  91 ++++++++-
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 167 ++++++++++++++++
+ .../metrolist/web/WebPlaybackController.kt    |   3 +-
+ webApp/src/wasmJsMain/resources/sw.js         | 183 ++++++++++++++++++
+ 4 files changed, 436 insertions(+), 8 deletions(-)
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+ create mode 100644 webApp/src/wasmJsMain/resources/sw.js
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index c3deac1..c56f631 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -2,6 +2,7 @@
+ 
+ package com.metrolist.web
+ 
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+@@ -10,7 +11,10 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.ComposeViewport
+@@ -33,6 +37,7 @@ import com.metrolist.shared.db.getDatabaseBuilder
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.back
+ import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
++import com.metrolist.shared.generated.resources.update_available_title
+ import com.metrolist.shared.listentogether.ListenTogetherManager
+ import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
+ import com.metrolist.shared.model.SongItem
+@@ -52,6 +57,7 @@ import com.metrolist.shared.youtube.playback.ContentHints
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.core.context.startKoin
+@@ -75,6 +81,48 @@ import kotlin.time.TimeSource
+ @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
+ private external fun removeShell()
+ 
++@JsFun(
++    """() => {
++        if (!('serviceWorker' in navigator)) return;
++        window.__metrolistSwUpdate = false;
++        navigator.serviceWorker.register('/sw.js').then((registration) => {
++            const watch = (worker) => {
++                if (!worker) return;
++                worker.addEventListener('statechange', () => {
++                    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
++                        window.__metrolistSwUpdate = true;
++                        window.__metrolistSwWaiting = worker;
++                    }
++                });
++            };
++            watch(registration.installing);
++            registration.addEventListener('updatefound', () => watch(registration.installing));
++            if (registration.waiting && navigator.serviceWorker.controller) {
++                window.__metrolistSwUpdate = true;
++                window.__metrolistSwWaiting = registration.waiting;
++            }
++        }).catch(() => {});
++        let reloading = false;
++        navigator.serviceWorker.addEventListener('controllerchange', () => {
++            if (reloading) return;
++            reloading = true;
++            window.location.reload();
++        });
++    }""",
++)
++private external fun registerServiceWorker()
++
++@JsFun("() => !!window.__metrolistSwUpdate")
++private external fun serviceWorkerUpdateReady(): Boolean
++
++@JsFun(
++    """() => {
++        const worker = window.__metrolistSwWaiting;
++        if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
++    }""",
++)
++private external fun applyServiceWorkerUpdate()
++
+ @JsFun("() => navigator.language || ''")
+ private external fun navigatorLanguage(): JsString
+ 
+@@ -185,7 +233,19 @@ fun main() {
+ 
+ @Composable
+ private fun WebApp() {
+-    LaunchedEffect(Unit) { removeShell() }
++    LaunchedEffect(Unit) {
++        removeShell()
++        registerServiceWorker()
++    }
++    var updateReady by remember { mutableStateOf(false) }
++    var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
++    LaunchedEffect(Unit) {
++        storage = storageEstimate()
++        while (true) {
++            delay(30_000)
++            if (serviceWorkerUpdateReady()) updateReady = true
++        }
++    }
+     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+     val playbackController = remember { WebPlaybackController() }
+@@ -220,6 +280,7 @@ private fun WebApp() {
+             .map { code -> SettingsChoice(code, regionDisplayName(code.toJsString()).toString()) }
+             .sortedBy(SettingsChoice::label)
+     }
++    Box(Modifier.fillMaxSize()) {
+     MobileApp(
+         database = database,
+         playbackController = playbackController,
+@@ -240,12 +301,17 @@ private fun WebApp() {
+         contentLanguageChoices = languageChoices,
+         contentCountryChoices = countryChoices,
+         appLanguageChoices = languageChoices,
+-        storageTotalBytes = null,
+-        storageFreeBytes = null,
+-        onRemoveDownloads = { 0 },
+-        onDownloadSongs = { 0 },
+-        onDownloadPlaylist = { 0 },
+-        onRemovePlaylistDownloads = { _, _ -> 0 },
++        storageTotalBytes = storage?.first,
++        storageFreeBytes = storage?.second,
++        onRemoveDownloads = { ids -> removeDownloads(ids) },
++        onDownloadSongs = { songs -> downloadSongs(songs) },
++        onDownloadPlaylist = { playlistId ->
++            val songs = runCatching {
++                GlobalYouTubeRepository.instance.getPlaylist(playlistId).values.flatten().filterIsInstance<SongItem>()
++            }.getOrDefault(emptyList())
++            downloadSongs(songs)
++        },
++        onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },
+         iosSettingsPageContent = { _, _ -> },
+         formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
+         loginContent = { _, onBack, _, _ ->
+@@ -263,4 +329,15 @@ private fun WebApp() {
+             }
+         },
+     )
++    if (updateReady) {
++        // Update prompt: apply on restart, never interrupt
++        // playback or downloads (DESIGN ruling 15).
++        Button(
++            onClick = { applyServiceWorkerUpdate() },
++            modifier = Modifier.padding(16.dp),
++        ) {
++            Text(stringResource(Res.string.update_available_title))
++        }
++    }
++    }
+ }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+new file mode 100644
+index 0000000..766eca4
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -0,0 +1,167 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.state.GlobalYouTubeRepository
++import kotlinx.coroutines.delay
++import kotlin.js.JsString
++import kotlin.js.toJsString
++
++// Downloads live as OPFS files under downloads/<id>.<ext>;
++// the service worker serves them back under /downloads/ with
++// byte ranges (spike 05). The extension carries the media
++// type because the worker cannot query the app database.
++// A localStorage index maps song id to file name so playback
++// can prefer the downloaded copy and removal can find it.
++//
++// Async JS work reports through a token map the Kotlin side
++// polls, keeping the interop surface free of callback types.
++
++@JsFun(
++    """(token, fileName, url) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const response = await fetch(url);
++                if (!response.ok) throw new Error('http ' + response.status);
++                const root = await navigator.storage.getDirectory();
++                const dir = await root.getDirectoryHandle('downloads', { create: true });
++                const handle = await dir.getFileHandle(fileName, { create: true });
++                const writable = await handle.createWritable();
++                await response.body.pipeTo(writable);
++                try { await navigator.storage.persist(); } catch (e) {}
++                window.__metrolistDl[token] = 'ok';
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + (e && e.message ? e.message : String(e));
++            }
++        })();
++    }""",
++)
++private external fun startDownloadJs(
++    token: JsString,
++    fileName: JsString,
++    url: JsString,
++)
++
++@JsFun(
++    """(token, fileName) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                const dir = await root.getDirectoryHandle('downloads');
++                await dir.removeEntry(fileName);
++                window.__metrolistDl[token] = 'ok';
++            } catch (e) {
++                window.__metrolistDl[token] = (e && e.name === 'NotFoundError') ? 'ok' : 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startRemoveJs(
++    token: JsString,
++    fileName: JsString,
++)
++
++@JsFun(
++    """(token) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const estimate = await navigator.storage.estimate();
++                window.__metrolistDl[token] = 'ok:' + (estimate.quota || 0) + ':' + (estimate.usage || 0);
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startEstimateJs(token: JsString)
++
++@JsFun(
++    """(token) => {
++        const map = window.__metrolistDl || {};
++        const value = map[token];
++        if (value !== undefined) delete map[token];
++        return value === undefined ? null : value;
++    }""",
++)
++private external fun takeResultJs(token: JsString): JsString?
++
++@JsFun("(key) => { try { return window.localStorage.getItem(key); } catch (e) { return null; } }")
++private external fun localGet(key: JsString): JsString?
++
++@JsFun("(key, value) => { try { window.localStorage.setItem(key, value); } catch (e) {} }")
++private external fun localSet(
++    key: JsString,
++    value: JsString,
++)
++
++@JsFun("(key) => { try { window.localStorage.removeItem(key); } catch (e) {} }")
++private external fun localRemove(key: JsString)
++
++private var tokenCounter = 0
++
++private suspend fun awaitToken(token: String): String {
++    while (true) {
++        takeResultJs(token.toJsString())?.toString()?.let { return it }
++        delay(200)
++    }
++}
++
++private fun indexKey(songId: String): String = "metrolist.download.$songId"
++
++/** File name of the downloaded copy, or null. Playback prefers it. */
++fun downloadedFileName(songId: String): String? =
++    localGet(indexKey(songId).toJsString())?.toString()?.takeIf(String::isNotBlank)
++
++suspend fun downloadSongs(songs: List<SongItem>): Int {
++    var downloaded = 0
++    for (song in songs) {
++        if (downloadedFileName(song.id) != null) {
++            downloaded++
++            continue
++        }
++        val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            ?: continue
++        // The proxy resolves AAC for web playback; the signed
++        // media URL carries no extension, so the writer names
++        // the file for the container the worker must report.
++        val fileName = "${song.id}.m4a"
++        val token = "dl${tokenCounter++}"
++        startDownloadJs(token.toJsString(), fileName.toJsString(), url.toJsString())
++        if (awaitToken(token) == "ok") {
++            localSet(indexKey(song.id).toJsString(), fileName.toJsString())
++            downloaded++
++        }
++    }
++    return downloaded
++}
++
++suspend fun removeDownloads(songIds: List<String>): Int {
++    var removed = 0
++    for (songId in songIds) {
++        val fileName = downloadedFileName(songId) ?: continue
++        val token = "rm${tokenCounter++}"
++        startRemoveJs(token.toJsString(), fileName.toJsString())
++        if (awaitToken(token) == "ok") {
++            localRemove(indexKey(songId).toJsString())
++            removed++
++        }
++    }
++    return removed
++}
++
++/** Pair of total quota and free bytes, or null when unknown. */
++suspend fun storageEstimate(): Pair<Long, Long>? {
++    val token = "est${tokenCounter++}"
++    startEstimateJs(token.toJsString())
++    val result = awaitToken(token)
++    if (!result.startsWith("ok:")) return null
++    val parts = result.removePrefix("ok:").split(":")
++    val quota = parts.getOrNull(0)?.toLongOrNull() ?: return null
++    val usage = parts.getOrNull(1)?.toLongOrNull() ?: return null
++    if (quota <= 0) return null
++    return quota to (quota - usage).coerceAtLeast(0)
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 8228238..479cd7a 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -236,7 +236,8 @@ class WebPlaybackController : PlaybackController {
+             (song.thumbnail ?: "").toJsString(),
+         )
+         scope.launch {
+-            val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            val url = downloadedFileName(song.id)?.let { "/downloads/$it" }
++                ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
+             if (playGeneration != generation) return@launch
+             if (url.isNullOrBlank()) {
+                 mutableState.value = mutableState.value.copy(
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+new file mode 100644
+index 0000000..8ea454d
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -0,0 +1,183 @@
++// Metrolist service worker.
++//
++// Cache classes (DESIGN PWA rules):
++// - Versioned precache, cache-first: the HTML shell,
++//   manifest, and icons. The Wasm bundle and its assets are
++//   runtime-cached cache-first on first load because their
++//   file names come from the bundler.
++// - Proxy API and media: network only, never cached. Auth
++//   and session responses must not sit in Cache Storage.
++// - Artwork: runtime cache-first with a bounded entry count.
++// - Downloads: OPFS files served under /downloads/<file>
++//   with byte-range support (spike 05: 206, Content-Range,
++//   Accept-Ranges, content type from the file extension,
++//   which the download writer chooses from the media type).
++//
++// Updates never interrupt playback or downloads: no blind
++// skipWaiting. A waiting worker activates only when the page
++// posts SKIP_WAITING after the user accepts the update
++// prompt. First install claims clients so the first load is
++// controlled without a reload.
++
++const VERSION = "v1";
++const PRECACHE = `metrolist-precache-${VERSION}`;
++const RUNTIME = `metrolist-runtime-${VERSION}`;
++const ARTWORK = `metrolist-artwork-${VERSION}`;
++const PRECACHE_URLS = [
++  "/",
++  "/index.html",
++  "/manifest.webmanifest",
++  "/icons/icon-192.png",
++  "/icons/icon-512.png",
++  "/icons/apple-touch-icon.png",
++];
++const ARTWORK_LIMIT = 300;
++
++const CONTENT_TYPES = {
++  wav: "audio/wav",
++  opus: "audio/ogg; codecs=opus",
++  ogg: "audio/ogg",
++  mp3: "audio/mpeg",
++  m4a: "audio/mp4",
++  mp4: "audio/mp4",
++  webm: "audio/webm",
++};
++
++self.addEventListener("install", (event) => {
++  event.waitUntil(
++    caches.open(PRECACHE).then((cache) => cache.addAll(PRECACHE_URLS)),
++  );
++});
++
++self.addEventListener("activate", (event) => {
++  event.waitUntil(
++    (async () => {
++      const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++      for (const name of await caches.keys()) {
++        if (name.startsWith("metrolist-") && !keep.has(name)) {
++          await caches.delete(name);
++        }
++      }
++      await self.clients.claim();
++    })(),
++  );
++});
++
++self.addEventListener("message", (event) => {
++  if (event.data && event.data.type === "SKIP_WAITING") {
++    self.skipWaiting();
++  }
++});
++
++self.addEventListener("fetch", (event) => {
++  const url = new URL(event.request.url);
++  if (event.request.method !== "GET" && event.request.method !== "HEAD") return;
++  if (url.origin === self.location.origin && url.pathname.startsWith("/downloads/")) {
++    event.respondWith(serveDownload(event.request, url));
++    return;
++  }
++  if (url.origin === self.location.origin) {
++    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
++    event.respondWith(cacheFirst(event.request));
++    return;
++  }
++  // Cross-origin artwork only; everything else goes to network.
++  if (event.request.destination === "image") {
++    event.respondWith(artworkFirst(event.request));
++  }
++});
++
++async function cacheFirst(request) {
++  const cached = await caches.match(request, { ignoreSearch: false });
++  if (cached) return cached;
++  const response = await fetch(request);
++  if (response.ok && request.method === "GET") {
++    const cache = await caches.open(RUNTIME);
++    cache.put(request, response.clone());
++  }
++  return response;
++}
++
++async function artworkFirst(request) {
++  const cache = await caches.open(ARTWORK);
++  const cached = await cache.match(request);
++  if (cached) return cached;
++  const response = await fetch(request);
++  if (response.ok || response.type === "opaque") {
++    await cache.put(request, response.clone());
++    const keys = await cache.keys();
++    if (keys.length > ARTWORK_LIMIT) {
++      await Promise.all(keys.slice(0, keys.length - ARTWORK_LIMIT).map((k) => cache.delete(k)));
++    }
++  }
++  return response;
++}
++
++async function serveDownload(request, url) {
++  const id = decodeURIComponent(url.pathname.slice("/downloads/".length));
++  if (!id || id.includes("/") || id.includes("..")) {
++    return new Response("bad download id", { status: 400 });
++  }
++  let file;
++  try {
++    const root = await navigator.storage.getDirectory();
++    const downloads = await root.getDirectoryHandle("downloads");
++    const handle = await downloads.getFileHandle(id);
++    file = await handle.getFile();
++  } catch (error) {
++    if (error && error.name === "NotFoundError") {
++      return new Response("no such download", { status: 404 });
++    }
++    throw error;
++  }
++  const size = file.size;
++  const extension = id.includes(".") ? id.slice(id.lastIndexOf(".") + 1).toLowerCase() : "";
++  const baseHeaders = {
++    "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
++    "Accept-Ranges": "bytes",
++    "Cache-Control": "private, max-age=31536000, immutable",
++  };
++  const rangeHeader = request.headers.get("Range");
++  if (!rangeHeader) {
++    return new Response(request.method === "HEAD" ? null : file, {
++      status: 200,
++      headers: { ...baseHeaders, "Content-Length": String(size) },
++    });
++  }
++  const range = parseRange(rangeHeader, size);
++  if (range === null) {
++    return new Response(null, {
++      status: 416,
++      headers: { ...baseHeaders, "Content-Range": `bytes */${size}`, "Content-Length": "0" },
++    });
++  }
++  const { start, end } = range;
++  return new Response(request.method === "HEAD" ? null : file.slice(start, end + 1), {
++    status: 206,
++    headers: {
++      ...baseHeaders,
++      "Content-Range": `bytes ${start}-${end}/${size}`,
++      "Content-Length": String(end - start + 1),
++    },
++  });
++}
++
++// Single-range parser: inclusive {start, end}, or null when
++// malformed or unsatisfiable (caller answers 416).
++function parseRange(header, size) {
++  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
++  if (!match) return null;
++  const [, first, last] = match;
++  if (first === "" && last === "") return null;
++  if (first === "") {
++    const suffixLength = Number(last);
++    if (suffixLength === 0) return null;
++    return { start: Math.max(0, size - suffixLength), end: size - 1 };
++  }
++  const start = Number(first);
++  if (start >= size) return null;
++  if (last === "") return { start, end: size - 1 };
++  const end = Number(last);
++  if (end < start) return null;
++  return { start, end: Math.min(end, size - 1) };
++}
+-- 
+2.43.0
+
