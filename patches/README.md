@@ -198,6 +198,83 @@ proxy.
     path, with explicit wasm, module script, and
     manifest content types.
 
+## The MVP fix patches (17-22)
+
+Patches 17-22 come from the first real-browser pass over
+the deployed dev bundle: home showed its error state,
+opening Search crashed composition, Settings crashed on
+a duplicate lazy-list key, and the loading shell did
+not match the app layout.
+
+17. `0017-Add-rich-install-screenshots-to-the-manifest.patch`
+    Fuller manifest description, categories, display
+    override, and six labelled narrow/wide screenshots
+    for rich install prompts.
+
+18. `0018-Return-benign-empties-for-unsupported-web-reads.patch`
+    Post-MVP reads in the proxy client return benign
+    empties instead of throwing: search history (the
+    Search crash), account list, history, playback
+    reporting, library sync, uploads, podcast reads,
+    and user playlists. Library sync is empty-complete
+    only while logged out, so reconciliation cannot
+    delete local items. Only explicit remote writes
+    still throw the unsupported notice.
+
+19. `0019-Key-settings-root-groups-by-page-not-title.patch`
+    Settings root groups key by first page id, not by
+    title: on web the title string resources resolve
+    asynchronously, every group briefly titles "", and
+    the duplicate lazy-list key crashed Settings.
+
+20. `0020-Log-home-load-failures-with-their-exception.patch`
+    Home request failures and the loadHomeData catch
+    log the exception; the web logger appends the full
+    stack trace. A failing home load is diagnosable
+    from the console.
+
+21. `0021-Match-the-loading-shell-to-the-app-layout.patch`
+    The HTML shell mirrors the home layout: compact
+    header, chip row, banner card, section, three-column
+    grid, mini-player pill, and a three-item bottom
+    nav; a 96px rail from 600px, wider padding from
+    840px, a 220px rail from 1200px, content capped at
+    1200px. dvw/dvh sizing, interactive-widget, no
+    overscroll, safe-area padding.
+
+22. `0022-Do-not-let-local-hydration-block-home-publish.patch`
+    Optional local database reads between home decode
+    and publish (stored-song hydration, liked count)
+    log and degrade instead of turning a successful
+    remote load into the error state.
+
+Gate evidence recorded when patches 17-22 landed, on
+the build host in a rootless Podman JDK container:
+
+- Clean build of the development browser distribution
+  plus desktop, shared wasmJs, webApp wasmJs, and
+  proxy compile. One earlier clean attempt failed
+  without a captured cause; the rerun passed.
+- Headless Chromium against the locally served build
+  and against the deployment image itself: home
+  publishes content, Search opens and returns results
+  for a typed query, a result plays (player resolution
+  200, media session state playing), and Settings
+  renders all five root groups. No page errors.
+- The deployed bundle that failed home did not match
+  the patchset source: the same source tree built
+  fresh publishes home, and the home API payload is
+  structurally identical between the deployed proxy
+  and a local one. The failure was in the shipped
+  bundle, not the contract; patch 20 names any
+  recurrence in the console.
+- `git am` of patches 17-22 on the patch-16 tree
+  reproduces the composed tree exactly.
+
+Known post-MVP gaps are tracked in
+`docs/tracked-issues.md`: Listen Together over
+WebSocket and the file-picker surfaces.
+
 
 ## Compose
 

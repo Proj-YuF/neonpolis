@@ -13,9 +13,9 @@ downstream permanently.
   compiles for wasmJs with web actuals and a proxy client,
   and a proxy server module reuses the direct implementation.
   See patches/README.md.
-- No web host app exists yet, and nothing is deployed. The
-  web database driver and systematic capability gating in
-  the UI are still open.
+- The web host exists and a development bundle is
+  deployed. MVP fixes are patches 17-22; known post-MVP
+  gaps are tracked in docs/tracked-issues.md.
 
 ## Start here
 
