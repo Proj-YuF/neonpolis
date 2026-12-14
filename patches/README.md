@@ -198,9 +198,9 @@ proxy.
     path, with explicit wasm, module script, and
     manifest content types.
 
-## The MVP fix patches (17-22)
+## The MVP fix patches (17-23)
 
-Patches 17-22 come from the first real-browser pass over
+Patches 17-23 come from the first real-browser pass over
 the deployed dev bundle: home showed its error state,
 opening Search crashed composition, Settings crashed on
 a duplicate lazy-list key, and the loading shell did
@@ -278,6 +278,263 @@ the build host in a rootless Podman JDK container:
   recurrence in the console.
 - `git am` of patches 17-22 on the patch-16 tree
   reproduces the composed tree exactly.
+
+## The shell, update, and playback patches (24-52)
+
+Patches 24-52 come from running the deployed build:
+service-worker cache poisoning and mixed-version
+updates, the loading shell, form-factor selection,
+artwork CORS, browser URL routing, and attested SABR
+playback in the proxy. Several early patches in this
+range are superseded in part by later ones; the entry
+says so where that matters, and the final state is the
+one the last patch in each chain leaves.
+
+- `0024-Bump-service-worker-cache-version.patch`
+  Cache version v1 to v2: the Pages Wasm bundle changed
+  content under the same file name when its optimization
+  flags were corrected, and runtime cache-first serving
+  would have kept the broken bundle.
+
+- `0025-Use-Material-Symbols-SVGs-in-shell-skeleton.patch`
+  Hand-drawn shell icons become vendored Material
+  Symbols Rounded SVG path data (Apache-2.0), filled
+  home for the selected destination, matching the app
+  navigation and top-bar icons.
+
+- `0026-Add-initial-load-progress-card-to-shell.patch`
+  A centered card over the skeleton tracks elapsed
+  time, resources, and bytes via PerformanceObserver,
+  with totals injected at deploy time. It fades when
+  the first Compose frame removes the shell and offers
+  retry after a 30 second stall.
+
+- `0027-Restyle-load-card-to-surface-no-shadow.patch`
+  The load card uses the surface colour, drops its
+  shadow, and takes a 16px corner radius.
+
+- `0028-Evict-poisoned-service-worker-cache-entries.patch`
+  A cached HTML body under a .wasm URL breaks streaming
+  compile on every later load. Content type is checked
+  against the URL, mismatches are evicted and refetched
+  past every cache, and mismatched responses are never
+  cached. Cache version v3.
+
+- `0029-Check-for-updates-via-version.txt-build-hash.patch`
+  Deploy stamps one build hash into version.txt, the
+  shell, and the service worker. The shell checks it
+  past every cache on load, every 15 minutes, and on
+  tab visibility; a mismatch updates the worker and
+  surfaces the apply-on-restart prompt, which never
+  interrupts playback. Per-build cache names give an
+  accepted update clean caches; artwork survives.
+
+- `0030-Add-form-factor-override-to-Appearance.patch`
+  Appearance gains Auto, Touch, Desktop, TV, and
+  Automotive. Auto infers from Client Hints with a
+  matchMedia fallback on web; the choice switches
+  layout at runtime through AdaptiveFormFactor.
+
+- `0031-Canonicalize-base-URL-on-yuri.foundation.patch`
+  Manifest id, start_url, and scope and the shell
+  canonical and Open Graph URLs name the public base
+  URL rather than the deployment hostname. The manifest
+  half is reverted by patch 32; the shell tags stay.
+
+- `0031-Place-form-factor-under-Display-density.patch`
+  The form-factor setting moves under Display density
+  in Appearance. Second patch numbered 0031; see
+  Numbering below.
+
+- `0032-Keep-manifest-URLs-same-origin-relative.patch`
+  Absolute canonical manifest id/start_url/scope are
+  ignored as cross-origin when served from the
+  deployment hostname. Relative paths work on both
+  deployments; the canonical base URL remains in the
+  shell canonical and Open Graph tags.
+
+- `0033-Back-off-sessionHello-retries-on-origin-failure.patch`
+  Every API call funnels through ensureHello and
+  failures were not cached, so an origin outage turned
+  each caller into an immediate retry loop. Failures
+  are negative-cached with exponential backoff from
+  5s capped at 60s, reset on success.
+
+- `0034-Scope-service-worker-cache-to-the-current-build.patch`
+  caches.match() searched every cache, so a waiting
+  update could pair new Wasm with the previous build's
+  composeResources at the same stable URL, rendering
+  truncated and mojibake strings. Matching is scoped
+  to this build's caches, non-octet-stream .cvr bodies
+  are rejected, and composeResources fetch past the
+  HTTP cache on a miss.
+
+- `0035-Fix-contributor-avatars-and-URL-safe-base64-decode.patch`
+  Contributor avatars load from the avatar CDN, which
+  sends CORS headers, instead of the redirecting
+  profile URL. Base64 decoding becomes tolerant of
+  both alphabets, with or without padding, at the
+  lyrics and device-connect sites; a URL-safe payload
+  had failed home load outright.
+
+- `0036-Disable-tap-highlight-in-the-web-shell.patch`
+  The shell suppresses the mobile tap highlight; the
+  app draws its own pressed states.
+
+- `0037-Pass-SABR-token-supplier-to-media-collection.patch`
+  Media collection passed a null token supplier, so
+  SABR demanded attestation part-way through a track
+  and later range requests failed. The resource token
+  supplier passes through. Its direct-URL range
+  fallback is removed by patch 52.
+
+- `0038-Guard-shell-builder-and-proxy-no-CORS-artwork.patch`
+  The skeleton builder and load-card render guard
+  against running after the first frame removed the
+  shell. Artwork hosts without CORS headers route
+  through the same-origin /artwork proxy in the
+  service worker, cached under the proxy URL.
+
+- `0038-Resolve-progressive-streams-before-SABR-in-proxy.patch`
+  Progressive streams resolve first and serve ranges
+  upstream, SABR as fallback. Superseded: patch 47
+  makes SABR first with attestation, and patch 52
+  removes progressive playback entirely. Second patch
+  numbered 0038; see Numbering below.
+
+- `0039-Extract-artwork-seed-colours-on-web.patch`
+  Dynamic colour works on web: the Coil-decoded Skia
+  bitmap is sampled through the same seed selection
+  desktop uses, and the player service extracts
+  dominant and gradient colours. No canvas, so
+  cross-origin artwork cannot taint extraction.
+
+- `0040-Force-service-worker-self-heal-on-version-mismatch.patch`
+  A stale worker serving a stale shell only prompted
+  in-app, so mixed-version clients stayed broken. The
+  initial version check force-activates the new worker
+  and reloads once per target hash, purging old caches
+  if no worker waits. Shell documents are
+  network-first so the shell cannot pin itself.
+
+- `0041-Send-no-referrer-from-the-web-shell.patch`
+  A no-referrer meta policy keeps the serving domain
+  out of third-party fetches, images, and media.
+
+- `0042-Purge-caches-and-bypass-HTTP-cache-on-update-apply.patch`
+  Applying an update purges build caches, activates
+  the waiting worker, and reloads under a cache-busting
+  URL. The worker purges other builds before
+  activating, precaches past the HTTP cache, and
+  fetches stable URLs versioned and no-store, so an
+  update no longer pairs with HTTP-cached resources
+  from the previous build.
+
+- `0043-Sync-browser-URL-with-current-route.patch`
+  The app reports its current route fragment, using
+  the paths the deep-link resolver accepts, with the
+  expanded player as its own destination. The web host
+  writes the fragment on tab switches, which never
+  change back-stack depth, and feeds initial and
+  manually edited hashes back in as deep links.
+
+- `0044-Read-route-fragment-live-in-history-binding.patch`
+  The history binding captured its destination lambda
+  once, so every emission rewrote the URL back to the
+  initial fragment. The fragment is held in a state
+  object and read live.
+
+- `0045-Add-form-factor-strings-to-values-en.patch`
+  The en locale resources gain the form-factor labels
+  patch 30 reads, so the setting renders its title,
+  description, and mode names.
+
+- `0045-Observe-route-fragment-with-snapshotFlow.patch`
+  Tab state is read in child scopes, so the scope
+  holding the SideEffect never recomposed on tab
+  switches. The fragment is observed with snapshotFlow.
+  Second patch numbered 0045; see Numbering below.
+  Patches 48-49 finish this chain.
+
+- `0046-Route-music.youtube.com-artwork-via-proxy.patch`
+  Mix artwork from music.youtube.com, which sends no
+  CORS headers, routes through the same-origin artwork
+  proxy like the other no-CORS artwork hosts.
+
+- `0047-Mint-page-bound-PO-tokens-in-proxy-Chromium.patch`
+  The proxy mints page-bound PO tokens in headless
+  Chromium over the DevTools protocol, with Fetch
+  interception allowing only the single document
+  request, so the interpreter runs in a real origin
+  with almost no network. Tokens mint locally; no
+  external token service. Playback resolves SABR-first
+  with a progressive fallback, which patch 52 removes.
+  Verified in the container image: attested SABR
+  collection completed and all probed ranges answered
+  206 with no attestation failure.
+
+- `0048-Hold-tab-and-player-state-as-state-objects.patch`
+  Tab and player state are held in explicit state
+  objects so the route-fragment snapshotFlow reads
+  current values instead of the initial ones; existing
+  use sites are unchanged.
+
+- `0049-Notify-route-fragment-at-mutation-sites.patch`
+  Route-fragment notification happens imperatively
+  where navigation mutates: tab selection, route open
+  and back, player visibility, and player sheet anchor
+  and navigation actions. This is what makes tab
+  switches move the URL.
+
+- `0050-Add-manifest-shortcuts-for-main-tabs.patch`
+  The installed app offers home, search, and library
+  shortcuts over the verified deep-link fragments,
+  reusing the existing app icon.
+
+- `0051-Keep-bottom-navigation-clear-of-system-bars.patch`
+  The slim navigation bar applies height before
+  window-inset padding, so it grows by the inset
+  instead of squeezing its items on edge-to-edge
+  displays. The shell pins the Compose host element to
+  100dvw/100dvh so the canvas tracks the dynamic
+  viewport.
+
+- `0052-Remove-progressive-fallback-from-proxy-playback.patch`
+  Attested SABR is the only proxy playback path.
+  Resolution fails with typed attestation errors when
+  no browser can mint or no attested profile results;
+  the tokenless progressive re-resolve and direct-URL
+  serving are deleted. Mint acceptance is a
+  per-visitor lottery, so resolution retries with a
+  fresh attestation identity, bounded, until collection
+  answers protection status 1, and only then hands out
+  the media path. Verified in the container image over
+  four fresh runs: all probed ranges 206, collection
+  byte-complete, no 502; with no browser, resolution
+  answers 503 attestation-unavailable.
+
+## Numbering
+
+Numbers 0031, 0038, and 0045 each name two patches, a
+legacy collision from parallel work landing without a
+shared counter. Renumbering would rewrite every later
+patch file for no behavioural gain, so the collisions
+stay. Apply order is deterministic regardless:
+compose.sh sorts patch filenames bytewise under
+LC_ALL=C and applies in that order, so within a
+duplicated number the alphabetically first filename
+applies first:
+
+- 0031: Canonicalize, then Place.
+- 0038: Guard, then Resolve.
+- 0045: Add, then Observe.
+
+compose.sh rejects any other duplicated number, a third
+patch at a legacy number, and a patch file with no
+numeric prefix, before touching the target tree. The
+next patch takes the next free number: 0053. After it
+lands, the next free number is 0054, and so on; the
+compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
 `docs/tracked-issues.md`: Listen Together over
@@ -396,7 +653,12 @@ section with what actually ran.
    ```
 
    Delete patch files the export no longer produces, and
-   check the numbering is contiguous from `0001`.
+   check the numbering: contiguous from `0001`, with the
+   legacy duplicated numbers (0031, 0038, 0045) kept in
+   bytewise filename order. A format-patch export
+   renumbers sequentially, so restore the legacy numbers
+   by hand or accept the renumbering as its own reviewed
+   change; do not let it slip in unnoticed.
 
 4. Update the pin in the top-level README.md and in
    `compose.sh` in its own commit, saying why the pin moved.
@@ -406,8 +668,11 @@ section with what actually ran.
    Change-Id, Assisted-By trailer.
 
 To add a new patch, commit it on top of the composed series,
-run the gate, export with `format-patch` as above, and land
-the new file as its own commit.
+run the gate, export with `format-patch` as above, rename
+the export to the next free number (0053 at the time of
+writing; compose.sh names it on a numbering error), and
+land the new file as its own commit. Document it in the
+catalogue above in the same change or the next one.
 
 ## Known limits
 
@@ -418,18 +683,23 @@ the new file as its own commit.
   album cache emission, song metadata offline supplement,
   and session-keyed remote caches. They move only when the
   parsing boundary moves.
-- The web host is compile-verified and the proxy is
-  live-verified, but the PWA itself has not been run in
-  a browser end to end: first frame, database open in
-  OPFS, service worker control, download range playback,
-  and hierarchical Back are wired per spikes 03-05 and
-  still need a real browser pass, including Safari and
-  an installed iOS PWA.
-- The bundle is large and production optimization is
-  unverified (above). Locale subsetting, artwork
-  proxying same-origin, systematic capability gating in
-  the UI, paste-cookies login, and backup export/import
-  through file APIs are later work. Unsupported calls
-  already throw notice text.
-- Nothing is deployed. Existing platforms keep the direct
-  implementation; the proxy and web client are additive.
+- The PWA runs in real browsers against the deployed
+  build, and patches 24-52 are the fixes that came out
+  of that. Still unverified end to end: Safari and an
+  installed iOS PWA, download range playback from OPFS,
+  and long-run service-worker update behaviour across
+  many builds.
+- The production distribution builds and deploys (the
+  Spindle workflow composes, builds, and deploys on
+  push to main), but the bundle is large. Locale
+  subsetting, systematic capability gating in the UI,
+  paste-cookies login, and backup export/import through
+  file APIs are later work. Unsupported calls already
+  throw notice text.
+- Attested SABR mint acceptance is a per-visitor
+  lottery (patch 52): playback resolution retries with
+  fresh attestation identities, bounded, and can still
+  fail with a typed attestation error. There is no
+  progressive fallback by design.
+- Existing platforms keep the direct implementation;
+  the proxy and web client are additive.
