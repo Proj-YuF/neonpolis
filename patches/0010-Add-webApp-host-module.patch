@@ -1,0 +1,1427 @@
+From f45d95226f8e66fc9580dcfb251a394eccfd15e0 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:16:58 +0000
+Subject: [PATCH 10/16] Add webApp host module
+
+The web target needs a host module that owns browser()
+and the executable binary; the shared module stays a
+bare wasmJs library. The host renders the shared
+MobileApp through ComposeViewport into a minimal inline
+HTML skeleton with an M3 loading indicator, manifest,
+and icons, removed on the first frame.
+
+Playback is one reused HTML audio element with Media
+Session metadata and handlers, resolving signed media
+URLs through the proxy. Lyrics fetch through the proxy
+so every provider runs server-side. Sign-in stays
+present but disabled with a notice; the MVP is logged
+out. Downloads return zero until the service worker
+patch lands OPFS storage.
+
+The root clean task moves to the base plugin:
+registering it by hand breaks browser() in the host
+module with a LifecycleBasePlugin clean collision.
+
+Assisted-By: Meta
+---
+ build.gradle.kts                              |   7 +-
+ settings.gradle.kts                           |   1 +
+ .../metrolist/shared/api/ProxyMusicService.kt |  12 +
+ .../shared/api/lyrics/ProxyLyricsFetcher.kt   |  69 ++++
+ webApp/build.gradle.kts                       |  47 +++
+ .../kotlin/com/metrolist/web/Main.kt          | 266 +++++++++++++
+ .../web/WebListenTogetherPlayback.kt          |  87 ++++
+ .../metrolist/web/WebPlaybackController.kt    | 370 ++++++++++++++++++
+ .../resources/icons/apple-touch-icon.png      | Bin 0 -> 3100 bytes
+ .../wasmJsMain/resources/icons/icon-192.png   | Bin 0 -> 3454 bytes
+ .../wasmJsMain/resources/icons/icon-512.png   | Bin 0 -> 13422 bytes
+ webApp/src/wasmJsMain/resources/index.html    |  59 +++
+ .../wasmJsMain/resources/manifest.webmanifest |   1 +
+ 13 files changed, 918 insertions(+), 1 deletion(-)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
+ create mode 100644 webApp/build.gradle.kts
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+ create mode 100644 webApp/src/wasmJsMain/resources/icons/apple-touch-icon.png
+ create mode 100644 webApp/src/wasmJsMain/resources/icons/icon-192.png
+ create mode 100644 webApp/src/wasmJsMain/resources/icons/icon-512.png
+ create mode 100644 webApp/src/wasmJsMain/resources/index.html
+ create mode 100644 webApp/src/wasmJsMain/resources/manifest.webmanifest
+
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 4c39002..ddbea08 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -3,6 +3,11 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
+ 
+ @Suppress("DSL_SCOPE_VIOLATION")
+ plugins {
++    // Base plugin owns the root clean task. Registering a
++    // clean task by hand here breaks browser() in the web
++    // host module: its LifecycleBasePlugin application then
++    // collides with the clean task already present.
++    base
+     alias(libs.plugins.kotlin.multiplatform) apply false
+     alias(libs.plugins.kotlin.jvm) apply false
+     alias(libs.plugins.kotlin.android) apply false
+@@ -24,7 +29,7 @@ require(Runtime.version().feature() == 25 && Runtime.version() >= minimumJavaVer
+     "Java $minimumJavaVersion or a newer Java 25 update is required to fix CVE-2026-114938. Update the Gradle JVM."
+ }
+ 
+-tasks.register<Delete>("clean") {
++tasks.named<Delete>("clean") {
+     delete(rootProject.layout.buildDirectory)
+ }
+ 
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index c2387b8..22914a4 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -54,6 +54,7 @@ if (useLocalInnerTubeX) {
+ }
+ include(":shared")
+ include(":proxy")
++include(":webApp")
+ include(":listenTogetherProto")
+ include(":opusDecoder")
+ include(":androidApp")
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 3839363..341d578 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -30,6 +30,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
+ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
+ import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
+ import com.metrolist.shared.api.proxy.LikeVideoRequest
++import com.metrolist.shared.api.proxy.LyricsRequest
+ import com.metrolist.shared.api.proxy.PlayerRequest
+ import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
+ import com.metrolist.shared.api.proxy.PlaylistPageDto
+@@ -60,6 +61,7 @@ import com.metrolist.shared.model.BrowsePageData
+ import com.metrolist.shared.model.EpisodeItem
+ import com.metrolist.shared.model.HomePageData
+ import com.metrolist.shared.model.HomeSection
++import com.metrolist.shared.model.LyricsWithProvider
+ import com.metrolist.shared.model.ItemsPage
+ import com.metrolist.shared.model.PlaylistItem
+ import com.metrolist.shared.model.PodcastItem
+@@ -654,6 +656,16 @@ class ProxyMusicService(
+ 
+     override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
+ 
++    /** Lyrics through the proxy: every provider runs server-side. */
++    suspend fun fetchLyrics(request: LyricsRequest): LyricsWithProvider? =
++        postPath<ValueResponse<LyricsWithProvider>, LyricsRequest>(
++            "/api/lyrics/getLyrics",
++            request,
++        ).value
++
++    suspend fun fetchLyricsResults(request: LyricsRequest): List<LyricsWithProvider> =
++        postPath("/api/lyrics/getLyricsResults", request)
++
+     override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
+         post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
+             "getSongPlayerInformation",
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
+new file mode 100644
+index 0000000..3ab12d6
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
+@@ -0,0 +1,69 @@
++package com.metrolist.shared.api.lyrics
++
++import com.metrolist.shared.api.proxy.LyricsRequest
++import com.metrolist.shared.model.AlbumTiny
++import com.metrolist.shared.model.ArtistTiny
++import com.metrolist.shared.model.LyricsProvider
++import com.metrolist.shared.model.LyricsWithProvider
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.state.MusicBackend
++
++/**
++ * Web lyrics fetcher: every provider runs on the proxy
++ * (phase 1 ruling 5), so the browser sends the song and the
++ * client-side provider preferences and receives DTOs. No
++ * provider HTTP, captions, or romanizer dictionaries run in
++ * the browser.
++ */
++class ProxyLyricsFetcher : LyricsFetcher {
++    override suspend fun getLyrics(
++        title: String,
++        artist: String,
++        duration: Long?,
++        album: String?,
++        videoId: String?,
++        provider: LyricsProvider,
++        isVideoContext: Boolean,
++        singleAttempt: Boolean,
++    ): LyricsWithProvider? =
++        MusicBackend.service.fetchLyrics(request(title, artist, duration, album, videoId, provider, isVideoContext))
++
++    override suspend fun getLyricsResults(
++        title: String,
++        artist: String,
++        duration: Long?,
++        album: String?,
++        videoId: String?,
++        provider: LyricsProvider,
++        isVideoContext: Boolean,
++    ): List<LyricsWithProvider> =
++        MusicBackend.service.fetchLyricsResults(request(title, artist, duration, album, videoId, provider, isVideoContext))
++
++    private fun request(
++        title: String,
++        artist: String,
++        duration: Long?,
++        album: String?,
++        videoId: String?,
++        provider: LyricsProvider,
++        isVideoContext: Boolean,
++    ): LyricsRequest {
++        val settings = Settings.shared
++        return LyricsRequest(
++            song = SongItem(
++                id = videoId.orEmpty(),
++                title = title,
++                thumbnail = null,
++                artists = listOf(ArtistTiny(id = null, name = artist)),
++                album = album?.let { AlbumTiny(id = null, name = it) },
++                duration = duration?.let { it / 1000 },
++                musicVideoType = if (isVideoContext) "MUSIC_VIDEO_TYPE_OMV" else null,
++            ),
++            provider = provider,
++            order = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder),
++            enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders).toList(),
++            captionsEnabled = settings.lyricsYoutubeCaptionsEnabled,
++        )
++    }
++}
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+new file mode 100644
+index 0000000..67adfca
+--- /dev/null
++++ b/webApp/build.gradle.kts
+@@ -0,0 +1,47 @@
++plugins {
++    alias(libs.plugins.kotlin.multiplatform)
++    alias(libs.plugins.compose.multiplatform)
++    alias(libs.plugins.compose.compiler)
++    alias(libs.plugins.kotlin.serialization)
++}
++
++// Web host module: owns browser() and the executable binary.
++// The shared module stays a bare wasmJs() library so its
++// clean tasks do not collide with the host distribution
++// tasks (spike 02). Static shell files (index.html,
++// manifest, icons, service worker, sqlite worker) live in
++// wasmJsMain resources and are copied into the distribution
++// next to the generated bundle.
++compose {
++    dependencyCompatibility {
++        exclude("io.coil-kt.coil3")
++    }
++}
++
++kotlin {
++    wasmJs {
++        browser {
++            commonWebpackConfig {
++                outputFileName = "metrolist.js"
++            }
++        }
++        binaries.executable()
++    }
++
++    sourceSets {
++        getByName("wasmJsMain") {
++            dependencies {
++                implementation(project(":shared"))
++                implementation(libs.runtime)
++                implementation(libs.foundation)
++                implementation(libs.material3)
++                implementation(libs.ui)
++                implementation(libs.koin.core)
++                implementation(libs.room.runtime)
++                implementation(libs.kotlinx.coroutines.core)
++                implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}")
++                implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
++            }
++        }
++    }
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+new file mode 100644
+index 0000000..c3deac1
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -0,0 +1,266 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.Button
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.window.ComposeViewport
++import coil3.ImageLoader
++import coil3.PlatformContext
++import coil3.SingletonImageLoader
++import coil3.annotation.ExperimentalCoilApi
++import coil3.network.DeDupeConcurrentRequestStrategy
++import coil3.network.ktor3.KtorNetworkFetcherFactory
++import com.metrolist.shared.BuildConfig
++import com.metrolist.shared.api.artwork.AnimatedArtworkService
++import com.metrolist.shared.api.lyrics.AiModelCatalog
++import com.metrolist.shared.api.lyrics.LyricsFetcher
++import com.metrolist.shared.api.lyrics.LyricsTranslationClient
++import com.metrolist.shared.api.lyrics.ProxyLyricsFetcher
++import com.metrolist.shared.api.musicvideo.MusicVideoResolver
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.daos.DatabaseDao
++import com.metrolist.shared.db.getDatabaseBuilder
++import com.metrolist.shared.generated.resources.Res
++import com.metrolist.shared.generated.resources.back
++import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
++import com.metrolist.shared.listentogether.ListenTogetherManager
++import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.network.createHttpClient
++import com.metrolist.shared.repository.LyricsRepository
++import com.metrolist.shared.state.GlobalYouTube
++import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.state.SongLikeState
++import com.metrolist.shared.state.SongMetadataState
++import com.metrolist.shared.state.contentCountryCodes
++import com.metrolist.shared.ui.mobile.MobileApp
++import com.metrolist.shared.ui.settings.SettingsChoice
++import com.metrolist.shared.viewmodels.PlayerArtworkColors
++import com.metrolist.shared.viewmodels.PlayerPlatformServices
++import com.metrolist.shared.youtube.extraction.models.toContentHints
++import com.metrolist.shared.youtube.playback.ContentHints
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.launch
++import org.jetbrains.compose.resources.stringResource
++import org.koin.core.context.startKoin
++import org.koin.dsl.module
++import org.koin.mp.KoinPlatform
++import kotlin.js.JsString
++import kotlin.js.toJsString
++import kotlin.time.Clock
++import kotlin.time.TimeSource
++
++// Web host entry point. ComposeViewport renders the shared
++// MobileApp (adaptive scaffold, per-tab content) into the
++// HTML shell; the skeleton in index.html is removed on the
++// first frame. Everything platform-shaped is supplied here:
++// database, playback controller, player services, locale
++// choices, and the Koin graph the shared UI resolves. The
++// direct implementation's modules (coreModule, sharedModule)
++// are non-web source sets, so the web graph binds the proxy
++// lyrics fetcher and the common-code services directly.
++
++@JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
++private external fun removeShell()
++
++@JsFun("() => navigator.language || ''")
++private external fun navigatorLanguage(): JsString
++
++@JsFun(
++    """(tag) => {
++        try { return new Intl.DisplayNames([navigator.language], { type: 'language' }).of(tag) || tag; }
++        catch (e) { return tag; }
++    }""",
++)
++private external fun languageDisplayName(tag: JsString): JsString
++
++@JsFun(
++    """(code) => {
++        try { return new Intl.DisplayNames([navigator.language], { type: 'region' }).of(code) || code; }
++        catch (e) { return code; }
++    }""",
++)
++private external fun regionDisplayName(code: JsString): JsString
++
++@JsFun(
++    """(epochMs) => new Intl.DateTimeFormat(navigator.language, { month: 'long', year: 'numeric' }).format(new Date(epochMs))""",
++)
++private external fun formatHistoryMonthJs(epochMs: Double): JsString
++
++@JsFun(
++    """(text) => {
++        if (navigator.share) { navigator.share({ text: text }).catch(() => {}); }
++        else if (navigator.clipboard) { navigator.clipboard.writeText(text).catch(() => {}); }
++    }""",
++)
++private external fun shareTextJs(text: JsString)
++
++@JsFun(
++    """(text) => {
++        if (!navigator.clipboard) return false;
++        navigator.clipboard.writeText(text).catch(() => {});
++        return true;
++    }""",
++)
++private external fun copyTextJs(text: JsString): Boolean
++
++private class WebPlayerPlatformServices : PlayerPlatformServices {
++    override suspend fun extractArtworkColors(
++        songId: String,
++        thumbnailUrl: String,
++    ): PlayerArtworkColors? = null
++
++    override fun shareText(text: String) = shareTextJs(text.toJsString())
++
++    override fun copyText(text: String): Boolean = copyTextJs(text.toJsString())
++
++    override suspend fun spotifyCanvas(
++        title: String,
++        artist: String,
++        album: String?,
++        durationMs: Long?,
++        primaryArtist: String?,
++    ): String? = null
++
++    override fun musicVideoCanvasHints(song: SongItem): ContentHints = song.toContentHints()
++}
++
++@OptIn(ExperimentalCoilApi::class)
++private fun configureImageLoader() {
++    SingletonImageLoader.setSafe { context: PlatformContext ->
++        ImageLoader
++            .Builder(context)
++            .components {
++                add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
++            }.build()
++    }
++}
++
++private fun startWebKoin() {
++    startKoin {
++        modules(
++            module {
++                single { GlobalYouTube.client }
++                single { GlobalYouTube.repository }
++                single<MusicDatabase> { getDatabaseBuilder(null).build() }
++                single<DatabaseDao> { get<MusicDatabase>().dao() }
++                single { AnimatedArtworkService(GlobalYouTube.client) }
++                single { MusicVideoResolver() }
++                single { AiModelCatalog(get()) }
++                single { LyricsTranslationClient(get(), get()) }
++                single<LyricsFetcher> { ProxyLyricsFetcher() }
++                single {
++                    LyricsRepository(
++                        lyricsClient = get(),
++                        lyricsTranslationClient = get(),
++                        aiModelCatalog = get(),
++                        databaseDao = getOrNull(),
++                        youtubeLyricsApi = null,
++                    )
++                }
++            },
++        )
++    }
++}
++
++fun main() {
++    configureImageLoader()
++    startWebKoin()
++    ComposeViewport(viewportContainerId = "root") {
++        WebApp()
++    }
++}
++
++@Composable
++private fun WebApp() {
++    LaunchedEffect(Unit) { removeShell() }
++    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
++    val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
++    val playbackController = remember { WebPlaybackController() }
++    LaunchedEffect(database) {
++        SongLikeState.recoverDatabaseLikes(database)
++        SongMetadataState.bind(database, scope)
++    }
++    val listenTogetherManager = remember(playbackController) {
++        val monotonicOrigin = TimeSource.Monotonic.markNow()
++        ListenTogetherManager(
++            callerScope = scope,
++            httpClient = createHttpClient(),
++            playback = WebListenTogetherPlayback(playbackController),
++            resolver = ListenTogetherTrackResolver { track ->
++                runCatching { GlobalYouTubeRepository.instance.getSongMetadata(track.id) }.getOrNull()
++            },
++            monotonicClockMs = { monotonicOrigin.elapsedNow().inWholeMilliseconds },
++            wallClockMs = { Clock.System.now().toEpochMilliseconds() },
++            timestampFormatter = { formatHistoryMonthJs(it.toDouble()).toString() },
++        )
++    }
++    val languageTag = remember { navigatorLanguage().toString() }
++    val languageChoices = remember {
++        BuildConfig.BUNDLED_LANGUAGE_TAGS
++            .split(',')
++            .filter(String::isNotBlank)
++            .map { code -> SettingsChoice(code, languageDisplayName(code.toJsString()).toString()) }
++            .sortedBy(SettingsChoice::label)
++    }
++    val countryChoices = remember {
++        contentCountryCodes
++            .map { code -> SettingsChoice(code, regionDisplayName(code.toJsString()).toString()) }
++            .sortedBy(SettingsChoice::label)
++    }
++    MobileApp(
++        database = database,
++        playbackController = playbackController,
++        listenTogetherManager = listenTogetherManager,
++        playerServices = remember { WebPlayerPlatformServices() },
++        lyricsShareAction = { viewModel ->
++            { text: String -> shareTextJs(text.toJsString()) }
++        },
++        onExportStatistics = { false },
++        onPickPlaylistCover = { null },
++        onSavePlaylistCover = { _, _, _ ->
++            Result.failure(UnsupportedOperationException("Playlist covers are not available on the web yet."))
++        },
++        touchExplorationEnabled = false,
++        resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
++        systemCountry = languageTag.substringAfter('-', "").uppercase(),
++        systemLanguage = languageTag.substringBefore('-'),
++        contentLanguageChoices = languageChoices,
++        contentCountryChoices = countryChoices,
++        appLanguageChoices = languageChoices,
++        storageTotalBytes = null,
++        storageFreeBytes = null,
++        onRemoveDownloads = { 0 },
++        onDownloadSongs = { 0 },
++        onDownloadPlaylist = { 0 },
++        onRemovePlaylistDownloads = { _, _ -> 0 },
++        iosSettingsPageContent = { _, _ -> },
++        formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
++        loginContent = { _, onBack, _, _ ->
++            // Logged-out MVP: sign-in stays present but disabled
++            // with a notice (phase 1 ruling 3). Paste-cookies
++            // login is the planned web flow.
++            Column(Modifier.fillMaxSize().padding(24.dp)) {
++                Text(
++                    stringResource(Res.string.feature_unsupported_on_platform),
++                    style = MaterialTheme.typography.bodyLarge,
++                )
++                Button(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) {
++                    Text(stringResource(Res.string.back))
++                }
++            }
++        },
++    )
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
+new file mode 100644
+index 0000000..8220ac0
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
+@@ -0,0 +1,87 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import com.metrolist.shared.listentogether.ListenTogetherPlayback
++import com.metrolist.shared.listentogether.PlaybackReadiness
++import com.metrolist.shared.model.SongItem
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.flow.SharingStarted
++
++// Listen Together is post-MVP on web: the manager is present
++// so settings surfaces render, and this adapter mirrors the
++// web playback controller state into its port. Remote
++// commands drive the same controller local playback uses.
++class WebListenTogetherPlayback(
++    private val controller: WebPlaybackController,
++) : ListenTogetherPlayback {
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
++
++    override val connected: StateFlow<Boolean> = MutableStateFlow(true)
++    override val currentSong: StateFlow<SongItem?> =
++        controller.state.map { it.currentSong }.stateIn(scope, SharingStarted.Eagerly, null)
++    override val playing: StateFlow<Boolean> =
++        controller.state.map { it.isPlaying }.stateIn(scope, SharingStarted.Eagerly, false)
++    override val positionMs: StateFlow<Long> = controller.positionFlow
++    override val durationMs: StateFlow<Long> =
++        controller.state.map { it.durationMs }.stateIn(scope, SharingStarted.Eagerly, 0)
++    override val volume: StateFlow<Float> = controller.playbackVolume
++    override val queue: StateFlow<List<SongItem>> =
++        controller.state.map { it.queue }.stateIn(scope, SharingStarted.Eagerly, emptyList())
++    override val readiness: StateFlow<PlaybackReadiness> =
++        controller.state.map {
++            when {
++                it.error != null -> PlaybackReadiness.FAILED
++                it.isLoading -> PlaybackReadiness.BUFFERING
++                it.currentSong != null -> PlaybackReadiness.READY
++                else -> PlaybackReadiness.IDLE
++            }
++        }.stateIn(scope, SharingStarted.Eagerly, PlaybackReadiness.IDLE)
++
++    override fun currentQueueTitle(): String? = controller.state.value.queueTitle
++
++    override fun currentQueueIndex(): Int? =
++        controller.state.value.currentQueueIndex.takeIf { it >= 0 }
++
++    override fun playbackSpeed(): Float = controller.state.value.playbackSpeed
++
++    override suspend fun playQueueFromRemote(
++        songs: List<SongItem>,
++        startIndex: Int,
++        title: String?,
++    ): String? {
++        if (songs.isEmpty()) return null
++        controller.playQueue(songs, startIndex, title)
++        return songs.getOrNull(startIndex)?.id
++    }
++
++    override fun setQueueTitleFromRemote(title: String?) = Unit
++
++    override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
++        controller.addToQueue(songs)
++    }
++
++    override suspend fun addToQueueFromRemote(song: SongItem) {
++        controller.addToQueue(listOf(song))
++    }
++
++    override suspend fun skipToNextFromRemote() = controller.skipToNext()
++
++    override suspend fun skipToPreviousFromRemote() = controller.skipToPrevious()
++
++    override suspend fun setPlayingFromRemote(playing: Boolean) {
++        if (playing != controller.state.value.isPlaying) controller.togglePlayPause()
++    }
++
++    override suspend fun seekToFromRemote(positionMs: Long) = controller.seekTo(positionMs)
++
++    override suspend fun setPlaybackSpeedFromRemote(speed: Float) = controller.setPlaybackSpeed(speed)
++
++    override suspend fun setVolumeFromRemote(volume: Float) = controller.setPlaybackVolume(volume)
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+new file mode 100644
+index 0000000..8228238
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -0,0 +1,370 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import com.metrolist.shared.model.RepeatMode
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.ui.playback.PlaybackController
++import com.metrolist.shared.ui.playback.PlaybackError
++import com.metrolist.shared.ui.playback.PlaybackUiState
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.launch
++import kotlin.js.JsString
++import kotlin.js.toJsString
++import kotlin.random.Random
++
++// One reused HTML audio element is the playback foundation
++// (DESIGN ruling 4): Media Session metadata and handlers are
++// registered on it, position is polled into UI state, and
++// queue advancement happens on the ended flag. Handlers write
++// an action name the poll loop consumes, which keeps the JS
++// interop surface free of callback types.
++
++@JsFun(
++    """() => {
++        if (!window.__metrolistAudio) {
++            const a = new Audio();
++            a.preload = 'auto';
++            try { navigator.audioSession.type = 'playback'; } catch (e) {}
++            window.__metrolistAudio = a;
++            window.__metrolistAction = '';
++            if ('mediaSession' in navigator) {
++                const set = (name, action) => {
++                    try { navigator.mediaSession.setActionHandler(name, () => { window.__metrolistAction = action; }); } catch (e) {}
++                };
++                set('play', 'play'); set('pause', 'pause');
++                set('nexttrack', 'next'); set('previoustrack', 'previous');
++                set('seekbackward', 'seekback'); set('seekforward', 'seekforward');
++            }
++        }
++        return window.__metrolistAudio;
++    }""",
++)
++private external fun audioElement(): JsAny
++
++@JsFun("(a, url) => { a.src = url; a.load(); }")
++private external fun audioLoad(a: JsAny, url: JsString)
++
++@JsFun("(a) => { const p = a.play(); if (p) p.catch(() => {}); }")
++private external fun audioPlay(a: JsAny)
++
++@JsFun("(a) => a.pause()")
++private external fun audioPause(a: JsAny)
++
++@JsFun("(a) => a.paused")
++private external fun audioPaused(a: JsAny): Boolean
++
++@JsFun("(a) => a.ended")
++private external fun audioEnded(a: JsAny): Boolean
++
++@JsFun("(a) => (isFinite(a.currentTime) ? a.currentTime : 0)")
++private external fun audioPositionSeconds(a: JsAny): Double
++
++@JsFun("(a) => (isFinite(a.duration) ? a.duration : 0)")
++private external fun audioDurationSeconds(a: JsAny): Double
++
++@JsFun("(a) => { try { return a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0; } catch (e) { return 0; } }")
++private external fun audioBufferedSeconds(a: JsAny): Double
++
++@JsFun("(a, seconds) => { try { a.currentTime = seconds; } catch (e) {} }")
++private external fun audioSeek(a: JsAny, seconds: Double)
++
++@JsFun("(a, rate) => { a.playbackRate = rate; }")
++private external fun audioSetRate(a: JsAny, rate: Double)
++
++@JsFun("(a, volume) => { a.volume = Math.min(1, Math.max(0, volume)); }")
++private external fun audioSetVolume(a: JsAny, volume: Double)
++
++@JsFun(
++    """(title, artist, album, artwork) => {
++        if (!('mediaSession' in navigator)) return;
++        try {
++            navigator.mediaSession.metadata = new MediaMetadata({
++                title: title, artist: artist, album: album,
++                artwork: artwork ? [{ src: artwork }] : []
++            });
++        } catch (e) {}
++    }""",
++)
++private external fun mediaSessionMetadata(
++    title: JsString,
++    artist: JsString,
++    album: JsString,
++    artwork: JsString,
++)
++
++@JsFun(
++    """(playing, position, duration, rate) => {
++        if (!('mediaSession' in navigator)) return;
++        try {
++            navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
++            if (duration > 0) {
++                navigator.mediaSession.setPositionState({
++                    duration: duration, position: Math.min(position, duration), playbackRate: rate
++                });
++            }
++        } catch (e) {}
++    }""",
++)
++private external fun mediaSessionPosition(
++    playing: Boolean,
++    position: Double,
++    duration: Double,
++    rate: Double,
++)
++
++@JsFun("() => { const a = window.__metrolistAction || ''; window.__metrolistAction = ''; return a; }")
++private external fun takeMediaAction(): JsString
++
++class WebPlaybackController : PlaybackController {
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
++    private val audio = audioElement()
++    private val mutableState = MutableStateFlow(PlaybackUiState())
++    override val state: StateFlow<PlaybackUiState> = mutableState
++    private val mutablePosition = MutableStateFlow(0L)
++    override val positionFlow: StateFlow<Long> = mutablePosition
++    private val mutableVolume = MutableStateFlow(1f)
++    override val playbackVolume: StateFlow<Float> = mutableVolume
++    override val supportsVideoPlayback: Boolean = false
++    override val supportsCasting: Boolean = false
++    private var generation = 0L
++
++    init {
++        scope.launch {
++            while (true) {
++                delay(500)
++                poll()
++            }
++        }
++    }
++
++    private fun poll() {
++        when (takeMediaAction().toString()) {
++            "play" -> audioPlay(audio)
++            "pause" -> audioPause(audio)
++            "next" -> skipToNext()
++            "previous" -> skipToPrevious()
++            "seekback" -> seekTo(currentPositionMs() - 10_000)
++            "seekforward" -> seekTo(currentPositionMs() + 10_000)
++        }
++        val current = mutableState.value
++        if (current.currentSong == null) return
++        if (audioEnded(audio) && !current.isLoading) {
++            onEnded()
++            return
++        }
++        val positionMs = (audioPositionSeconds(audio) * 1000).toLong()
++        val durationMs = (audioDurationSeconds(audio) * 1000).toLong()
++            .takeIf { it > 0 } ?: current.durationMs
++        mutablePosition.value = positionMs
++        mutableState.value = current.copy(
++            isPlaying = !audioPaused(audio),
++            positionMs = positionMs,
++            durationMs = durationMs,
++            bufferedPositionMs = (audioBufferedSeconds(audio) * 1000).toLong(),
++        )
++        mediaSessionPosition(
++            !audioPaused(audio),
++            positionMs / 1000.0,
++            durationMs / 1000.0,
++            current.playbackSpeed.toDouble(),
++        )
++    }
++
++    private fun onEnded() {
++        val current = mutableState.value
++        when {
++            current.repeatMode == RepeatMode.ONE -> {
++                audioSeek(audio, 0.0)
++                audioPlay(audio)
++            }
++            current.currentQueueIndex < current.queue.lastIndex -> playIndex(current.currentQueueIndex + 1)
++            current.repeatMode == RepeatMode.ALL && current.queue.isNotEmpty() -> playIndex(0)
++            else -> mutableState.value = current.copy(isPlaying = false)
++        }
++    }
++
++    override fun play(
++        song: SongItem,
++        queue: List<SongItem>,
++        songsOnly: Boolean,
++    ) {
++        val effectiveQueue = queue.ifEmpty { listOf(song) }
++        val index = effectiveQueue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
++        mutableState.value = mutableState.value.copy(
++            queue = effectiveQueue,
++            currentQueueIndex = index,
++        )
++        playIndex(index)
++    }
++
++    override fun shuffleQueue(
++        songs: List<SongItem>,
++        queueTitle: String?,
++        songsOnly: Boolean,
++    ) {
++        if (songs.isEmpty()) return
++        val shuffled = songs.shuffled(Random.Default)
++        mutableState.value = mutableState.value.copy(isShuffled = true, queueTitle = queueTitle)
++        play(shuffled.first(), shuffled, songsOnly)
++    }
++
++    private fun playIndex(index: Int) {
++        val current = mutableState.value
++        val song = current.queue.getOrNull(index) ?: return
++        val playGeneration = ++generation
++        mutableState.value = current.copy(
++            currentSong = song,
++            currentQueueIndex = index,
++            isLoading = true,
++            isPlaying = false,
++            positionMs = 0,
++            durationMs = (song.duration ?: 0) * 1000,
++            error = null,
++        )
++        mutablePosition.value = 0
++        mediaSessionMetadata(
++            song.title.toJsString(),
++            song.artists.joinToString(", ") { it.name }.toJsString(),
++            (song.album?.name ?: "").toJsString(),
++            (song.thumbnail ?: "").toJsString(),
++        )
++        scope.launch {
++            val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            if (playGeneration != generation) return@launch
++            if (url.isNullOrBlank()) {
++                mutableState.value = mutableState.value.copy(
++                    isLoading = false,
++                    error = PlaybackError.STREAM_UNAVAILABLE,
++                )
++                return@launch
++            }
++            audioLoad(audio, url.toJsString())
++            audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
++            audioPlay(audio)
++            mutableState.value = mutableState.value.copy(isLoading = false, isPlaying = true)
++        }
++    }
++
++    suspend fun resolveAndPlayVideo(videoId: String): Boolean {
++        val song = runCatching { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }.getOrNull()
++            ?: return false
++        play(song)
++        return true
++    }
++
++    override fun togglePlayPause() {
++        if (mutableState.value.currentSong == null) return
++        if (audioPaused(audio)) audioPlay(audio) else audioPause(audio)
++        mutableState.value = mutableState.value.copy(isPlaying = !audioPaused(audio))
++    }
++
++    override fun seekTo(positionMs: Long) {
++        audioSeek(audio, positionMs.coerceAtLeast(0) / 1000.0)
++        mutablePosition.value = positionMs.coerceAtLeast(0)
++    }
++
++    override fun skipToNext() {
++        val current = mutableState.value
++        when {
++            current.currentQueueIndex < current.queue.lastIndex -> playIndex(current.currentQueueIndex + 1)
++            current.repeatMode == RepeatMode.ALL && current.queue.isNotEmpty() -> playIndex(0)
++            current.suggestedTracks.isNotEmpty() -> play(current.suggestedTracks.first(), current.queue + current.suggestedTracks.first())
++        }
++    }
++
++    override fun skipToPrevious() {
++        val current = mutableState.value
++        if (currentPositionMs() > 3000 || current.currentQueueIndex <= 0) {
++            seekTo(0)
++        } else {
++            playIndex(current.currentQueueIndex - 1)
++        }
++    }
++
++    override fun setPlaybackSpeed(speed: Float) {
++        audioSetRate(audio, speed.toDouble())
++        mutableState.value = mutableState.value.copy(playbackSpeed = speed)
++    }
++
++    override fun setPlaybackVolume(volume: Float) {
++        audioSetVolume(audio, volume.toDouble())
++        mutableVolume.value = volume
++    }
++
++    override fun startRadio(song: SongItem) {
++        scope.launch {
++            val radio = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }
++                .getOrDefault(emptyList())
++            play(song, listOf(song) + radio.filter { it.id != song.id })
++        }
++    }
++
++    override fun playNext(songs: List<SongItem>) {
++        val current = mutableState.value
++        if (current.queue.isEmpty()) {
++            playQueue(songs)
++            return
++        }
++        val insertAt = (current.currentQueueIndex + 1).coerceIn(0, current.queue.size)
++        mutableState.value = current.copy(
++            queue = current.queue.toMutableList().apply { addAll(insertAt, songs) },
++        )
++    }
++
++    override fun addToQueue(songs: List<SongItem>) {
++        val current = mutableState.value
++        if (current.queue.isEmpty()) {
++            playQueue(songs)
++            return
++        }
++        mutableState.value = current.copy(queue = current.queue + songs)
++    }
++
++    override fun removeQueueItem(index: Int) {
++        val current = mutableState.value
++        if (index !in current.queue.indices || index == current.currentQueueIndex) return
++        mutableState.value = current.copy(
++            queue = current.queue.filterIndexed { i, _ -> i != index },
++            currentQueueIndex = if (index < current.currentQueueIndex) {
++                current.currentQueueIndex - 1
++            } else {
++                current.currentQueueIndex
++            },
++        )
++    }
++
++    override fun moveQueueItem(
++        from: Int,
++        to: Int,
++    ) {
++        val current = mutableState.value
++        if (from !in current.queue.indices || to !in current.queue.indices) return
++        val queue = current.queue.toMutableList()
++        queue.add(to, queue.removeAt(from))
++        mutableState.value = current.copy(
++            queue = queue,
++            currentQueueIndex = queue.indexOfFirst { it.id == current.currentSong?.id }
++                .takeIf { it >= 0 } ?: current.currentQueueIndex,
++        )
++    }
++
++    override fun toggleShuffle() {
++        mutableState.value = mutableState.value.copy(isShuffled = !mutableState.value.isShuffled)
++    }
++
++    override fun toggleRepeat() {
++        val next = when (mutableState.value.repeatMode) {
++            RepeatMode.OFF -> RepeatMode.ALL
++            RepeatMode.ALL -> RepeatMode.ONE
++            RepeatMode.ONE -> RepeatMode.OFF
++        }
++        mutableState.value = mutableState.value.copy(repeatMode = next)
++    }
++}
+diff --git a/webApp/src/wasmJsMain/resources/icons/apple-touch-icon.png b/webApp/src/wasmJsMain/resources/icons/apple-touch-icon.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7d0e7aa80b4a65fcb2f848867ff98fff2e31251
+GIT binary patch
+literal 3100
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/webApp/src/wasmJsMain/resources/icons/icon-192.png b/webApp/src/wasmJsMain/resources/icons/icon-192.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..81a7c039188ea3e798eabcc5d32e074967cef1cf
+GIT binary patch
+literal 3454
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/webApp/src/wasmJsMain/resources/icons/icon-512.png b/webApp/src/wasmJsMain/resources/icons/icon-512.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f98971ac9d2a62564da22c1322af3136efdc295
+GIT binary patch
+literal 13422
+zcmeIYc{G*l{|5Y+>X4A3R78VJnJUFrsFcV&mW(+iL!yvW>;`GjRw45cnMIQliAr{9
+zkSVD|c9JQXGTZNUJKwe5f8Y22-&(D6u%73B?&0&fKG$`9?u%w7`t$jg@KF>s-(aVn
+z1x0b<M^5UWIr!gjV8aAOtyeeD+hP@%*w=E*&)WL=%s}UjuU5jk3$_bw5!&v)Vv8Z?
+z%`z^A#%|vV^I^9wxBd~Q&D*wkg>>4!rE_CapR#s~FXmZ!fzD~cc~1A>nbh{(I~JI$
+zKJJ*B5ocWv551mn>UT?Pjok^QCX2_WTaSz$9o2S|iddyjQ56b~^&AwX+mVi`I4>tt
+zT$uKMKmOl7{Qn7p!2|(HT05}JQAS2aUR~W<-J`+m?40?26J1$(c10eBrlv8gBsGud
+zwVoPH(w-S}?fYD`E9KPRH~~r8t^RWMH=m#iZBdGnRa&`nn{mR1#+Qqn^6O2sjIDF6
+z%nc1MndnUWH5NKKWhDi~=i1!PeehuY@lDIffMJ4CA7`c~i`;6Kof>$#i01d}>eKO`
+zOHU2G+i3UrNXA3&mRx7mgA=>B+LQIKyVAJnpM1%j3?f&T{CPgl|Gj2s_VJ;g9v}1L
+za%~F>bftYPLJqjQ=Ljs@lr5%cb8zVAyNT|+!Uq9;c88kpZP#Z=<g^u1bUhBrCy`8Q
+z|Ni~*>(*J`-uuV~k6PchE6RTI@!8qAMPAKo@kf);&``V5fZGBR8q&<~eSFz+SY&yw
+zNfOPY`Cdl+#=`}kg=IEZmToL)XmY}H3zhA&)jdBRY$@@d7<{9mI5KiNa61R}=RW6Y
+z`n`Mi8gB31=-}UIjj1M|)K0m!hQT_>s=5-d6Y_N7n%$|AS^?P)9yIJ+DD7xQQByHT
+zYc|`GnR$B`#BVsHP~IxpG*5rUg6Zl0kft{(<@t?yww~;n>CBZJYL_{wHhsrJ+Zcy{
+zxPqq>9wU8UY~2!l&v)(A@oas1DhPWv@^)R#!TxV$nJh}}A}6JL{m0OF!(CT>9GCGT
+zr;~Sug@ujuC#>fRE^GMu_^A4czg}hRnMuB|7i9cUynx}Go124X#ykB#?s1D_9R0fD
+z+6BkJ?>rryoq4xzog3n!i|BGtYhtcnPg|&D_bVgD(c)daddEPZkv?rXgY`>_Jr<T}
+z6qoicVPjr?{#(CQ(yRZhp(^$*i_qU3G;FqI%jx%<hTg^|Ol7c7&MylZsXNCj((u6D
+zvgxn`<^7D0a=u%2WvS<j^YaajjMhtLY+YmbV5cjS(Rf2??`~cyn2U$HbCt=e-Q$*&
+zap=p#>9N%0z`K537FU+28!p}8WhN)OR&uV7(nE@R6S!%ab)JoJ;gdnbuf{Xi8*(gV
+zr^jnTK87xG{1rbmkJ^abxnW>vSa)H;%7zku&wBH;Ov@~jpx(R8hFb<Au33vXy_pLs
+z=LHeWbfiZYD?(?3WQIk)Q@P{x<fyHS%W^?sPR15&hQ<8@#(m$)_U7c|WTsoi&tJMB
+z`*7>i&kqkJbji{4?(k5%S7>VPaVQNa@)(S{wM+T2o=W-Dy|wGs8S8V{hl)`Z!u~xU
+z8yS*X?LTjni+tB$JUrZ5u=MZ~b3`UivY-Onayr*KFZWpgHye|gx{!iX2OF}l{d}L4
+zmuZ|3&)_QN#I{tpXC-BBIXfqg;S$x<W1YU^%JB1fDsoy{U;HF0H25f?P6Q}&Nh0a^
+z&$!HV@lJ%s9hYsJ$A3h6e0%b^OM`AMN=d&*z?t56tGUtirm%E4MfgMN7Ou_gsiBhI
+zdvA=G9O2(3IW8QPmzSsEZ^ld?v6Pyu9aolgb!DX-(4szKOMUYVqZK?pKakJ*J{>;j
+z$(ej|(4gpG?HMuQ-C-$#(hTcDM~5V>V;dx26jk>N#IAE=01qneb2*D)icFH=1rDY0
+zjPF5+pe8QCO{oEWpXHY?f95BVYGFpvH5UHEZH4`=SKGH0*{pu(^LmGX=KXx!oY*OI
+zeGaNUipjdx+8@JYsY%Klc;L}!h(on*DsYHSO!T4&2w7v1CK;KTxxv#DnXZ+I4-b9u
+zm>L`K`10`f_3PKM#I*CARAo+hIKM!tra@d>+>(vniARnc$v+V&-1|(XP&W}k*#zwK
+zqV0Iw{o&@>P0J#%u{V?*a<_#E#4)(7<gk#e>yeR&J|#@kE+F9H6UV|c&r)xwI2H6i
+zoqX@ND)l*{qEf!F>CLhLo`bDV%YHxZT;|{R*?RHf#aM^fc`-~9=xOpOPuiix&wSs$
+zG<@b;P>&J;O(bhpI3}s)&5^IMXU`tK(5;vBR@jTsi;<diR#aqUx{t=1^47wPT`}Di
+zr@8RF>=jNRcj~SfWkVB_8%Usp!%traQ2Q40P?U*TX+WQqon5YvMm~9??b%uK2EIVa
+z-o)k&PEH%{-1(vX<>h7p-M2TvMhvRozqi@C^$g|&G<+3$`hq+#Q-kNw=LhC{_Qa8;
+zVmk`UXFmI_YAXiLwTb%w`mhCIV~BjyVUL^Ia0-cN$Z%5%x_LIY*9ZP_p8kEToW-&A
+z0xt&2mL}W2!7FyAGh{~J-Q68qQho{35z9uR#H+fTnfVi@Bd4j^>?hH-$ef~5&#1fC
+z=>aq>M}N0O$HpF{3H-S)M^QpNB#0_6iXf;}csM!ged+A2*djUiuf=y)n<Qp0^)B9`
+zol=8gWXa>(=Pz0R;a6>X<9#>NdUJY8DkxV}Qpn7Byt?NN@6x^v_@fm0o^V5f!(IYQ
+z?>4r2(fFi+wN&(T)<8CbmCSGAZ=WYkfSg8k`$&*=mWiZs+}iD2bNE#y=iUH^)0G(v
+zDx*#I-dEpO`A>^qy>TY1Vjo%gza28tDk>54xLo*gGW>sn%5oh_A67+370zZh*F1c^
+z;%fRMu8HBU7cN_}t?-iSD}31Iwq5m`H}y%!zP-NtEPFlv>~nfzq{nmY&-d=8LMhV)
+zdKp*^eOKa%-;bAQpDf1v=?x85^}a%#Sb5tDvhq7FFZ|vpJ(63w@`ay7r5e~(@mron
+z_Nn-E4xlHB(wmP-*=OVTCF>7fB|~&K<|Q!BYM|CqF&@~|-%lsKNnHZBz*2pYN|bWI
+z_s~V%1*O01)SK+n>rHi9F!%y8xIHkcp*$p{#plI*+R)o|#>_2=WXt&v*4?@|hhIFk
+zr=XM}Oy>i}(#31D%~!VgG9^p?e)g2-(AbX^7A(A|_d|oxC0<Zl?CaWcyfdl0rSy?U
+zWA1*Mz&>#vik>I7Xptw%p@Nc<y5viBWO9D#?~+|jP9bIQX+3MO_;f7Z{&s4rZpio>
+zrw6V~fzTH&^}hD$E-%iP^gaCIH$BpHUzi?=plJ&N+|);!YUiL_-xKzU8r;i$xcK`V
+z8&03+7-Zk`-sbxRjqu6Y!Y9#m@Y9`}zn=`5Ob<kaSfNN_dHl$p3yW*CC-avb|FIxC
+zDoReAKc2x_LU#Yqqn1qVQxj&KK3~ar)$3|D4Y~3<Yqhc0do=7k)_Up@&XalfnT9f!
+zuGU!?GMz^XZF~E^(5=hKoE^)8N>~gnzn<HVx*yb=tdpFp3_KKyoS7Ld@A)1k_3>}t
+zmu3Nt>c^eQd0PEXEFZN7Ynd*nEKI|k_8jeeZ|&%q{Lrg;E3bwjxQ)7V1vOtn!)z9j
+zDl*8FK3`UOnmzfu)b!=cmx&@iQTJ=K_o5Uwp@2r+xN(3cV1I#=lKxo+HWp9w&;8rm
+zybWVv<^GrwqQe*1vjMZ(hFL9gJUKwpZD+#9!#|rj^fg)G>&VPK>TVeTaF7q%$J{BQ
+zjo$)U^EDaii`O0am3CQqtt3<3M5}Lo%gLd4$e@zW<P%2B)4T5Avjw7}q6c4HUH<v$
+zsnRaF0*kUB|B;?1(+HiJ;x0KKUOtLmd>=%iCE&{;!uIgU^=sE|ek(iCqY^TH8IN#~
+zM?@~_JqQ}{==k~5<IN4FOjfaBP*6!h*<ZWO)5G<d=@qKvAyI*_B9BIek^WYvo{zWJ
+zVNL+Ty83#8GMh&lEHQa$@|+m|oFb6Y`HR=;0p-Ztt9Mn9BzSzZ6IFW~_O#s&c=@r=
+zsqpJpdoeMwIK)DSOk1^LVZ)Q-Ls%LI&f2%|2{*sEsxC@LL6=6s_klpG3_~%8;~mlV
+zBC}dh5xeh!BddP*uCY2=(U|FbWl-2>q|vsA1j#Jt+bV;|yHi#Bg~MKa%o2>fwy4Q5
+zFH9;p*7d9s^2<5eS(SimSMrJ9wSygRFh;b3b#6A&K3?-^CKiY2jRN@WmKEpkE*t$;
+z|LWSxk#8sZF=K^}FdjlMvHXpabIpMT&KW2rMV?I_K%bz|mSbWU^^Ek7U{b0s&$%13
+z%>gfZyvWZYkV~5a`y4gbs)H{tiJ^{Vu6(=$I}ZHJ;}u!`EC2p`@Huk;sdE{j`p?ht
+z+LZ+rp}=4x%x~MN6Rb(skFbGO!322#t@K+RZ(<ZxR7@3Z^39+U@Zh!N<XJjJ3Pcjk
+z-v|#9Ekt?W{r9ynf@{Ib9de3_y9^8r@cFGfcAWPv=~_L0Qu|$^rlr)$Kc~BPW>Yu^
+zjq1IJ%VZ*$D-AqapKczlWT%1_mW=;Q5EBR+`LIpUoU@$*J~GItcpFGUl!v-{qu(mq
+zY>SLbWK@GXz{JSRWdBl=bCv|xQq0ZFQc<m$zEMd@#=K)&#zRjZE}!1OBVC2vZd(*p
+z$gQ_x!G1TlJkYAlm5WDFaSnFXWla2eA!w}sOdiQwQ79)T2j**me<mi3M*Sbb*mEK{
+zGEI_l`@TE^LR;cg=&gS~?ma9oA)qLHF&lNg`qe8{$(*|A8#lTU46cI_E6E}S5cig=
+zgs-tQy6ZA7TPt$322b9;v1U&i&O>#aNq}1-3uiGkR`W0lf@iIgeX-d}ea4TE<r+wA
+zy2zb<FZr;kJ6ENF$W@I5RE)NU6ygQEERUBHQ;&T+u7A^P=e3=BEv3gI-js3~?%GvE
+zQWNMtF~*9(L5dR2uqxlN%nrH%|H>y@`rC84&%JO_+WXLGdSax$GbO~ECXjXx1xD7r
+zG1po_QPEOW+^QydGuCr}RwqAi&RGRzWt$Z3Q^OrGPVtPha_#PP%7>36TiiM~vgG<}
+zEA@?-nlj&gc6)xzHxCn#jGa;f*`^ZH03DvFZ`W@r7Cu?KT1r~<qMnt#eg69-t^dH?
+ziqi%(fKzngLIs3cjSl<CY)s0ok`N#Tr{u@=T^NgS4ZeGazHHb${9#)Vq%R`Hn5n6Z
+z5AJ>B-H3uE%k)J!%HR}rc|Jcmet)%Tay~%q{fI~|OM`4iWB#6X_2$kbuoQM17+f42
+z931}S8WG1By!`z89l&)OszL&TlYog3&xyaiwc7+Y-_kt#GnO&vwDsoI4PKv8!42ev
+zFUJ0dI6^!Sq@cs`YxiGTcJj}bCa<{&FqEQflz`bnId={sPudW<`S*8AUh{o7Pat_F
+z3#H1VqdK~~Atw@!z`ryBenMnK5$31<JewQz>t<NEqlge+D8WyMV=ev?gIop(s0$@X
+z`%@Es#)%rWuX+mYiVQ<0>Qjax7;GkbUL;}KX1tguYExELO0ZqTroo*VW!|dd4cBFM
+z5jFyLd@A~HiH{D>#p*h6B|>{*=luik>cSVVOAB^!9=DvHGk?h~gp&S9k<bY;-bIY3
+zJ=VtcE_w6bkeQ*B^a&ad56=>sUv|LnuZxSCw)B$ymYEm!;`5`!DG(^Hv%ThWpWUJa
+ztqDp}_wn{##i<(olc|)n_t<nWF*QKK)g*bwj1ja_r-rW`c%PUfZ<%TJDL{9XusK96
+zVQ8qtO^G_x=y%_W3-h#7ObLnA3dqMk;-tO>PadkjOLqbk4nLbK^{ZB2%G$#tm++<W
+zlTRaOh7do*S%B%0lbwCxwG;?1JvJsbHakCm&6UOLc0iWXPLAD?V4ANI{tuzKf}>d)
+zpUXqa$uWZ6wgmOuh7OXQ>O8k~dD+ZF4>@AKdGq3?1`_0`3+|W_By;1~0ITuosS{8a
+z85tQlAhFkPojb>^wC7%>*UmPL-j-6^b#Ct)PIJvAv>ZZd*(iG{0B)kE&=Y5GS021M
+zQim~*hf-5qzI+SR#}dsWKO!PS9>eeP?`|-_R{(o<clU)pyHzpJT;v%;s195gYjW<W
+zRDToLrgEZnFjX=q`^%j?n+o<1GJVr2>D4l;S1ZWM>c0pRw9PU}3SK)N1574qDascL
+zp7-r|rzDrbX^|mRwOxn+3v9%djo-4v!^54X4!_YE@9gaK1lus0(O51@RZ2hr_4az9
+zlw;6NTlSZzC{ZG@W)USUnyNep8QP7rutEv;emZ^t%5=JXCSmY(is_8T9*huGS*Zu)
+zB^+Ak_YnKWty`;5B8}mZJaab7vn^zJ?@Z<Fh43env9P%A4LS(X*T)Q51cu=AeXDU2
+z&6*&~Dq*!)(Yxe8uU);GnwThoN#$babxM2LyC5D*0{U`+ms3+G%RsNpjrgp>1$Cy(
+z1UC;~MOe&?F?DhwvZ3+p9vr+zNFQqJ+Huw`b4o}A9ur)r^(V*vwA%k=%kc8@cGsqd
+zVNm!eS%9&jpS(?9?z)B@cpJMMP6jBoNy3IhU|Eq5yjy6&!M=ualusE}iZM+P{TA4I
+zldc-DtL~4t69CQ8F)>+izZ4_{Y|SjBY1LBF!{ePPJ=pmV_(a^4Z#4!`hYx_w#&f^R
+zy+^dfZ0&tR5%q&ZL)N=@XFIFzULK+>q(tE9$LmOArmn>IJ(Q0UPH4lS&j*Kp)r!%^
+zV<uln&7=;nn0YY!AULx>=q#naGB_z)1hq$f<`uGVAdl7952u0?qrVY%x8TkNTQCbb
+zb@TVlqY7AXG+^Wyr)WDM_sm1e@(M}}aonhNjW9~AY-|>eG;ve)yE*82t5&W0b$yp|
+z?F0Av23RYGCt5(C-QUKl!Dd{n$U)`na?m};PHH;@b!7w%zLt%Si(6c@pY2o!X^7La
+z;G}k+R-%f}H1*8-pyg8?DkWg3;T^?4<2^<H;a-1y@ZX1ARHeEN<($~sZwu}*^7Uv<
+zjxVb!la=jOlRP_pb<e66SQZNvDb;G$0AaXwQ{zJj#Le}-!4063nv5Y<=;=feO8Of}
+zt}A%vd+kXtrQLTbtdVkLeUYn;Ex;~e^ufEJ^KIv#FX)J5L$F#wbz&6rN8T;#p)%oi
+zS~#kdD^u-r_fo295UQW=?Y~Tjo&LD-<`aLTYC7wol#33$TT<^!rEdLmZBBFn2o7wl
+zy+%ee9m?fXM~ss<?EwyDrc=71&OB6f)qjeYI9(Q&mZ)qlnwpxZA=VlaA7_au2i<Zj
+zhi-;k%G4vTX5q-l^5KvOVF7MVA`gh0QGbnUBT?*+oC0{%p6D-IWcg-BhuJ@>sHL^{
+zKb8PG^ss9u<zoR5gF#xj+Bp7Kqpee8oLjOx%_Q_6ZqDl0ufbQY>+wSE;Grc5#`E)+
+zcBAeGjNA^EU8$yK4&T)Zjs+~92M23cknf%|qlCmdQl?;W@3CDrXt@BEO=E$B7SvR9
+zbhNKAMUTbYLwD`mX?Ea1W^!OVuS4K>_;GsHM~)!l?g5ct>nv1p^r8t<5{vjKg(#f!
+z<%LS?VXLN_j^r7^4}?*21Am2o<9MP^oqTqqIc4U8^u(s+A>knz8~hRtqvPXqaU`#O
+zCGhPoaJ==Ba683#D6thlSpwT6Q19*E1=y~?rr-d-9RnzK>FmD{4I;aPqe6aYa+;V}
+z*qvLuRLUCsB+~2Z>Kgt-daS8zplT^>or;?FJ(PwFxGtf0U=zVp!=9yp#v<<)J6oqy
+zMO|{#pUb;BDh$ZNVO>=*B=g{r**)%MA4NtJN)R%|l0pnrsHEZaxH&oedq0`4+!0P}
+zBqL}KC<({`_rV{p?TUSFc4=TdIZDHYeDdq#`{xCv3XsLIP&%MN+qZ9z*YHi7fiVk3
+zL|h)a$o2m)vIW6lG^5WOy7hChZ#s}9Zi=Iln~!4b1=PZjTkrSF4CtJIfdI#_O5vZ!
+z|Ex(lOcR(r4#qBNA+yf+N&fw1qY7GD3G-%xg`n<ySvy)n*waQc)IL5QsvOqh7R1KC
+zHEeN=vUH<&19(L&z9hj%1zY1w_wLV{G^^R^sH$QM7Y@Fb(tV4CFNzKsl+p@V^Jqd+
+z2Bfb((>PxH6fIJR9=jcztPpai21ZicRD>{JsFjt~ErRWX)rxSkDh$%8w(?c0SLdFZ
+z{0q;<5^zkm4F!N~TYKe2yF1ROv28v;=CO;Y%><c&VMQ~~wDk#TDe=z(Pkj4BP+HlH
+z`jf6Jor(ju8Xq4g4GSWSw8taB7~sE^U>LLIa@5t~6#WVGSqQzl5Wn92`KcKl9|?Ul
+zf}k0#!C%O8E_kk{(-ILp4C0wLi&Vusz^{InjXJIlp?t$Qoi&kv^HiRg5xW4z;(zl7
+z!*@FN)i(?VCrCMErNKvkiQFK)lNiS!0~Aelh+he2Ed*!w7w=Nz{wG5Wd{RhEl-hN?
+z%#nD`L!C9YvntMaKGT;}m^{-IZ6fx_bLyhhJVbsH%q!9{0!F*j7<p4YPV73AnwxOk
+zV^Ju~w{zSvgE%O1c`+v=D=UG~u0X^~$+7+d_<$hE#2~)&w%IM^Hhx!>k$LGSYOCqf
+zMprKFUEBBdalM}?l`V=+tC=Q%76xQCJbSfqDHePWf&oa-{WLzxY6%~mhaj;Ai~lyd
+z0k2=bhEY)c{Y6+Ku(GfDzCMEmvQ0&w=X5>|5luQpz5g2pOyL3AVB1$LARudDPPNA}
+zSrD>C4=`sG&MNS(;He)qKLjgw*mH|BJsPraW+ew1qL6obvC~gZ_B|p_{DTvt-Z!Q>
+zc3&2wYgiLA;M7PXK+t87eHyaiN2DqINiD1>^0gGbQI7J>KG_x0kc}>#AzTQtYSXdO
+z_DhPzHByuw$Aw)uo<<@XX#U-?jCMXkaf8Qh7L;@=n2d4JrOc>yBOo5KD|a?;XP+oN
+z*8dR<;8pVs<s+)h8NRMF@hF3s*x+#SjD3k9rlrRUz00QqlDp?pOlKZx24T{0P2mx%
+zNxm!wk%yE!SV8Bod*~I{rJ=Fi{tmCzCO%yW&C#z%{jtuy>@FQ7795t6(QhY4s+Jxm
+zn_7Swi-2Qd($+A0jrG+Opk{B~(sQi}Cq%qUBU}1wHJ{a{0z3yYW{n*uc1gW?IFLj^
+zL4h!zVUXDbGT070G}7H@3CU*6R9!70ke8jk^Z4=O|7Bpo0+p1+$8)IcKvB9z+t9cl
+zT4FgE6U~za&^hk)tI-u(H_nz;QZj}feTuH92jU|pjjBA2{(<_z4;6m=D<MWe!ihEb
+z9{?0@g~0**YAAFnFP5hU?p^07=H-zVNJPht0C<;pw6gF;(labUZ!T^s<m!zZnGgZQ
+zMgmf;mz+z#jJT;-?3Q>FU9otEc@EKe-e0p}lBr@gn>Rb4NSA==0mr6RV@rwqVBI+r
+zqcS=4n$3<<nG}SvH`|1ntIOXefyIpkb&P(g?SNJRA*)Pgo1=EXka+h)u<hI@HP1>l
+z*dB#VjAe_k?&CuT{<m&?2?Bt8sXbs&aJCDP=}K@yh$So{a$93c7H5MU6_GV*$SZv6
+zL1QT1%E*wHm6iRiGNu*yC$+k|+K5TD3&8Dw(&!Ff_g+<UWiHALB6Yoc-Ky1WDZG$_
+z#>x^6A7^{hnd`$NO-`0@@KdSEVpOeJGbub<Ugt{)SfoV%<XIv^P>&Eq5eVpiX(kP)
+z*wdq=#rglvEIK*ao3^6?fWCR+SGwK3e|eeD3}H^%fcr)zB;+B{;~19m3<*sr__PW}
+z9<zNn6zQy8a3LOe3umLdZkI~Yj2aW!@6l9{G)Him*SjD68VuyfEp)SKd_u=|b6oI6
+zH@Y^)DcGI1!-{l;2Lm_7tGS+s!gT8h_Ca~U9B<X8>+kjNc7+TPkkWpO?h#KuRtFi>
+z)5@NC)Fp1-1SSZKGeX8Z`1$ti5s-XjJ4|m@e*Bb77g{_v3$;_%no;|{!qm+()tPSa
+z3pcDKZ%Jv}L)HS<*GXnsAO(xu>vuqTSR<{BnK^!NawmQ!943b#3`y6Kn^#a5tLEB}
+zw*7Lk4)wZcBo{^n>3;a9OugAWGsgOS-z}m`T-W|m|1q=547ei}EM^2@Jx2N$2|gUG
+zj*_2kC(2bpSIbVo>N1`kTv|W^R{@+(4um4WyDupgd_W?CdMl#unufkq(Af8||ICi?
+z<~uH2Z`it`B+8Lj1<#*vtyfcUAVk);y|VbrQZ~Bdh5E~m>p^d9kbId9yW<y}c{NF{
+z3wx2Oe+HORp5ucZnXXo}!lpc!Ha$-#e_u`zz8W2!K{%J!C$nV{OfV!En42Xx1%B}3
+zm-Z%K!%5{}lVce!=fK)vrhy>sd&-T_+D44zCF&lcql+|VZot6pMkk|VSYP^5Z*a^-
+z5r8Ii>b;)<6|PX?q}hd-x0<c&n(}CTe;}PqXt+H`FSArG>a8GM=3x|~I0k2>I-hQ$
+zoV<MPSwZcCwDW2gFJ44i)SVh_S#(rJ8onf`g(dE3<flx@xWgqSiXREzC8ukjPE}qk
+zd^%wW7G+cJzFI~m=RZnuId1Z22z#=XUEEvqgDnLpxgVfDFWU%vvjEC8gdKd_vFx*-
+zXnM6&>``3zc>I*xud8l*eU@nx`aKmt*k><_$mSLo$A+<~=t`GL=1v0xUvzM2a~Vg+
+z{<ydew7(=GGMrr|p@ljh85zm)YQFap>&h&*E*R*0)Jj`q?{k_p5_E+vsV2UG--c>`
+zh5A?o=s>Nj_7i0>9C>}})j5L8ort%${^(C52fy0wA6vU^l|}h-Q2I%r0glj?Ru6w9
+zwBzL!bgMdn+Z(4{-m4=s+n>OBH9;6(VYficX#n!xLysDV?6r48tHA`hHBi2C&Wn34
+zo2c|N`uJ=jam9j7k6j^`S>)y9RP8t+2NHj`lxiv37ObD{^GR|`IrR|;e}gp;7|#B!
+zDt===i$h#&6X<$mQc|CUhEK)tiBeCP7_`Gr2F_m-zM7cWi{N;1930aqWT`!vpcVwb
+zukzEeeXB#}ym+g+jJ_cB+O=!n`Il~ZJAC3v9&Dyg6iy#>{}ucCm&?n)?t-B<^t-e_
+zerC{ty#M9lp`$PaJf@C?KD!erE?9A)F55i)Jo;lbvB8DMqJ1=aaVg@Jd-J{h4TT#_
+zjg9?@G;@1>T_&^K%N9lMJ-oCe!0qR;{(sK8jFTy3d>@@m!o`EiW_XNUqbHm8fMOo)
+z%7~$9r>H2jPGWDfAgSLI=RYK;K$w3{()H`YS#bZWLUhFW&yQ2#atzoXSvVLIxR70=
+z!A;{#otf|GuU8LDPK!-!Hr=)BD45poHI7d{4afXac;@^;URgN+CaUYy=$U8EuddDG
+zR81pWd9>bmqb8vkU78jCj=|&mW!J5%H-O;3+V79jSPzBWNfgj@#$!WZqNSD9kKw*A
+zO=JCBXP=GvVnedeeIFW61XH2`PI$6vBw1+3`$4OAaC4rvoLGiBr{Yl3FdXwk0an!e
+zpYIZqbf&vZt3m|D`KwIN4^ZKT63B_8#3PiI5J*T~WZwb8sgogmH97hB?0NPTH5rA-
+z7g*TYb$fj+u6^8bV{bUScb#}Rdr1|Ss={&p#cM0af2BvraWDfxdlKKiHIh|R8#wng
+zrQ^*^?>O6P{6}k{lMYK~h<^^tEo^||=W^}+bT^8g;+rNTjh;YPZTj3uwpz6;8%>4A
+zu^JlI_7b7`;)6Ku8{7xKlNIHQOIESp|Lw_f66PU8UK7K^e&m?eOiG=7o$~BL9C^M?
+z9Npaehg-F6I2i-I_iJW6cz5C`3X0qLl*hE@MCzPfVEH1DI{#e_j)WVCPCmCp`V(%6
+zQc1JmBArJQ)1u^&qvVl!RS2|C0%MEO>70D6&e0L6b7Drv+Qz1eCxm}TFUbYv#bEvI
+z3!kN!!+OPG9Ubq8Ir^kuty*yWG4k;Wn;(0`l1i4E;kdfWIDWkW8hGjG$jX$r9;Puo
+zH{sSuP-oIHKQyQE0Q%s~J5X4mFW0+P@xM#bYVwnyWa*rA_FAt`sxAIa4m1?<j*%c^
+zboq!dN5@o0$BFpukOd|}{lCXl)*X2J0a$z+ok%n`z!4Xr*nht3IyX{B=mmtV%971N
+z4<<(YVLf}?6{bspd-r|1yA3Up6mqc%JUnp~v|b~wJ*fZtN~rPnUfbE?ApTQ>0V0rr
+z<`lW+gg#V-e4DFeFpAXu;RZ|7uG!)&=W`m?vuEXn1x7Qv5->%W9RNxTT<3y)=1Jq@
+zZ$>}zyntlx_R9+a_NknAIO(jxN)c1Cj>*4$>m+&R^x~o&D9)@7lcN;=!5{#F+2$QF
+znrF+ogjE^{n+LAr*gXkUI~Gd$o>QU{uYv-R?)eh6ednN8aPJ|_3;3~Q?Y|d54KvZ5
+z!Sbx6Z783upceV%(|w1DO8vs&>&;|HF4+`#2a@gm55Y=YDK+_o9&;9Zx|Q7+C2uLm
+z;p;&j(eOznzAKt4(C5;8pExTF-n@EcR_ItpOeF`OXFQp#)H4#B$Dyf5p>8h-<70K?
+zYTo!zr)O38Vp6U^$|<86`sTo|OHE$m=G_PyoUeR|3)($3RI^c%SJs`(dQ+fkq>eN1
+zLr7L~fsl|3^!75jD^tnR+bT}mJw2&;VumjBiBmUp47Fec*Z#V}Fx<4HtH>svoh$h9
+z-u^eBy_fIs(D{bI6+LIB#zDHUIpT}vRM7`nr()2{GLu99f^Jy3kW#Q8Z{ZMGZPeDx
+zq1=H3@Beli*Bf$DQ|Tfz)V#YG#WwgD)yZ9qo>(n_mADBWwQ1Y2oQ&NZx(!x27Te2C
+zjDGxZb6c~3&qc@@G~7IKp(v;$+7^zSvydWnAs(mOg|>VB^k{3LsrGoKpF|I$8Mclw
+z!cZzwhf?O$^OMv*xm)GQpEID|#Cpe7j^mjt_sFB|g7mMhscC`?#R*f3oaa%|D}?^}
+zm6_mOhc>KrdGM)v-+X{J{ED<3%dGChA(IKn5BoDpl+`5!!MnJ1`mhHk01rPjhTm74
+z+1O;_7J~<l2R=yf8BV&P2rPc+Mkwn&sJw!<Df)ZRJiT=J@<`iRK@hs*I9s2^4=LwL
+zItLfw$e)Wm-}GdJ**w7b<eCLuBx5b?f1<h%{i2}ZTKy3;InZuQV2IdO>x}CRzFJA1
+zSa6J^A{HzRx}P-YA-^J9Ya&=Vw4lL|pK)&3v$lO+92Lcg6HoN>b1kzN@VL7))bdU?
+zvvG~#z~J0J37<IWzEE~`xFnH|?H|;QkF1mpp=2+KQN>j_3xB5Mv25J%@|v4SDUWga
+ztcB<6x#>>@S5W&!*#|&NW&TYj9br?OrvALZq)d==1%nk_f(Nlu(pqg67@H3p6|Ak|
+zo(^54Y9VFsjsPryJ@1cv@O5dc`3J@n98?%nn%@O03|uh6Fy8chpQs5@5uu^>N4z6q
+zc>myBABEyNzJlnK6cwf~x$cs5^u1=HxExw?2LS+ZfLJ-flnL)%*zmX|>-p=$O&a`>
+zAGlJ<RIBopIMn*ofm}60I_yKxiZk^Uiodx=Y|bRU0J)#rCAWjz;w0o0_7fj2QSPfE
+zmq~D?U{-=g89wswu_5{aT`>4|7ew+Y=>u;O6T}#YlrhrJu>yr8s4;72^3gTme7^lB
+z>;)X0WCB6xxxIo*X$~U`H)9C(_&T2>bt}>%HZn0W-?QNH4j6zRwl8uZf-B#l)Q0>D
+z3m8`*jF}ulZb+54=o4Ka<^El)+BWzH8zf~FE?v5`{>YD=AZM3gt69O3jU+flOe4!o
+zqgwQb4#VM9ShJ>K^XS)fNbekSr&NOSy`)4{K0rAf>20=r{P;0$ja=-~$jZNS#|*Nm
+z3Ad80?d&|TTN+i^jn5lfPp0$CTX+y;M6FyB*PQ0S&Wgq*yUI{<tr9J$C92MJ+(UGx
+zz2{9p<D9H{w#UMiExKtQ<@>#-u>2!5k>8)TEvIlNs2g3;w-QUIkWk&H=PvsIuq|#A
+z)XhK;_{!j}CvgJ^E9>a!csybL97ZRSIg4C%0Ft4TlEC1uSb<Y0Aesm_U_O@5jHrO|
+zADaka_p`g&FRN^j?2$#U4_u41gkj8D;}-P>NnUy=w(={kAlf2!;1y>eWE62>>)<k`
+zuU}gQ2iaV5p&3OYYm!6tJSV;QCvKqO#-xA$HwR)Q-+uJXV-=I=L^PUB$fXj}cZ7_n
+z-YG!I>2uJ<kZ!o&mAY(m5NSu2ppzI4HrUt{uD4=hxZbqL`57l%9D~DUBQ{?p?YN}_
+z%qeFv^p@bc=jul+gOL6R>%9Oi7xV&dZ~eUlku-ZlJ9s)s$?2&*5rL#1O8UlPSC>%=
+z0zA~m|23SHOMb0L3i#}vYgd#DXDA1DHZJ;&7qb)pCv+5`ltBH6cyb4cgF~o(Vv4fI
+z<>;L-4J>dK0Iiyw1MlLe|2<K`8jyqc50L>L$T#Qgkwo@n(Kxv)jt~H7^`PcU{NR#a
+zjf<tNZ3BT(QBkB9iei_WpWiEsp8LK9_zyL2KvkNe){t9n6<g8M{=XmpZy)}@2LW43
+YPbIKWHM5n0$e|3jo9Gp6bw2a|05&5+7ytkO
+
+literal 0
+HcmV?d00001
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+new file mode 100644
+index 0000000..9fe3a61
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -0,0 +1,59 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
++<title>Metrolist</title>
++<meta name="description" content="Metrolist web player">
++<link rel="manifest" href="manifest.webmanifest">
++<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
++<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
++<meta name="mobile-web-app-capable" content="yes">
++<meta name="apple-mobile-web-app-capable" content="yes">
++<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
++<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
++<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
++<style>
++:root{color-scheme:light dark;--bg:#fef7ff;--surface:#f3edf7;--bar:#e8def8;--line:#cac4d0;--accent:#6750a4}
++@media(prefers-color-scheme:dark){:root{--bg:#141218;--surface:#211f26;--bar:#2b2930;--line:#49454f;--accent:#d0bcff}}
++*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg)}
++#root{position:fixed;inset:0}
++#shell{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:1}
++#shell .top{height:64px;display:flex;align-items:center;gap:16px;padding:0 20px}
++#shell .dot{width:36px;height:36px;border-radius:50%;background:var(--bar)}
++#shell .pill{height:20px;width:180px;border-radius:10px;background:var(--bar)}
++#shell .rows{flex:1;padding:12px 20px;display:flex;flex-direction:column;gap:18px;overflow:hidden}
++#shell .row{display:flex;gap:16px;align-items:center}
++#shell .thumb{width:56px;height:56px;border-radius:12px;background:var(--surface);flex:none}
++#shell .lines{flex:1;display:flex;flex-direction:column;gap:10px}
++#shell .line{height:14px;border-radius:7px;background:var(--surface)}
++#shell .line.short{width:45%}
++#shell .mini{height:72px;margin:0 12px 12px;border-radius:16px;background:var(--surface);display:flex;align-items:center;gap:16px;padding:0 16px}
++#shell .nav{height:64px;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center}
++#shell .nav i{width:44px;height:32px;border-radius:16px;background:var(--surface)}
++#shell .spin{position:absolute;inset:0;margin:auto;width:48px;height:48px;animation:rot 1.4s linear infinite}
++#shell .spin circle{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:90 60;animation:dash 1.4s ease-in-out infinite}
++@keyframes rot{to{transform:rotate(360deg)}}
++@keyframes dash{0%{stroke-dasharray:1 150;stroke-dashoffset:0}50%{stroke-dasharray:90 150;stroke-dashoffset:-35}100%{stroke-dasharray:90 150;stroke-dashoffset:-124}}
++@media(prefers-reduced-motion:reduce){#shell .spin,#shell .spin circle{animation:none}}
++</style>
++</head>
++<body>
++<div id="root"></div>
++<div id="shell" aria-hidden="true">
++  <div class="top"><div class="dot"></div><div class="pill"></div></div>
++  <div class="rows">
++    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++  </div>
++  <svg class="spin" viewBox="0 0 50 50"><circle cx="25" cy="25" r="20"></circle></svg>
++  <div class="mini"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++  <div class="nav"><i></i><i></i><i></i><i></i></div>
++</div>
++<noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
++<script src="metrolist.js"></script>
++</body>
++</html>
+diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+new file mode 100644
+index 0000000..d5d83f2
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+@@ -0,0 +1 @@
++{"background_color":"#141218","description":"Metrolist web player","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"id":"/","name":"Metrolist","orientation":"any","scope":"/","short_name":"Metrolist","start_url":"/","theme_color":"#141218"}
+\ No newline at end of file
+-- 
+2.43.0
+
