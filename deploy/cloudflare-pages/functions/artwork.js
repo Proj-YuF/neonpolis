@@ -18,7 +18,7 @@ export async function onRequest(context) {
   try { target = new URL(u); } catch { return new Response("bad u", { status: 400 }); }
   if (target.protocol !== "https:" || !allowed(target.hostname))
     return new Response("host not allowed", { status: 403 });
-  const response = await fetch(target, { redirect: "follow" });
+  const response = await fetch(target, { redirect: "follow", referrerPolicy: "no-referrer" });
   const headers = new Headers();
   const type = response.headers.get("content-type") || "";
   if (!type.startsWith("image/"))

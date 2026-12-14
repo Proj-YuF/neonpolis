@@ -7,6 +7,7 @@ export async function proxyToOrigin(context) {
   const target = new URL(url.pathname + url.search, origin);
   const headers = new Headers(context.request.headers);
   headers.delete('host');
+  headers.delete('referer');
   const init = { method: context.request.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(context.request.method)) init.body = context.request.body;
   const response = await fetch(target, init);

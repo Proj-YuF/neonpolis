@@ -90,6 +90,13 @@ for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")
     fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
+// No referrer anywhere: the domain must not leak to YouTube's CDN
+// (or anywhere else) on fetches, images, or media.
+const refPol = homeRes.headers.get("referrer-policy") || "";
+if (refPol !== "no-referrer") fail(`Referrer-Policy ${JSON.stringify(refPol)}, want no-referrer`);
+if (!homeHtml.includes('<meta name="referrer" content="no-referrer">'))
+  fail("index.html missing no-referrer meta");
+else console.log("ok no-referrer header + meta");
 const link = homeRes.headers.get("link") || "";
 if (!link.includes(`<${CANONICAL}>; rel="canonical"`))
   fail(`Link header ${JSON.stringify(link)}, want canonical ${CANONICAL}`);
