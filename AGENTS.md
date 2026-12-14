@@ -28,6 +28,17 @@ Rules for anyone, human or agent, working in this repository.
 - The CC0 dedication does not remove GPL-3.0 obligations for
   upstream material or for the combined work.
 
+## Deployment
+
+- Only one deployment runs at a time. Concurrent deploys
+  race on dist assembly and overwrite each other, which
+  regresses and re-forwards fixes unpredictably.
+- Deploy only through deploy/cloudflare-pages/deploy.sh.
+  It holds an flock for the whole run; waiters queue and
+  the lock releases if a holder dies.
+- Never run wrangler pages deploy directly, and never
+  bypass or delete the lock file to jump the queue.
+
 ## Upstream pins
 
 - Upstream projects are pinned, not vendored.

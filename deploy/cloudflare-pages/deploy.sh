@@ -3,6 +3,26 @@
 # Usage: DIST_SRC=/path/to/webApp/dist ./deploy.sh [--dry-run]
 set -euo pipefail
 cd "$(dirname "$0")"
+# One deployment at a time. Concurrent deploys race on dist/
+# assembly and overwrite each other on Pages, regressing and
+# re-forwarding fixes unpredictably. Every agent deploys
+# through this script, so the lock lives here: flock queues
+# waiters in arrival order and the kernel releases the lock
+# if a holder dies, so a crashed deploy cannot wedge the
+# queue. The wait is bounded; on timeout the deploy aborts
+# instead of proceeding unlocked.
+DEPLOY_LOCK="${DEPLOY_LOCK:-$HOME/.metrolist-web-deploy.lock}"
+DEPLOY_LOCK_TIMEOUT="${DEPLOY_LOCK_TIMEOUT:-1800}"
+exec 9>"$DEPLOY_LOCK"
+if ! flock -n 9; then
+  echo "Another deploy holds $DEPLOY_LOCK; queueing" \
+    "(timeout ${DEPLOY_LOCK_TIMEOUT}s)..." >&2
+  if ! flock -w "$DEPLOY_LOCK_TIMEOUT" 9; then
+    echo "Timed out waiting for the deploy lock; aborting." >&2
+    exit 1
+  fi
+fi
+echo "Deploy lock acquired (pid $$)." >&2
 : "${DIST_SRC:?set DIST_SRC to the built static distribution directory}"
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
