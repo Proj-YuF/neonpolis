@@ -1,4 +1,4 @@
-From 5737addad1270cc0d5b79c882267e1715f14d0a6 Mon Sep 17 00:00:00 2001
+From 1cb628f509e4aef4895785979c80ab5da7c20c20 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:04:46 +0000
 Subject: [PATCH] Mint page-bound PO tokens in proxy Chromium
@@ -31,7 +31,12 @@ major version minted tokens SABR rejected, so the page
 claims Chrome 136 like the desktop Chromium WebView.
 
 Resolve SABR-first with progressive fallback when
-attestation is available. Add a proxy Containerfile that
+attestation is available. Attestation acceptance is not
+guaranteed for every mint, so a SABR resource with no direct
+URL also resolves a tokenless progressive fallback up front;
+ranges past a failed collection serve from it instead of a
+502, and the session drops the rejected token. Add a proxy
+Containerfile that
 installs Chromium and Node on Debian, and document the
 runtime in the proxy README.
 
@@ -40,7 +45,9 @@ resolved as WEB_REMIX_SABR with a minted bootstrap token,
 SABR protection status 1 on every response, collection
 completed all 2056992 bytes, and ranges bytes=0-,
 bytes=1048576-, and bytes=1132385- all answered 206
-audio/webm opus with no attestation 502.
+audio/webm opus with no attestation 502. In runs where the
+mint was rejected, the same ranges answered 206 from the
+tokenless progressive fallback.
 
 
 Assisted-By: Meta
@@ -48,11 +55,11 @@ Assisted-By: Meta
  proxy/Containerfile                           |  32 ++
  proxy/README.md                               |  58 +-
  .../metrolist/proxy/ChromiumPoTokenRuntime.kt | 502 ++++++++++++++++++
- .../main/kotlin/com/metrolist/proxy/Main.kt   |  27 +-
- .../main/kotlin/com/metrolist/proxy/Media.kt  |  23 +-
- .../kotlin/com/metrolist/proxy/Sessions.kt    |  47 +-
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  61 ++-
+ .../main/kotlin/com/metrolist/proxy/Media.kt  |  68 ++-
+ .../kotlin/com/metrolist/proxy/Sessions.kt    |  52 +-
  .../youtube/playback/DesktopTokenProvider.kt  |   5 +-
- 7 files changed, 664 insertions(+), 30 deletions(-)
+ 7 files changed, 739 insertions(+), 39 deletions(-)
  create mode 100644 proxy/Containerfile
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 
@@ -686,10 +693,53 @@ index 0000000..7f0f36a
 +"""
 +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 9be25a1..5d2edbb 100644
+index 9be25a1..32ca9ce 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -758,20 +758,31 @@ private suspend fun resolvePlayer(
+@@ -169,11 +169,31 @@ fun main() {
+                 guard(call, ctx.clientKey, "player") {
+                     val request = receiveOrBad<PlayerRequest>(call)
+                     requireField(request.videoId, "videoId")
+-                    val resource =
++                    val (resource, fallback) =
+                         ctx.session.withCookie(ctx.cookie) {
+-                            resolvePlayer(ctx.session, request)
++                            val resolved = resolvePlayer(ctx.session, request)
++                            // A SABR resource with no direct URL
++                            // needs a progressive fallback resolved
++                            // now, while the cookie is installed:
++                            // if attestation is rejected mid-track,
++                            // later ranges serve from it instead of
++                            // failing with a 502.
++                            val progressive =
++                                if (resolved.sabrBootstrap != null &&
++                                    !resolved.url.startsWith("http", ignoreCase = true)
++                                ) {
++                                    runCatching {
++                                        resolvePlayer(ctx.session, request, forceProgressive = true)
++                                    }.getOrNull()
++                                } else {
++                                    null
++                                }
++                            resolved to progressive
++                        }
++                    val (mediaUrl, expiresAtMs) =
++                        media.mint(resource, fallback) {
++                            ctx.session.invalidateAttestation()
+                         }
+-                    val (mediaUrl, expiresAtMs) = media.mint(resource)
+                     call.respond(
+                         WebPlaybackResource(
+                             videoId = resource.videoId,
+@@ -729,6 +749,7 @@ private suspend fun fetchLyricsResults(
+ private suspend fun resolvePlayer(
+     session: ClientSession,
+     request: PlayerRequest,
++    forceProgressive: Boolean = false,
+ ) = run {
+     val quality =
+         when (request.formatPreference?.lowercase()) {
+@@ -758,20 +779,38 @@ private suspend fun resolvePlayer(
                  throw badRequest("unknown formatPreference")
              }
          }
@@ -709,10 +759,17 @@ index 9be25a1..5d2edbb 100644
 +    // Without Chromium the proxy cannot attest, so it stays
 +    // progressive-only rather than collecting a SABR prefix it
 +    // cannot finish. HLS is not served.
-+    val attestation = session.sabrAttestationAvailable
++    val attestation = session.sabrAttestationAvailable && !forceProgressive
++    // The progressive fallback must be tokenless: a tokenized
++    // direct URL fails upstream for the same reason SABR
++    // collection did. VISIONOS_0_1 is the resolver's own
++    // tokenless audio client after a web-token rejection.
      val hints =
 -        ContentHints(sabrFirst = false).withStreamCapabilities(
-+        ContentHints(sabrFirst = attestation).withStreamCapabilities(
++        ContentHints(
++            sabrFirst = attestation,
++            playbackClientOverrideId = if (forceProgressive) "VISIONOS_0_1" else null,
++        ).withStreamCapabilities(
              allowHls = false,
 -            allowSabr = false,
 +            allowSabr = attestation,
@@ -730,7 +787,7 @@ index 9be25a1..5d2edbb 100644
          resource.sabrBootstrap == null &&
              (
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index 820114e..4af27b0 100644
+index 820114e..bf21ff0 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -53,12 +53,14 @@ private const val MEDIA_WAIT_MS: Long = 10_000L
@@ -754,7 +811,86 @@ index 820114e..4af27b0 100644
   */
  @OptIn(ExperimentalSabrApi::class)
  class MediaStore(
-@@ -202,6 +204,12 @@ class MediaStore(
+@@ -138,18 +140,43 @@ class MediaStore(
+         }
+     }
+ 
+-    /** Mint a media path for [resource]; starts SABR collection. */
+-    fun mint(resource: PlaybackResource): Pair<String, Long> {
++    /**
++     * Mint a media path for [resource]; starts SABR collection.
++     * [fallback] is a progressive resolution of the same track,
++     * used for ranges past the collected prefix if collection
++     * fails; it only counts when it is the same representation
++     * (same mime type and length) with a direct URL.
++     * [onAttestationFailure] runs when collection dies on
++     * attestation so the session can drop the rejected token.
++     */
++    fun mint(
++        resource: PlaybackResource,
++        fallback: PlaybackResource? = null,
++        onAttestationFailure: (suspend () -> Unit)? = null,
++    ): Pair<String, Long> {
+         val bootstrap = resource.sabrBootstrap
+         // Keep the direct URL even for SABR resources: if
+         // collection later demands attestation, range requests
+         // past the collected prefix fall back to it instead of
+-        // failing with 502 mid-track.
++        // failing with 502 mid-track. SABR resources often carry
++        // no direct URL, so the progressive fallback supplies it.
++        val fallbackUrl =
++            fallback
++                ?.takeIf {
++                    it.sabrBootstrap == null &&
++                        it.mimeType == (bootstrap?.mimeType ?: resource.mimeType) &&
++                        it.contentLengthBytes != null &&
++                        it.contentLengthBytes == (bootstrap?.contentLengthBytes ?: resource.contentLengthBytes)
++                }?.url
++                ?.takeIf {
++                    it.startsWith("https://", ignoreCase = true) ||
++                        it.startsWith("http://", ignoreCase = true)
++                }
+         val directUrl =
+             resource.url.takeIf {
+                 it.startsWith("https://", ignoreCase = true) ||
+                     it.startsWith("http://", ignoreCase = true)
+-            } ?: if (bootstrap == null) {
++            } ?: fallbackUrl ?: if (bootstrap == null) {
+                 throw ProxyException(
+                     HttpStatusCode.BadGateway,
+                     "stream_resolve_failed",
+@@ -159,6 +186,7 @@ class MediaStore(
+             } else {
+                 null
+             }
++        val directHeaders = if (directUrl == fallbackUrl && fallback != null) fallback.headers else resource.headers
+         val id = b64(ByteArray(16).also { random.nextBytes(it) })
+         val entry =
+             MediaEntry(
+@@ -168,12 +196,12 @@ class MediaStore(
+                 totalBytes = bootstrap?.contentLengthBytes ?: resource.contentLengthBytes,
+                 bootstrap = bootstrap,
+                 directUrl = directUrl,
+-                directHeaders = resource.headers,
++                directHeaders = directHeaders,
+                 tokenSupplier = resource.sabrTokenSupplier,
+             )
+         entries[id] = entry
+         if (bootstrap != null) {
+-            entry.collector = scope.launch { collect(entry, bootstrap) }
++            entry.collector = scope.launch { collect(entry, bootstrap, onAttestationFailure) }
+         }
+         evictOverBudget(except = entry)
+         val now = System.currentTimeMillis()
+@@ -189,6 +217,7 @@ class MediaStore(
+     private suspend fun collect(
+         entry: MediaEntry,
+         bootstrap: SabrBootstrap,
++        onAttestationFailure: (suspend () -> Unit)? = null,
+     ) {
+         var attestationRequired = false
+         try {
+@@ -202,6 +231,12 @@ class MediaStore(
                  tokenSupplier = entry.tokenSupplier,
                  onResponse = { diagnostics ->
                      if (diagnostics.protectionStatus == 2) attestationRequired = true
@@ -767,7 +903,15 @@ index 820114e..4af27b0 100644
                  },
              ).chunks().collect { chunk ->
                  val available = entry.availableBytes.value
-@@ -229,6 +237,9 @@ class MediaStore(
+@@ -219,6 +254,7 @@ class MediaStore(
+             val available = entry.availableBytes.value
+             val expected = entry.totalBytes
+             if (available == 0L || (expected != null && expected != available)) {
++                if (attestationRequired) onAttestationFailure?.invoke()
+                 entry.failure =
+                     ProxyException(
+                         HttpStatusCode.BadGateway,
+@@ -229,11 +265,19 @@ class MediaStore(
              } else {
                  entry.totalBytes = available
                  entry.completed = true
@@ -777,8 +921,18 @@ index 820114e..4af27b0 100644
              }
          } catch (error: CancellationException) {
              throw error
+         } catch (error: Exception) {
+             logFailure("media", "collect:${entry.videoId}", error)
++            if (attestationRequired ||
++                error.message.orEmpty().contains("attestation", ignoreCase = true)
++            ) {
++                val _ = runCatching { onAttestationFailure?.invoke() }
++            }
+             entry.failure =
+                 if (attestationRequired ||
+                     error.message.orEmpty().contains("attestation", ignoreCase = true)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 10ae463..2a3dd39 100644
+index 10ae463..72f69af 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.youtube.di.sharedModule
@@ -842,7 +996,19 @@ index 10ae463..2a3dd39 100644
              clientHealthTracker = clientHealthTracker,
              playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
              musicVideoResolver = MusicVideoResolver(),
-@@ -178,6 +199,8 @@ class ClientSession(
+@@ -152,6 +173,11 @@ class ClientSession(
+                 ),
+         )
+ 
++    /** Drop cached attestation after SABR rejects a token. */
++    suspend fun invalidateAttestation() {
++        val _ = runCatching { tokenProvider?.invalidateAttestation() }
++    }
++
+     suspend fun applyLocale(newLocale: MusicLocale) {
+         mutex.withLock {
+             locale = newLocale.effective()
+@@ -178,6 +204,8 @@ class ClientSession(
      fun close(scope: CoroutineScope) {
          scope.launch {
              val _ = runCatching { streamResolver.close() }
@@ -851,7 +1017,7 @@ index 10ae463..2a3dd39 100644
              val _ = runCatching { cipherService.dispose() }
              val _ = runCatching { innerTube.close() }
              val _ = runCatching { httpClient.close() }
-@@ -330,3 +353,21 @@ fun PlaylistSuggestions.toDto(
+@@ -330,3 +358,21 @@ fun PlaylistSuggestions.toDto(
  
  /** Map a client locale onto the language tags upstream accepts. */
  private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
