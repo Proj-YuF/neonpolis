@@ -31,10 +31,11 @@ when:
 # downloaded generic-Linux binaries needed.
 engine: nixery
 # Bleeding edge everywhere: track nixpkgs unstable.
-registry:
-  nixpkgs: github:nixos/nixpkgs/nixos-unstable
+# (The registry is the dependencies key for nixery;
+# a top-level registry: field is microvm-only and
+# the spindle rejects unknown keys.)
 dependencies:
-  nixpkgs:
+  nixpkgs/nixpkgs-unstable:
     - bash
     - binaryen
     - cacert
