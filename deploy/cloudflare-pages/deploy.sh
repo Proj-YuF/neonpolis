@@ -7,6 +7,25 @@ cd "$(dirname "$0")"
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
 cp static/_headers static/_routes.json dist/
+# Pages rejects files over 25 MiB; the development Wasm bundle is
+# larger. Optimize oversized Wasm with Binaryen, enabling only the
+# features the Kotlin/Wasm module uses. Enabling all features
+# rewrites the module into a form V8 rejects.
+for wasm in dist/*.wasm; do
+  size=$(stat -c%s "$wasm")
+  if [ "$size" -gt 26214400 ]; then
+    : "${WASM_OPT:?set WASM_OPT to a wasm-opt binary}"
+    "$WASM_OPT" --enable-gc --enable-reference-types \
+      --enable-multivalue --enable-bulk-memory \
+      --enable-exception-handling \
+      --enable-nontrapping-float-to-int --enable-sign-ext \
+      --enable-mutable-globals --enable-custom-descriptors \
+      --enable-tail-call --enable-extended-const \
+      -Os --strip-debug --strip-producers \
+      "$wasm" -o "$wasm.opt"
+    mv "$wasm.opt" "$wasm"
+  fi
+done
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
 npx --yes wrangler@4 pages deploy dist --project-name metrolist-web
