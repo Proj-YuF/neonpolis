@@ -549,6 +549,24 @@ one the last patch in each chain leaves.
   tree. Both are removed; the routing-level
   registration remains.
 
+- `0057-Use-proven-Os-arguments-for-production-Binaryen.patch`
+  The Kotlin plugin's default Binaryen arguments run
+  whole-program passes that never completed for this
+  app, so the production distribution never built.
+  BinaryenExec.binaryenArguments is overridden in
+  webApp/build.gradle.kts with the deploy.sh-proven
+  -Os set and only the feature flags the module
+  uses; custom-descriptors, tail-call, and
+  extended-const stay off. The production
+  distribution then builds in 7m 50s on the build
+  host (rootless Podman JDK container, 6 GiB,
+  4 CPUs): 112 files, 41,546,025 bytes, app Wasm
+  21,842,409 bytes (gzip 6,014,501), metrolist.js
+  948,643 bytes minified (gzip 153,435). Both Wasm
+  modules validate under Binaryen 132 with only the
+  proven flags and under Node's
+  WebAssembly.validate.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -568,8 +586,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0057. After it
-lands, the next free number is 0058, and so on; the
+next patch takes the next free number: 0058. After it
+lands, the next free number is 0059, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -705,7 +723,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0057 at the time of
+the export to the next free number (0058 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
@@ -725,18 +743,22 @@ catalogue above in the same change or the next one.
   installed iOS PWA, download range playback from OPFS,
   and long-run service-worker update behaviour across
   many builds.
-- The production distribution has never completed:
-  the Kotlin plugin's Binaryen optimize task (default
-  whole-program passes) ran past twenty minutes in a
-  capped container and was killed in another attempt.
-  What deploys is the development distribution plus
-  deploy.sh wasm-opt `-Os`. The Spindle workflow
+- The production distribution builds since patch
+  0057 replaced the Kotlin plugin's default Binaryen
+  whole-program passes, which ran past twenty minutes
+  in a capped container and were killed in another
+  attempt, with the deploy.sh-proven `-Os` set: 7m 50s
+  on the build host, app Wasm 21,842,409 bytes,
+  metrolist.js 948,643 bytes minified. What has
+  deployed so far is the development distribution
+  plus deploy.sh wasm-opt `-Os`. The Spindle workflow
   builds the production distribution on push to main,
   but no successful run is recorded; its Alpine
-  toolchain step was verified in a container only.
-  Bundle audit, timeout evidence, and the proposed
-  Binaryen-arguments override are in
-  deploy/cloudflare-pages/README.md. Locale loading
+  toolchain step was verified in a container only,
+  and the measured build alone exceeds the default
+  5-minute workflow timeout. Bundle audit and timeout
+  evidence are in deploy/cloudflare-pages/README.md.
+  Locale loading
   is already active-locale-only at runtime; the other
   locales stay in dist for the language picker.
   Systematic capability gating in the UI,

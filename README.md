@@ -21,15 +21,16 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0056 (59 patch files;
+- The series runs to patch 0057 (60 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0057). MVP fixes are patches
-  17-23; patches 24-56 cover service-worker updates,
+  the next free number is 0058). MVP fixes are patches
+  17-23; patches 24-57 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
   the only proxy playback path, keyboard-aware
-  navigation, and proxy rate limiting. Known post-MVP
+  navigation, proxy rate limiting, and the production
+  Binaryen arguments. Known post-MVP
   gaps are tracked in docs/tracked-issues.md.
 
 ## Start here
@@ -59,7 +60,7 @@ These are recorded, not vendored. Clone them separately.
   into a target directory and applies patches/ in order.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
-- patches/. The numbered patchset, currently 0001-0056.
+- patches/. The numbered patchset, currently 0001-0057.
   patches/README.md lists each patch and its purpose,
   the numbering rules, the gate evidence, and the known
   limits.
