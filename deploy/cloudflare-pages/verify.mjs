@@ -85,8 +85,8 @@ if (!homeHtml.includes(`property="og:url" content="${CANONICAL}"`))
   fail("index.html og:url is not the canonical base URL");
 const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
 for (const key of ["id", "start_url", "scope"])
-  if (manifest[key] !== CANONICAL)
-    fail(`manifest ${key} ${JSON.stringify(manifest[key])} != ${CANONICAL}`);
+  if (manifest[key] !== "/")
+    fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
 if (root + "/" !== CANONICAL)
   fail(`verify base ${root}/ is not canonical ${CANONICAL}`);

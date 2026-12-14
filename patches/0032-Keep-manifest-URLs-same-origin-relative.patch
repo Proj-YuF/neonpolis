@@ -1,0 +1,36 @@
+From 674b58493cdcc851a135942b607d7e2a447d2188 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:52:14 +0000
+Subject: [PATCH] Keep manifest URLs same-origin relative
+
+Absolute canonical id/start_url/scope are ignored as
+cross-origin when served from pages.dev. Relative paths
+work on both deployments; canonical base URL remains in
+the shell canonical and Open Graph tags.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/manifest.webmanifest | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+index c9a71f3..7579de0 100644
+--- a/webApp/src/wasmJsMain/resources/manifest.webmanifest
++++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+@@ -2,9 +2,9 @@
+   "name": "Metrolist",
+   "short_name": "Metrolist",
+   "description": "Metrolist is a YouTube Music client for the web: browse, search, play and download music, with lyrics and a local library.",
+-  "id": "https://metrolist-web.yuri.foundation/",
+-  "start_url": "https://metrolist-web.yuri.foundation/",
+-  "scope": "https://metrolist-web.yuri.foundation/",
++  "id": "/",
++  "start_url": "/",
++  "scope": "/",
+   "display": "standalone",
+   "display_override": [
+     "standalone",
+-- 
+2.43.0
+
