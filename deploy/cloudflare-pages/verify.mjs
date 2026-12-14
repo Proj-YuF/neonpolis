@@ -127,6 +127,26 @@ for (let attempt = 1; attempt <= 5; attempt++) {
 }
 console.log("ok sessionHello reaches proxy origin (5/5)");
 
+// Font/text contract. Compose strings are sliced by byte offset
+// from .cvr files at stable URLs; a stale or HTML-poisoned .cvr
+// paired with a new Wasm renders truncated, blank, and mojibake
+// text. The .cvr must revalidate and serve as octet-stream.
+const cvrPath = "composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr";
+const cvrRes = await fetch(`${root}/${cvrPath}`, { method: "HEAD" });
+const cvrType = cvrRes.headers.get("content-type");
+const cvrCache = cvrRes.headers.get("cache-control") || "";
+if (cvrRes.status !== 200) fail(`strings .cvr live status ${cvrRes.status}`);
+if (cvrType !== "application/octet-stream")
+  fail(`strings .cvr Content-Type ${JSON.stringify(cvrType)}, want application/octet-stream`);
+if (!cvrCache.includes("no-cache"))
+  fail(`strings .cvr Cache-Control ${JSON.stringify(cvrCache)}, want no-cache`);
+else console.log("ok strings .cvr octet-stream, no-cache");
+// Dynamic glyph fallback (Noto subsets from fonts.gstatic.com)
+// must not be CSP/COEP-blocked, or non-Roboto glyphs are tofu.
+if (!csp.includes("font-src") || !csp.includes("https://fonts.gstatic.com"))
+  fail(`CSP font-src does not allow fonts.gstatic.com: ${JSON.stringify(csp)}`);
+else console.log("ok CSP allows gstatic font fallback");
+
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
@@ -143,6 +163,28 @@ if (!pwPath) {
   const bad = errors.filter((e) => /CompileError|MIME|WebAssembly|Content Security Policy|Refused to/i.test(e));
   for (const e of bad) fail(`fresh-profile console: ${e}`);
   if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
+  // A Noto fallback subset must actually load from the page
+  // origin under the live CSP/COEP, not just be allowed on paper.
+  const fontStatus = await page.evaluate(async () => {
+    const url = "https://fonts.gstatic.com/s/notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.0.woff2";
+    try { return (await fetch(url)).status; } catch (e) { return String(e); }
+  });
+  if (fontStatus !== 200) fail(`gstatic font fallback fetch from page: ${fontStatus}`);
+  else console.log("ok gstatic font fallback loads from page");
+  // No-tofu sample: OCR the booted home screenshot when
+  // tesseract is available; nav text must read intact.
+  const shot = await page.screenshot();
+  const { execFileSync } = await import("node:child_process");
+  try {
+    const text = execFileSync("tesseract", ["stdin", "stdout"], { input: shot }).toString();
+    const words = ["Home", "Search", "Library"].filter((w) => text.includes(w));
+    if (words.length < 2)
+      fail(`home screenshot OCR found ${JSON.stringify(words)}, want nav text intact; OCR starts ${JSON.stringify(text.slice(0, 200))}`);
+    else console.log(`ok home screenshot text intact (${words.join(", ")})`);
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+    console.warn("WARN tesseract absent: screenshot text check skipped");
+  }
   await browser.close();
 }
 

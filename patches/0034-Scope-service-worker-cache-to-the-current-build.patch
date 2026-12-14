@@ -1,0 +1,65 @@
+From 5de2ece1bc210d94875e02cb46a9a49175293ef3 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:02:37 +0000
+Subject: [PATCH] Scope service worker cache to the current build
+
+caches.match() searched every cache, so a waiting update
+could pair the new Wasm with the previous build's
+composeResources at the same stable URL. Compose strings are
+sliced by byte offset, so the stale .cvr rendered truncated,
+blank, and mojibake text. Match only this build's precache
+and runtime caches, reject non-octet-stream .cvr bodies, and
+fetch composeResources past the HTTP cache on a miss.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/sw.js | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 23ad486..79d1fac 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -100,19 +100,36 @@ function typeMatches(url, response) {
+   const type = response.headers.get("content-type") || "";
+   if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
+   if (url.pathname.endsWith(".js")) return type.includes("javascript");
++  // Compose string resources are sliced by byte offset from the
++  // Wasm; an HTML body cached under a .cvr URL garbles every
++  // string it feeds.
++  if (url.pathname.endsWith(".cvr")) return type === "application/octet-stream";
+   return true;
+ }
+ 
+ async function cacheFirst(request) {
+   const url = new URL(request.url);
+-  const cached = await caches.match(request, { ignoreSearch: false });
++  // Match only this build's caches. caches.match() searches every
++  // cache, so a waiting update could pair the new Wasm with the
++  // previous build's composeResources at the same stable URL;
++  // string offsets then slice the stale .cvr into truncated,
++  // blank, and mojibake text.
++  const precache = await caches.open(PRECACHE);
++  const runtime = await caches.open(RUNTIME);
++  const cached =
++    (await precache.match(request, { ignoreSearch: false })) ||
++    (await runtime.match(request, { ignoreSearch: false }));
+   if (cached && typeMatches(url, cached)) return cached;
+   if (cached) {
+     for (const name of await caches.keys()) {
+       await (await caches.open(name)).delete(request);
+     }
+   }
+-  const response = await fetch(request, cached ? { cache: "no-store" } : undefined);
++  // composeResources URLs are stable across builds and carry no
++  // version; a heuristically HTTP-cached copy from a previous
++  // build must not enter this build's runtime cache.
++  const bypassHttpCache = cached || url.pathname.startsWith("/composeResources/");
++  const response = await fetch(request, bypassHttpCache ? { cache: "no-store" } : undefined);
+   if (response.ok && request.method === "GET" && typeMatches(url, response)) {
+     const cache = await caches.open(RUNTIME);
+     cache.put(request, response.clone());
+-- 
+2.43.0
+
