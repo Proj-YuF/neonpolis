@@ -542,6 +542,13 @@ one the last patch in each chain leaves.
   fresh client racing in 1.6 s, waves at 1.6-6.5 s, and
   zero zombies.
 
+- `0056-Remove-stray-static-routes-from-HEAD-media-handler.patch`
+  Patch 0014 left two webStaticFiles calls inside the
+  HEAD /media handler, so every HEAD media request
+  re-registered the static routes on the live routing
+  tree. Both are removed; the routing-level
+  registration remains.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -561,8 +568,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0056. After it
-lands, the next free number is 0057, and so on; the
+next patch takes the next free number: 0057. After it
+lands, the next free number is 0058, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -698,7 +705,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0056 at the time of
+the export to the next free number (0057 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
