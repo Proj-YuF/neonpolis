@@ -513,6 +513,35 @@ one the last patch in each chain leaves.
   byte-complete, no 502; with no browser, resolution
   answers 503 attestation-unavailable.
 
+- `0053-Hide-bottom-navigation-while-keyboard-is-up.patch`
+  VirtualKeyboard geometrychange, with a visualViewport
+  fallback, hides the bottom navigation and mini player
+  while the keyboard is up, matching Android IME parity.
+
+- `0054-Add-basic-rate-limiting-to-the-public-proxy.patch`
+  The public site has no access gateway, so the proxy
+  rate limits itself: token buckets per client address
+  and per client session, a global backstop, stricter
+  player limits with concurrency caps, generous media
+  limits, environment overrides, and a stable
+  per-browser client id from the web client. Live 429
+  behaviour is unverified until a new image deploys.
+
+- `0055-Race-attestation-identities-and-reuse-accepted-ones.patch`
+  Playback runs under a disposable attestation identity
+  (fresh visitor, own Chromium profile). An identity
+  SABR has accepted is kept and reused across tracks;
+  otherwise fresh identities race in parallel waves of
+  four, the first protection status 1 wins, and losers
+  are cancelled and closed. Sixteen attempts total, then
+  a typed attestation error; no progressive fallback.
+  tini runs as PID 1 in the proxy image to reap orphaned
+  Chrome descendants. Verified in the container image:
+  four tracks in one session answered 200 with 206
+  ranges, accepted-identity reuse at 0.36-0.45 s, a
+  fresh client racing in 1.6 s, waves at 1.6-6.5 s, and
+  zero zombies.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -532,8 +561,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0053. After it
-lands, the next free number is 0054, and so on; the
+next patch takes the next free number: 0056. After it
+lands, the next free number is 0057, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -669,7 +698,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0053 at the time of
+the export to the next free number (0056 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
@@ -697,9 +726,10 @@ catalogue above in the same change or the next one.
   file APIs are later work. Unsupported calls already
   throw notice text.
 - Attested SABR mint acceptance is a per-visitor
-  lottery (patch 52): playback resolution retries with
-  fresh attestation identities, bounded, and can still
-  fail with a typed attestation error. There is no
-  progressive fallback by design.
+  lottery (patches 52 and 55): an accepted identity is
+  reused across tracks, otherwise fresh identities race
+  in parallel waves, bounded at sixteen attempts, and
+  resolution can still fail with a typed attestation
+  error. There is no progressive fallback by design.
 - Existing platforms keep the direct implementation;
   the proxy and web client are additive.
