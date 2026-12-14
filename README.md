@@ -21,18 +21,19 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0058 (61 patch files;
+- The series runs to patch 0059 (62 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0059). MVP fixes are patches
-  17-23; patches 24-58 cover service-worker updates,
+  the next free number is 0060). MVP fixes are patches
+  17-23; patches 24-59 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
   the only proxy playback path, keyboard-aware
   navigation, proxy rate limiting, the production
-  Binaryen arguments, and capability gating for
-  post-MVP surfaces. Known post-MVP
-  gaps are tracked in docs/tracked-issues.md.
+  Binaryen arguments, capability gating for
+  post-MVP surfaces, and web file picker and export
+  actuals with real storage and backup pages. Known
+  post-MVP gaps are tracked in docs/tracked-issues.md.
 
 ## Start here
 

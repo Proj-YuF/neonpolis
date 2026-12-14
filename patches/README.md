@@ -588,6 +588,25 @@ one the last patch in each chain leaves.
   647 tests with 7 environmental failures and 3
   skipped.
 
+- `0059-Add-web-file-picker-and-export-actuals.patch`
+  One shared web picker actual (showOpenFilePicker
+  where available, transient input element otherwise,
+  cancel detection on both paths) plus anchor-download
+  export. Playlist cover pick/save, statistics PNG
+  export, font import into OPFS, log export, and
+  MetroEQ profile import stop being stubs; the storage
+  page reports OPFS usage by category and clears
+  downloads, and the backup page exports and restores
+  the shared zip format with a new WEB platform value,
+  staging the restored database in OPFS and swapping
+  it in at startup before Room opens it. Legacy
+  preference-file settings, database version 1, WAL
+  sidecars, foreign backups, and playlist-file import
+  remain unsupported on web. Verified headless against
+  the development distribution for every surface
+  except statistics export, whose share action needs
+  play data; Safari picker behaviour is unverified.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -607,7 +626,7 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0059. After it
+next patch takes the next free number: 0060. After it
 lands, the next free number is 0060, and so on; the
 compose.sh error message always names the current one.
 
@@ -744,7 +763,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0059 at the time of
+the export to the next free number (0060 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
@@ -782,8 +801,9 @@ catalogue above in the same change or the next one.
   Locale loading
   is already active-locale-only at runtime; the other
   locales stay in dist for the language picker.
-  Paste-cookies login and backup export/import
-  through file APIs are later work. Unsupported
+  Paste-cookies login is later work; backup
+  export/import through file APIs landed in patch
+  0059. Unsupported
   entry points are gated with notices since patch
   0058, and unsupported calls throw notice text.
 - Attested SABR mint acceptance is a per-visitor
