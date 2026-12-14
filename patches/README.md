@@ -567,6 +567,27 @@ one the last patch in each chain leaves.
   proven flags and under Node's
   WebAssembly.validate.
 
+- `0058-Gate-unsupported-capabilities-in-the-UI.patch`
+  PlatformCapabilities gains cast, deviceConnect,
+  listenTogether, screenshotBlocking, videoPlayback,
+  animatedCovers, wrappedAudio, and
+  lyricsRomanization, all false on web. Cast,
+  screenshot-privacy, video, animated-cover,
+  romanization, DeviceConnect, and Listen Together
+  entry points stay visible but disabled with the
+  unsupported notice instead of looking enabled and
+  failing silently, opening a blank surface, or
+  reconnect-churning a session whose codec throws.
+  The web controller reports audio processing and
+  pitch unavailable and implements the sleep timer
+  through the shared controller; a failed statistics
+  export shows its failure notice. Verified on the
+  build host in a rootless Podman JDK 25 container:
+  desktop, desktop app, shared wasmJs, webApp
+  wasmJs, and proxy compile in one run; desktopTest
+  647 tests with 7 environmental failures and 3
+  skipped.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -586,8 +607,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0058. After it
-lands, the next free number is 0059, and so on; the
+next patch takes the next free number: 0059. After it
+lands, the next free number is 0060, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -723,7 +744,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0058 at the time of
+the export to the next free number (0059 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
@@ -761,10 +782,10 @@ catalogue above in the same change or the next one.
   Locale loading
   is already active-locale-only at runtime; the other
   locales stay in dist for the language picker.
-  Systematic capability gating in the UI,
-  paste-cookies login, and backup export/import
-  through file APIs are later work. Unsupported calls
-  already throw notice text.
+  Paste-cookies login and backup export/import
+  through file APIs are later work. Unsupported
+  entry points are gated with notices since patch
+  0058, and unsupported calls throw notice text.
 - Attested SABR mint acceptance is a per-visitor
   lottery (patches 52 and 55): an accepted identity is
   reused across tracks, otherwise fresh identities race
