@@ -75,7 +75,8 @@ const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
 } else {
-  const { chromium } = await import(pwPath);
+  const { createRequire } = await import("node:module");
+  const { chromium } = createRequire(import.meta.url)(pwPath);
   const browser = await chromium.launch();
   const page = await (await browser.newContext()).newPage();
   const errors = [];
