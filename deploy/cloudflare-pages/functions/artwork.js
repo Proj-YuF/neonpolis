@@ -3,7 +3,7 @@
 // bytes, so an opaque no-cors response is useless; this
 // returns the image same-origin. Allowlisted hosts only:
 // this is not an open proxy.
-const ALLOWED = ["i.ytimg.com", "github.com", "avatars.githubusercontent.com"];
+const ALLOWED = ["i.ytimg.com", "github.com", "avatars.githubusercontent.com", "music.youtube.com"];
 
 function allowed(hostname) {
   return ALLOWED.includes(hostname) ||

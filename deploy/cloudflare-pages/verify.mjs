@@ -139,6 +139,10 @@ const art = await fetch(`${root}/artwork?u=${encodeURIComponent("https://i.ytimg
 if (art.status !== 200 || !(art.headers.get("content-type") || "").startsWith("image/"))
   fail(`artwork proxy ytimg: status ${art.status} type ${art.headers.get("content-type")}`);
 else console.log("ok artwork proxy serves ytimg same-origin");
+const mix = await fetch(`${root}/artwork?u=${encodeURIComponent("https://music.youtube.com/mixart?list=RDtwOUyTZDYvs")}`);
+if (mix.status === 403)
+  fail("artwork proxy mixart: host refused, want allowlisted");
+else console.log("ok artwork proxy allowlists music.youtube.com mixart");
 const artBad = await fetch(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
 if (artBad.status !== 403) fail(`artwork proxy open-proxy check: status ${artBad.status}, want 403`);
 else console.log("ok artwork proxy refuses non-allowlisted host");
