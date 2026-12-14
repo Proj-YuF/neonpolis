@@ -30,15 +30,40 @@ for wasm in dist/*.wasm; do
   fi
 done
 
-# Inject real load totals for the initial-load card.
+# Stamp the build hash into /version.txt, index.html, and
+# sw.js, and inject real load totals for the initial-load
+# card. The hash covers every assembled file except
+# version.txt itself, computed before stamping, so identical
+# content deploys under an identical hash. Clients fetch
+# /version.txt no-store and prompt when it differs from the
+# hash baked into their shell.
 python3 - <<'PYEOF'
-import os,pathlib
-files=[p for p in pathlib.Path('dist').rglob('*') if p.is_file()]
+import hashlib,pathlib,re
+dist=pathlib.Path('dist')
+files=sorted(p for p in dist.rglob('*') if p.is_file())
+h=hashlib.sha256()
+for p in files:
+    rel=p.relative_to(dist).as_posix()
+    if rel=='version.txt': continue
+    h.update(rel.encode());h.update(b'\0');h.update(p.read_bytes());h.update(b'\0')
+build=h.hexdigest()[:16]
+(dist/'version.txt').write_text(build+'\n')
+idx=dist/'index.html';s=idx.read_text()
+s=re.sub(r'window\.__BUILD_HASH__="[^"]*"',
+         'window.__BUILD_HASH__="%s"'%build,s,count=1)
+files=sorted(p for p in dist.rglob('*') if p.is_file())
 total=sum(p.stat().st_size for p in files)
-idx=pathlib.Path('dist/index.html');s=idx.read_text()
-s=s.replace('</head>',
- '<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script></head>'%(len(files),total),1)
+totals='<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script>'%(len(files),total)
+if re.search(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',s):
+    s=re.sub(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',totals,s,count=1)
+else:
+    s=s.replace('</head>',totals+'</head>',1)
 idx.write_text(s)
+sw=dist/'sw.js';s=sw.read_text()
+s=re.sub(r'const BUILD_HASH = "[^"]*"',
+         'const BUILD_HASH = "%s"'%build,s,count=1)
+sw.write_text(s)
+print('Build hash:',build)
 PYEOF
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi

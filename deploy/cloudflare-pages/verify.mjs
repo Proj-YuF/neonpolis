@@ -53,6 +53,24 @@ if (missing.status !== 404)
   fail(`missing .wasm returned ${missing.status}, want 404 (SPA fallback poisons caches)`);
 else console.log("ok missing .wasm returns 404");
 
+// Update check contract: /version.txt serves the build hash
+// baked into index.html and sw.js, past every cache.
+const localVersion = readFileSync(join(dist, "version.txt"), "utf8").trim();
+const versionRes = await fetch(`${root}/version.txt`, { cache: "no-store" });
+const liveVersion = (await versionRes.text()).trim();
+if (versionRes.status !== 200) fail(`version.txt live status ${versionRes.status}`);
+if (!/^[0-9a-f]{16}$/.test(liveVersion)) fail(`version.txt ${JSON.stringify(liveVersion)} is not a build hash`);
+if (liveVersion !== localVersion)
+  fail(`version.txt live ${liveVersion} != dist ${localVersion}`);
+const versionCache = versionRes.headers.get("cache-control") || "";
+if (!versionCache.includes("no-store"))
+  fail(`version.txt Cache-Control ${JSON.stringify(versionCache)}, want no-store`);
+for (const name of ["index.html", "sw.js"]) {
+  if (!readFileSync(join(dist, name), "utf8").includes(localVersion))
+    fail(`${name} does not carry build hash ${localVersion}`);
+}
+if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveVersion}, no-store`);
+
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
