@@ -76,7 +76,9 @@ const CANONICAL = "https://metrolist-web.yuri.foundation/";
 const homeRes = await fetch(root + "/");
 const csp = homeRes.headers.get("content-security-policy") || "";
 for (const directive of ["default-src 'none'", "script-src 'self'",
-    "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'"])
+    "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
+    "connect-src 'self' https: wss:", "img-src https: data: blob:", "media-src https: data: blob:",
+    "font-src 'self' data: https://fonts.gstatic.com"])
   if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
 const homeHtml = await homeRes.text();
 if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
