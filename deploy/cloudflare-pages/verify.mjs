@@ -88,6 +88,20 @@ for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")
     fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
+const link = homeRes.headers.get("link") || "";
+if (!link.includes(`<${CANONICAL}>; rel="canonical"`))
+  fail(`Link header ${JSON.stringify(link)}, want canonical ${CANONICAL}`);
+else console.log("ok Link rel=canonical header");
+// The pages.dev hostname is not a second home: it redirects to
+// the canonical domain, preserving path and query.
+const redir = await fetch(
+  "https://metrolist-web.pages.dev/verify-redirect?x=1",
+  { redirect: "manual" });
+const location = redir.headers.get("location") || "";
+if (redir.status !== 301 ||
+    location !== `${CANONICAL}verify-redirect?x=1`)
+  fail(`pages.dev redirect ${redir.status} -> ${JSON.stringify(location)}, want 301 -> ${CANONICAL}verify-redirect?x=1`);
+else console.log("ok pages.dev redirects to canonical, path+query preserved");
 if (root + "/" !== CANONICAL)
   fail(`verify base ${root}/ is not canonical ${CANONICAL}`);
 

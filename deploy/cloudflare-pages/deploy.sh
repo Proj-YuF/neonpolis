@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 : "${DIST_SRC:?set DIST_SRC to the built static distribution directory}"
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
-cp static/_headers static/_routes.json static/404.html dist/
+cp static/_headers static/_routes.json static/_redirects static/404.html dist/
 # Pages rejects files over 25 MiB; the development Wasm bundle is
 # larger. Optimize oversized Wasm with Binaryen, enabling only the
 # features the Kotlin/Wasm module uses. Enabling all features
