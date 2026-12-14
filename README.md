@@ -18,15 +18,16 @@ downstream permanently.
   media routes to the proxy. The Tangled Spindle
   workflow composes, builds, and deploys on push to
   main; see deploy/cloudflare-pages/README.md.
-- The series runs to patch 0052 (55 patch files;
+- The series runs to patch 0055 (58 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0053). MVP fixes are patches
-  17-23; patches 24-52 cover service-worker updates,
+  the next free number is 0056). MVP fixes are patches
+  17-23; patches 24-55 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
-  URL routing, and attested SABR playback, which is
-  the only proxy playback path. Known post-MVP gaps
-  are tracked in docs/tracked-issues.md.
+  URL routing, attested SABR playback, which is
+  the only proxy playback path, keyboard-aware
+  navigation, and proxy rate limiting. Known post-MVP
+  gaps are tracked in docs/tracked-issues.md.
 
 ## Start here
 
@@ -55,7 +56,7 @@ These are recorded, not vendored. Clone them separately.
   into a target directory and applies patches/ in order.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
-- patches/. The numbered patchset, currently 0001-0052.
+- patches/. The numbered patchset, currently 0001-0055.
   patches/README.md lists each patch and its purpose,
   the numbering rules, the gate evidence, and the known
   limits.
