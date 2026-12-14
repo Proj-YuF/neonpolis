@@ -154,9 +154,18 @@ const cvrCache = cvrRes.headers.get("cache-control") || "";
 if (cvrRes.status !== 200) fail(`strings .cvr live status ${cvrRes.status}`);
 if (cvrType !== "application/octet-stream")
   fail(`strings .cvr Content-Type ${JSON.stringify(cvrType)}, want application/octet-stream`);
-if (!cvrCache.includes("no-cache"))
-  fail(`strings .cvr Cache-Control ${JSON.stringify(cvrCache)}, want no-cache`);
-else console.log("ok strings .cvr octet-stream, no-cache");
+if (!cvrCache.includes("no-store"))
+  fail(`strings .cvr Cache-Control ${JSON.stringify(cvrCache)}, want no-store`);
+else console.log("ok strings .cvr octet-stream, no-store");
+// Stable-URL scripts must never be HTTP-cached across builds:
+// immutable metrolist.js paired a new shell with the previous
+// build's bundle/resources until a manual shift-refresh.
+const jsRes = await fetch(`${root}/metrolist.js`, { method: "HEAD" });
+const jsCache = jsRes.headers.get("cache-control") || "";
+if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
+if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
+  fail(`metrolist.js Cache-Control ${JSON.stringify(jsCache)}, want no-store`);
+else console.log("ok metrolist.js no-store");
 // Dynamic glyph fallback (Noto subsets from fonts.gstatic.com)
 // must not be CSP/COEP-blocked, or non-Roboto glyphs are tofu.
 if (!csp.includes("font-src") || !csp.includes("https://fonts.gstatic.com"))

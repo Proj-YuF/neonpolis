@@ -1,0 +1,212 @@
+From a1f4f67f53cc70973de9de07f672acbf86119016 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:37:58 +0000
+Subject: [PATCH] Purge caches and bypass HTTP cache on update apply
+
+Applying an update posts SKIP_WAITING and reloads plainly,
+so the new build pairs with HTTP-cached composeResources
+and stable-URL scripts from the previous build. Strings
+stay garbled until a manual shift-refresh.
+
+Apply now purges build caches, activates the waiting
+worker, and reloads under a cache-busting URL. The worker
+purges other builds before activating, precaches past the
+HTTP cache, and fetches stable URLs versioned and
+no-store.
+
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 14 +++--
+ webApp/src/wasmJsMain/resources/index.html    | 52 +++++++++++++++++--
+ webApp/src/wasmJsMain/resources/sw.js         | 48 ++++++++++++++---
+ 3 files changed, 101 insertions(+), 13 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 3773d95..5fe8fa8 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -114,9 +114,13 @@ private external fun removeShell()
+         }).catch(() => {});
+         let reloading = false;
+         navigator.serviceWorker.addEventListener('controllerchange', () => {
++            // Update apply reloads past the HTTP cache itself.
++            if (window.__metrolistApplying) return;
+             if (reloading) return;
+             reloading = true;
+-            window.location.reload();
++            const url = new URL(window.location.href);
++            url.searchParams.set('_update', Date.now().toString(36));
++            window.location.replace(url);
+         });
+     }""",
+ )
+@@ -127,8 +131,12 @@ private external fun serviceWorkerUpdateReady(): Boolean
+ 
+ @JsFun(
+     """() => {
+-        const worker = window.__metrolistSwWaiting;
+-        if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
++        // Shell owns apply: purge build caches, activate the
++        // waiting worker, reload past the HTTP cache. A plain
++        // SKIP_WAITING + reload paired the new build with
++        // HTTP-cached composeResources and garbled strings
++        // until a manual shift-refresh.
++        if (window.__metrolistApplyUpdate) window.__metrolistApplyUpdate();
+         else window.location.reload();
+     }""",
+ )
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index 6c7c772..5c49aaa 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -251,16 +251,59 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+ // service worker to update; the waiting worker surfaces the
+ // in-app prompt (apply on restart, never interrupt playback).
+ (function(){
++  // Strip the update cache-bust parameter apply() reloads
++  // with, so it never lingers in the visible URL.
++  try{
++    var u=new URL(window.location.href);
++    if(u.searchParams.has('_update')){
++      u.searchParams.delete('_update');
++      window.history.replaceState(window.history.state,'',u);
++    }
++  }catch(e){}
+   if(!('serviceWorker' in navigator))return;
+   var current=window.__BUILD_HASH__;
++  // Applying an update must not need a shift-refresh: purge
++  // every build cache (artwork survives), activate the
++  // waiting worker, then reload under a cache-busting URL
++  // so the navigation and its stable-URL subresources
++  // bypass the HTTP cache. The new worker also fetches
++  // stable URLs versioned and no-store (see sw.js).
++  var applying=false;
++  window.__metrolistApplyUpdate=function(){
++    if(applying)return;applying=true;window.__metrolistApplying=true;
++    var worker=window.__metrolistSwWaiting;
++    function reloadBusted(){
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
++    }
++    var reloaded=false;
++    function reloadOnce(){if(reloaded)return;reloaded=true;reloadBusted();}
++    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
++    function purge(){
++      if(!window.caches)return Promise.resolve();
++      return caches.keys().then(function(names){
++        return Promise.all(names.filter(function(n){
++          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
++        }).map(function(n){return caches.delete(n);}));
++      }).catch(function(){});
++    }
++    purge().then(function(){
++      if(worker&&worker.postMessage&&worker!==window.__metrolistSwReloadStub){
++        worker.postMessage({type:'SKIP_WAITING'});
++        setTimeout(reloadOnce,3000);
++      }else reloadOnce();
++    });
++  };
+   if(!current||current==='dev')return;
+   function flag(worker){
+     window.__metrolistSwUpdate=true;
+     // No waiting worker: applying the prompt reloads. The
+     // prompt's apply path posts SKIP_WAITING to this object.
+-    window.__metrolistSwWaiting=worker||{
+-      postMessage:function(){window.location.reload();}
++    window.__metrolistSwReloadStub={
++      postMessage:function(){window.__metrolistApplyUpdate();}
+     };
++    window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
+   }
+   function watch(reg){
+     if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
+@@ -287,7 +330,10 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+     }catch(e){}
+     var reloaded=false;
+     function reloadOnce(){
+-      if(reloaded)return;reloaded=true;window.location.reload();
++      if(reloaded)return;reloaded=true;
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
+     }
+     navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
+     function purgeAndReload(){
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 8576b16..9a988dc 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -50,7 +50,12 @@ self.addEventListener("install", (event) => {
+   event.waitUntil(
+     (async () => {
+       const cache = await caches.open(PRECACHE);
+-      await cache.addAll(PRECACHE_URLS);
++      // Bypass the HTTP cache: precaching through it can pair
++      // this build's shell with a previous build's resources
++      // at the same stable URLs (the garbled-strings trap).
++      await cache.addAll(
++        PRECACHE_URLS.map((u) => new Request(u, { cache: "reload" })),
++      );
+       // Self-heal: stale build caches mean a previous build
+       // controls this client. Waiting for the in-app prompt
+       // can trap it forever when that build's strings are
+@@ -85,7 +90,20 @@ self.addEventListener("activate", (event) => {
+ 
+ self.addEventListener("message", (event) => {
+   if (event.data && event.data.type === "SKIP_WAITING") {
+-    self.skipWaiting();
++    // Accepted update: purge every other build's caches
++    // before activating, so the reload cannot pair this
++    // build with stale resources. Artwork survives.
++    event.waitUntil(
++      (async () => {
++        const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++        for (const name of await caches.keys()) {
++          if (name.startsWith("metrolist-") && !keep.has(name)) {
++            await caches.delete(name);
++          }
++        }
++        await self.skipWaiting();
++      })(),
++    );
+   }
+ });
+ 
+@@ -172,11 +190,27 @@ async function cacheFirst(request) {
+       await (await caches.open(name)).delete(request);
+     }
+   }
+-  // composeResources URLs are stable across builds and carry no
+-  // version; a heuristically HTTP-cached copy from a previous
+-  // build must not enter this build's runtime cache.
+-  const bypassHttpCache = cached || url.pathname.startsWith("/composeResources/");
+-  const response = await fetch(request, { cache: bypassHttpCache ? "no-store" : "default", referrerPolicy: "no-referrer" });
++  // Stable URLs (composeResources, metrolist.js, kotlin/*.mjs)
++  // carry no version, so an HTTP-cached copy from a previous
++  // build must never enter this build's runtime cache. Fetch
++  // them no-store under a build-versioned URL: the versioned
++  // URL cannot hit any earlier build's HTTP cache entry, and
++  // no-store keeps this build's copy out of it too. The cache
++  // key stays the original request.
++  const stable =
++    url.pathname.startsWith("/composeResources/") ||
++    url.pathname.endsWith(".js") ||
++    url.pathname.endsWith(".mjs") ||
++    url.pathname.endsWith(".json") ||
++    url.pathname.endsWith(".webmanifest");
++  const bypassHttpCache = cached || stable;
++  let fetchRequest = request;
++  if (stable && BUILD_HASH !== "dev") {
++    const versioned = new URL(request.url);
++    versioned.searchParams.set("__v", BUILD_HASH);
++    fetchRequest = new Request(versioned, request);
++  }
++  const response = await fetch(fetchRequest, { cache: bypassHttpCache ? "no-store" : "default", referrerPolicy: "no-referrer" });
+   if (response.ok && request.method === "GET" && typeMatches(url, response)) {
+     const cache = await caches.open(RUNTIME);
+     cache.put(request, response.clone());
+-- 
+2.43.0
+
