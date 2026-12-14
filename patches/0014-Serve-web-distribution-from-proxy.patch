@@ -1,0 +1,178 @@
+From 18e657f147c793cba4e65ca4495bd1236956ecb0 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:30:49 +0000
+Subject: [PATCH 14/16] Serve web distribution from proxy
+
+One deployment serves the PWA and the typed API
+same-origin. The proxy hosts the web distribution from
+WEB_ROOT (default web/, bundled by installDist from
+the webApp browser distribution) with an SPA fallback
+for deep links, and stays API-only when no
+distribution is present.
+
+Every response carries cross-origin isolation headers:
+COOP same-origin and COEP require-corp unlock
+SharedArrayBuffer and the OPFS sync access handles the
+sqlite worker needs. Cache policy keeps the shell,
+service worker, manifest, and bundle revalidating,
+icons and sqlite assets cacheable for a day, and API
+and media responses no-store.
+
+Assisted-By: Meta
+---
+ proxy/build.gradle.kts                        | 14 ++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 14 +++-
+ .../kotlin/com/metrolist/proxy/StaticWeb.kt   | 79 +++++++++++++++++++
+ 3 files changed, 105 insertions(+), 2 deletions(-)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
+
+diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
+index d1cf5be..470e0ab 100644
+--- a/proxy/build.gradle.kts
++++ b/proxy/build.gradle.kts
+@@ -69,3 +69,17 @@ tasks.named<Sync>("installDist") {
+     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+     exclude("**/ffmpeg-*.jar")
+ }
++
++// Bundle the web distribution with the proxy so one
++// deployment serves the PWA and the typed API same-origin.
++// The distribution lands in web/ beside the proxy binary;
++// WEB_ROOT overrides the location at runtime.
++val webDistribution =
++    layout.projectDirectory.dir("../webApp/build/dist/wasmJs/productionExecutable")
++
++tasks.named<Sync>("installDist") {
++    dependsOn(":webApp:wasmJsBrowserDistribution")
++    from(webDistribution) {
++        into("web")
++    }
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index c2bc90e..6cd3ee6 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -59,6 +59,7 @@ import io.ktor.serialization.ContentConvertException
+ import io.ktor.serialization.kotlinx.json.json
+ import io.ktor.server.application.ApplicationCall
+ import io.ktor.server.application.install
++import io.ktor.server.application.createApplicationPlugin
+ import io.ktor.server.cio.CIO
+ import io.ktor.server.engine.embeddedServer
+ import io.ktor.server.plugins.BadRequestException
+@@ -103,7 +104,13 @@ fun main() {
+         )
+     }
+ 
++    val webRoot = java.io.File(System.getenv("WEB_ROOT") ?: "web")
+     embeddedServer(CIO, host = host, port = port) {
++        install(
++            createApplicationPlugin("WebHeaders") {
++                onCall { call -> call.applyWebHeaders() }
++            },
++        )
+         install(ContentNegotiation) {
+             json(
+                 Json {
+@@ -194,8 +201,11 @@ fun main() {
+                 val ctx = context(call)
+                 guard(call, ctx.clientKey, "media") {
+                     media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
+-                }
+-            }
++                    webStaticFiles(webRoot)
++        }
++                webStaticFiles(webRoot)
++        }
++            webStaticFiles(webRoot)
+         }
+     }.start(wait = true)
+ }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
+new file mode 100644
+index 0000000..ed4d27b
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
+@@ -0,0 +1,79 @@
++package com.metrolist.proxy
++
++import io.ktor.http.ContentType
++import io.ktor.http.HttpHeaders
++import io.ktor.http.HttpStatusCode
++import io.ktor.server.application.ApplicationCall
++import io.ktor.server.http.content.staticFiles
++import io.ktor.server.request.path
++import io.ktor.server.response.header
++import io.ktor.server.response.respond
++import io.ktor.server.response.respondFile
++import io.ktor.server.routing.Route
++import io.ktor.server.routing.get
++import io.ktor.server.routing.head
++import java.io.File
++
++/**
++ * Same-origin static hosting for the web distribution.
++ *
++ * Cross-origin isolation is load-bearing: COOP same-origin
++ * plus COEP require-corp unlock SharedArrayBuffer and the
++ * OPFS sync access handles the sqlite worker needs
++ * (spike 04). Everything the app loads is same-origin --
++ * fonts bundled, artwork proxied or cached, no third-party
++ * embeds -- so isolation costs nothing here.
++ *
++ * Cache policy: the shell, service worker, manifest, and
++ * bundle revalidate (the service worker owns offline
++ * caching and update prompts); icons and sqlite assets are
++ * cacheable for a day. API and media responses are never
++ * stored.
++ */
++fun ApplicationCall.applyWebHeaders() {
++    response.header("Cross-Origin-Opener-Policy", "same-origin")
++    response.header("Cross-Origin-Embedder-Policy", "require-corp")
++    response.header("Cross-Origin-Resource-Policy", "same-origin")
++    response.header("X-Content-Type-Options", "nosniff")
++    val path = request.path()
++    val cacheControl = when {
++        path.startsWith("/api/") || path.startsWith("/media/") -> "no-store"
++        path.startsWith("/icons/") || path.startsWith("/sqlite/") ->
++            "public, max-age=86400"
++        else -> "no-cache"
++    }
++    response.header(HttpHeaders.CacheControl, cacheControl)
++}
++
++fun Route.webStaticFiles(webRoot: File) {
++    if (!webRoot.isDirectory) {
++        // API-only mode: the proxy still serves its typed
++        // endpoints when no web distribution is bundled.
++        return
++    }
++    staticFiles("/", webRoot) {
++        default("index.html")
++        contentType { file ->
++            when (file.extension.lowercase()) {
++                "wasm" -> ContentType("application", "wasm")
++                "mjs" -> ContentType("text", "javascript")
++                "webmanifest" -> ContentType("application", "manifest+json")
++                else -> null
++            }
++        }
++    }
++    // SPA fallback: unknown non-API paths serve the shell so
++    // deep links load the app. Registered after staticFiles,
++    // which only matches existing files.
++    get("{...}") {
++        val path = call.request.path()
++        if (path.startsWith("/api/") || path.startsWith("/media/")) {
++            call.respond(HttpStatusCode.NotFound)
++        } else {
++            call.respondFile(File(webRoot, "index.html"))
++        }
++    }
++    head("{...}") {
++        call.respond(HttpStatusCode.OK)
++    }
++}
+-- 
+2.43.0
+
