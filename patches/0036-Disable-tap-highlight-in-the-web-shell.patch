@@ -1,0 +1,31 @@
+From 616bdbb01902f2e664294dfa03fb343f7ddb10fb Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:07:02 +0000
+Subject: [PATCH] Disable tap highlight in the web shell
+
+Mobile browsers flash a translucent highlight over tapped
+elements. The app draws its own pressed states, so the
+shell suppresses the default tap highlight globally.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/index.html | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index a1570b2..9f0da9f 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -37,7 +37,7 @@
+   --md-sys-color-on-surface-variant:light-dark(#49454f,#cac4d0);
+   --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
+ }
+-*{box-sizing:border-box}
++*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
+ #root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
+ /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
+-- 
+2.43.0
+
