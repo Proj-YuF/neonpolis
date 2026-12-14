@@ -160,7 +160,10 @@ else console.log("ok strings .cvr octet-stream, no-store");
 // Stable-URL scripts must never be HTTP-cached across builds:
 // immutable metrolist.js paired a new shell with the previous
 // build's bundle/resources until a manual shift-refresh.
-const jsRes = await fetch(`${root}/metrolist.js`, { method: "HEAD" });
+// Check the build-versioned URL the service worker fetches:
+// the unversioned URL may still sit in edge/browser caches
+// under the old immutable header, which versioning bypasses.
+const jsRes = await fetch(`${root}/metrolist.js?__v=${liveVersion}`, { method: "HEAD" });
 const jsCache = jsRes.headers.get("cache-control") || "";
 if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
 if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
