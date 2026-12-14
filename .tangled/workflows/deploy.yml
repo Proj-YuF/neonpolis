@@ -51,7 +51,7 @@ steps:
       # compose.sh and deploy.sh use GNU flags
       # (stat -c, find -printf) BusyBox lacks.
       pkgs="bash binaryen ca-certificates coreutils curl
-        findutils flock git grep nodejs npm
+        findutils flock git grep icu-data-full nodejs npm
         openjdk25-jdk python3 sed yarn zstd"
       mkdir -p .toolchain
       printf '%s\n' \
@@ -70,45 +70,134 @@ steps:
       elif command -v doas >/dev/null && doas -n true; then
         root_cmd="doas -n"
       fi
+      # --scripts=no in both branches below: apk runs
+      # post-install/trigger scripts in an unshare sandbox,
+      # and the spindle microVM denies unshare (EPERM), so
+      # six scripts exited 127 and apk exited 6. The few
+      # script effects this toolchain needs are redone
+      # manually in the prefix further down.
       if [ -n "$root_cmd" ]; then
         echo "installing toolchain system-wide"
         $root_cmd cp .toolchain/repositories \
           /etc/apk/repositories
         # shellcheck disable=SC2086
-        $root_cmd apk add --no-cache --upgrade $pkgs
+        $root_cmd apk add --scripts=no --no-cache \
+          --upgrade $pkgs
+        root=""
         : > .toolchain/env.sh
       else
         echo "no passwordless root; user-local prefix"
         root="$PWD/.toolchain/root"
         mkdir -p "$root"
         # --usermode lets apk build its database as a
-        # non-root user under --root. Package scripts
-        # and triggers run unprivileged; the ones in
-        # this set only create symlinks and caches.
+        # non-root user under --root.
         # shellcheck disable=SC2086
-        apk add --usermode --root "$root" --initdb \
+        apk add --scripts=no --usermode --root "$root" \
+          --initdb \
           --repositories-file "$PWD/.toolchain/repositories" \
           --keys-dir /etc/apk/keys \
           --no-cache --upgrade $pkgs
-        # The yarn package links to an absolute path,
-        # which dangles inside a prefix; repoint it.
-        ln -sf ../share/node_modules/yarn/bin/yarn \
-          "$root/usr/bin/yarn"
-        ln -sf ../share/node_modules/yarn/bin/yarn \
-          "$root/usr/bin/yarnpkg"
         # Later steps start with a fresh environment,
         # so persist everything the prefix needs:
         # PATH, library search (musl does not look in
         # the prefix), git's helper directory (compiled
-        # in as /usr/libexec/git-core), and JAVA_HOME.
+        # in as /usr/libexec/git-core), JAVA_HOME, and
+        # the CA bundle (host /etc is not the prefix).
         cat > .toolchain/env.sh <<EOF
       export PATH="$root/usr/bin:$root/bin:\$PATH"
       export LD_LIBRARY_PATH="$root/usr/lib:$root/lib"
       export GIT_EXEC_PATH="$root/usr/libexec/git-core"
       export JAVA_HOME="$root/usr/lib/jvm/default-jvm"
+      export SSL_CERT_FILE="$root/etc/ssl/certs/ca-certificates.crt"
+      export GIT_SSL_CAINFO="$root/etc/ssl/certs/ca-certificates.crt"
       EOF
       fi
       . ./.toolchain/env.sh
+      # Manual post-install steps, in the prefix. This
+      # replaces the skipped package scripts that matter:
+      # the yarn package links to an absolute path, which
+      # dangles inside a prefix; the java-common trigger
+      # creates the default-jvm symlink (without it
+      # /usr/bin/java dangles) and the /usr/bin program
+      # links; and the ca-certificates trigger chain
+      # builds the Java cacerts keystore (without it the
+      # JDK truststore is empty and HTTPS fails). The
+      # keystore is generated in JKS, the format Alpine
+      # ships: a PKCS12 cacerts is not loaded by default.
+      cat > .toolchain/Cacerts.java <<'JAVAEOF'
+      import java.io.ByteArrayInputStream;
+      import java.io.OutputStream;
+      import java.nio.file.Files;
+      import java.nio.file.Path;
+      import java.security.KeyStore;
+      import java.security.cert.Certificate;
+      import java.security.cert.CertificateFactory;
+      public class Cacerts {
+          public static void main(String[] args) throws Exception {
+              String bundle = Files.readString(Path.of(args[0]));
+              CertificateFactory cf =
+                  CertificateFactory.getInstance("X.509");
+              KeyStore ks = KeyStore.getInstance("JKS");
+              ks.load(null, "changeit".toCharArray());
+              int i = 0;
+              for (String pem : bundle.split(
+                      "(?=-----BEGIN CERTIFICATE-----)")) {
+                  if (!pem.contains("BEGIN CERTIFICATE")) {
+                      continue;
+                  }
+                  Certificate c = cf.generateCertificate(
+                      new ByteArrayInputStream(
+                          pem.getBytes()));
+                  ks.setCertificateEntry("ca" + i++, c);
+              }
+              try (OutputStream out =
+                      Files.newOutputStream(Path.of(args[1]))) {
+                  ks.store(out, "changeit".toCharArray());
+              }
+              System.out.println("cacerts entries: " + i);
+          }
+      }
+      JAVAEOF
+      cat > .toolchain/manual.sh <<'MANUALEOF'
+      set -eu
+      root="$ROOT_PREFIX"
+      ln -sf ../share/node_modules/yarn/bin/yarn \
+        "$root/usr/bin/yarn"
+      ln -sf ../share/node_modules/yarn/bin/yarn \
+        "$root/usr/bin/yarnpkg"
+      jvm_dir="$root/usr/lib/jvm"
+      latest="$(cd "$jvm_dir" && ls -d java-*/bin/java \
+        | sort -Vr | head -1 | cut -d/ -f1)"
+      test -n "$latest"
+      ln -sfn "$latest" "$jvm_dir/default-jvm"
+      for f in "$root/usr/lib/jvm/default-jvm/bin"/*; do
+        [ -f "$f" ] || continue
+        name="$(basename "$f")"
+        ln -sf "../lib/jvm/default-jvm/bin/$name" \
+          "$root/usr/bin/$name"
+      done
+      mkdir -p "$root/etc/ssl/certs/java"
+      java .toolchain/Cacerts.java \
+        "$root/etc/ssl/certs/ca-certificates.crt" \
+        "$root/etc/ssl/certs/java/cacerts"
+      cacerts_link="$root/usr/lib/jvm/default-jvm/lib/security/cacerts"
+      rm -f "$cacerts_link"
+      cp "$root/etc/ssl/certs/java/cacerts" "$cacerts_link"
+      MANUALEOF
+      $root_cmd env ROOT_PREFIX="$root" sh .toolchain/manual.sh
+      # Node finds ICU data at the host path /usr/share/icu,
+      # which is the prefix path only in a system install.
+      # In the user-local prefix that path is empty and
+      # Intl.Collator fails ("Internal error. Icu error"),
+      # which breaks yarn install. Point NODE_ICU_DATA at
+      # the prefix data file (versioned name, so glob it).
+      if [ -n "$root" ]; then
+        icu_dat="$(echo "$root"/usr/share/icu/*/icudt*l.dat)"
+        test -f "$icu_dat"
+        echo "export NODE_ICU_DATA=\"$icu_dat\"" \
+          >> .toolchain/env.sh
+        export NODE_ICU_DATA="$icu_dat"
+      fi
       java -version
       node --version
       yarn --version
@@ -194,10 +283,21 @@ steps:
                   command.set("wasm-opt")
               }
           }
+          // Binaryen arguments are patch 0057's job (in
+          // webApp/build.gradle.kts); do not repeat them here.
       }
       EOF
       date -u +"prod build start %H:%M:%S"
+      # --configure-on-demand: desktopApp pins a Temurin
+      # (Adoptium) JDK 25 toolchain and resolves it while
+      # configuring, even for a web-only build. Alpine's
+      # musl OpenJDK is the wrong vendor for that spec and
+      # Adoptium publishes no musl build to substitute, so
+      # configuring desktopApp fails the whole build. The
+      # web distribution does not depend on desktopApp, so
+      # do not configure it.
       time ./composed/gradlew -p composed \
+        --configure-on-demand \
         :webApp:wasmJsBrowserDistribution \
         -Dorg.gradle.java.installations.paths="$JAVA_HOME" \
         -Dorg.gradle.java.installations.auto-download=false \
@@ -231,10 +331,12 @@ steps:
       : "${CLOUDFLARE_API_TOKEN:?secret not set}"
       : "${CLOUDFLARE_ACCOUNT_ID:?secret not set}"
       export npm_config_cache="$PWD/.npm-cache"
-      dist=$(find composed/webApp/build/dist \
-        -maxdepth 2 -name index.html -printf '%h\n' \
-        | head -1)
-      test -n "$dist"
+      # Production distribution path (see patch 0014):
+      # build/dist/wasmJs/productionExecutable. index.html
+      # sits three levels below dist, so a shallower find
+      # never matches.
+      dist="composed/webApp/build/dist/wasmJs/productionExecutable"
+      test -f "$dist/index.html"
       echo "distribution: $dist"
       DIST_SRC="$PWD/$dist" \
         WASM_OPT="$(command -v wasm-opt)" \
