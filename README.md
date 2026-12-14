@@ -13,9 +13,20 @@ downstream permanently.
   compiles for wasmJs with web actuals and a proxy client,
   and a proxy server module reuses the direct implementation.
   See patches/README.md.
-- The web host exists and a development bundle is
-  deployed. MVP fixes are patches 17-22; known post-MVP
-  gaps are tracked in docs/tracked-issues.md.
+- The web host is deployed as a production bundle:
+  static assets on Cloudflare Pages, same-origin API and
+  media routes to the proxy. The Tangled Spindle
+  workflow composes, builds, and deploys on push to
+  main; see deploy/cloudflare-pages/README.md.
+- The series runs to patch 0052 (55 patch files;
+  numbers 0031, 0038, and 0045 are duplicated legacy
+  collisions, applied in bytewise filename order, and
+  the next free number is 0053). MVP fixes are patches
+  17-23; patches 24-52 cover service-worker updates,
+  the loading shell, form-factor selection, artwork,
+  URL routing, and attested SABR playback, which is
+  the only proxy playback path. Known post-MVP gaps
+  are tracked in docs/tracked-issues.md.
 
 ## Start here
 
@@ -44,9 +55,14 @@ These are recorded, not vendored. Clone them separately.
   into a target directory and applies patches/ in order.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
-- patches/. The numbered patchset. Seam patches 1-9 have
-  landed; patches/README.md lists each patch and its
-  purpose, the gate evidence, and the known limits.
+- patches/. The numbered patchset, currently 0001-0052.
+  patches/README.md lists each patch and its purpose,
+  the numbering rules, the gate evidence, and the known
+  limits.
+- deploy/. The Cloudflare Pages deployment: static
+  assembly, same-origin proxy functions, and the locked
+  deploy script. See deploy/cloudflare-pages/README.md.
+- docs/. Tracked post-MVP gaps that are known, not bugs.
 - spikes/. Throwaway verification test builds, one folder each.
   - 01-dependency-wasm-audit. Which libraries publish a Wasm variant.
   - 02-wasm-compile. How far the shared code compiles for web.
