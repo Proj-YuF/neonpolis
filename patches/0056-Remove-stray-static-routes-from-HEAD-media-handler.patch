@@ -1,0 +1,48 @@
+From 1f0a7f10d5d3856c3cb050ae18dd2951134b22c2 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 20:21:03 +0000
+Subject: [PATCH] Remove stray static routes from HEAD media handler
+
+Patch 0014 registered the web static files at the
+routing level, but two extra webStaticFiles calls
+landed inside the HEAD /media handler: one in the
+guarded block and one in the handler itself. The
+outer routing receiver is in scope there, so both
+compiled, and every HEAD media request re-registered
+the static file routes and SPA fallback on the live
+routing tree.
+
+Remove both stray calls and fix the brace
+indentation. The single routing-level registration
+remains, so static hosting is unchanged.
+
+Verified on the build host in a rootless Podman JDK
+container: :proxy:compileKotlin and :proxy:test
+pass, and Main.kt now contains exactly one
+webStaticFiles call.
+
+Assisted-By: Meta
+---
+ proxy/src/main/kotlin/com/metrolist/proxy/Main.kt | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 5b5491e..9dcca7e 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -295,10 +295,8 @@ fun main() {
+             head("/media/{token}") {
+                 guarded(call, "media", RateClass.MEDIA) { ctx ->
+                     media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
+-                    webStaticFiles(webRoot)
+-        }
+-                webStaticFiles(webRoot)
+-        }
++                }
++            }
+             webStaticFiles(webRoot)
+         }
+     }.start(wait = true)
+-- 
+2.43.0
+
