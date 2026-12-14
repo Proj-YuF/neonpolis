@@ -670,6 +670,37 @@ one the last patch in each chain leaves.
   same-origin, Google Sans Flex shows active by default,
   and choosing System default persists across reload.
 
+- `0063-Dismiss-the-player-on-swipe-down-past-the-mini-player.patch`
+  Android dismisses the player sheet when it is swiped
+  down past the mini player and stops playback; the
+  shared mobile shell never wired that up, so on web the
+  mini player dragged down and sprang back. The playback
+  controller gains prepareDismissal, mirroring Android:
+  it captures the current track and returns the stop
+  action for a completed dismissal, or null where
+  unsupported, and the sheet preparation may decline.
+  The shell passes it through except for a Listen
+  Together guest and exposes Android's Stop accessibility
+  action on the mini player. The web controller stops by
+  halting and unloading the audio element, cancelling
+  the sleep timer, clearing the queue and current song,
+  and clearing Media Session metadata, which also gains
+  a stop action; a track started during the dismiss
+  animation is not stopped. Swipe down on the expanded
+  player still collapses to the mini player. Verified
+  on the build host in a rootless Podman JDK 25
+  container: desktop, desktop app, shared wasmJs,
+  webApp wasmJs, and proxy compile in one run with the
+  development distribution, and headless Chromium
+  against that distribution and the proxy: expanded
+  swipe down collapses to the mini player, a small
+  mouse drag on the mini player springs back with the
+  track kept, and mouse and touch swipes down on the
+  mini player dismiss it, clear the track, and clear
+  Media Session state. The stream itself answered 503
+  in that run, so audible playback stopping is
+  unverified.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -689,8 +720,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0063. After it
-lands, the next free number is 0064, and so on; the
+next patch takes the next free number: 0064. After it
+lands, the next free number is 0065, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -826,7 +857,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0062 at the time of
+the export to the next free number (0064 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
