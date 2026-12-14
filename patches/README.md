@@ -607,6 +607,26 @@ one the last patch in each chain leaves.
   except statistics export, whose share action needs
   play data; Safari picker behaviour is unverified.
 
+- `0060-Keep-the-screen-awake-in-the-web-player.patch`
+  The keep-screen-on setting (Never, Player, Lyrics, or
+  both) now works on web through the Screen Wake Lock
+  API, under the same rule as Android and iOS: expanded
+  player, playing, and the mode allows the current
+  lyrics state, so fullscreen lyrics stay awake in
+  Lyrics and both modes. The lock releases on pause,
+  player collapse, setting change, or page hide, and
+  re-acquires when the page becomes visible again while
+  the rule still holds; a request resolving after pause
+  or hide is released at once. Browsers without
+  navigator.wakeLock and refused requests degrade to
+  no lock. Verified with a headless mock of the API
+  (acquire, pause and hide release, visible re-acquire,
+  deferred acquire, refusal, pending races, system
+  release, unsupported browser) and shared and webApp
+  wasmJs compiles on the build host; the desktop
+  compile failure in that copied tree (unresolved
+  Listen Together proto import) is pre-existing there.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -626,8 +646,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0060. After it
-lands, the next free number is 0060, and so on; the
+next patch takes the next free number: 0061. After it
+lands, the next free number is 0062, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -763,7 +783,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0060 at the time of
+the export to the next free number (0061 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
