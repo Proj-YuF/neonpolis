@@ -653,6 +653,23 @@ one the last patch in each chain leaves.
   foreign fullscreen, unsupported browser). Real-browser
   fullscreen behaviour is unverified.
 
+- `0062-Bundle-Google-Sans-Flex-as-the-web-default-font.patch`
+  Google Sans Flex (SIL OFL 1.1) ships with the web
+  distribution as vendored static instances for Regular,
+  Medium, SemiBold, and Bold, instantiated from the
+  googlefonts/googlesans-flex v5.000 variable font, with
+  the license beside the files. It is the default web
+  family in Compose typography and in the loading shell,
+  precached by the service worker, with no runtime font
+  CDN. The Fonts page lists it and System default above
+  the import and reset actions from 0059; the choice
+  persists in a webFontChoice setting, an imported font
+  still wins over both, and choosing a listed family
+  clears the import. Verified headless against the
+  development distribution: all four weights fetch
+  same-origin, Google Sans Flex shows active by default,
+  and choosing System default persists across reload.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -672,8 +689,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0062. After it
-lands, the next free number is 0063, and so on; the
+next patch takes the next free number: 0063. After it
+lands, the next free number is 0064, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
