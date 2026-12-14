@@ -8,10 +8,14 @@ downstream permanently.
 
 - Design is complete. See DESIGN.md.
 - Verification spikes are complete. See spikes/.
-- The patchset has started: seam patches 1-4 have landed in
-  patches/. They carve the service seam a web target needs
-  and change no user-visible behaviour. See patches/README.md.
-- No web target exists yet, and nothing is deployed.
+- Seam patches 1-9 have landed in patches/. Common code no
+  longer imports the transport library, the shared module
+  compiles for wasmJs with web actuals and a proxy client,
+  and a proxy server module reuses the direct implementation.
+  See patches/README.md.
+- No web host app exists yet, and nothing is deployed. The
+  web database driver and systematic capability gating in
+  the UI are still open.
 
 ## Start here
 
@@ -40,7 +44,7 @@ These are recorded, not vendored. Clone them separately.
   into a target directory and applies patches/ in order.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
-- patches/. The numbered patchset. Seam patches 1-4 have
+- patches/. The numbered patchset. Seam patches 1-9 have
   landed; patches/README.md lists each patch and its
   purpose, the gate evidence, and the known limits.
 - spikes/. Throwaway verification test builds, one folder each.
@@ -51,7 +55,7 @@ These are recorded, not vendored. Clone them separately.
   - 05-sw-opfs-range. Offline download seeking in Chromium.
   - 05b-sw-opfs-range-webkit. The same suite in WebKit.
   - 06-proxy-proof. Logged-out server fetch and stream proof.
-  - 07-ios-background-audio. iPhone test, prepared, not yet run.
+  - 07-ios-background-audio. iPhone background-audio test.
 
 ## Contributing
 

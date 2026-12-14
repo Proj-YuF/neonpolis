@@ -13,13 +13,17 @@ change with its own commit message, Change-Id, and
 Assisted-By trailer. Keep it that way: small changes, one
 thing per patch, refactoring separate from behaviour change.
 
-## The seam patches (1-4)
+## The seam patches (1-9)
 
-These four carve the seam a web target needs: shared code
+Patches 1-4 carve the seam a web target needs: shared code
 talks to a service interface, and the direct transport
 implementation sits behind it in a source set the web target
-will not include. They are behaviour-preserving; no web
-target exists yet.
+will not include. Patches 5-9 clear the remaining transport
+imports from common code, add the wasmJs target with web
+actuals and a proxy client, add the proxy server module,
+and integrate the two. Patch order follows dependencies:
+playback type clones land before the transport-import
+removal that needs them.
 
 1. `0001-Add-account-DTOs-and-session-state-surface.patch`
    Project-owned account DTOs (`AccountInfo`,
@@ -59,6 +63,66 @@ target exists yet.
    as pure renames, with a matching `nonWebTest` source set
    for their tests.
 
+5. `0005-Clone-playback-stream-types-into-common-code.patch`
+   Project clones of the playback stream types
+   (`AudioQuality`, `ContentHints`, diagnostics, stream
+   errors) replace transport types in common signatures.
+   The SABR bootstrap becomes an opaque handle whose
+   non-web actual is the transport type; it is never a
+   common or serializable type. The minimal web playback
+   DTO (`WebPlaybackResource`: signed media URL, format,
+   duration, loudness) lands here, with the non-web
+   mapping. A platform capability surface and a typed
+   unsupported-feature exception land here too: post-MVP
+   features stay present but disabled with a notice, not
+   hidden.
+
+6. `0006-Remove-transport-imports-from-common-code.patch`
+   The remaining transport imports leave common code:
+   account and session handling move behind expect ports,
+   session state carries hashed keys instead of transport
+   snapshots, the global wiring splits into a common
+   facade and a platform backend, and pure helpers (URL
+   parsing, cookie parsing) are reimplemented locally.
+   Lyrics, swipe, and romanizer seams become expect
+   declarations; their transport dependencies move to the
+   non-web source set. After this patch, common code
+   imports the transport library zero times.
+
+7. `0007-Add-wasmJs-target-and-webMain-skeleton.patch`
+   Bare `wasmJs()` target on the shared module (the
+   browser host owns `browser()` later), web actuals for
+   the expect surface, and a proxy-backed `MusicService`
+   client. MVP methods post typed JSON to same-origin
+   endpoints; post-MVP methods throw the typed
+   unsupported error. Session and locale are per client:
+   a hello call establishes them, and future paste-cookies
+   login keeps cookies in client custody, sent per
+   request and never stored server-side. The MVP is
+   logged out.
+
+8. `0008-Add-proxy-server-module.patch`
+   A JVM proxy module in the patchset reuses the direct
+   implementation and parsers server-side and returns
+   DTOs, including every lyrics provider. Continuation
+   state lives server-side behind per-client handles with
+   expiry. Errors use one typed DTO with codes; full
+   diagnostics stay in server logs. Playback resolves to
+   the minimal DTO with a signed media URL; SABR is
+   handled proxy-side by a from-start streaming segment
+   cache that serves seeks from cached bytes, because
+   mid-track SABR sessions demand attestation. The client
+   never sees SABR.
+
+9. `0009-Integrate-web-actuals-with-seam-expects.patch`
+   Web actuals for the expects patches 5-6 added
+   (capabilities all false, proxy-backed backend, identity
+   romanizer, unsupported SABR fetch), the client/server
+   contract unified, and the remaining wasm compile
+   blockers fixed. `Dispatchers.IO` does not exist on
+   wasmJs, so common code uses an `ioDispatcher`
+   expect/actual.
+
 ## Compose
 
 From the repository root:
@@ -87,18 +151,22 @@ composed tree:
 
 ```bash
 ./gradlew :shared:compileKotlinDesktop \
-    :desktopApp:compileKotlinJvm :shared:desktopTest
+    :desktopApp:compileKotlinJvm \
+    :shared:compileKotlinWasmJs :proxy:compileKotlin \
+    :shared:desktopTest
 ```
 
-Gate evidence recorded when patches 1-4 landed:
+Gate evidence recorded when patches 1-9 landed:
 
-- Desktop compilation passed after each patch, so every
-  patch in the series builds on its own.
-- The desktop app compile (`:desktopApp:compileKotlinJvm`)
-  passed on the full series.
-- `:shared:desktopTest` ran 647 tests with 6 failures,
-  recorded as environmental (Skiko/native loading and
-  running as root), not patch regressions.
+- Desktop compilation passed after patches 1-4 and after
+  the playback-clone and transport-removal patches.
+- The full compile gate passed on the whole series:
+  desktop, desktop app, wasmJs, and proxy compile in one
+  run. Common code compiles for wasmJs with no transport
+  library on its classpath.
+- `:shared:desktopTest` ran 647 tests with 4 failures and
+  3 skipped, all environmental native-library loading
+  failures, no regressions against the earlier baseline.
 - Android and iOS are unverified: the gate environment had
   no Android SDK, and iOS targets do not build on Linux.
   The source-set moves are structured so all three existing
@@ -157,14 +225,14 @@ the new file as its own commit.
   album cache emission, song metadata offline supplement,
   and session-keyed remote caches. They move only when the
   parsing boundary moves.
-- `commonMain` is not yet web-clean: 35 files there still
-  import the transport library (InnerTubeX) directly. Files
-  common UI, state, or playback code still references stay
-  in `commonMain` for now, including auth, session and like
-  state, global wiring, the stream resolver contract, SABR
-  fetch and renewal, lyrics providers, and error and
-  diagnostic helpers. They move behind stubs or the service
-  surface in later patches.
-- No web target, proxy, or deployment exists yet. These
-  patches only make the seam; they change no user-visible
-  behaviour on existing platforms.
+- The web database builder is a stub: no sqlite-web
+  driver yet, so opening the database on web fails until
+  the OPFS driver lands. Downloads, the web host app,
+  and systematic capability gating in the UI are later
+  work; unsupported calls already throw notice text.
+- Proxy endpoints are compile-verified and smoke-tested
+  for health, hello, unsupported, and bad-token paths.
+  Live upstream search, playback, and lyrics through the
+  proxy are not yet verified end to end.
+- Nothing is deployed. Existing platforms keep the direct
+  implementation; the proxy and web client are additive.

@@ -20,9 +20,9 @@ clean, and composing resets it to the pinned commit before
 re-applying the patches. Do not keep work only in the target.
 
 Options:
-  --verify   After applying, run the desktop compile/test gate:
-               ./gradlew :shared:compileKotlinDesktop \\
-                   :desktopApp:compileKotlinJvm :shared:desktopTest
+  --verify   After applying, run the compile/test gate:
+               desktop compile, wasmJs compile, proxy
+               compile, and desktop tests.
   -h, --help Show this help.
 
 Environment:
@@ -96,9 +96,11 @@ echo "Composed $target at $PIN plus ${#patches[@]} patches:"
 git -C "$target" log --oneline "$PIN..HEAD"
 
 if [ "$verify" -eq 1 ]; then
-    echo "Running desktop compile/test gate..."
+    echo "Running compile/test gate..."
     (cd "$target" && ./gradlew \
         :shared:compileKotlinDesktop \
         :desktopApp:compileKotlinJvm \
+        :shared:compileKotlinWasmJs \
+        :proxy:compileKotlin \
         :shared:desktopTest)
 fi
