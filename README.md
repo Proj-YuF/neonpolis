@@ -13,11 +13,14 @@ downstream permanently.
   compiles for wasmJs with web actuals and a proxy client,
   and a proxy server module reuses the direct implementation.
   See patches/README.md.
-- The web host is deployed as a production bundle:
+- The web host is deployed as a static bundle:
   static assets on Cloudflare Pages, same-origin API and
-  media routes to the proxy. The Tangled Spindle
-  workflow composes, builds, and deploys on push to
-  main; see deploy/cloudflare-pages/README.md.
+  media routes to the proxy. The proven deploy path is
+  deploy/cloudflare-pages/deploy.sh over a development
+  distribution with a wasm-opt pass; the Tangled
+  Spindle workflow builds the production distribution
+  on push to main but has no recorded successful run
+  yet. See deploy/cloudflare-pages/README.md.
 - The series runs to patch 0056 (59 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and

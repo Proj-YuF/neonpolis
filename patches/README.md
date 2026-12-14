@@ -725,13 +725,24 @@ catalogue above in the same change or the next one.
   installed iOS PWA, download range playback from OPFS,
   and long-run service-worker update behaviour across
   many builds.
-- The production distribution builds and deploys (the
-  Spindle workflow composes, builds, and deploys on
-  push to main), but the bundle is large. Locale
-  subsetting, systematic capability gating in the UI,
-  paste-cookies login, and backup export/import through
-  file APIs are later work. Unsupported calls already
-  throw notice text.
+- The production distribution has never completed:
+  the Kotlin plugin's Binaryen optimize task (default
+  whole-program passes) ran past twenty minutes in a
+  capped container and was killed in another attempt.
+  What deploys is the development distribution plus
+  deploy.sh wasm-opt `-Os`. The Spindle workflow
+  builds the production distribution on push to main,
+  but no successful run is recorded; its Alpine
+  toolchain step was verified in a container only.
+  Bundle audit, timeout evidence, and the proposed
+  Binaryen-arguments override are in
+  deploy/cloudflare-pages/README.md. Locale loading
+  is already active-locale-only at runtime; the other
+  locales stay in dist for the language picker.
+  Systematic capability gating in the UI,
+  paste-cookies login, and backup export/import
+  through file APIs are later work. Unsupported calls
+  already throw notice text.
 - Attested SABR mint acceptance is a per-visitor
   lottery (patches 52 and 55): an accepted identity is
   reused across tracks, otherwise fresh identities race
