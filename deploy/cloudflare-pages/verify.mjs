@@ -89,6 +89,10 @@ const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
 for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")
     fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
+const shortcuts = (manifest.shortcuts || []).map(s => s.url);
+for (const url of ["/#home", "/#search", "/#library"])
+  if (!shortcuts.includes(url)) fail(`manifest shortcut ${url} missing`);
+console.log("ok manifest shortcuts", shortcuts.join(" "));
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
 // No referrer anywhere: the domain must not leak to YouTube's CDN
 // (or anywhere else) on fetches, images, or media.
