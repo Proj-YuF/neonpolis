@@ -24,8 +24,14 @@ dependencies:
   # nixpkgs-unstable instead. Gradle's toolchain
   # auto-download cannot unpack a JDK here.
   - github:nixos/nixpkgs/nixpkgs-unstable#temurin-bin-25
-  - nodejs_22
-  - binaryen
+  # Latest Node, Yarn, and Binaryen from nixpkgs-unstable.
+  # The Kotlin plugin otherwise downloads generic Linux
+  # Node/Yarn/Binaryen binaries, which cannot run on the
+  # NixOS microVM (dynamically linked, no stub loader).
+  # The build step points the plugin at these instead.
+  - github:nixos/nixpkgs/nixpkgs-unstable#nodejs
+  - github:nixos/nixpkgs/nixpkgs-unstable#yarn
+  - github:nixos/nixpkgs/nixpkgs-unstable#binaryen
   - python3
   - git
   - curl
@@ -63,6 +69,64 @@ steps:
       java -version 2>&1 | grep -Eq \
         'version "25\.([1-9]|0\.([6-9]|[0-9]{2,})|0\.5\.[1-9])' \
         || { echo "JDK below 25.0.5.1 CVE floor"; exit 1; }
+      node --version
+      yarn --version
+      wasm-opt --version
+      # Use the Nix-provided tools above instead of the
+      # Kotlin plugin's downloaded generic Linux binaries,
+      # which cannot execute on NixOS. This appends to the
+      # composed tree only; the patchset itself is
+      # unchanged, and other hosts keep the defaults.
+      cat >> composed/build.gradle.kts <<'EOF'
+
+      // Spindle NixOS: system Node/Yarn/Binaryen, no
+      // downloaded dynamically linked executables.
+      allprojects {
+          plugins.withType<
+              org.jetbrains.kotlin.gradle.targets.wasm
+                  .nodejs.WasmNodeJsPlugin
+          > {
+              extensions.configure<
+                  org.jetbrains.kotlin.gradle.targets.wasm
+                      .nodejs.WasmNodeJsEnvSpec
+              > {
+                  download.set(false)
+                  command.set("node")
+              }
+          }
+          plugins.withType<
+              org.jetbrains.kotlin.gradle.targets.wasm
+                  .yarn.WasmYarnPlugin
+          > {
+              // The Yarn spec lives on the root project;
+              // check both so plugin application order
+              // cannot leave it downloading.
+              val yarnSpec = rootProject.extensions.findByType(
+                  org.jetbrains.kotlin.gradle.targets.wasm
+                      .yarn.WasmYarnRootEnvSpec::class.java
+              ) ?: extensions.findByType(
+                  org.jetbrains.kotlin.gradle.targets.wasm
+                      .yarn.WasmYarnRootEnvSpec::class.java
+              )
+              yarnSpec?.apply {
+                  download.set(false)
+                  command.set("yarn")
+              }
+          }
+          plugins.withType<
+              org.jetbrains.kotlin.gradle.targets.wasm
+                  .binaryen.BinaryenPlugin
+          > {
+              extensions.configure<
+                  org.jetbrains.kotlin.gradle.targets.wasm
+                      .binaryen.BinaryenEnvSpec
+              > {
+                  download.set(false)
+                  command.set("wasm-opt")
+              }
+          }
+      }
+      EOF
       date -u +"prod build start %H:%M:%S"
       time ./composed/gradlew -p composed \
         :webApp:wasmJsBrowserDistribution \
