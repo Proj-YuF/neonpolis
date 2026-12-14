@@ -1,4 +1,4 @@
-From 70e85c33c7b01c447d75f3d5a10288a0d03ad6ec Mon Sep 17 00:00:00 2001
+From e4d8bd60aa7f250228be9060fda52a7c77784a21 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:33:19 +0000
 Subject: [PATCH] Force service worker self-heal on version mismatch
@@ -8,9 +8,9 @@ A stale worker serving a stale shell only prompts in-app, so a client with garbl
 
 Assisted-By: Meta
 ---
- webApp/src/wasmJsMain/resources/index.html | 47 ++++++++++++++++++++--
- webApp/src/wasmJsMain/resources/sw.js      | 25 ++++++++++++
- 2 files changed, 69 insertions(+), 3 deletions(-)
+ webApp/src/wasmJsMain/resources/index.html | 47 +++++++++++++++++++--
+ webApp/src/wasmJsMain/resources/sw.js      | 48 ++++++++++++++++++++--
+ 2 files changed, 89 insertions(+), 6 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
 index dbea45d..0c78a14 100644
@@ -81,10 +81,36 @@ index dbea45d..0c78a14 100644
              if(reg.waiting)flag(reg.waiting);else flag(null);
            },3000);
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 6d80011..eab3a90 100644
+index 6d80011..8576b16 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -83,6 +83,14 @@ self.addEventListener("fetch", (event) => {
+@@ -48,7 +48,24 @@ const CONTENT_TYPES = {
+ 
+ self.addEventListener("install", (event) => {
+   event.waitUntil(
+-    caches.open(PRECACHE).then((cache) => cache.addAll(PRECACHE_URLS)),
++    (async () => {
++      const cache = await caches.open(PRECACHE);
++      await cache.addAll(PRECACHE_URLS);
++      // Self-heal: stale build caches mean a previous build
++      // controls this client. Waiting for the in-app prompt
++      // can trap it forever when that build's strings are
++      // garbled, so activate now; activate() purges the old
++      // caches and the next navigation gets the new shell.
++      const names = await caches.keys();
++      const stale = names.some(
++        (name) =>
++          (name.startsWith("metrolist-precache-") ||
++            name.startsWith("metrolist-runtime-")) &&
++          name !== PRECACHE &&
++          name !== RUNTIME,
++      );
++      if (stale) await self.skipWaiting();
++    })(),
+   );
+ });
+ 
+@@ -83,6 +100,14 @@ self.addEventListener("fetch", (event) => {
      if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
      // Update check must always reach the network uncached.
      if (url.pathname === "/version.txt") return;
@@ -99,13 +125,13 @@ index 6d80011..eab3a90 100644
      event.respondWith(cacheFirst(event.request));
      return;
    }
-@@ -109,6 +117,23 @@ function typeMatches(url, response) {
+@@ -109,6 +134,23 @@ function typeMatches(url, response) {
    return true;
  }
  
 +async function networkFirst(request) {
 +  try {
-+    const response = await fetch(request, { cache: "no-store" });
++    const response = await fetch(request, { cache: "no-store", referrerPolicy: "no-referrer" });
 +    if (response.ok && request.method === "GET") {
 +      const cache = await caches.open(PRECACHE);
 +      cache.put(request, response.clone());
@@ -123,3 +149,21 @@ index 6d80011..eab3a90 100644
  async function cacheFirst(request) {
    const url = new URL(request.url);
    // Match only this build's caches. caches.match() searches every
+@@ -134,7 +176,7 @@ async function cacheFirst(request) {
+   // version; a heuristically HTTP-cached copy from a previous
+   // build must not enter this build's runtime cache.
+   const bypassHttpCache = cached || url.pathname.startsWith("/composeResources/");
+-  const response = await fetch(request, bypassHttpCache ? { cache: "no-store" } : undefined);
++  const response = await fetch(request, { cache: bypassHttpCache ? "no-store" : "default", referrerPolicy: "no-referrer" });
+   if (response.ok && request.method === "GET" && typeMatches(url, response)) {
+     const cache = await caches.open(RUNTIME);
+     cache.put(request, response.clone());
+@@ -160,7 +202,7 @@ async function artworkFirst(request) {
+   let cached = null;
+   try { cached = await cache.match(proxyUrl); } catch (e) { cached = null; }
+   if (cached) return cached;
+-  const response = await fetch(proxyUrl);
++  const response = await fetch(proxyUrl, { referrerPolicy: "no-referrer" });
+   if (response.ok) {
+     try {
+       await cache.put(proxyUrl, response.clone());
