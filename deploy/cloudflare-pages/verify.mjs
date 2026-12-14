@@ -75,6 +75,7 @@ if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveV
 const CANONICAL = "https://metrolist-web.yuri.foundation/";
 const homeRes = await fetch(root + "/");
 const csp = homeRes.headers.get("content-security-policy") || "";
+for (const directive of ["default-src 'none'", "script-src 'self'",
     "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'"])
   if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
 const homeHtml = await homeRes.text();
@@ -87,6 +88,23 @@ for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== CANONICAL)
     fail(`manifest ${key} ${JSON.stringify(manifest[key])} != ${CANONICAL}`);
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
+if (root + "/" !== CANONICAL)
+  fail(`verify base ${root}/ is not canonical ${CANONICAL}`);
+
+// API proxy contract: sessionHello must reach the real proxy
+// origin. A placeholder API_ORIGIN surfaces here as Cloudflare
+// Error 1003/1016 instead of the session DTO.
+const helloRes = await fetch(`${root}/api/music/sessionHello`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}",
+});
+const helloText = await helloRes.text();
+let hello = null;
+try { hello = JSON.parse(helloText); } catch {}
+if (helloRes.status !== 200 || !hello?.session)
+  fail(`sessionHello status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
+else console.log("ok sessionHello reaches proxy origin");
 
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {

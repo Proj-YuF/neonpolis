@@ -2,5 +2,7 @@ name = "metrolist-web"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
 [vars]
-# Set to the proxy hostname for the proxy, e.g. https://metrolist-api.example.com
-API_ORIGIN = "https://REPLACE-ME"
+# Proxy hostname for the proxy. This value is deployed with
+# every Pages upload; a placeholder here breaks /api and
+# /media in production, so keep it real.
+API_ORIGIN = "https://metrolist-api.yuri.foundation"
