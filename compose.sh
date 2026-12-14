@@ -66,9 +66,13 @@ fi
 
 # Apply order is deterministic: plain bytewise (LC_ALL=C)
 # filename order, independent of the caller's locale. Bash
-# glob order follows LC_COLLATE, so sort explicitly.
-mapfile -t patches < <(printf '%s\n' "${patches[@]}" |
-    LC_ALL=C sort)
+# glob order follows LC_COLLATE, so sort explicitly. Use a
+# temp file, not process substitution: the Spindle microVM
+# has no /dev/fd, so "< <(...)" fails there.
+patch_list="$(mktemp)"
+printf '%s\n' "${patches[@]}" | LC_ALL=C sort > "$patch_list"
+mapfile -t patches < "$patch_list"
+rm -f "$patch_list"
 
 # Numbers 0031, 0038, and 0045 each name two patches. That
 # is a legacy collision from parallel work, kept because
