@@ -70,4 +70,4 @@ if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
 npx --yes wrangler@4 pages deploy dist --project-name metrolist-web
 # Anti-regression gate: Wasm MIME, module validity, missing
 # asset 404, fresh-profile boot. A failed gate fails the deploy.
-node verify.mjs "${VERIFY_BASE:-https://metrolist-web.pages.dev}" dist
+node verify.mjs "${VERIFY_BASE:-https://metrolist-web.yuri.foundation}" dist

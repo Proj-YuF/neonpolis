@@ -71,6 +71,26 @@ for (const name of ["index.html", "sw.js"]) {
 }
 if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveVersion}, no-store`);
 
+// Canonical base URL and CSP contract.
+const CANONICAL = "https://metrolist-web.yuri.foundation/";
+const homeRes = await fetch(root + "/");
+const csp = homeRes.headers.get("content-security-policy") || "";
+for (const directive of ["default-src 'none'", "'wasm-unsafe-eval'",
+    "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'"])
+  if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
+if (csp.includes("'unsafe-eval'") && !csp.includes("'wasm-unsafe-eval'"))
+  fail("CSP allows unsafe-eval");
+const homeHtml = await homeRes.text();
+if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
+  fail("index.html canonical is not the canonical base URL");
+if (!homeHtml.includes(`property="og:url" content="${CANONICAL}"`))
+  fail("index.html og:url is not the canonical base URL");
+const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
+for (const key of ["id", "start_url", "scope"])
+  if (manifest[key] !== CANONICAL)
+    fail(`manifest ${key} ${JSON.stringify(manifest[key])} != ${CANONICAL}`);
+if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
+
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
@@ -84,7 +104,7 @@ if (!pwPath) {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(root + "/", { waitUntil: "load", timeout: 60000 });
   await page.waitForTimeout(20000);
-  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly/i.test(e));
+  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly|Content Security Policy|Refused to/i.test(e));
   for (const e of bad) fail(`fresh-profile console: ${e}`);
   if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
   await browser.close();

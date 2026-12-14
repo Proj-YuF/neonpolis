@@ -1,0 +1,52 @@
+From dbea6cf7540bc47f99a6b6c6ea8db6b5377bcd26 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:46:54 +0000
+Subject: [PATCH] Canonicalize base URL on yuri.foundation
+
+Manifest id, start_url, and scope and the shell canonical
+and Open Graph URLs name https://metrolist-web.yuri.foundation/
+as the base URL, not the pages.dev deployment hostname.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/index.html           | 5 +++++
+ webApp/src/wasmJsMain/resources/manifest.webmanifest | 6 +++---
+ 2 files changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index ec2cd74..a1570b2 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -5,6 +5,11 @@
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+ <title>Metrolist</title>
+ <meta name="description" content="Metrolist web player">
++<link rel="canonical" href="https://metrolist-web.yuri.foundation/">
++<meta property="og:url" content="https://metrolist-web.yuri.foundation/">
++<meta property="og:title" content="Metrolist">
++<meta property="og:description" content="Metrolist web player">
++<meta property="og:image" content="https://metrolist-web.yuri.foundation/icons/icon-512.png">
+ <link rel="manifest" href="manifest.webmanifest">
+ <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+ <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+index 7579de0..c9a71f3 100644
+--- a/webApp/src/wasmJsMain/resources/manifest.webmanifest
++++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+@@ -2,9 +2,9 @@
+   "name": "Metrolist",
+   "short_name": "Metrolist",
+   "description": "Metrolist is a YouTube Music client for the web: browse, search, play and download music, with lyrics and a local library.",
+-  "id": "/",
+-  "start_url": "/",
+-  "scope": "/",
++  "id": "https://metrolist-web.yuri.foundation/",
++  "start_url": "https://metrolist-web.yuri.foundation/",
++  "scope": "https://metrolist-web.yuri.foundation/",
+   "display": "standalone",
+   "display_override": [
+     "standalone",
+-- 
+2.43.0
+
