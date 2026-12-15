@@ -694,6 +694,11 @@ const browserChecks = [
       await page.waitForFunction(() => !document.getElementById("shell"),
         null, { timeout: 90000 });
       await sleep(6000);
+      // The reload restores the player sheet over the bottom
+      // nav, so a Library-tab tap lands on the player. A
+      // manual hash edit is supported navigation and closes
+      // the sheet onto the library.
+      await page.evaluate(() => { location.hash = "#library"; });
       // Offline boot can sit on the skeleton well past a fixed
       // sleep; tap Library until the fragment proves it landed.
       let inLibrary = false;
