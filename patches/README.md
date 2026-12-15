@@ -751,6 +751,68 @@ one the last patch in each chain leaves.
   the deploy gate asserts the live shell loads the
   versioned URL.
 
+- `0066-Download-complete-files-over-proxy-media-ranges.patch`
+  Web downloads kept only the first proxy media range:
+  the media endpoint answers every request, including
+  one with no Range header, with a bounded 206, and the
+  single fetch stored that prefix and indexed it as a
+  complete download. Verified live: a 3,449,447 byte
+  track downloaded as 1,048,576 bytes. The download is
+  now a range loop verifying each chunk and the stored
+  size against the Content-Range total before indexing,
+  retrying transient failures from the same offset and
+  an expired media token once with a fresh URL, naming
+  the file from the response content type, requesting
+  persistence before writing, checking the total
+  against quota before creating the file, and removing
+  partial files on failure.
+
+- `0067-Record-web-downloads-in-the-database.patch`
+  A web download wrote an OPFS file and a localStorage
+  index entry and no database record, so the badge,
+  menu state, library downloaded list, and offline
+  gating never saw it. A completed download now writes
+  the iOS record: song and artists when absent, a
+  KIND_DOWNLOAD cached_audio row, and the song marked
+  downloaded. Removal and clear-all delete the record
+  with the file. Startup reconciliation drops rows
+  whose file is missing or the wrong size, index
+  entries with no row (unverifiable downloads from
+  before recording, which kept only the first media
+  range), and orphan files, and restores a lost index
+  entry for a valid row.
+
+- `0068-Fall-back-to-the-stream-when-a-download-cannot-play.patch`
+  Playback preferred the downloaded copy on its index
+  entry alone and ignored the audio element error, so
+  a missing or corrupt copy failed silently on every
+  play. The poll loop now watches the error: a failing
+  download drops its index entry and record and falls
+  back to the stream once; a stream error surfaces as
+  unavailable. A downloaded song also resolves from
+  its database row when the metadata fetch cannot
+  answer. Service-worker range serving answers 416
+  for an empty file instead of a negative
+  Content-Range end, ignores malformed or multi-range
+  headers with the whole file per RFC 9110, and drops
+  the year-long immutable cache header on OPFS files.
+  Verified headless on the build host against the
+  development distribution with the live proxy behind
+  it: stream playback, a menu download stored at the
+  exact resolved size (3,157,436 bytes), the menu then
+  offering removal, the full range matrix, quota
+  reporting (persist() not granted in the headless
+  profile), offline OPFS playback with a seek to
+  183 seconds, persistence across a browser restart
+  offline, legacy and orphan reconciliation, and
+  fallback to the stream when the file is deleted
+  under a live index entry. App-level offline
+  navigation still stays on its loading skeleton; see
+  docs/tracked-issues.md. Desktop, desktop app, shared
+  and webApp wasmJs, and proxy compile in one run;
+  desktopTest reaches the known Skiko native-library
+  environmental failure only.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -770,8 +832,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0066. After it
-lands, the next free number is 0067, and so on; the
+next patch takes the next free number: 0069. After it
+lands, the next free number is 0070, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -907,7 +969,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0066 at the time of
+the export to the next free number (0069 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
