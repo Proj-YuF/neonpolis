@@ -1,7 +1,7 @@
-From 483bfcfb1c88c197c8fed7396e8ceb7b917ae2ad Mon Sep 17 00:00:00 2001
+From 588f9d2b3e88d72d1bd6e862052dbc673a22b033 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:58:07 +0000
-Subject: [PATCH 2/3] Resolve downloaded deep links from the database
+Subject: [PATCH 76/99] Resolve downloaded deep links from the database
 
 A song deep link resolved metadata over the network
 first and only fell back to the database row when
@@ -24,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 19 insertions(+), 7 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 4bb4ae0..32b2187 100644
+index 1716718d7..1c6a80cfb 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -12,6 +12,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
