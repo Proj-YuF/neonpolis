@@ -1,7 +1,7 @@
-From a4427487e96cb47556a6116c12d719a60d635503 Mon Sep 17 00:00:00 2001
+From e4a923b9431cc90aa7c4eb50ef110da868560ec2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:35:06 +0000
-Subject: [PATCH] Stop playlist pagination at the last page on web
+Subject: [PATCH 91/99] Stop playlist pagination at the last page on web
 
 Every playlist page on web reported more pages to
 load, including the last one. The proxy put a
@@ -35,12 +35,12 @@ compile pass in one run.
 
 Assisted-By: Meta
 ---
- proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt    | 17 +++++++++++++++--
- .../kotlin/com/metrolist/shared/api/ProxyMusicService.kt | 11 +++++++++--
- 2 files changed, 24 insertions(+), 4 deletions(-)
+ .../main/kotlin/com/metrolist/proxy/Sessions.kt | 17 +++++++++++++++--
+ .../metrolist/shared/api/ProxyMusicService.kt   | 12 ++++++++++--
+ 2 files changed, 25 insertions(+), 4 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index ad7e9a9..971d748 100644
+index ad7e9a9e9..971d74885 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -461,7 +461,15 @@ fun PlaylistPage.toDto(
@@ -75,10 +75,10 @@ index ad7e9a9..971d748 100644
  
  /** Map a client locale onto the language tags upstream accepts. */
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 7c711d3..a9516c2 100644
+index 5c4728416..304fc67ab 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -304,7 +304,15 @@ class ProxyMusicService(
+@@ -306,7 +306,15 @@ class ProxyMusicService(
      private fun PlaylistPageDto.toPlaylistPage(): PlaylistPage =
          PlaylistPage(
              sections = sections,
@@ -95,7 +95,7 @@ index 7c711d3..a9516c2 100644
              seen = emptySet(),
              sessionState = sessionFlow.value,
              isOffline = isOffline,
-@@ -531,7 +539,7 @@ class ProxyMusicService(
+@@ -536,7 +544,7 @@ class ProxyMusicService(
          ).value?.let { dto ->
              PlaylistSuggestions(
                  songs = dto.songs,
@@ -105,4 +105,5 @@ index 7c711d3..a9516c2 100644
                  browseId = "VL$playlistId",
              )
 -- 
-2.47.3
+2.43.0
+
