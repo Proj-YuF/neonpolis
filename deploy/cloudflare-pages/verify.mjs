@@ -137,6 +137,40 @@ for (const [label, html, version] of [
   }
 }
 console.log("ok cold-start preloads for bundle and Wasm");
+// Bundle/Wasm precache (patch 0095): the worker must
+// precache the versioned bundle and every Wasm module
+// in dist at install, so an update downloads in the
+// background while the old build keeps playing and a
+// repeat visit survives HTTP-cache eviction. An empty
+// or partial list ships silently otherwise: the app
+// still boots, just slowly and mixed-cache-prone, so
+// assert the exact stamped list, live and in dist.
+const expectedPrecache = [
+  `/metrolist.js?__v=${localVersion}`,
+  ...files.map((f) => "/" + relative(dist, f)).sort(),
+].sort();
+function precacheEntries(swText) {
+  const m = swText.match(/const BUNDLE_URLS = \[([\s\S]*?)\];/);
+  if (!m) return null;
+  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
+}
+const distSw = readFileSync(join(dist, "sw.js"), "utf8");
+if (distSw.includes("Deploy stamps bundle/Wasm precache URLs"))
+  fail("dist sw.js still carries the precache placeholder (patch 0095)");
+const distEntries = precacheEntries(distSw);
+if (JSON.stringify(distEntries) !== JSON.stringify(expectedPrecache))
+  fail(`dist sw.js BUNDLE_URLS ${JSON.stringify(distEntries)} != ` +
+    `expected ${JSON.stringify(expectedPrecache)}`);
+const liveSwRes = await fetch(`${root}/sw.js`, { cache: "no-store" });
+const liveSw = await liveSwRes.text();
+if (liveSwRes.status !== 200) fail(`sw.js live status ${liveSwRes.status}`);
+if (!liveSw.includes(`const BUILD_HASH = "${liveVersion}"`))
+  fail(`live sw.js does not carry build hash ${liveVersion}`);
+const liveEntries = precacheEntries(liveSw);
+if (JSON.stringify(liveEntries) !== JSON.stringify(expectedPrecache))
+  fail(`live sw.js BUNDLE_URLS ${JSON.stringify(liveEntries)} != ` +
+    `expected ${JSON.stringify(expectedPrecache)}`);
+else console.log("ok bundle/Wasm precache list", liveEntries.join(" "));
 const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
 for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")

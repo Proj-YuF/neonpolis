@@ -153,8 +153,35 @@ if 'rel="canonical"' not in s:
     s=s.replace('</head>','<link rel="canonical" href="https://metrolist-web.yuri.foundation/">\n<meta property="og:url" content="https://metrolist-web.yuri.foundation/">\n</head>',1)
 idx.write_text(s)
 sw=dist/'sw.js';s=sw.read_text()
-s=re.sub(r'const BUILD_HASH = "[^"]*"',
+s,n=re.subn(r'const BUILD_HASH = "[^"]*"',
          'const BUILD_HASH = "%s"'%build,s,count=1)
+if n!=1:
+    sys.exit('sw.js has no BUILD_HASH to stamp')
+# Stamp the bundle/Wasm precache list (patch 0095): the
+# worker precaches these at install, so a waiting update
+# has already downloaded the whole next build in the
+# background and a repeat visit survives HTTP-cache
+# eviction. The bundle entry is its build-versioned URL,
+# the exact URL the shell loads; Wasm entries are plain
+# hashed paths, every module in dist including the
+# sqlite worker module, largest first. Fail assembly
+# without the placeholder or the bundle: shipping an
+# empty list silently reopens foreground update
+# downloads and eviction re-downloads.
+if not (dist/'metrolist.js').is_file():
+    sys.exit('dist has no metrolist.js bundle to precache')
+all_wasms=sorted(dist.rglob('*.wasm'),
+                 key=lambda p:-p.stat().st_size)
+entries=['"/metrolist.js?__v=%s"'%build]+[
+    '"/%s"'%w.relative_to(dist).as_posix() for w in all_wasms]
+placeholder='  // Deploy stamps bundle/Wasm precache URLs here.'
+if s.count(placeholder)!=1:
+    sys.exit('sw.js has no bundle precache placeholder '
+             '(patch 0095); refusing to ship an update '
+             'that downloads in the foreground')
+s=s.replace(placeholder,
+            ',\n'.join('  '+e for e in entries)+',',1)
+print('Bundle precache:',', '.join(entries))
 sw.write_text(s)
 print('Build hash:',build)
 PYEOF
