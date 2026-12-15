@@ -1064,6 +1064,29 @@ one the last patch in each chain leaves.
   run with the development distribution, and compose.sh
   applies the series through this patch cleanly.
 
+- `0087-Honour-lyrics-preferences-in-the-web-proxy.patch`
+  The prefer-word-synced setting persisted on web but
+  the lyrics request never sent it, so the proxy always
+  used its word-synced default; the fetcher now sends
+  it per request with the provider order, enabled set,
+  and caption preference. An explicit LYPRIO request
+  answered a proxy 500 when LYPRIO was not configured
+  server-side or its upstream failed, because the
+  direct client throws for both; explicit LYPRIO now
+  answers empty, so the caller's provider loop falls
+  back to the next provider, while other providers
+  keep the failure signal the provider search relies
+  on and cancellation still propagates. AUTO also
+  reordered the client's providers, putting LYPRIO and
+  its fallbacks first whatever order the client sent;
+  AUTO now tries providers in the client's order, with
+  only the YouTube fallbacks last. Verified on the
+  build host: new proxy tests cover client order,
+  disabled providers, and explicit LYPRIO empty
+  answers, desktop, shared and webApp wasmJs, and
+  proxy compile in the same run, and compose.sh
+  applies the series through this patch cleanly.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1083,8 +1106,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0087. After it
-lands, the next free number is 0088, and so on; the
+next patch takes the next free number: 0088. After it
+lands, the next free number is 0089, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1220,7 +1243,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0087 at the time of
+the export to the next free number (0088 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
