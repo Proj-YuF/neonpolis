@@ -1,7 +1,7 @@
-From 5ef825e0d7f5e369b4de0c44934f1a29e55f9d94 Mon Sep 17 00:00:00 2001
+From 73e8730ca8c1ee2b5f7663c4623fc12a1be33b69 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:18:27 +0000
-Subject: [PATCH] Race attestation identities and reuse accepted ones
+Subject: [PATCH 58/99] Race attestation identities and reuse accepted ones
 
 Mint acceptance is a per-visitor lottery, and resolving
 sequentially with a fresh identity per attempt made the
@@ -58,7 +58,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
-index c5a5492..835c345 100644
+index c5a54924e..835c345d5 100644
 --- a/proxy/Containerfile
 +++ b/proxy/Containerfile
 @@ -26,6 +26,7 @@ RUN apt-get update \
@@ -78,7 +78,7 @@ index c5a5492..835c345 100644
 +# attestation identity churn leaves behind; the JVM does not.
 +ENTRYPOINT ["/usr/bin/tini", "--", "/app/bin/proxy"]
 diff --git a/proxy/README.md b/proxy/README.md
-index 3b24ac2..9c4399f 100644
+index 3b24ac2b6..9c4399f35 100644
 --- a/proxy/README.md
 +++ b/proxy/README.md
 @@ -39,6 +39,11 @@ Environment:
@@ -143,7 +143,7 @@ index 3b24ac2..9c4399f 100644
  interception lets through only the single youtube.com
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
 new file mode 100644
-index 0000000..43dc16f
+index 000000000..43dc16fd1
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
 @@ -0,0 +1,295 @@
@@ -443,7 +443,7 @@ index 0000000..43dc16f
 +        }
 +    }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
-index 882b390..cfe4df2 100644
+index 882b3903d..cfe4df21b 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 @@ -58,9 +58,10 @@ private const val CHROME_MAJOR = "136"
@@ -514,10 +514,10 @@ index 882b390..cfe4df2 100644
          const val START_TIMEOUT_MS = 15_000L
          const val MAX_MESSAGE_BYTES = 12 * 1024 * 1024
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 5b5491e..ad11ebb 100644
+index a38e2c379..936ebb419 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -53,7 +53,6 @@ import com.metrolist.shared.model.LyricsWithProvider
+@@ -54,7 +54,6 @@ import com.metrolist.shared.model.LyricsWithProvider
  import com.metrolist.shared.model.isVideoSong
  import com.metrolist.shared.youtube.playback.AudioQuality
  import com.metrolist.shared.youtube.playback.ContentHints
@@ -525,7 +525,7 @@ index 5b5491e..ad11ebb 100644
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
  import io.ktor.http.HttpStatusCode
  import io.ktor.serialization.ContentConvertException
-@@ -81,12 +80,6 @@ private const val CLIENT_HEADER = "X-Metrolist-Client"
+@@ -82,12 +81,6 @@ private const val CLIENT_HEADER = "X-Metrolist-Client"
  private const val ACCESS_IDENTITY_HEADER = "Cf-Access-Authenticated-User-Email"
  private const val COOKIE_HEADER = "X-Metrolist-Cookie"
  
@@ -538,7 +538,7 @@ index 5b5491e..ad11ebb 100644
  private class RequestContext(
      val clientKey: String,
      val address: String,
-@@ -228,45 +221,18 @@ fun main() {
+@@ -229,45 +222,18 @@ fun main() {
                  guarded(call, "player", RateClass.PLAYER) { ctx ->
                      val request = receiveOrBad<PlayerRequest>(call)
                      requireField(request.videoId, "videoId")
@@ -595,7 +595,7 @@ index 5b5491e..ad11ebb 100644
                      call.respond(
                          WebPlaybackResource(
                              videoId = resource.videoId,
-@@ -799,7 +765,7 @@ private suspend fun fetchLyricsResults(
+@@ -807,7 +773,7 @@ private suspend fun fetchLyricsResults(
  }
  
  private suspend fun resolvePlayer(
@@ -604,7 +604,7 @@ index 5b5491e..ad11ebb 100644
      request: PlayerRequest,
  ) = run {
      val quality =
-@@ -837,7 +803,7 @@ private suspend fun resolvePlayer(
+@@ -845,7 +811,7 @@ private suspend fun resolvePlayer(
      // progressive or direct-URL fallback: without Chromium/Node
      // the proxy cannot attest, so resolution fails clearly
      // instead of serving an unattested stream. HLS is not served.
@@ -613,7 +613,7 @@ index 5b5491e..ad11ebb 100644
          throw ProxyException(
              HttpStatusCode.ServiceUnavailable,
              "sabr_attestation_unavailable",
-@@ -859,7 +825,7 @@ private suspend fun resolvePlayer(
+@@ -867,7 +833,7 @@ private suspend fun resolvePlayer(
      // a cached resource carries the same rejected token, so a
      // retry must re-resolve and re-mint under the fresh
      // attestation identity.
@@ -624,7 +624,7 @@ index 5b5491e..ad11ebb 100644
              "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 new file mode 100644
-index 0000000..7ef8193
+index 000000000..7ef819328
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 @@ -0,0 +1,158 @@
@@ -787,7 +787,7 @@ index 0000000..7ef8193
 +    }
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index fb053aa..65e2c71 100644
+index fb053aa91..65e2c7197 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -1,11 +1,6 @@
