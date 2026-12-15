@@ -1,7 +1,7 @@
-From ca9bf53ee5660179178d3b2bee0f180bd5c4482c Mon Sep 17 00:00:00 2001
+From d94d93929248384cb040ec8ca214b4d5f316b446 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH] Fix contributor avatars and URL-safe base64 decode
+Subject: [PATCH 36/99] Fix contributor avatars and URL-safe base64 decode
 
 Contributor avatars load from github.com/<handle>.png, whose
 redirect the browser refuses to fetch cross-origin, so the
@@ -20,14 +20,13 @@ Assisted-By: Meta
 ---
  .../shared/api/lyrics/KuGouLyricsProvider.kt  |  4 +--
  .../shared/api/lyrics/LyprioLyricsProvider.kt |  4 +--
- .../deviceconnect/DeviceConnectCodecs.kt      | 14 ++++++++--
  .../shared/ui/screens/AboutContent.kt         |  5 +++-
  .../metrolist/shared/utils/Base64Tolerant.kt  | 28 +++++++++++++++++++
- 5 files changed, 48 insertions(+), 7 deletions(-)
+ 4 files changed, 36 insertions(+), 5 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
-index cb1ea88..ff34be5 100644
+index cb1ea88b8..ff34be585 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
 @@ -5,6 +5,7 @@
@@ -56,7 +55,7 @@ index cb1ea88..ff34be5 100644
  
      private fun generateKeyword(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
-index f60c5f3..3187f6f 100644
+index f60c5f315..3187f6fe8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
 @@ -11,6 +11,7 @@ import com.metrolist.shared.model.LyricsWithProvider
@@ -84,38 +83,8 @@ index f60c5f3..3187f6f 100644
              .getOrNull()
              ?.takeIf { it.size == 32 }
              ?: return null
-diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectCodecs.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectCodecs.kt
-index 406b335..866b9bf 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectCodecs.kt
-+++ b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectCodecs.kt
-@@ -5,6 +5,7 @@
- 
- package com.metrolist.shared.deviceconnect
- 
-+import com.metrolist.shared.utils.decodeBase64Tolerant
- import kotlin.io.encoding.Base64
- import kotlin.io.encoding.ExperimentalEncodingApi
- 
-@@ -13,6 +14,15 @@ fun ByteArray.toBase64(): String = Base64.Default.encode(this)
- 
- @OptIn(ExperimentalEncodingApi::class)
- fun String.fromBase64(): ByteArray =
--    Base64.Default.decode(this).also { decoded ->
--        require(decoded.toBase64() == this) { "non-canonical base64 encoding" }
-+    decodeBase64Tolerant(this).also { decoded ->
-+        // Accept the URL-safe alphabet and missing padding as the
-+        // same canonical value; peers and stored payloads mix them.
-+        val canonical = decoded.toBase64()
-+        val urlSafe = Base64.UrlSafe.encode(decoded)
-+        require(
-+            this == canonical ||
-+                this == canonical.trimEnd('=') ||
-+                this == urlSafe ||
-+                this == urlSafe.trimEnd('='),
-+        ) { "non-canonical base64 encoding" }
-     }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
-index 2c24412..2107cfc 100644
+index 2c2441244..2107cfcb0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
 @@ -129,7 +129,10 @@ data class AboutContributor(
@@ -132,7 +101,7 @@ index 2c24412..2107cfc 100644
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 new file mode 100644
-index 0000000..b8b85dc
+index 000000000..b8b85dca2
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 @@ -0,0 +1,28 @@
