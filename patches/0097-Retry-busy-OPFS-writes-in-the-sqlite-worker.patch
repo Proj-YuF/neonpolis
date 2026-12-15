@@ -1,7 +1,7 @@
-From ba6b73d32c8e733ed0a6adc202df1d1320e909a8 Mon Sep 17 00:00:00 2001
+From 6c76ff7c9bf153d8b7ffd890383838f9fd7b3b9b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 05:36:16 +0000
-Subject: [PATCH] Retry busy OPFS writes in the sqlite worker
+Subject: [PATCH 99/99] Retry busy OPFS writes in the sqlite worker
 
 Headless runs showed Room writer-acquisition timeouts
 every 30 s with home stuck on its skeleton. The worker
@@ -47,7 +47,7 @@ Assisted-By: Meta
  1 file changed, 86 insertions(+), 19 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
-index 718693b..183e840 100644
+index 718693b16..183e84044 100644
 --- a/webApp/src/wasmJsMain/resources/sqlite-worker.js
 +++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
 @@ -20,17 +20,37 @@
