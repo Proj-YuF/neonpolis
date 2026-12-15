@@ -1819,6 +1819,33 @@ one the last patch in each chain leaves.
   also surfaced as a failed entry instead of silence.
   Not deployed yet.
 
+- `0118-Surface-proxy-network-failures-as-exceptions-on-web.patch`
+  A rejected fetch surfaced from the Ktor Js engine as
+  a JsException, a Throwable but not an Exception, so
+  every caller's catch (Exception) missed it. Offline,
+  the sessionHello negative cache never recorded the
+  failure and each caller retried the hello at once,
+  and the uncaught failure cancelled the shared
+  view-model scope: a cold offline #library sat on its
+  spinner forever and the restored queue sat paused,
+  even though the download, its record, and its OPFS
+  file were all correct. Transport failures in the
+  proxy client's post funnel now convert to a retryable
+  ProxyException, a gateway 502 answering HTML keeps
+  its retryable shape, the web transport check
+  recognises proxy network failures, the player's
+  best-effort album enrichment fails quietly, and a
+  retryable playback resolve retries once after a beat
+  instead of parking on unavailable. The retry is the
+  same attested SABR resolve; there is no progressive
+  fallback. Verified on the build host: the production
+  distribution builds and deploys through the locked
+  deploy script with its gate passing, a cold offline
+  #library renders local content with one sessionHello
+  attempt and no page error, and the full behavior
+  tier passes 18/0/0 against the live site, including
+  the OPFS download playing offline from /downloads/.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
