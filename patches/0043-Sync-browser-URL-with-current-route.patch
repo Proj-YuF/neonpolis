@@ -1,7 +1,7 @@
-From b932892092c3091d2656069dd1cfcd803cfae275 Mon Sep 17 00:00:00 2001
+From fa0c95487ef9d63534e868de41d482b1ac80673c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:35:24 +0000
-Subject: [PATCH] Sync browser URL with current route
+Subject: [PATCH 45/99] Sync browser URL with current route
 
 MobileApp reports its current route fragment, using the
 same paths the deep-link resolver accepts, with the
@@ -20,10 +20,10 @@ Assisted-By: Meta
  3 files changed, 92 insertions(+), 9 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index a2db58e..ca95210 100644
+index 62f04ebd9..cfe38ef5b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -353,6 +353,7 @@ fun MobileApp(
+@@ -363,6 +363,7 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -31,7 +31,7 @@ index a2db58e..ca95210 100644
      initialSettingsPage: SettingsPageId? = null,
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
-@@ -503,6 +504,11 @@ fun MobileApp(
+@@ -513,6 +514,11 @@ fun MobileApp(
      DisposableEffect(detailStates) { onDispose { detailStates.close() } }
      LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
      var showPlayer by remember { mutableStateOf(false) }
@@ -44,7 +44,7 @@ index a2db58e..ca95210 100644
      val libraryNeeded =
          currentRoute == MobileRoute.Library ||
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
-index b71165c..84cf49f 100644
+index b71165c42..84cf49f45 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
 @@ -342,6 +342,36 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
@@ -85,7 +85,7 @@ index b71165c..84cf49f 100644
      get() =
          when (this) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e55b377..3773d95 100644
+index a7c2bb40d..5fe8fa81c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -105,7 +105,7 @@ index e55b377..3773d95 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.delay
-@@ -136,6 +137,35 @@ private external fun applyServiceWorkerUpdate()
+@@ -144,6 +145,35 @@ private external fun applyServiceWorkerUpdate()
  @JsFun("() => window.location.hash || ''")
  private external fun locationHash(): JsString
  
@@ -141,7 +141,7 @@ index e55b377..3773d95 100644
  @JsFun("() => navigator.language || ''")
  private external fun navigatorLanguage(): JsString
  
-@@ -310,19 +340,31 @@ private fun WebApp() {
+@@ -318,19 +348,31 @@ private fun WebApp() {
      // subtree as MobileApp's back handlers, which are enabled
      // only when the player sheet or a pushed route can pop.
      // No always-on root handler is registered, so browser
@@ -181,7 +181,7 @@ index e55b377..3773d95 100644
      }
      MobileApp(
          database = database,
-@@ -355,6 +397,11 @@ private fun WebApp() {
+@@ -363,6 +405,11 @@ private fun WebApp() {
              downloadSongs(songs)
          },
          onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },
