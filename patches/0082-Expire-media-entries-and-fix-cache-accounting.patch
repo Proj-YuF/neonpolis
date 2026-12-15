@@ -1,7 +1,7 @@
-From 5f59d09b98e8f2f5fdb5e790ea51dc42516506a1 Mon Sep 17 00:00:00 2001
+From 42953bbc6dcfb0f9061b919041c6ae0a8659e81b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:31:48 +0000
-Subject: [PATCH 2/4] Expire media entries and fix cache accounting
+Subject: [PATCH 85/99] Expire media entries and fix cache accounting
 
 Media entries only left the store when a later request
 presented their expired token or budget pressure
@@ -33,7 +33,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index bcc6489..d309025 100644
+index bcc648930..d3090257b 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -39,6 +39,10 @@ private const val MEDIA_BUDGET_BYTES: Long = 256L * 1024 * 1024
@@ -321,7 +321,7 @@ index bcc6489..d309025 100644
                  "media_token_expired",
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
 new file mode 100644
-index 0000000..a3acf93
+index 000000000..a3acf93b1
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
 @@ -0,0 +1,86 @@
