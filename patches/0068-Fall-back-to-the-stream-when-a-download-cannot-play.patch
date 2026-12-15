@@ -1,7 +1,7 @@
-From de941ad553a2c7a22a180e8d602c12303b8c9b92 Mon Sep 17 00:00:00 2001
+From 67136f56474973e74d61a12f848615c6df2f57ab Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:48:38 +0000
-Subject: [PATCH] Fall back to the stream when a download cannot play
+Subject: [PATCH 71/99] Fall back to the stream when a download cannot play
 
 Playback preferred the downloaded copy on the strength
 of its index entry alone and never looked at the audio
@@ -41,7 +41,7 @@ Assisted-By: Meta
  4 files changed, 108 insertions(+), 15 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 1b58c00..81e882e 100644
+index 1b58c00f5..81e882ede 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -319,7 +319,7 @@ private fun WebApp() {
@@ -54,7 +54,7 @@ index 1b58c00..81e882e 100644
          SongLikeState.recoverDatabaseLikes(database)
          SongMetadataState.bind(database, scope)
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 54fa84e..defad01 100644
+index 54fa84e1c..defad01f0 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -295,7 +295,9 @@ private external fun localSet(
@@ -117,7 +117,7 @@ index 54fa84e..defad01 100644
      }
  }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 7a62ecd..4bb4ae0 100644
+index 8adb152b3..1716718d7 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -2,6 +2,8 @@
@@ -260,10 +260,10 @@ index 7a62ecd..4bb4ae0 100644
          return true
      }
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 5ef4234..9583511 100644
+index b0296fe37..ac0a35829 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -288,7 +288,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -307,7 +307,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
    const baseHeaders = {
      "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
      "Accept-Ranges": "bytes",
@@ -277,7 +277,7 @@ index 5ef4234..9583511 100644
    };
    const rangeHeader = request.headers.get("Range");
    if (!rangeHeader) {
-@@ -298,6 +303,15 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -317,6 +322,15 @@ async function serveOpfsFile(request, url, prefix, directory) {
      });
    }
    const range = parseRange(rangeHeader, size);
@@ -293,7 +293,7 @@ index 5ef4234..9583511 100644
    if (range === null) {
      return new Response(null, {
        status: 416,
-@@ -315,13 +329,16 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -334,13 +348,16 @@ async function serveOpfsFile(request, url, prefix, directory) {
    });
  }
  
