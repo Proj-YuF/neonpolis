@@ -1,7 +1,7 @@
-From e4d8bd60aa7f250228be9060fda52a7c77784a21 Mon Sep 17 00:00:00 2001
+From 8bee33a0b128fe27581d790079e8e343e849980c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:33:19 +0000
-Subject: [PATCH] Force service worker self-heal on version mismatch
+Subject: [PATCH 42/99] Force service worker self-heal on version mismatch
 
 A stale worker serving a stale shell only prompts in-app, so a client with garbled mixed-version strings never activates the waiting worker and stays broken. The initial version check now force-activates the new worker and reloads once per target hash, purging old caches if no worker waits. Shell documents are network-first so the shell cannot pin itself.
 
@@ -13,7 +13,7 @@ Assisted-By: Meta
  2 files changed, 89 insertions(+), 6 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index dbea45d..0c78a14 100644
+index dbea45d5d..0c78a14c3 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -270,19 +270,60 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
@@ -81,7 +81,7 @@ index dbea45d..0c78a14 100644
              if(reg.waiting)flag(reg.waiting);else flag(null);
            },3000);
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 6d80011..8576b16 100644
+index 6d8001109..8576b16f1 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -48,7 +48,24 @@ const CONTENT_TYPES = {
@@ -167,3 +167,6 @@ index 6d80011..8576b16 100644
    if (response.ok) {
      try {
        await cache.put(proxyUrl, response.clone());
+-- 
+2.43.0
+
