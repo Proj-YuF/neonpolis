@@ -1,7 +1,7 @@
-From 2ee9c20c7fc40e4a29322049619af88b5a813264 Mon Sep 17 00:00:00 2001
+From 62bd9aaac064b4315b2b30f042a62a3f1d9f9f13 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:27:40 +0000
-Subject: [PATCH] Resolve progressive streams before SABR in proxy
+Subject: [PATCH 40/99] Resolve progressive streams before SABR in proxy
 
 SABR collection demands attestation part-way through many
 tracks, after roughly the first megabyte, so range requests
@@ -19,10 +19,10 @@ Assisted-By: Meta
  1 file changed, 9 insertions(+), 6 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 65c2d94..9be25a1 100644
+index db5841fd8..83f5a33c6 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -758,15 +758,18 @@ private suspend fun resolvePlayer(
+@@ -766,15 +766,18 @@ private suspend fun resolvePlayer(
                  throw badRequest("unknown formatPreference")
              }
          }
