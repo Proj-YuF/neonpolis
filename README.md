@@ -21,11 +21,11 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0068 (71 patch files;
+- The series runs to patch 0071 (74 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0069). MVP fixes are patches
-  17-23; patches 24-68 cover service-worker updates,
+  the next free number is 0072). MVP fixes are patches
+  17-23; patches 24-71 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
   the only proxy playback path, keyboard-aware
@@ -39,8 +39,11 @@ downstream permanently.
   dismissal past the mini player, a Listen Together
   web codec with proxy relay, still gated off pending
   deploy verification, a build-versioned bundle URL,
-  and complete OPFS downloads recorded in the database
-  with offline range playback and stream fallback.
+  complete OPFS downloads recorded in the database
+  with offline range playback and stream fallback,
+  manual hash edits that navigate after boot with the
+  back fragment tracking artist and album routes, and
+  a web About page labelled WEB Release.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 

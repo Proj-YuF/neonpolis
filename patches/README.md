@@ -813,6 +813,62 @@ one the last patch in each chain leaves.
   desktopTest reaches the known Skiko native-library
   environmental failure only.
 
+- `0069-Keep-the-root-history-entry-on-the-tab-fragment.patch`
+  Opening an artist or album notified its fragment
+  before the hierarchical navigation binding pushed its
+  current entry, so the fragment was written into the
+  root entry. Backing out landed on that root entry
+  still naming the route just left, and the URL lagged
+  the app until the next navigation. Route-fragment
+  notification now also reports whether the destination
+  is the root tab; the web host skips writing a pushed
+  fragment into the root entry and lets the binding
+  push carry it, so the root entry keeps the tab
+  fragment backing out returns to.
+
+- `0070-Apply-manual-hash-edits-after-boot.patch`
+  A manual URL edit fires popstate with a null state
+  and then hashchange, verified in headless Chromium,
+  so the listener that suppressed hashchange near any
+  popstate suppressed manual edits too: editing the
+  fragment after boot never navigated. The listener now
+  reports the preceding popstate's marker. An empty
+  marker is a manual edit and navigates as a deep link,
+  with the entry the edit created stamped root or
+  current by whether the fragment names a tab, since
+  the binding refuses unmarked entries. A binding
+  marker while a route is open is the binding's own
+  traversal and stays suppressed; at the root it lands
+  on an entry a manual edit created and is followed
+  chronologically. A cleared fragment goes home.
+  Verified headless against the production distribution
+  on the build host: boot at #home on the root entry, a
+  URL-bar-style edit to #settings navigated and stamped
+  the current entry, Back returned to #home on the root
+  entry, an edit to #artist/<id> navigated, Back
+  returned to #home with no lag, edits to #about and
+  then #search navigated, and Back from #search
+  followed chronologically to #about, with no page
+  errors. Desktop, desktop app, shared and webApp
+  wasmJs, and proxy compile in one run, and the merged
+  series through this patch compiles shared and webApp
+  wasmJs and desktop.
+
+- `0071-Label-the-web-About-page-WEB-Release.patch`
+  The About badges read the visitor's machine and the
+  build type. On web the architecture actual returned
+  navigator.platform, so the deployed PWA called
+  itself "LINUX X86_64" on a Linux desktop, and the
+  release-task check stamping BuildConfig.DEBUG did
+  not recognize wasmJsBrowserDistribution, so the
+  production bundle also called itself "Debug". The web
+  architecture is now "web" and BrowserDistribution
+  counts as a release task; development executables
+  still stamp DEBUG=true. Verified in the same headless
+  run: the production distribution's generated
+  BuildConfig stamps DEBUG=false and the About badges
+  read the version, WEB, and Release.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -832,8 +888,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0069. After it
-lands, the next free number is 0070, and so on; the
+next patch takes the next free number: 0072. After it
+lands, the next free number is 0073, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -969,7 +1025,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0069 at the time of
+the export to the next free number (0072 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
