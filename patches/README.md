@@ -1182,6 +1182,38 @@ one the last patch in each chain leaves.
   run, and compose.sh applies the series through this
   patch cleanly.
 
+- `0092-Gate-Discord-presence-on-web.patch`
+  Discord rich presence was reachable in web settings
+  even though it cannot work there. Verified first:
+  the integration defaults off, the gateway is plain
+  wss with JSON encoding and compression off in the
+  identify payload, which a browser could open, and
+  the op 3 presence payload carries since, activities,
+  status, and afk with Discord field limits applied.
+  But the web host never initialises DiscordRpcManager,
+  so the login action dereferenced its uninitialised
+  auth client and surfaced a misleading no-browser
+  error, login cannot complete in a tab because
+  Discord redirects to the metrolist-auth custom
+  scheme, and nothing on web drives presence updates.
+  A discordPresence capability is now true off web and
+  false on web: the page subtitle and master switch
+  carry the not-available notice, the switch reads off
+  even when a restored backup enabled the integration,
+  the account, login, refresh, and preview surfaces
+  stay disabled, and the manager refuses to start
+  where the capability is missing, so a restored token
+  cannot connect silently. A presence payload test
+  pins the wire shape and field limits with no account
+  or gateway. Verified on the build host: compose.sh
+  applies the series through this patch cleanly,
+  shared and webApp wasmJs compile in one run, and the
+  presence test passes standalone against the composed
+  sources. Desktop compile in the same run failed
+  before this change's code on the unresolved Listen
+  Together proto import already recorded under 0089,
+  which also blocks the proxy and test compiles.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1201,13 +1233,14 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0092. After it
-lands, the next free number is 0093, and so on; the
+next patch takes the next free number: 0093. After it
+lands, the next free number is 0094, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
 `docs/tracked-issues.md`: Listen Together over
-WebSocket and the file-picker surfaces.
+WebSocket, the file-picker surfaces, and Discord
+presence sign-in on web.
 
 
 ## Compose
@@ -1338,7 +1371,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0092 at the time of
+the export to the next free number (0093 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

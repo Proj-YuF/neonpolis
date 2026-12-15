@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0091 (94 patch files;
+- The series runs to patch 0092 (95 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0092). MVP fixes are patches
+  the next free number is 0093). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -65,7 +65,11 @@ downstream permanently.
   parse instead of after the end-of-body script runs,
   and a cold tab deep link such as #library seeding
   the first composition instead of booting home and
-  switching after a delay.
+  switching after a delay, and Discord rich presence
+  gated off on web with a not-available notice: the
+  gateway is plain wss JSON a browser could open, but
+  Discord login redirects to a custom scheme no tab
+  can receive, so presence cannot sign in there.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 
