@@ -22,6 +22,27 @@ if (!base || !dist) {
 const root = base.replace(/\/$/, "");
 let failures = 0;
 const fail = (msg) => { failures++; console.error("FAIL", msg); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Live fetches retry transport errors only, with backoff:
+// an egress proxy or edge connection closing mid-request
+// (UND_ERR_SOCKET) otherwise crashes the gate with an
+// uncaught stack and no verdict, on a healthy deploy.
+// HTTP statuses are never retried here: a 404, 403, or
+// 530 is the answer the checks below assert on, and
+// retrying it would mask exactly the regressions and
+// origin flapping the gate exists to catch.
+async function fetchLive(url, opts = {}, attempts = 5) {
+  let last;
+  for (let i = 1; i <= attempts; i++) {
+    try { return await fetch(url, opts); }
+    catch (e) {
+      last = e;
+      if (i < attempts) await sleep(1000 * i);
+    }
+  }
+  throw last;
+}
 
 function wasmFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -32,18 +53,57 @@ function wasmFiles(dir) {
   });
 }
 
-// Wait for Cloudflare Pages edge propagation: /version.txt must
-// serve the new build hash before checking hashed .wasm assets.
+// Wait for Cloudflare Pages edge propagation as one
+// consistent snapshot: /version.txt, the shell, sw.js,
+// and shell-head.js must all serve the new build before
+// any check runs. Polling version.txt alone and then
+// fetching each asset once races propagation per asset
+// and per edge: a new version.txt beside a previous
+// build's shell or worker reads as a precache or bundle
+// URL mismatch, and the browser boot then compiles a
+// Wasm the new build already replaced. The snapshot
+// taken here is the one every check below asserts on,
+// so the gate never mixes two builds. On deadline the
+// last snapshot stands and the strict checks report the
+// exact mismatch instead of a crash.
 const localVersion = readFileSync(join(dist, "version.txt"), "utf8").trim();
 let versionRes;
 let liveVersion = "";
-const deadline = Date.now() + 60_000;
+let homeRes;
+let homeHtml = "";
+let liveSwRes;
+let liveSw = "";
+let liveHead = "";
+const deadline = Date.now() + 180_000;
 while (true) {
-  versionRes = await fetch(`${root}/version.txt`, { cache: "no-store" });
-  liveVersion = (await versionRes.text()).trim();
-  if (versionRes.status === 200 && liveVersion === localVersion) break;
+  try {
+    versionRes = await fetchLive(`${root}/version.txt`,
+      { cache: "no-store" }, 2);
+    liveVersion = (await versionRes.text()).trim();
+    homeRes = await fetchLive(root + "/", {}, 2);
+    homeHtml = await homeRes.text();
+    liveSwRes = await fetchLive(`${root}/sw.js`,
+      { cache: "no-store" }, 2);
+    liveSw = await liveSwRes.text();
+    const headRes = await fetchLive(
+      `${root}/shell-head.js?__v=${localVersion}`,
+      { cache: "no-store" }, 2);
+    liveHead = await headRes.text();
+    if (versionRes.status === 200 &&
+        liveVersion === localVersion &&
+        homeHtml.includes(`src="metrolist.js?__v=${localVersion}"`) &&
+        liveSw.includes(`const BUILD_HASH = "${localVersion}"`) &&
+        liveHead.includes(`window.__BUILD_HASH__="${localVersion}"`))
+      break;
+  } catch (e) {
+    if (Date.now() >= deadline) {
+      fail(`live snapshot unreachable: ${e.cause?.code || e.message}`);
+      console.error(`${failures} gate failure(s)`);
+      process.exit(1);
+    }
+  }
   if (Date.now() >= deadline) break;
-  await new Promise((r) => setTimeout(r, 2000));
+  await sleep(2000);
 }
 
 const files = wasmFiles(dist);
@@ -52,7 +112,7 @@ for (const file of files) {
   const rel = relative(dist, file);
   const bytes = readFileSync(file);
   if (!WebAssembly.validate(bytes)) fail(`${rel}: local module does not validate`);
-  const res = await fetch(`${root}/${rel}`, { method: "HEAD" });
+  const res = await fetchLive(`${root}/${rel}`, { method: "HEAD" });
   const type = res.headers.get("content-type");
   if (res.status !== 200) fail(`${rel}: live status ${res.status}`);
   if (type !== "application/wasm")
@@ -62,7 +122,7 @@ for (const file of files) {
 
 // A missing asset must 404, never SPA-fallback to HTML 200: that
 // HTML body is what poisons caches and breaks streaming compile.
-const missing = await fetch(`${root}/verify-missing-asset.wasm`, { method: "HEAD" });
+const missing = await fetchLive(`${root}/verify-missing-asset.wasm`, { method: "HEAD" });
 if (missing.status !== 404)
   fail(`missing .wasm returned ${missing.status}, want 404 (SPA fallback poisons caches)`);
 else console.log("ok missing .wasm returns 404");
@@ -84,7 +144,7 @@ if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveV
 
 // Canonical base URL and CSP contract.
 const CANONICAL = "https://metrolist-web.yuri.foundation/";
-const homeRes = await fetch(root + "/");
+// homeRes/homeHtml are the propagation snapshot above.
 const csp = homeRes.headers.get("content-security-policy") || "";
 for (const directive of ["default-src 'none'", "script-src 'self'",
     "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
@@ -146,7 +206,7 @@ for (const feature of ["camera=()", "microphone=()", "geolocation=()", "payment=
 // The artwork proxy is allowlist-only and its refusals are
 // inert documents: a disallowed host answers 403 with
 // nosniff and a sandbox CSP, never a relayed body.
-const artworkRes = await fetch(
+const artworkRes = await fetchLive(
   `${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
 if (artworkRes.status !== 403)
   fail(`artwork disallowed host returned ${artworkRes.status}, want 403`);
@@ -155,7 +215,7 @@ if (artworkRes.headers.get("x-content-type-options") !== "nosniff")
 if (!(artworkRes.headers.get("content-security-policy") || "").includes("sandbox"))
   fail("artwork refusal CSP has no sandbox");
 await artworkRes.text();
-const homeHtml = await homeRes.text();
+
 if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
   fail("index.html canonical is not the canonical base URL");
 if (!homeHtml.includes(`property="og:url" content="${CANONICAL}"`))
@@ -243,7 +303,7 @@ if (!distHead.includes(`window.__BUILD_HASH__="${localVersion}"`))
 if (!/window\.__LOAD_TOTALS__=\{files:\d+,bytes:\d+\};/.test(distHead))
   fail("dist shell-head.js load totals are not stamped");
 for (const name of ["shell-head.js", "shell.js"]) {
-  const res = await fetch(`${root}/${name}?__v=${liveVersion}`,
+  const res = await fetchLive(`${root}/${name}?__v=${liveVersion}`,
     { cache: "no-store" });
   const text = await res.text();
   if (res.status !== 200)
@@ -275,7 +335,7 @@ if (!readFileSync(join(dist, "shell.css"), "utf8")
     .includes("#shell"))
   fail("dist shell.css does not carry the shell rules");
 {
-  const res = await fetch(`${root}/shell.css?__v=${liveVersion}`,
+  const res = await fetchLive(`${root}/shell.css?__v=${liveVersion}`,
     { cache: "no-store" });
   const text = await res.text();
   if (res.status !== 200)
@@ -315,8 +375,8 @@ const distEntries = precacheEntries(distSw);
 if (JSON.stringify(distEntries) !== JSON.stringify(expectedPrecache))
   fail(`dist sw.js BUNDLE_URLS ${JSON.stringify(distEntries)} != ` +
     `expected ${JSON.stringify(expectedPrecache)}`);
-const liveSwRes = await fetch(`${root}/sw.js`, { cache: "no-store" });
-const liveSw = await liveSwRes.text();
+// liveSwRes/liveSw are the propagation snapshot above.
+
 if (liveSwRes.status !== 200) fail(`sw.js live status ${liveSwRes.status}`);
 if (!liveSw.includes(`const BUILD_HASH = "${liveVersion}"`))
   fail(`live sw.js does not carry build hash ${liveVersion}`);
@@ -325,7 +385,12 @@ if (JSON.stringify(liveEntries) !== JSON.stringify(expectedPrecache))
   fail(`live sw.js BUNDLE_URLS ${JSON.stringify(liveEntries)} != ` +
     `expected ${JSON.stringify(expectedPrecache)}`);
 else console.log("ok bundle/Wasm precache list", liveEntries.join(" "));
-const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
+let manifest = {};
+try {
+  manifest = await (await fetchLive(root + "/manifest.webmanifest")).json();
+} catch (e) {
+  fail(`manifest is not JSON: ${e.cause?.code || e.message}`);
+}
 for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")
     fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
@@ -347,7 +412,7 @@ if (!link.includes(`<${CANONICAL}>; rel="canonical"`))
 else console.log("ok Link rel=canonical header");
 // The pages.dev hostname is not a second home: it redirects to
 // the canonical domain, preserving path and query.
-const redir = await fetch(
+const redir = await fetchLive(
   "https://metrolist-web.pages.dev/verify-redirect?x=1",
   { redirect: "manual" });
 const location = redir.headers.get("location") || "";
@@ -364,8 +429,11 @@ if (root + "/" !== CANONICAL)
 // Repeated, not once: a flapping proxy origin (530
 // Error 1016) must fail the gate, not slip through on
 // a single lucky request.
+let helloOk = 0;
 for (let attempt = 1; attempt <= 5; attempt++) {
-  const helloRes = await fetch(`${root}/api/music/sessionHello`, {
+  // fetchLive retries transport errors only; an HTTP
+  // 530 from a flapping origin still fails this attempt.
+  const helloRes = await fetchLive(`${root}/api/music/sessionHello`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: "{}",
@@ -375,19 +443,21 @@ for (let attempt = 1; attempt <= 5; attempt++) {
   try { hello = JSON.parse(helloText); } catch {}
   if (helloRes.status !== 200 || !hello?.session)
     fail(`sessionHello #${attempt} status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
+  else helloOk++;
 }
-console.log("ok sessionHello reaches proxy origin (5/5)");
+if (helloOk === 5)
+  console.log("ok sessionHello reaches proxy origin (5/5)");
 // Artwork proxy: ytimg sends no CORS headers; /artwork must
 // return the image same-origin, and refuse other hosts.
-const art = await fetch(`${root}/artwork?u=${encodeURIComponent("https://i.ytimg.com/vi/twOUyTZDYvs/hqdefault.jpg")}`);
+const art = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://i.ytimg.com/vi/twOUyTZDYvs/hqdefault.jpg")}`);
 if (art.status !== 200 || !(art.headers.get("content-type") || "").startsWith("image/"))
   fail(`artwork proxy ytimg: status ${art.status} type ${art.headers.get("content-type")}`);
 else console.log("ok artwork proxy serves ytimg same-origin");
-const mix = await fetch(`${root}/artwork?u=${encodeURIComponent("https://music.youtube.com/mixart?list=RDtwOUyTZDYvs")}`);
+const mix = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://music.youtube.com/mixart?list=RDtwOUyTZDYvs")}`);
 if (mix.status === 403)
   fail("artwork proxy mixart: host refused, want allowlisted");
 else console.log("ok artwork proxy allowlists music.youtube.com mixart");
-const artBad = await fetch(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
+const artBad = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
 if (artBad.status !== 403) fail(`artwork proxy open-proxy check: status ${artBad.status}, want 403`);
 else console.log("ok artwork proxy refuses non-allowlisted host");
 
@@ -396,7 +466,7 @@ else console.log("ok artwork proxy refuses non-allowlisted host");
 // paired with a new Wasm renders truncated, blank, and mojibake
 // text. The .cvr must revalidate and serve as octet-stream.
 const cvrPath = "composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr";
-const cvrRes = await fetch(`${root}/${cvrPath}`, { method: "HEAD" });
+const cvrRes = await fetchLive(`${root}/${cvrPath}`, { method: "HEAD" });
 const cvrType = cvrRes.headers.get("content-type");
 const cvrCache = cvrRes.headers.get("cache-control") || "";
 if (cvrRes.status !== 200) fail(`strings .cvr live status ${cvrRes.status}`);
@@ -411,7 +481,7 @@ else console.log("ok strings .cvr octet-stream, no-store");
 // Check the build-versioned URL the service worker fetches:
 // the unversioned URL may still sit in edge/browser caches
 // under the old immutable header, which versioning bypasses.
-const jsRes = await fetch(`${root}/metrolist.js?__v=${liveVersion}`, { method: "HEAD" });
+const jsRes = await fetchLive(`${root}/metrolist.js?__v=${liveVersion}`, { method: "HEAD" });
 const jsCache = jsRes.headers.get("cache-control") || "";
 if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
 if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
@@ -473,68 +543,87 @@ const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
 } else {
-  const { createRequire } = await import("node:module");
-  const { chromium } = createRequire(import.meta.url)(pwPath);
-  const browser = await chromium.launch();
-  const page = await (await browser.newContext()).newPage();
-  const errors = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(root + "/", { waitUntil: "load", timeout: 60000 });
-  await page.waitForTimeout(20000);
-  // Resize after boot: shell builder must not throw once the
-  // shell is removed (null textContent regression).
-  await page.setViewportSize({ width: 900, height: 700 });
-  await page.waitForTimeout(500);
-  const bad = errors.filter((e) =>
-    /CompileError|MIME|WebAssembly|Content Security Policy|Refused to|CORS|textContent|Cache.*match|502/i.test(e)
-    // The one tolerated console error: script-src
-    // blocking Cloudflare's injected JSD inline script
-    // (see cfInjected above). Its hash changes per ray,
-    // so match the violation shape, only when the
-    // injection was actually present in live HTML.
-    && !(cfInjected && /Executing inline script violates/.test(e)));
-  for (const e of bad) fail(`fresh-profile console: ${e}`);
-  if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
-  // A Noto fallback subset must actually load from the page
-  // origin under the live CSP/COEP, not just be allowed on paper.
-  const fontStatus = await page.evaluate(async () => {
-    const url = "https://fonts.gstatic.com/s/notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.0.woff2";
-    try { return (await fetch(url)).status; } catch (e) { return String(e); }
-  });
-  if (fontStatus !== 200) fail(`gstatic font fallback fetch from page: ${fontStatus}`);
-  else console.log("ok gstatic font fallback loads from page");
-  // No-tofu sample: OCR home and Library screenshots when
-  // tesseract is available. Library is the mixed-build canary:
-  // its chips, FAB, and nav label garble first when the Wasm
-  // and .cvr come from different builds.
-  const { execFileSync } = await import("node:child_process");
-  const ocr = (shot) => {
-    try {
-      return execFileSync("tesseract", ["stdin", "stdout"], { input: shot }).toString();
-    } catch (e) {
-      if (e.code !== "ENOENT") throw e;
-      return null;
+  let browser;
+  try {
+    const { createRequire } = await import("node:module");
+    const { chromium } = createRequire(import.meta.url)(pwPath);
+    browser = await chromium.launch();
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(root + "/", { waitUntil: "load", timeout: 60000 });
+    // Boot is done when the first Compose frame removes
+    // #shell, not after a fixed sleep: a slow edge or a
+    // cold Wasm compile past 20 s read as a boot/OCR
+    // failure on a healthy build, and a fast boot wasted
+    // the difference under the deploy lock. The settle
+    // after removal lets home content publish before the
+    // console and screenshot checks.
+    await page.waitForFunction(
+      () => !document.getElementById("shell"),
+      null, { timeout: 90000 });
+    await page.waitForTimeout(5000);
+    // Resize after boot: shell builder must not throw once the
+    // shell is removed (null textContent regression).
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.waitForTimeout(500);
+    const bad = errors.filter((e) =>
+      /CompileError|MIME|WebAssembly|Content Security Policy|Refused to|CORS|textContent|Cache.*match|502/i.test(e)
+      // The one tolerated console error: script-src
+      // blocking Cloudflare's injected JSD inline script
+      // (see cfInjected above). Its hash changes per ray,
+      // so match the violation shape, only when the
+      // injection was actually present in live HTML.
+      && !(cfInjected && /Executing inline script violates/.test(e)));
+    for (const e of bad) fail(`fresh-profile console: ${e}`);
+    if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
+    // A Noto fallback subset must actually load from the page
+    // origin under the live CSP/COEP, not just be allowed on paper.
+    const fontStatus = await page.evaluate(async () => {
+      const url = "https://fonts.gstatic.com/s/notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.0.woff2";
+      try { return (await fetch(url)).status; } catch (e) { return String(e); }
+    });
+    if (fontStatus !== 200) fail(`gstatic font fallback fetch from page: ${fontStatus}`);
+    else console.log("ok gstatic font fallback loads from page");
+    // No-tofu sample: OCR home and Library screenshots when
+    // tesseract is available. Library is the mixed-build canary:
+    // its chips, FAB, and nav label garble first when the Wasm
+    // and .cvr come from different builds.
+    const { execFileSync } = await import("node:child_process");
+    const ocr = (shot) => {
+      try {
+        return execFileSync("tesseract", ["stdin", "stdout"], { input: shot }).toString();
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+        return null;
+      }
+    };
+    const homeText = ocr(await page.screenshot());
+    if (homeText === null) {
+      console.warn("WARN tesseract absent: screenshot text check skipped");
+    } else {
+      const words = ["Home", "Search", "Library"].filter((w) => homeText.includes(w));
+      if (words.length < 2)
+        fail(`home screenshot OCR found ${JSON.stringify(words)}, want nav text intact; OCR starts ${JSON.stringify(homeText.slice(0, 200))}`);
+      else console.log(`ok home screenshot text intact (${words.join(", ")})`);
+      await page.goto(root + "/#library", { waitUntil: "load", timeout: 60000 });
+      await page.waitForTimeout(8000);
+      const libText = ocr(await page.screenshot());
+      const chips = ["Tracks", "Artists", "Albums", "Playlists", "Downloaded", "New playlist"]
+        .filter((w) => libText.includes(w));
+      if (!libText.includes("Library") || chips.length < 4)
+        fail(`Library screenshot OCR found Library=${libText.includes("Library")} chips=${JSON.stringify(chips)}, want Library title and at least 4 intact chips/FAB; OCR starts ${JSON.stringify(libText.slice(0, 300))}`);
+      else console.log(`ok Library screenshot text intact (${chips.join(", ")})`);
     }
-  };
-  const homeText = ocr(await page.screenshot());
-  if (homeText === null) {
-    console.warn("WARN tesseract absent: screenshot text check skipped");
-  } else {
-    const words = ["Home", "Search", "Library"].filter((w) => homeText.includes(w));
-    if (words.length < 2)
-      fail(`home screenshot OCR found ${JSON.stringify(words)}, want nav text intact; OCR starts ${JSON.stringify(homeText.slice(0, 200))}`);
-    else console.log(`ok home screenshot text intact (${words.join(", ")})`);
-    await page.goto(root + "/#library", { waitUntil: "load", timeout: 60000 });
-    await page.waitForTimeout(8000);
-    const libText = ocr(await page.screenshot());
-    const chips = ["Tracks", "Artists", "Albums", "Playlists", "Downloaded", "New playlist"]
-      .filter((w) => libText.includes(w));
-    if (!libText.includes("Library") || chips.length < 4)
-      fail(`Library screenshot OCR found Library=${libText.includes("Library")} chips=${JSON.stringify(chips)}, want Library title and at least 4 intact chips/FAB; OCR starts ${JSON.stringify(libText.slice(0, 300))}`);
-    else console.log(`ok Library screenshot text intact (${chips.join(", ")})`);
+  } catch (e) {
+    // A launch, navigation, or boot-timeout error is a
+    // gate failure with a verdict, not an uncaught stack
+    // that leaves the deploy outcome ambiguous.
+    fail(`fresh-profile boot: ${e.message.split("\n")[0]}`);
+  } finally {
+    await browser?.close();
   }
-  await browser.close();
 }
 
 if (failures > 0) { console.error(`${failures} gate failure(s)`); process.exit(1); }
