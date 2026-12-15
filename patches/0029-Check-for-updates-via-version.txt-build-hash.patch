@@ -1,7 +1,7 @@
-From 733aa76642d44f57a6ecd3baeb15124023c0204a Mon Sep 17 00:00:00 2001
+From 53af08aabf0b33466a5eb20c66f8c9e02489d90a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH] Check for updates via version.txt build hash
+Subject: [PATCH 29/99] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,7 +22,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index c7e4beb..b3cecee 100644
+index c7e4beb3d..b3cecee3b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -121,6 +121,7 @@ private external fun serviceWorkerUpdateReady(): Boolean
@@ -34,7 +34,7 @@ index c7e4beb..b3cecee 100644
  )
  private external fun applyServiceWorkerUpdate()
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 4a4e236..ec2cd74 100644
+index 4a4e23634..ec2cd7478 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -13,6 +13,7 @@
@@ -106,7 +106,7 @@ index 4a4e236..ec2cd74 100644
  </body>
  </html>
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 89d3637..23ad486 100644
+index 89d36379d..23ad4869f 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -19,10 +19,13 @@
@@ -138,7 +138,7 @@ index 89d3637..23ad486 100644
    }
 diff --git a/webApp/src/wasmJsMain/resources/version.txt b/webApp/src/wasmJsMain/resources/version.txt
 new file mode 100644
-index 0000000..38f8e88
+index 000000000..38f8e886e
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/version.txt
 @@ -0,0 +1 @@
