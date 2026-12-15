@@ -1,7 +1,7 @@
-From 8d75e7dba2c22de84acb1bc5b6f3eadf0e6a4832 Mon Sep 17 00:00:00 2001
+From 1f38a6a999d710a0e94d4c9efe29286b29db75b7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:16:37 +0000
-Subject: [PATCH] Add Listen Together codec and relay for web
+Subject: [PATCH 67/99] Add Listen Together codec and relay for web
 
 Listen Together cannot work in a browser as-is, for two
 independent reasons. The web codec actual throws: the wire
@@ -69,7 +69,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.nonWeb.kt
 
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
-index dd922e7..d786feb 100644
+index dd922e7c1..d786febc4 100644
 --- a/proxy/build.gradle.kts
 +++ b/proxy/build.gradle.kts
 @@ -49,7 +49,9 @@ dependencies {
@@ -84,7 +84,7 @@ index dd922e7..d786feb 100644
      implementation(libs.ktor.serialization.json)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ListenTogetherRelay.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ListenTogetherRelay.kt
 new file mode 100644
-index 0000000..32b6fb4
+index 000000000..32b6fb409
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ListenTogetherRelay.kt
 @@ -0,0 +1,258 @@
@@ -347,10 +347,10 @@ index 0000000..32b6fb4
 +// The protocol envelope cap; see PortableMessageCodec.
 +private const val MAX_FRAME_BYTES = 256L * 1024
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 7276fbf..e191365 100644
+index 03beb609e..a4ae55a0e 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -166,6 +166,11 @@ fun main() {
+@@ -167,6 +167,11 @@ fun main() {
                  onCall { call -> call.applyWebHeaders() }
              },
          )
@@ -364,7 +364,7 @@ index 7276fbf..e191365 100644
                  Json {
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/ListenTogetherRelayTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/ListenTogetherRelayTest.kt
 new file mode 100644
-index 0000000..dcccffb
+index 000000000..dcccffbd3
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/ListenTogetherRelayTest.kt
 @@ -0,0 +1,134 @@
@@ -503,7 +503,7 @@ index 0000000..dcccffb
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
-index 9afc68e..e9f3dbe 100644
+index 9afc68eac..e9f3dbe60 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 @@ -51,6 +51,7 @@ import com.metrolist.shared.listentogether.network.UserLeftPayload
@@ -528,7 +528,7 @@ index 9afc68e..e9f3dbe 100644
                          session.close()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.kt
 new file mode 100644
-index 0000000..473b273
+index 000000000..473b27384
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.kt
 @@ -0,0 +1,15 @@
@@ -549,7 +549,7 @@ index 0000000..473b273
 +internal expect fun listenTogetherConnectUrl(serverUrl: String): String
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/PortableGzip.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/PortableGzip.kt
 new file mode 100644
-index 0000000..6d3b1c9
+index 000000000..6d3b1c945
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/PortableGzip.kt
 @@ -0,0 +1,551 @@
@@ -1106,7 +1106,7 @@ index 0000000..6d3b1c9
 +}
 diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/listentogether/network/PortableGzipTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/listentogether/network/PortableGzipTest.kt
 new file mode 100644
-index 0000000..f977f64
+index 000000000..f977f64ca
 --- /dev/null
 +++ b/shared/src/commonTest/kotlin/com/metrolist/shared/listentogether/network/PortableGzipTest.kt
 @@ -0,0 +1,120 @@
@@ -1232,7 +1232,7 @@ index 0000000..f977f64
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.nonWeb.kt
 new file mode 100644
-index 0000000..bca23e7
+index 000000000..bca23e7d8
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherConnectUrl.nonWeb.kt
 @@ -0,0 +1,3 @@
@@ -1240,7 +1240,7 @@ index 0000000..bca23e7
 +
 +internal actual fun listenTogetherConnectUrl(serverUrl: String): String = serverUrl
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
-index de72aca..317ae11 100644
+index de72aca68..317ae11cd 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
 @@ -1,40 +1,21 @@
@@ -1296,7 +1296,7 @@ index de72aca..317ae11 100644
 +
 +internal actual fun listenTogetherConnectUrl(serverUrl: String): String = jsListenTogetherRelayUrl(serverUrl.toJsString()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 93c94b9..9d51040 100644
+index 93c94b94f..9d510404a 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -55,6 +55,13 @@ internal external fun jsVibrate(ms: Int): Boolean
