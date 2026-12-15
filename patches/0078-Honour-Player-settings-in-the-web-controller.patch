@@ -1,7 +1,7 @@
-From b4f3ef9799fa5c4695b4167005ffb59c2174c30b Mon Sep 17 00:00:00 2001
+From 3584af5ee54a7b9afe96e5f5c56996c838d15b53 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:40:20 +0000
-Subject: [PATCH 4/6] Honour Player settings in the web controller
+Subject: [PATCH 81/99] Honour Player settings in the web controller
 
 The web playback controller read no settings at all, so
 most of the Player page persisted choices nothing acted
@@ -31,11 +31,11 @@ patches/README.md.
 Assisted-By: Meta
 ---
  .../kotlin/com/metrolist/web/Main.kt          |   9 +
- .../metrolist/web/WebPlaybackController.kt    | 339 ++++++++++++++++--
- 2 files changed, 319 insertions(+), 29 deletions(-)
+ .../metrolist/web/WebPlaybackController.kt    | 358 ++++++++++++++++--
+ 2 files changed, 338 insertions(+), 29 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 905cb89..6c256d5 100644
+index 905cb891f..6c256d51e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -49,6 +49,7 @@ import com.metrolist.shared.network.createHttpClient
@@ -62,10 +62,10 @@ index 905cb89..6c256d5 100644
          // File, index, and database row can disagree after
          // eviction or a download from before records existed.
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 32b2187..9bc209b 100644
+index 1c6a80cfb..f608466de 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -2,12 +2,22 @@
+@@ -2,12 +2,25 @@
  
  package com.metrolist.web
  
@@ -79,7 +79,10 @@ index 32b2187..9bc209b 100644
 +import com.metrolist.shared.db.withDatabaseTransaction
  import com.metrolist.shared.model.RepeatMode
 +import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.playback.MusicQueueEntry
++import com.metrolist.shared.playback.MusicQueueState
 +import com.metrolist.shared.playback.PauseOnMuteController
++import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
  import com.metrolist.shared.playback.SleepTimerController
  import com.metrolist.shared.playback.SleepTimerPlayer
 -import com.metrolist.shared.model.SongItem
@@ -89,7 +92,7 @@ index 32b2187..9bc209b 100644
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.ui.playback.PlaybackController
  import com.metrolist.shared.ui.playback.PlaybackError
-@@ -20,7 +30,12 @@ import kotlinx.coroutines.delay
+@@ -20,7 +33,12 @@ import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.StateFlow
@@ -102,7 +105,7 @@ index 32b2187..9bc209b 100644
  import kotlin.js.JsString
  import kotlin.js.toJsString
  import kotlin.random.Random
-@@ -93,6 +108,12 @@ private external fun audioSetRate(a: JsAny, rate: Double)
+@@ -93,6 +111,12 @@ private external fun audioSetRate(a: JsAny, rate: Double)
  @JsFun("(a, volume) => { a.volume = Math.min(1, Math.max(0, volume)); }")
  private external fun audioSetVolume(a: JsAny, volume: Double)
  
@@ -115,7 +118,7 @@ index 32b2187..9bc209b 100644
  @JsFun(
      """(title, artist, album, artwork) => {
          if (!('mediaSession' in navigator)) return;
-@@ -173,6 +194,17 @@ class WebPlaybackController(
+@@ -173,6 +197,17 @@ class WebPlaybackController(
      private var sourceIsDownload = false
      private var downloadFallbackTried = false
      private var sleepTimerGain = 1f
@@ -133,7 +136,30 @@ index 32b2187..9bc209b 100644
      private val sleepTimerProgress = MutableStateFlow(0L to 0L)
      private val sleepTimer =
          SleepTimerController(
-@@ -196,7 +228,7 @@ class WebPlaybackController(
+@@ -185,6 +220,22 @@ class WebPlaybackController(
+                 override val durationMs: Long
+                     get() = mutableState.value.durationMs
+                 override val playbackProgress: Flow<Pair<Long, Long>> = sleepTimerProgress
++                override val queueState: Flow<MusicQueueState> =
++                    mutableState
++                        .map { state ->
++                            MusicQueueState(
++                                entries =
++                                    state.queue.mapIndexed { index, song -> MusicQueueEntry(index.toLong(), song) } +
++                                        state.suggestedTracks.mapIndexed { index, song ->
++                                            MusicQueueEntry(
++                                                -(index + 1).toLong(),
++                                                song.copy(queueSourceTitle = QUEUE_SOURCE_RECOMMENDED),
++                                            )
++                                        },
++                                currentIndex = state.currentQueueIndex,
++                                playbackQueueSize = state.queue.size,
++                            )
++                        }.distinctUntilChanged()
+                 override var pauseAtEndOfMediaItems: Boolean = false
+ 
+                 override fun pause() {
+@@ -196,7 +247,7 @@ class WebPlaybackController(
  
                  override fun setSleepTimerGain(gain: Float) {
                      sleepTimerGain = gain
@@ -142,7 +168,7 @@ index 32b2187..9bc209b 100644
                  }
              },
          )
-@@ -213,6 +245,48 @@ class WebPlaybackController(
+@@ -213,6 +264,48 @@ class WebPlaybackController(
                  mutableState.value = mutableState.value.copy(sleepTimerState = timer)
              }
          }
@@ -191,7 +217,7 @@ index 32b2187..9bc209b 100644
      }
  
      override fun startSleepTimer(
-@@ -232,8 +306,8 @@ class WebPlaybackController(
+@@ -232,8 +325,8 @@ class WebPlaybackController(
              "stop" -> stop()
              "next" -> skipToNext()
              "previous" -> skipToPrevious()
@@ -202,7 +228,7 @@ index 32b2187..9bc209b 100644
          }
          val current = mutableState.value
          val currentSong = current.currentSong ?: return
-@@ -250,6 +324,19 @@ class WebPlaybackController(
+@@ -250,6 +343,19 @@ class WebPlaybackController(
              .takeIf { it > 0 } ?: current.durationMs
          mutablePosition.value = positionMs
          sleepTimerProgress.value = positionMs to durationMs
@@ -222,7 +248,7 @@ index 32b2187..9bc209b 100644
          mutableState.value = current.copy(
              isPlaying = !audioPaused(audio),
              positionMs = positionMs,
-@@ -264,6 +351,81 @@ class WebPlaybackController(
+@@ -264,6 +370,81 @@ class WebPlaybackController(
          )
      }
  
@@ -304,7 +330,7 @@ index 32b2187..9bc209b 100644
      // A downloaded copy can be missing or corrupt despite
      // its index entry (eviction between reconciliations, a
      // torn write). Drop the index entry so the next play
-@@ -281,9 +443,7 @@ class WebPlaybackController(
+@@ -281,9 +462,7 @@ class WebPlaybackController(
                  // The record must not keep claiming a copy
                  // that cannot play.
                  runCatching { forgetDownload(database, song.id) }
@@ -315,7 +341,7 @@ index 32b2187..9bc209b 100644
                  if (playGeneration != generation) return@launch
                  if (url.isNullOrBlank()) {
                      mutableState.value = mutableState.value.copy(
-@@ -300,7 +460,16 @@ class WebPlaybackController(
+@@ -300,7 +479,16 @@ class WebPlaybackController(
              }
              return
          }
@@ -333,7 +359,7 @@ index 32b2187..9bc209b 100644
              isLoading = false,
              isPlaying = false,
              error = PlaybackError.STREAM_UNAVAILABLE,
-@@ -315,12 +484,19 @@ class WebPlaybackController(
+@@ -315,12 +503,19 @@ class WebPlaybackController(
          val current = mutableState.value
          when {
              current.repeatMode == RepeatMode.ONE -> {
@@ -356,7 +382,7 @@ index 32b2187..9bc209b 100644
          }
      }
  
-@@ -331,11 +507,25 @@ class WebPlaybackController(
+@@ -331,11 +526,25 @@ class WebPlaybackController(
      ) {
          val effectiveQueue = queue.ifEmpty { listOf(song) }
          val index = effectiveQueue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
@@ -385,7 +411,7 @@ index 32b2187..9bc209b 100644
      }
  
      override fun shuffleQueue(
-@@ -344,14 +534,36 @@ class WebPlaybackController(
+@@ -344,14 +553,36 @@ class WebPlaybackController(
          songsOnly: Boolean,
      ) {
          if (songs.isEmpty()) return
@@ -425,7 +451,7 @@ index 32b2187..9bc209b 100644
          val playGeneration = ++generation
          mutableState.value = current.copy(
              currentSong = song,
-@@ -374,20 +586,35 @@ class WebPlaybackController(
+@@ -374,20 +605,35 @@ class WebPlaybackController(
          scope.launch {
              val downloaded = downloadedFileName(song.id)
              sourceIsDownload = downloaded != null
@@ -469,7 +495,7 @@ index 32b2187..9bc209b 100644
          }
      }
  
-@@ -439,6 +666,7 @@ class WebPlaybackController(
+@@ -442,6 +688,7 @@ class WebPlaybackController(
      // so the mini player leaves with the sheet. Repeat,
      // shuffle, and speed are listener preferences and stay.
      private fun stop() {
@@ -477,7 +503,7 @@ index 32b2187..9bc209b 100644
          generation++
          sleepTimer.cancel()
          audioClear(audio)
-@@ -479,13 +707,18 @@ class WebPlaybackController(
+@@ -482,13 +729,18 @@ class WebPlaybackController(
      }
  
      override fun setPlaybackSpeed(speed: Float) {
@@ -497,7 +523,7 @@ index 32b2187..9bc209b 100644
      }
  
      override fun startRadio(song: SongItem) {
-@@ -502,9 +735,12 @@ class WebPlaybackController(
+@@ -505,9 +757,12 @@ class WebPlaybackController(
              playQueue(songs)
              return
          }
@@ -511,7 +537,7 @@ index 32b2187..9bc209b 100644
          )
      }
  
-@@ -514,12 +750,30 @@ class WebPlaybackController(
+@@ -517,12 +772,30 @@ class WebPlaybackController(
              playQueue(songs)
              return
          }
@@ -543,7 +569,7 @@ index 32b2187..9bc209b 100644
          mutableState.value = current.copy(
              queue = current.queue.filterIndexed { i, _ -> i != index },
              currentQueueIndex = if (index < current.currentQueueIndex) {
-@@ -538,6 +792,7 @@ class WebPlaybackController(
+@@ -541,6 +814,7 @@ class WebPlaybackController(
          if (from !in current.queue.indices || to !in current.queue.indices) return
          val queue = current.queue.toMutableList()
          queue.add(to, queue.removeAt(from))
@@ -551,7 +577,7 @@ index 32b2187..9bc209b 100644
          mutableState.value = current.copy(
              queue = queue,
              currentQueueIndex = queue.indexOfFirst { it.id == current.currentSong?.id }
-@@ -546,7 +801,33 @@ class WebPlaybackController(
+@@ -549,7 +823,33 @@ class WebPlaybackController(
      }
  
      override fun toggleShuffle() {
