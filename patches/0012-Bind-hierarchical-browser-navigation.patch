@@ -1,7 +1,7 @@
-From d8501e3937df98a6376ed578049c4ab657236aae Mon Sep 17 00:00:00 2001
+From 5b0452a0ec25bb3efe026d471ed62f23dc53592d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:20:50 +0000
-Subject: [PATCH 12/16] Bind hierarchical browser navigation
+Subject: [PATCH 12/99] Bind hierarchical browser navigation
 
 Browser Back pops the app hierarchy and Forward does
 not resurrect routes: navigation3-browser hierarchical
@@ -28,7 +28,7 @@ Assisted-By: Meta
  3 files changed, 25 insertions(+)
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 8cef46f..09e1766 100644
+index 8cef46fdc..09e1766c6 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -80,6 +80,7 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
@@ -40,7 +40,7 @@ index 8cef46f..09e1766 100644
  
  components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "componentsResources" }
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
-index 67adfca..784ac27 100644
+index 67adfca8e..784ac2757 100644
 --- a/webApp/build.gradle.kts
 +++ b/webApp/build.gradle.kts
 @@ -38,6 +38,7 @@ kotlin {
@@ -52,7 +52,7 @@ index 67adfca..784ac27 100644
                  implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}")
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index c56f631..c7e4beb 100644
+index c56f631db..c7e4beb3d 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
