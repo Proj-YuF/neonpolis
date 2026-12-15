@@ -1,7 +1,7 @@
-From 542bc09326400aa308997d88efd0bb73934f7ee2 Mon Sep 17 00:00:00 2001
+From 1cfb564bf799d3418b790ade4dab81571a1eb504 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:41:04 +0000
-Subject: [PATCH 5/6] Persist and restore the web playback queue
+Subject: [PATCH 82/99] Persist and restore the web playback queue
 
 Persistent queue, resume-on-open, and
 remember-shuffle-and-repeat persisted on web but the
@@ -27,10 +27,10 @@ Assisted-By: Meta
  1 file changed, 140 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 9bc209b..4902703 100644
+index f608466de..73125d248 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -17,6 +17,7 @@ import com.metrolist.shared.playback.SleepTimerController
+@@ -20,6 +20,7 @@ import com.metrolist.shared.playback.SleepTimerController
  import com.metrolist.shared.playback.SleepTimerPlayer
  import com.metrolist.shared.playback.playbackNormalizationGain
  import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
@@ -38,7 +38,7 @@ index 9bc209b..4902703 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.ui.playback.PlaybackController
-@@ -33,6 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
+@@ -36,6 +37,9 @@ import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.launch
@@ -48,7 +48,7 @@ index 9bc209b..4902703 100644
  import kotlin.time.Clock
  import kotlinx.datetime.TimeZone
  import kotlinx.datetime.toLocalDateTime
-@@ -166,6 +170,19 @@ private external fun mediaSessionClear()
+@@ -169,6 +173,19 @@ private external fun mediaSessionClear()
  @JsFun("() => { const a = window.__metrolistAction || ''; window.__metrolistAction = ''; return a; }")
  private external fun takeMediaAction(): JsString
  
@@ -68,7 +68,7 @@ index 9bc209b..4902703 100644
  class WebPlaybackController(
      private val database: MusicDatabase,
  ) : PlaybackController {
-@@ -205,6 +222,9 @@ class WebPlaybackController(
+@@ -208,6 +225,9 @@ class WebPlaybackController(
      private var historyPlayedMs = 0L
      private var autoLoadMoreSeedId: String? = null
      private val pauseOnMute = PauseOnMuteController()
@@ -78,7 +78,7 @@ index 9bc209b..4902703 100644
      private val sleepTimerProgress = MutableStateFlow(0L to 0L)
      private val sleepTimer =
          SleepTimerController(
-@@ -245,6 +265,7 @@ class WebPlaybackController(
+@@ -264,6 +284,7 @@ class WebPlaybackController(
                  mutableState.value = mutableState.value.copy(sleepTimerState = timer)
              }
          }
@@ -86,7 +86,7 @@ index 9bc209b..4902703 100644
          // SponsorBlock podcast segments skip through the shared
          // observer; the setting is read live so toggling it in
          // Player settings applies to the playing song.
-@@ -337,6 +358,7 @@ class WebPlaybackController(
+@@ -356,6 +377,7 @@ class WebPlaybackController(
          // Normalization and loudness settings apply live.
          applyVolume()
          maybeAutoLoadMore()
@@ -94,7 +94,7 @@ index 9bc209b..4902703 100644
          mutableState.value = current.copy(
              isPlaying = !audioPaused(audio),
              positionMs = positionMs,
-@@ -351,6 +373,124 @@ class WebPlaybackController(
+@@ -370,6 +392,124 @@ class WebPlaybackController(
          )
      }
  
