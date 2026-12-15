@@ -1548,6 +1548,28 @@ one the last patch in each chain leaves.
   the build host and a Node simulation of the
   install-state logic. Not deployed yet.
 
+- `0107-Bound-proxy-request-bodies-and-identity-headers.patch`
+  Security pass, proxy half: the rate limiter counts
+  requests, not bytes, so unbounded typed JSON
+  bodies, a trickled body holding its player
+  concurrency slot, unbounded client-identity and
+  cookie headers, one getSongsMetadata request
+  fanning out into unbounded upstream lookups, and
+  media tokens base64-decoded at any length all let
+  one caller spend pod memory the buckets never
+  charged for. Bodies now must be application/json,
+  cap at 1 MiB declared and while streaming, and
+  must arrive within 30 seconds (413 oversize,
+  retryable 408 on a trickle); identity headers cap
+  at 128 chars, the cookie header at 32 KiB,
+  videoIds at 500 per request, and media tokens at
+  512 chars before decoding. The edge-proxy and
+  static-shell halves are plain commits in this
+  repository, not patches. Verified on the build
+  host: :proxy:compileKotlin and :proxy:test pass,
+  including the new RequestBoundsTest; the patch
+  applies cleanly after 0106. Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
