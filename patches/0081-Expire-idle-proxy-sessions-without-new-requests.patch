@@ -1,0 +1,445 @@
+From 95f58ead597226c1efb26dd29eebf7880b3b81f6 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:30:06 +0000
+Subject: [PATCH 1/4] Expire idle proxy sessions without new requests
+
+Session eviction only ran when a new request created or
+looked up a session, so in a quiet period idle sessions
+held their HTTP clients and attestation browsers open
+indefinitely. LRU eviction could also close the eldest
+session while a resolve was still running under it,
+killing its browser and HTTP client mid-request. Media
+range requests created a full session per client
+identity even though serving cached bytes needs none,
+so rotating identities on media could evict real
+sessions. Continuation handles were capped per client
+but not in total, so rotating identities grew the
+store without bound.
+
+The registry now sweeps idle sessions in the
+background, hands sessions out with a request reference
+taken under its lock, and never evicts a busy session;
+it may briefly exceed its cap while every session is
+busy instead of killing work. Media requests take no
+session. The handle store caps its total size with
+least-recently-used eviction, answering the existing
+continuation_expired error for evicted handles.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  37 ++++--
+ .../kotlin/com/metrolist/proxy/Sessions.kt    | 123 ++++++++++++++++--
+ .../metrolist/proxy/SessionRegistryTest.kt    |  79 +++++++++++
+ 3 files changed, 213 insertions(+), 26 deletions(-)
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index e191365..9279402 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -84,8 +84,15 @@ private class RequestContext(
+     val clientKey: String,
+     val address: String,
+     val cookie: String?,
+-    val session: ClientSession,
+-)
++    // Null for media range requests: serving cached bytes
++    // needs no session, and creating one per rotating
++    // client identity would evict real sessions (and spin
++    // up a playback identity) for a byte range.
++    val session: ClientSession?,
++) {
++    fun requireSession(): ClientSession =
++        checkNotNull(session) { "request has no session" }
++}
+ 
+ fun main() {
+     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
+@@ -103,6 +110,7 @@ fun main() {
+     fun context(
+         call: ApplicationCall,
+         rateClass: RateClass,
++        needsSession: Boolean,
+     ): RequestContext {
+         val rawClient =
+             call.request.headers[CLIENT_HEADER]?.takeIf { it.isNotBlank() }
+@@ -123,7 +131,7 @@ fun main() {
+             clientKey = clientKey,
+             address = address,
+             cookie = call.request.headers[COOKIE_HEADER]?.takeIf { it.isNotBlank() },
+-            session = sessions.session(clientKey),
++            session = if (needsSession) sessions.session(clientKey) else null,
+         )
+     }
+ 
+@@ -131,12 +139,13 @@ fun main() {
+         call: ApplicationCall,
+         method: String,
+         rateClass: RateClass,
++        needsSession: Boolean = true,
+         block: suspend (RequestContext) -> Unit,
+     ) {
+         var ctx: RequestContext? = null
+         var playerSlot = false
+         try {
+-            val context = context(call, rateClass)
++            val context = context(call, rateClass, needsSession)
+             ctx = context
+             if (rateClass == RateClass.PLAYER) {
+                 limiter.acquirePlayer(context.address)
+@@ -156,6 +165,10 @@ fun main() {
+             }
+         } finally {
+             if (playerSlot) ctx?.let { limiter.releasePlayer(it.address) }
++            // Pair the reference SessionRegistry took when
++            // handing the session out, so eviction can tell
++            // busy sessions from idle ones.
++            ctx?.session?.endRequest()
+         }
+     }
+ 
+@@ -201,8 +214,8 @@ fun main() {
+                         "getLyrics" -> {
+                             call.respond(
+                                 ValueResponse(
+-                                    ctx.session.withCookie(ctx.cookie) {
+-                                        fetchLyrics(ctx.session, request)
++                                    ctx.requireSession().withCookie(ctx.cookie) {
++                                        fetchLyrics(ctx.requireSession(), request)
+                                     },
+                                 ),
+                             )
+@@ -210,8 +223,8 @@ fun main() {
+ 
+                         "getLyricsResults" -> {
+                             call.respond(
+-                                ctx.session.withCookie(ctx.cookie) {
+-                                    fetchLyricsResults(ctx.session, request)
++                                ctx.requireSession().withCookie(ctx.cookie) {
++                                    fetchLyricsResults(ctx.requireSession(), request)
+                                 },
+                             )
+                         }
+@@ -232,7 +245,7 @@ fun main() {
+                     // status 1. Exhausting the attempts fails
+                     // clearly; there is no progressive fallback.
+                     val attested =
+-                        resolveAttested(ctx.session, request.videoId, ctx.cookie, media) { identity ->
++                        resolveAttested(ctx.requireSession(), request.videoId, ctx.cookie, media) { identity ->
+                             resolvePlayer(identity, request)
+                         }
+                     val resource = attested.resource
+@@ -259,12 +272,12 @@ fun main() {
+                 }
+             }
+             get("/media/{token}") {
+-                guarded(call, "media", RateClass.MEDIA) { ctx ->
++                guarded(call, "media", RateClass.MEDIA, needsSession = false) { _ ->
+                     media.serve(call, call.parameters["token"].orEmpty(), headOnly = false)
+                 }
+             }
+             head("/media/{token}") {
+-                guarded(call, "media", RateClass.MEDIA) { ctx ->
++                guarded(call, "media", RateClass.MEDIA, needsSession = false) { _ ->
+                     media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
+                 }
+             }
+@@ -305,7 +318,7 @@ private suspend fun dispatchMusic(
+     method: String,
+     handles: HandleStore,
+ ) {
+-    val session = ctx.session
++    val session = ctx.requireSession()
+     val repo = session.repository
+ 
+     suspend fun <T> withCookie(block: suspend () -> T): T = session.withCookie(ctx.cookie, block)
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+index 65e2c71..ad7e9a9 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.cancel
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+@@ -34,6 +35,7 @@ import java.security.MessageDigest
+ import java.security.SecureRandom
+ import java.util.Base64
+ import java.util.Locale
++import java.util.concurrent.atomic.AtomicInteger
+ 
+ fun hashClientKey(raw: String): String =
+     MessageDigest
+@@ -77,6 +79,25 @@ class ClientSession(
+ 
+     val mutex = Mutex()
+ 
++    // Requests currently running under this session. The
++    // registry takes a reference before handing the session
++    // out and the caller drops it when the request ends, so
++    // eviction never closes a session (browser, HTTP client)
++    // out from under a resolve or browse still in flight.
++    private val inFlight = AtomicInteger(0)
++
++    val busy: Boolean get() = inFlight.get() > 0
++
++    fun beginRequest() {
++        inFlight.incrementAndGet()
++        lastAccessMs = System.currentTimeMillis()
++    }
++
++    fun endRequest() {
++        inFlight.decrementAndGet()
++        lastAccessMs = System.currentTimeMillis()
++    }
++
+     val httpClient: HttpClient =
+         HttpClient(CIO) {
+             install(ContentNegotiation) {
+@@ -219,6 +240,7 @@ class ClientSession(
+         }
+ 
+     fun close(scope: CoroutineScope) {
++        retireScope.cancel()
+         playbackIdentity.close()
+         synchronized(retiredIdentities) {
+             retiredIdentities.forEach { it.close() }
+@@ -240,16 +262,62 @@ class ClientSession(
+  * Bounded registry of client sessions, keyed by a hash of
+  * the client identity header. Least-recently-used sessions
+  * are evicted past [maxSessions]; idle sessions expire
+- * after [idleTtlMs].
++ * after [idleTtlMs]. A background sweeper expires idle
++ * sessions even when no new request arrives, so a quiet
++ * proxy does not hold browsers and HTTP clients open
++ * indefinitely. A session with a request in flight is
++ * never evicted; the registry may briefly exceed its cap
++ * while every session is busy instead of killing work.
++ *
++ * [session] hands out a session with a request reference
++ * already taken; the caller must pair it with
++ * [ClientSession.endRequest] when the request ends.
+  */
+ class SessionRegistry(
+     private val maxSessions: Int = 64,
+     private val idleTtlMs: Long = 2 * 60 * 60 * 1000L,
++    sweepIntervalMs: Long = 60_000L,
+ ) {
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+     private val lock = Any()
+     private val sessions = LinkedHashMap<String, ClientSession>(16, 0.75f, true)
+ 
++    init {
++        if (sweepIntervalMs > 0) {
++            scope.launch {
++                while (true) {
++                    delay(sweepIntervalMs)
++                    sweepIdle()
++                }
++            }
++        }
++    }
++
++    /** Sessions currently registered; for tests and logs. */
++    internal fun size(): Int = synchronized(lock) { sessions.size }
++
++    /** Expire idle sessions now; returns how many closed. */
++    internal fun sweepIdle(nowMs: Long = System.currentTimeMillis()): Int {
++        val evicted =
++            synchronized(lock) {
++                val idle =
++                    sessions.entries
++                        .filter {
++                            !it.value.busy &&
++                                nowMs - it.value.lastAccessMs > idleTtlMs
++                        }.map { it.key }
++                idle.mapNotNull { sessions.remove(it) }
++            }
++        evicted.forEach { it.close(scope) }
++        if (evicted.isNotEmpty()) {
++            System.err.println(
++                "[proxy] session sweep evicted=${evicted.size} " +
++                    "remaining=${size()}",
++            )
++        }
++        return evicted.size
++    }
++
+     fun session(
+         clientKey: String,
+         locale: MusicLocale? = null,
+@@ -261,25 +329,39 @@ class SessionRegistry(
+                 val iterator = sessions.entries.iterator()
+                 while (iterator.hasNext()) {
+                     val entry = iterator.next()
+-                    if (now - entry.value.lastAccessMs > idleTtlMs) {
++                    if (!entry.value.busy &&
++                        now - entry.value.lastAccessMs > idleTtlMs
++                    ) {
+                         iterator.remove()
+                         evicted += entry.value
+                     }
+                 }
+                 val existing = sessions[clientKey]
+-                if (existing != null) {
+-                    existing.lastAccessMs = now
+-                    existing
+-                } else {
+-                    val created = ClientSession(clientKey, locale ?: systemLocale())
+-                    sessions[clientKey] = created
+-                    while (sessions.size > maxSessions) {
+-                        val eldest = sessions.entries.first()
+-                        sessions.remove(eldest.key)
+-                        evicted += eldest.value
++                val chosen =
++                    if (existing != null) {
++                        existing
++                    } else {
++                        val created =
++                            ClientSession(clientKey, locale ?: systemLocale())
++                        sessions[clientKey] = created
++                        // Evict least-recently-used idle
++                        // sessions past the cap; never the
++                        // one just created, never a busy one.
++                        while (sessions.size > maxSessions) {
++                            val victim =
++                                sessions.entries.firstOrNull {
++                                    it.value !== created && !it.value.busy
++                                } ?: break
++                            sessions.remove(victim.key)
++                            evicted += victim.value
++                        }
++                        created
+                     }
+-                    created
+-                }
++                // Take the request reference under the lock so
++                // a concurrent sweep cannot close the session
++                // between lookup and use.
++                chosen.beginRequest()
++                chosen
+             }
+         evicted.forEach { it.close(scope) }
+         return session
+@@ -297,6 +379,7 @@ class SessionRegistry(
+ class HandleStore(
+     private val ttlMs: Long = 30 * 60 * 1000L,
+     private val maxPerClient: Int = 128,
++    private val maxTotal: Int = 4096,
+ ) {
+     private class Entry(
+         val clientKey: String,
+@@ -329,10 +412,22 @@ class HandleStore(
+             if (mine.size > maxPerClient) {
+                 mine.take(mine.size - maxPerClient).forEach { entries.remove(it.key) }
+             }
++            // Per-client caps do not bound rotating client
++            // identities: cap the whole store too, evicting
++            // least-recently-used handles first. An evicted
++            // handle answers continuation_expired, which the
++            // client already handles by reloading the page.
++            while (entries.size > maxTotal) {
++                val eldest = entries.entries.firstOrNull() ?: break
++                entries.remove(eldest.key)
++            }
+         }
+         return handle
+     }
+ 
++    /** Handles currently stored; for tests and logs. */
++    internal fun size(): Int = synchronized(lock) { entries.size }
++
+     @Suppress("UNCHECKED_CAST")
+     fun <T : Any> get(
+         handle: String,
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
+new file mode 100644
+index 0000000..f168db2
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
+@@ -0,0 +1,79 @@
++package com.metrolist.proxy
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertSame
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Test
++
++class SessionRegistryTest {
++    @Test
++    fun idleSessionsExpireWithoutANewRequest() {
++        val registry =
++            SessionRegistry(
++                maxSessions = 8,
++                idleTtlMs = 1_000,
++                sweepIntervalMs = 0,
++            )
++        val session = registry.session("client-a")
++        session.endRequest()
++        assertEquals(1, registry.size())
++        // No new request arrives: the sweep alone expires it,
++        // so its browser and HTTP client do not linger.
++        val evicted =
++            registry.sweepIdle(session.lastAccessMs + 1_001)
++        assertEquals(1, evicted)
++        assertEquals(0, registry.size())
++    }
++
++    @Test
++    fun busySessionsSurviveSweepAndLruEviction() {
++        val registry =
++            SessionRegistry(
++                maxSessions = 2,
++                idleTtlMs = 1_000,
++                sweepIntervalMs = 0,
++            )
++        val busy = registry.session("client-busy")
++        // Reference still held: a request is in flight.
++        assertEquals(
++            0,
++            registry.sweepIdle(busy.lastAccessMs + 60_000),
++        )
++        val second = registry.session("client-b")
++        second.endRequest()
++        val third = registry.session("client-c")
++        third.endRequest()
++        // Over the cap, the idle session goes, not the busy
++        // eldest one.
++        assertEquals(2, registry.size())
++        val again = registry.session("client-busy")
++        assertSame(busy, again)
++        again.endRequest()
++        busy.endRequest()
++    }
++
++    @Test
++    fun handleStoreCapsTotalAcrossClients() {
++        val handles =
++            HandleStore(ttlMs = 60_000, maxPerClient = 128, maxTotal = 4)
++        val kept = mutableListOf<String>()
++        repeat(10) { index ->
++            kept += handles.put("client-$index", "playlistPage", index)
++        }
++        assertEquals(4, handles.size())
++        // Eldest handles were evicted and answer the typed
++        // continuation_expired the client already handles.
++        try {
++            handles.get<Int>(kept.first(), "client-0", "playlistPage")
++            fail("expected continuation_expired")
++        } catch (error: ProxyException) {
++            assertEquals("continuation_expired", error.code)
++            assertTrue(error.retryable)
++        }
++        assertEquals(
++            9,
++            handles.get<Int>(kept.last(), "client-9", "playlistPage"),
++        )
++    }
++}
+-- 
+2.43.0
+
