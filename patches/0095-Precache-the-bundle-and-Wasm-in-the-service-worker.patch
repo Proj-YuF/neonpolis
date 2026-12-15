@@ -1,7 +1,7 @@
-From c6ae4adf0fd9fec92ea435d43df39c1af73167ec Mon Sep 17 00:00:00 2001
+From 8435e0f66b3dd59ef335cf8b7a4f6f295b1b5afc Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 04:32:02 +0000
-Subject: [PATCH] Precache the bundle and Wasm in the service worker
+Subject: [PATCH 97/99] Precache the bundle and Wasm in the service worker
 
 The service worker precached only the shell, manifest,
 icons, and fonts. The bundle and Wasm modules were
@@ -56,7 +56,7 @@ Assisted-By: Meta
  2 files changed, 180 insertions(+), 57 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index b5d1478..2ec8615 100644
+index b5d14780b..2ec86159c 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -290,12 +290,13 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
@@ -165,7 +165,7 @@ index b5d1478..2ec8615 100644
        });
      }).catch(function(){});
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index ac0a358..9a2ed2b 100644
+index ac0a35829..9a2ed2b06 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -2,10 +2,19 @@
