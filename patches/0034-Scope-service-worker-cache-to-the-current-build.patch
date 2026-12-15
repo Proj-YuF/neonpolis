@@ -1,7 +1,7 @@
-From 5de2ece1bc210d94875e02cb46a9a49175293ef3 Mon Sep 17 00:00:00 2001
+From 0b4f0b91501dd4312a5e457866f6f1a9b48d55b6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:02:37 +0000
-Subject: [PATCH] Scope service worker cache to the current build
+Subject: [PATCH 35/99] Scope service worker cache to the current build
 
 caches.match() searched every cache, so a waiting update
 could pair the new Wasm with the previous build's
@@ -18,7 +18,7 @@ Assisted-By: Meta
  1 file changed, 19 insertions(+), 2 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 23ad486..79d1fac 100644
+index 23ad4869f..79d1fac5c 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -100,19 +100,36 @@ function typeMatches(url, response) {
