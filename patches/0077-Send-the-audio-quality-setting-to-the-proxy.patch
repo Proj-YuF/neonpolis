@@ -1,0 +1,104 @@
+From 86abb849a8ea022e1c4bb1f0d06a0c7db8593d99 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:37:52 +0000
+Subject: [PATCH 3/6] Send the audio-quality setting to the proxy
+
+Player audio quality persisted on web but resolution
+hardcoded quality auto in an AAC container, so Low and
+High changed nothing and Chromium never got Opus.
+
+The proxy client now sends the persisted setting per
+player request, like the lyrics preferences, and picks the
+container by decode support: Opus where the browser plays
+it, AAC where it does not (Safari). The proxy maps an
+Opus request's quality faithfully instead of treating
+everything but low as high, so auto stays auto. Downloads
+resolve through the same call and follow the same choice.
+
+Verified on the build host: see the series gate note in
+patches/README.md.
+
+Assisted-By: Meta
+---
+ .../src/main/kotlin/com/metrolist/proxy/Main.kt  |  9 +++++----
+ .../metrolist/shared/api/ProxyMusicService.kt    | 16 ++++++++++++++--
+ .../com/metrolist/shared/web/WebInterop.kt       |  5 +++++
+ 3 files changed, 24 insertions(+), 6 deletions(-)
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index e191365..9aa8966 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -778,10 +778,11 @@ private suspend fun resolvePlayer(
+             }
+ 
+             "opus", "webm" -> {
+-                if (request.quality.equals("low", ignoreCase = true)) {
+-                    AudioQuality.LOW
+-                } else {
+-                    AudioQuality.HIGH
++                when (request.quality?.lowercase()) {
++                    "low" -> AudioQuality.LOW
++                    "high" -> AudioQuality.HIGH
++                    null, "", "auto" -> AudioQuality.AUTO
++                    else -> throw badRequest("unknown quality")
+                 }
+             }
+ 
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 33e99bc..7c711d3 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -74,7 +74,9 @@ import com.metrolist.shared.model.SearchSummaryPage
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.platform.UnsupportedFeatureException
++import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.web.WebLocalStorage
++import com.metrolist.shared.web.jsCanPlayOpus
+ import com.metrolist.shared.web.jsNavigatorLanguage
+ import com.metrolist.shared.youtube.playback.WebPlaybackResource
+ import io.ktor.client.HttpClient
+@@ -690,11 +692,21 @@ class ProxyMusicService(
+             GetSongAlbumRequest(videoId),
+         ).value
+ 
+-    /** Resolves playback through the proxy media endpoint. */
++    /**
++     * Resolves playback through the proxy media endpoint. The
++     * persisted audio-quality setting rides per request, as
++     * lyrics preferences do; the container follows what this
++     * browser can decode (Opus where supported, AAC for
++     * Safari), per the download/stream format ruling.
++     */
+     suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource =
+         postPath(
+             "/api/player",
+-            PlayerRequest(videoId, formatPreference = "aac", quality = "auto"),
++            PlayerRequest(
++                videoId,
++                formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
++                quality = Settings.shared.audioQuality.lowercase(),
++            ),
+         )
+ 
+     override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+index ee36a12..9d29f55 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+@@ -39,6 +39,11 @@ internal external fun jsNavigatorLanguages(): JsString
+ )
+ internal external fun jsLocaleIsRtl(tag: JsString): Boolean
+ 
++@JsFun(
++    "() => { try { const a = document.createElement('audio'); return a.canPlayType('audio/webm; codecs=\"opus\"') !== ''; } catch { return false; } }",
++)
++internal external fun jsCanPlayOpus(): Boolean
++
+ @JsFun("() => window.navigator.userAgent || ''")
+ internal external fun jsUserAgent(): JsString
+ 
+-- 
+2.43.0
+
