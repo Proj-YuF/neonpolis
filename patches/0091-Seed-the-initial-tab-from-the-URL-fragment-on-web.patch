@@ -1,0 +1,141 @@
+From 164f6e0aec429acec1355fc2a04406107977fba2 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 03:31:27 +0000
+Subject: [PATCH] Seed the initial tab from the URL fragment on web
+
+A cold #library deep link booted the home tab, which
+notified its fragment and rewrote the URL to #home,
+and only applied the library link after a 500 ms
+delay. A reload in that window -- an update apply is
+the observed case -- landed on home and lost the deep
+link, and the library became active, and started
+publishing local content, only after the switch, so
+the cold library sat on its spinner behind home.
+
+The web host now reads a tab fragment from the URL
+before first composition and seeds MobileApp's
+initial tab and the route fragment with it. A tab is
+the root destination, so the history binding's root
+entry keeps the same fragment; pushed routes still
+apply after the bind, and an exact tab fragment is
+not re-applied, which would run the same-tab refresh.
+A seeded tab also wins over the downloads default
+open tab. Verified on the build host: shared and
+webApp wasmJs compile in one run.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/ui/mobile/MobileApp.kt   | 23 +++++++++++---
+ .../kotlin/com/metrolist/web/Main.kt          | 31 +++++++++++++++----
+ 2 files changed, 43 insertions(+), 11 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index ccbf9ef..f8add90 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -368,6 +368,11 @@ fun MobileApp(
+     // history entry on the tab fragment.
+     onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
+     initialSettingsPage: SettingsPageId? = null,
++    // Tab fragment ("home", "search", or "library") a
++    // browser host read from its URL before first
++    // composition, so a cold deep link starts on that
++    // tab instead of booting home and switching later.
++    initialTab: String? = null,
+     loginContent: @Composable (
+         isSwitchingChannel: Boolean,
+         onBack: () -> Unit,
+@@ -486,10 +491,16 @@ fun MobileApp(
+             if (isEmpty()) add(MobileRoute.EasterEgg)
+         }
+     val defaultTab =
+-        when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
+-            "SEARCH" -> MobileRoute.Search
+-            "LIBRARY" -> MobileRoute.Library
+-            else -> MobileRoute.Home
++        when (initialTab) {
++            "search" -> MobileRoute.Search
++            "library" -> MobileRoute.Library
++            "home" -> MobileRoute.Home
++            else ->
++                when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
++                    "SEARCH" -> MobileRoute.Search
++                    "LIBRARY" -> MobileRoute.Library
++                    else -> MobileRoute.Home
++                }
+         }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
+     // State objects, not delegates alone: the route-fragment
+     // snapshotFlow below captures them and must read live
+@@ -502,7 +513,9 @@ fun MobileApp(
+             mutableStateListOf<MobileRouteEntry>().apply {
+                 if (initialSettingsPage != null) {
+                     add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))
+-                } else if (Settings.shared.defaultOpenTab == "DOWNLOADS" && MobileRoute.Library in visibleTabRoutes) {
++                } else if (initialTab == null && Settings.shared.defaultOpenTab == "DOWNLOADS" &&
++                    MobileRoute.Library in visibleTabRoutes
++                ) {
+                     add(MobileRouteEntry(MobileRoute.SongCollection("downloaded", downloadsTitle)))
+                 }
+             }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 6c256d5..94d7f37 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -452,13 +452,27 @@ private fun WebApp() {
+     // reports its current route fragment; the binding writes
+     // it on back-stack changes and replaceFragment covers
+     // tab switches, which never change stack depth.
++    // Captured before the history binding rewrites the URL.
++    val initialHash = remember { locationHash().toString() }
++    // A tab fragment seeds the first composition. Booting
++    // home and applying #library after a delay rewrote the
++    // URL to #home in between, so a reload in that window
++    // (an update apply, say) landed home and lost the deep
++    // link, and the library only became active -- and
++    // started publishing local content -- after the switch.
++    // A tab is the root destination, so seeding it keeps
++    // the history binding's root entry on the same fragment;
++    // pushed routes still apply after the bind below.
++    val initialTab =
++        remember(initialHash) {
++            initialHash.removePrefix("#").trim().substringBefore('?')
++                .takeIf { it in setOf("home", "search", "library") }
++        }
+     // Held as a state object: the history binding captures
+     // its destination lambda once, so it must read .value
+-    // live instead of a delegated snapshot of "home".
+-    val routeFragment = remember { mutableStateOf("home") }
++    // live instead of a delegated snapshot.
++    val routeFragment = remember { mutableStateOf(initialTab ?: "home") }
+     val atRootDestination = remember { mutableStateOf(true) }
+-    // Captured before the history binding rewrites the URL.
+-    val initialHash = remember { locationHash().toString() }
+     val deepLinks = remember { Channel<String>(Channel.BUFFERED) }
+     fun applyHash(
+         hash: String,
+@@ -504,8 +518,12 @@ private fun WebApp() {
+         }
+         // Deep links apply after the history binding, never by
+         // seeding a non-root initial state (spike 03 rule 4).
+-        delay(500)
+-        applyHash(initialHash)
++        // An exact tab fragment is already the seeded root,
++        // and re-applying it would run the same-tab refresh.
++        if (initialHash.removePrefix("#").trim() != initialTab) {
++            delay(500)
++            applyHash(initialHash)
++        }
+     }
+     MobileApp(
+         database = database,
+@@ -540,6 +558,7 @@ private fun WebApp() {
+         },
+         onRemovePlaylistDownloads = { _, ids -> removeDownloads(database, ids) },
+         oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
++        initialTab = initialTab,
+         onRouteFragmentChanged = { fragment, isRoot ->
+             routeFragment.value = fragment
+             atRootDestination.value = isRoot
+-- 
+2.43.0
+
