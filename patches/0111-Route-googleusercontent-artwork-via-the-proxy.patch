@@ -1,0 +1,65 @@
+From 0b3db4c0a924a480bf2d4013be5e6292c60a45e1 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 04:33:44 -0500
+Subject: [PATCH] Route googleusercontent artwork via the proxy
+
+Home artwork on yt3.googleusercontent.com failed on a
+fresh boot with a CORS preflight error: request header
+field cache-control is not allowed by
+Access-Control-Allow-Headers. The host sends
+Access-Control-Allow-Origin but no allow-headers, and
+Coil probes artwork with a cache-control:
+only-if-cached request (its network-cache-disabled
+read), which makes the fetch non-simple and forces a
+preflight the host does not answer for that header.
+The plain fetch succeeds; the probe is blocked, and
+the deploy gate fresh-profile boot check fails on the
+console error.
+
+Route googleusercontent and ggpht subdomains through
+the same-origin artwork proxy in the service worker,
+like the no-CORS artwork hosts. The proxy function
+already allowlists exactly those suffixes, so no
+proxy change is needed; artwork also gains the
+bounded service-worker artwork cache instead of
+depending on the HTTP cache alone.
+
+Verified: the host matcher accepts yt3/lh3
+googleusercontent and yt3.ggpht and rejects bare,
+lookalike, and suffixed-evil hostnames; the live
+/artwork proxy serves a yt3 thumbnail same-origin
+(200, image/png). Production build, deploy, and the
+fresh-profile gate follow.
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/sw.js | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index a019ec913..328c098bb 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -354,8 +354,18 @@ const ARTWORK_HOSTS = [
+   "music.youtube.com",
+ ];
+ function isArtworkHost(hostname) {
+-  // googleusercontent/ggpht send CORS headers; leave them direct.
+-  return ARTWORK_HOSTS.includes(hostname);
++  // googleusercontent/ggpht send Access-Control-Allow-Origin
++  // but no Access-Control-Allow-Headers. Coil also probes
++  // artwork with a cache-control: only-if-cached request
++  // (its network-cache-disabled read), and that header makes
++  // the fetch non-simple: the browser preflights it, the
++  // preflight answer does not allow cache-control, and the
++  // fetch is blocked by CORS on a fresh boot. Route those
++  // hosts through the same-origin proxy like the no-CORS
++  // hosts above; the proxy allowlists the same suffixes.
++  return ARTWORK_HOSTS.includes(hostname) ||
++    hostname.endsWith(".googleusercontent.com") ||
++    hostname.endsWith(".ggpht.com");
+ }
+ 
+ async function artworkFirst(request) {
+-- 
+2.47.3
+
