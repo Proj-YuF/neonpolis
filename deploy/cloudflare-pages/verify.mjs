@@ -210,8 +210,21 @@ console.log("ok cold-start preloads for bundle and Wasm");
 // shell.js must be preloaded like the bundle, and the
 // stamped shell-head.js must carry this build's hash and
 // load totals, live and in dist.
+// Cloudflare JavaScript Detections injects its own
+// inline script into live HTML (the __CF$cv$params
+// loader for /cdn-cgi/challenge-platform/scripts/jsd/).
+// It is not in dist, script-src blocks it, and only
+// the owner can turn the injection off in the
+// Cloudflare dashboard. Strip exactly that script
+// from the live check so the gate stays usable; dist
+// stays strict, and any other live inline script
+// still fails.
+const cfJsd = /<script>\(function\(\)\{function c\(\)\{[\s\S]*?__CF\$cv\$params[\s\S]*?\/cdn-cgi\/challenge-platform\/scripts\/jsd\/main\.js[\s\S]*?<\/script>/;
+const cfInjected = cfJsd.test(homeHtml);
+if (cfInjected)
+  console.warn("WARN live HTML carries Cloudflare's injected JSD inline script (blocked by script-src; owner can disable JavaScript Detections for this hostname)");
 for (const [label, html, version] of [
-    ["live", homeHtml, liveVersion],
+    ["live", homeHtml.replace(cfJsd, ""), liveVersion],
     ["dist", distHtml, localVersion]]) {
   if (/<script(?![^>]*\bsrc=)/.test(html))
     fail(`${label} index.html carries an inline script (patch 0109)`);
@@ -473,7 +486,14 @@ if (!pwPath) {
   // shell is removed (null textContent regression).
   await page.setViewportSize({ width: 900, height: 700 });
   await page.waitForTimeout(500);
-  const bad = errors.filter((e) => /CompileError|MIME|WebAssembly|Content Security Policy|Refused to|CORS|textContent|Cache.*match|502/i.test(e));
+  const bad = errors.filter((e) =>
+    /CompileError|MIME|WebAssembly|Content Security Policy|Refused to|CORS|textContent|Cache.*match|502/i.test(e)
+    // The one tolerated console error: script-src
+    // blocking Cloudflare's injected JSD inline script
+    // (see cfInjected above). Its hash changes per ray,
+    // so match the violation shape, only when the
+    // injection was actually present in live HTML.
+    && !(cfInjected && /Executing inline script violates/.test(e)));
   for (const e of bad) fail(`fresh-profile console: ${e}`);
   if (bad.length === 0) console.log("ok fresh-profile boot: no CompileError/MIME console errors");
   // A Noto fallback subset must actually load from the page
