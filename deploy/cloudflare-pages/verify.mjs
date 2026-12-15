@@ -68,7 +68,7 @@ if (missing.status !== 404)
 else console.log("ok missing .wasm returns 404");
 
 // Update check contract: /version.txt serves the build hash
-// baked into index.html and sw.js, past every cache.
+// baked into shell-head.js and sw.js, past every cache.
 if (versionRes.status !== 200) fail(`version.txt live status ${versionRes.status}`);
 if (!/^[0-9a-f]{16}$/.test(liveVersion)) fail(`version.txt ${JSON.stringify(liveVersion)} is not a build hash`);
 if (liveVersion !== localVersion)
@@ -76,7 +76,7 @@ if (liveVersion !== localVersion)
 const versionCache = versionRes.headers.get("cache-control") || "";
 if (!versionCache.includes("no-store"))
   fail(`version.txt Cache-Control ${JSON.stringify(versionCache)}, want no-store`);
-for (const name of ["index.html", "sw.js"]) {
+for (const name of ["index.html", "shell-head.js", "sw.js"]) {
   if (!readFileSync(join(dist, name), "utf8").includes(localVersion))
     fail(`${name} does not carry build hash ${localVersion}`);
 }
@@ -91,6 +91,20 @@ for (const directive of ["default-src 'none'", "script-src 'self'",
     "connect-src 'self' https: wss:", "img-src https: data: blob:", "media-src https: data: blob:",
     "font-src 'self' data: https://fonts.gstatic.com"])
   if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
+// Script CSP contract (patch 0109): the shell scripts are
+// external files, so script-src must not re-admit inline
+// script, and must not grow sources beyond same-origin
+// plus the two eval allowances the bundle still needs
+// ('wasm-unsafe-eval' for WebAssembly compilation,
+// 'unsafe-eval' for the development bundle's webpack
+// eval devtool; see deploy README). An 'unsafe-inline'
+// regression would silently reopen inline injection, so
+// assert the exact directive, not a substring.
+const scriptSrc = (csp.split(";").map((d) => d.trim())
+  .find((d) => d.startsWith("script-src ")) || "");
+if (scriptSrc !== "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'")
+  fail(`CSP script-src ${JSON.stringify(scriptSrc)}, want exactly "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'" (no unsafe-inline)`);
+else console.log("ok CSP script-src has no unsafe-inline");
 // Security-header contract: the shell must not be sniffable
 // into another type, must pin HTTPS, and must not hand out
 // device capabilities the app never uses.
@@ -160,15 +174,59 @@ for (const [label, html, version] of [
   }
 }
 console.log("ok cold-start preloads for bundle and Wasm");
-// Bundle/Wasm precache (patch 0095): the worker must
-// precache the versioned bundle and every Wasm module
-// in dist at install, so an update downloads in the
+// Shell script contract (patch 0109): no inline script or
+// inline event handler may return to the shell, or the
+// tightened script-src above blocks it and the shell
+// half-boots; the external shell scripts must load under
+// their build-versioned URLs (a stale shell-head.js pairs
+// this shell with a previous build's hash and totals),
+// shell.js must be preloaded like the bundle, and the
+// stamped shell-head.js must carry this build's hash and
+// load totals, live and in dist.
+for (const [label, html, version] of [
+    ["live", homeHtml, liveVersion],
+    ["dist", distHtml, localVersion]]) {
+  if (/<script(?![^>]*\bsrc=)/.test(html))
+    fail(`${label} index.html carries an inline script (patch 0109)`);
+  if (/\son[a-z]+\s*=/i.test(html))
+    fail(`${label} index.html carries an inline event handler (patch 0109)`);
+  for (const name of ["shell-head.js", "shell.js"])
+    if (!html.includes(`src="${name}?__v=${version}"`))
+      fail(`${label} index.html does not load ${name}?__v=${version}`);
+  if (!html.includes(
+      `<link rel="preload" href="shell.js?__v=${version}" as="script"`))
+    fail(`${label} index.html does not preload the versioned shell.js`);
+}
+const distHead = readFileSync(join(dist, "shell-head.js"), "utf8");
+if (!distHead.includes(`window.__BUILD_HASH__="${localVersion}"`))
+  fail(`dist shell-head.js does not carry build hash ${localVersion}`);
+if (!/window\.__LOAD_TOTALS__=\{files:\d+,bytes:\d+\};/.test(distHead))
+  fail("dist shell-head.js load totals are not stamped");
+for (const name of ["shell-head.js", "shell.js"]) {
+  const res = await fetch(`${root}/${name}?__v=${liveVersion}`,
+    { cache: "no-store" });
+  const text = await res.text();
+  if (res.status !== 200)
+    fail(`${name} live status ${res.status}`);
+  if (!(res.headers.get("content-type") || "").includes("javascript"))
+    fail(`${name} live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want javascript`);
+  if (name === "shell-head.js" &&
+      !text.includes(`window.__BUILD_HASH__="${liveVersion}"`))
+    fail(`live shell-head.js does not carry build hash ${liveVersion}`);
+}
+console.log("ok shell scripts external, versioned, stamped; no inline script");
+// Shell/bundle/Wasm precache (patch 0095, shell scripts
+// patch 0109): the worker must precache the versioned
+// shell scripts, the versioned bundle, and every Wasm
+// module in dist at install, so an update downloads in the
 // background while the old build keeps playing and a
 // repeat visit survives HTTP-cache eviction. An empty
 // or partial list ships silently otherwise: the app
 // still boots, just slowly and mixed-cache-prone, so
 // assert the exact stamped list, live and in dist.
 const expectedPrecache = [
+  `/shell-head.js?__v=${localVersion}`,
+  `/shell.js?__v=${localVersion}`,
   `/metrolist.js?__v=${localVersion}`,
   ...files.map((f) => "/" + relative(dist, f)).sort(),
 ].sort();
@@ -178,7 +236,7 @@ function precacheEntries(swText) {
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
 }
 const distSw = readFileSync(join(dist, "sw.js"), "utf8");
-if (distSw.includes("Deploy stamps bundle/Wasm precache URLs"))
+if (distSw.includes("Deploy stamps shell/bundle/Wasm precache URLs"))
   fail("dist sw.js still carries the precache placeholder (patch 0095)");
 const distEntries = precacheEntries(distSw);
 if (JSON.stringify(distEntries) !== JSON.stringify(expectedPrecache))

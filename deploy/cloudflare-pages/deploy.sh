@@ -50,8 +50,12 @@ for wasm in dist/*.wasm; do
   fi
 done
 
-# Stamp the build hash into /version.txt, index.html, and
-# sw.js, and inject load totals for the initial-load card.
+# Stamp the build hash into /version.txt, shell-head.js,
+# and sw.js, stamp the build-versioned script URLs in
+# index.html, and stamp load totals for the initial-load
+# card into shell-head.js. The shell scripts are external
+# files (patch 0109), so no stamp ever injects an inline
+# script into the shell.
 # The hash covers every assembled file except version.txt
 # itself, computed before stamping, so identical content
 # deploys under an identical hash. Clients fetch
@@ -92,21 +96,28 @@ for p in files:
 build=h.hexdigest()[:16]
 (dist/'version.txt').write_text(build+'\n')
 idx=dist/'index.html';s=idx.read_text()
-s=re.sub(r'window\.__BUILD_HASH__="[^"]*"',
-         'window.__BUILD_HASH__="%s"'%build,s,count=1)
-# Stamp the bundle URL with the build hash (patch 0065).
-# The plain metrolist.js URL has been served stale and
-# immutable from shared edge caches across builds, which
-# pairs this shell with a previous build's bundle and its
-# deleted Wasm. Fail assembly if the placeholder is gone:
-# shipping the plain URL reopens that trap silently.
-s,n=re.subn(r'(src|href)="metrolist\.js\?__v=[^"]*"',
-            r'\1="metrolist.js?__v=%s"'%build,s)
-if n!=2:
-    sys.exit('index.html does not carry exactly the bundle '
-             'script and its head preload (patch 0090) to '
-             'stamp; refusing to ship a plain stable URL or '
-             'a preload that misses the script it warms')
+if '<script>' in s:
+    sys.exit('index.html carries an inline script; shell '
+             'scripts are external (patch 0109) so script-src '
+             'needs no unsafe-inline')
+# Stamp the script URLs with the build hash (patch 0065,
+# extended to the shell scripts in patch 0109). The plain
+# metrolist.js URL has been served stale and immutable
+# from shared edge caches across builds, which pairs this
+# shell with a previous build's bundle and its deleted
+# Wasm; a stale shell-head.js likewise pairs it with a
+# previous build's hash and load totals. Fail assembly if
+# a placeholder is gone: shipping a plain stable URL
+# reopens that trap silently.
+s,n=re.subn(r'(src|href)="(shell-head|shell|metrolist)'
+            r'\.js\?__v=[^"]*"',
+            r'\1="\2.js?__v=%s"'%build,s)
+if n!=5:
+    sys.exit('index.html does not carry exactly the shell '
+             'and bundle scripts and their head preloads '
+             '(patches 0090, 0109) to stamp; refusing to '
+             'ship a plain stable URL or a preload that '
+             'misses the script it warms')
 # Stamp one Wasm preload per hashed module in dist, largest
 # first (patch 0090): the modules are otherwise discovered
 # only once the bundle script runs, serialising the largest
@@ -144,37 +155,59 @@ total=sum(p.stat().st_size for p in initial)
 print('Initial-load estimate: %d of %d files, %d of %d '
       'bytes'%(len(initial),len(files),total,
       sum(p.stat().st_size for p in files)))
-totals='<script>window.__LOAD_TOTALS__={files:%d,bytes:%d};</script>'%(len(initial),total)
-if re.search(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',s):
-    s=re.sub(r'<script>window\.__LOAD_TOTALS__=\{[^}]*\};</script>',totals,s,count=1)
-else:
-    s=s.replace('</head>',totals+'</head>',1)
 if 'rel="canonical"' not in s:
     s=s.replace('</head>','<link rel="canonical" href="https://metrolist-web.yuri.foundation/">\n<meta property="og:url" content="https://metrolist-web.yuri.foundation/">\n</head>',1)
 idx.write_text(s)
+# Stamp the build hash and load totals into shell-head.js,
+# the synchronous head script that replaced the inline
+# hash and totals scripts (patch 0109). Fail assembly
+# without either placeholder: an unstamped "dev" hash
+# disables the update check, and null totals degrade the
+# load card to observed-so-far counts, both silently.
+head=dist/'shell-head.js'
+if not head.is_file():
+    sys.exit('dist has no shell-head.js to stamp '
+             '(patch 0109)')
+s=head.read_text()
+s,n=re.subn(r'window\.__BUILD_HASH__="[^"]*"',
+            'window.__BUILD_HASH__="%s"'%build,s,count=1)
+if n!=1:
+    sys.exit('shell-head.js has no __BUILD_HASH__ to stamp')
+totals='window.__LOAD_TOTALS__={files:%d,bytes:%d};'%(len(initial),total)
+s,n=re.subn(r'window\.__LOAD_TOTALS__=(?:null|\{[^}]*\});',
+            totals,s,count=1)
+if n!=1:
+    sys.exit('shell-head.js has no __LOAD_TOTALS__ to stamp')
+head.write_text(s)
 sw=dist/'sw.js';s=sw.read_text()
 s,n=re.subn(r'const BUILD_HASH = "[^"]*"',
          'const BUILD_HASH = "%s"'%build,s,count=1)
 if n!=1:
     sys.exit('sw.js has no BUILD_HASH to stamp')
-# Stamp the bundle/Wasm precache list (patch 0095): the
-# worker precaches these at install, so a waiting update
-# has already downloaded the whole next build in the
+# Stamp the shell/bundle/Wasm precache list (patch 0095,
+# shell scripts added in patch 0109): the worker
+# precaches these at install, so a waiting update has
+# already downloaded the whole next build in the
 # background and a repeat visit survives HTTP-cache
-# eviction. The bundle entry is its build-versioned URL,
-# the exact URL the shell loads; Wasm entries are plain
-# hashed paths, every module in dist including the
-# sqlite worker module, largest first. Fail assembly
-# without the placeholder or the bundle: shipping an
-# empty list silently reopens foreground update
-# downloads and eviction re-downloads.
-if not (dist/'metrolist.js').is_file():
-    sys.exit('dist has no metrolist.js bundle to precache')
+# eviction. The shell and bundle entries are their
+# build-versioned URLs, the exact URLs the shell loads;
+# Wasm entries are plain hashed paths, every module in
+# dist including the sqlite worker module, largest
+# first. Fail assembly without the placeholder or a
+# script: shipping an empty list silently reopens
+# foreground update downloads and eviction
+# re-downloads, and a shell script missing from the
+# precache pairs an offline shell with no head script.
+for script in ('shell-head.js','shell.js','metrolist.js'):
+    if not (dist/script).is_file():
+        sys.exit('dist has no %s to precache'%script)
 all_wasms=sorted(dist.rglob('*.wasm'),
                  key=lambda p:-p.stat().st_size)
-entries=['"/metrolist.js?__v=%s"'%build]+[
+entries=['"/shell-head.js?__v=%s"'%build,
+         '"/shell.js?__v=%s"'%build,
+         '"/metrolist.js?__v=%s"'%build]+[
     '"/%s"'%w.relative_to(dist).as_posix() for w in all_wasms]
-placeholder='  // Deploy stamps bundle/Wasm precache URLs here.'
+placeholder='  // Deploy stamps shell/bundle/Wasm precache URLs here.'
 if s.count(placeholder)!=1:
     sys.exit('sw.js has no bundle precache placeholder '
              '(patch 0095); refusing to ship an update '
