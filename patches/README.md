@@ -1716,6 +1716,51 @@ one the last patch in each chain leaves.
   standalone home-screen app may still refuse, which
   no page code can override.
 
+- `0113-Read-the-web-playback-position-from-the-audio-clock.patch`
+  Word-by-word lyrics lagged during a song but were
+  smooth in the settings preview. The web controller
+  never overrode `currentPositionMs`, so the lyrics
+  clock's live reader returned the polled UI state,
+  which only moves in the 500 ms poll loop; the smooth
+  clock trusts a reader over its own interpolation, so
+  words stepped twice a second. The preview has no
+  reader and interpolates, hence the contrast. The
+  reader now reads the audio element's clock directly,
+  as the other platforms read their live player
+  position; while a song loads the element still holds
+  the previous one, so the reset state position stands
+  until it plays.
+- `0114-Run-the-lyrics-progressive-blur-on-web.patch`
+  Progressive lyrics blur did nothing on web: the
+  actual was identity and the lyrics view gated the
+  effect on native blur support, which web reports as
+  false. The vertical progressive blur now runs the
+  same two-pass SkSL as desktop through Skiko's
+  runtime shader on the wasm canvas, rebuilding the
+  effect only when its uniforms change. The lyrics
+  effect gets its own support gate so artwork blurs
+  stay identity on web and the scrim and
+  prepared-artwork fallbacks keyed on native blur keep
+  their behaviour. Verified headless on the build
+  host: the lyrics settings preview with the setting
+  seeded on shows neighbouring lines blurred; frame
+  cost in software rendering is not representative of
+  a device GPU and needs owner retest.
+- `0115-Keep-regular-lyrics-spacing-in-tall-landscape-window.patch`
+  Landscape lyrics on a tablet read as compressed
+  against a phone: compact lyrics applied to every
+  two-pane window, with 2 dp line padding and item gap
+  instead of 12 and 16, text at 0.9 scale, and 48 dp
+  controls. Compact packing is for short windows where
+  vertical space is scarce, so it is now also gated on
+  the landscape layout's compact-height bound. Phone
+  landscape keeps the packed lines; a tall landscape
+  window keeps regular spacing, text size, and
+  controls. Upstream nightly had no fix to cherry-pick:
+  one commit past the pin, unrelated; the phone
+  difference is the Android host's live position
+  reader, native blur, and non-compact layout.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
