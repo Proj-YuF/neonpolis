@@ -1529,6 +1529,25 @@ one the last patch in each chain leaves.
   both visits; Chromium unchanged and publishing. The
   fixed client is not deployed yet.
 
+- `0106-Offer-PWA-install-in-the-web-app.patch`
+  Installability audit: the manifest is rich-install
+  ready (narrow and wide screenshots, Home/Search/
+  Library shortcuts, maskable icon), the offline
+  shell precaches bundle and Wasm, and the update
+  flow waits, precaches, and applies without a
+  foreground download. The gap was the install
+  prompt itself: nothing captured
+  beforeinstallprompt, so installing depended on
+  browser chrome, which iOS Safari does not offer.
+  The shell now captures the event before boot and
+  the app offers Install beside the update prompt,
+  never stacked with it; iOS Safari gets the
+  Share-sheet route as text. Standalone, installed,
+  and dismissed states suppress the offer for 30
+  days. Verified: :webApp:compileKotlinWasmJs on
+  the build host and a Node simulation of the
+  install-state logic. Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
