@@ -1,7 +1,7 @@
-From 3ef3cac2cd327128bad28d78bcb3d56417aa597b Mon Sep 17 00:00:00 2001
+From 982d6a7f96cc251410c5aa083f795f3d49853c5d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 04:06:09 +0000
-Subject: [PATCH] List a picker-created playlist before its flow emits
+Subject: [PATCH 96/99] List a picker-created playlist before its flow emits
 
 Creating a playlist from the add-to-playlist picker
 auto-adds the song and closes the sheet, but on web the
@@ -24,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 16 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
-index 9cee480..d75cce6 100644
+index f7d94f9d4..f0025ab34 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
 @@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
@@ -35,7 +35,7 @@ index 9cee480..d75cce6 100644
  import com.metrolist.shared.db.preserveKnownPlaylistEditability
  import com.metrolist.shared.db.readOnlyPlaylistDetails
  import com.metrolist.shared.db.selectablePlaylistDetails
-@@ -87,6 +88,20 @@ internal fun MobilePlaylistActions(
+@@ -83,6 +84,20 @@ internal fun MobilePlaylistActions(
          remember(userPlaylists, signedIn, hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) {
              userPlaylists.orEmpty().selectablePlaylistDetails(signedIn, HiddenLibraryItems.keys())
          }
@@ -56,7 +56,7 @@ index 9cee480..d75cce6 100644
      val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
      var playtimes by remember(editablePlaylists) { mutableStateOf(emptyMap<String, Long?>()) }
      LaunchedEffect(database, editablePlaylists) {
-@@ -162,7 +177,7 @@ internal fun MobilePlaylistActions(
+@@ -164,7 +179,7 @@ internal fun MobilePlaylistActions(
          ) {
              // Full height from the first frame, so playlists that load or sync later cannot leave the sheet half open.
              PlaylistChooser(
