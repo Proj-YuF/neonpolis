@@ -1,7 +1,7 @@
-From df22e24362d572d7691b689b625caf62ba6370bd Mon Sep 17 00:00:00 2001
+From 274d8cd9b40bbbd9a6831cf731d70053aefed79f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:47:23 +0000
-Subject: [PATCH] Record web downloads in the database
+Subject: [PATCH 70/99] Record web downloads in the database
 
 A web download wrote an OPFS file and a localStorage
 index entry and nothing else. The UI reads downloaded
@@ -39,7 +39,7 @@ Assisted-By: Meta
  4 files changed, 256 insertions(+), 18 deletions(-)
 
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
-index 17b248e..ebb490a 100644
+index 17b248ea7..ebb490adc 100644
 --- a/webApp/build.gradle.kts
 +++ b/webApp/build.gradle.kts
 @@ -50,6 +50,7 @@ kotlin {
@@ -51,7 +51,7 @@ index 17b248e..ebb490a 100644
                  implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}")
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 2b344e0..1b58c00 100644
+index 2b344e0c6..1b58c00f5 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -323,6 +323,9 @@ private fun WebApp() {
@@ -94,7 +94,7 @@ index 2b344e0..1b58c00 100644
                  else -> {}
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 088804f..54fa84e 100644
+index 088804fc0..54fa84e1c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -2,12 +2,27 @@
@@ -404,7 +404,7 @@ index 088804f..54fa84e 100644
  
  /** Pair of used and free bytes, or null when unknown. */
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 7cf0ed1..efed183 100644
+index 7cf0ed181..efed183fd 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -64,7 +64,6 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
