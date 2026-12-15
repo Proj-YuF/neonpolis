@@ -869,6 +869,60 @@ one the last patch in each chain leaves.
   BuildConfig stamps DEBUG=false and the About badges
   read the version, WEB, and Release.
 
+- `0072-Publish-browser-network-state-on-web.patch`
+  The shared offline paths key off
+  PlaybackNetworkStateStore, and only the iOS and JVM
+  monitors published to it, so on web the store kept
+  its connected default forever. With the network off,
+  home, library, and search waited on network refresh
+  and retry instead of publishing local content first.
+  The web host now publishes navigator.onLine before
+  composition and on the browser online and offline
+  events, with a fresh scope per transition. Home
+  takes its offline snapshot path, search and playlist
+  reads fall back to the local database, and library
+  sync waits for reconnect.
+
+- `0073-Resolve-downloaded-deep-links-from-the-database.patch`
+  A song deep link resolved metadata over the network
+  first and only fell back to the database row when
+  that fetch failed, so offline a downloaded song, its
+  record, and its OPFS file could all be present and
+  the link still never played. A downloaded song now
+  resolves from the database first, as does any known
+  song while offline. Online without a download,
+  metadata stays first so it stays fresh.
+
+- `0074-Publish-local-library-and-home-before-refresh.patch`
+  Library local content only loaded while the library
+  was on screen and the startup refresh waits on the
+  network, so offline the library stayed on its
+  loading skeleton despite a download record and file,
+  and a refresh retry could put the skeleton back over
+  downloaded songs. The local library now loads once
+  at startup under the observed-reload mutex, refresh
+  requests a local reload before the network, and the
+  skeleton stays off local content while refresh runs.
+  Home likewise publishes its restored snapshot while
+  the session is unknown, which offline is permanent,
+  instead of discarding it for a network answer; the
+  first known session refreshes it rather than
+  clearing it, and a known different session still
+  discards it. Verified headless on the build host
+  against the development distribution with the live
+  proxy behind it, fresh profile: stream playback, a
+  menu download at the exact resolved size, then with
+  the network off the song deep link plays the
+  download in the app, a seek past the first media
+  range answers, the download plays again after a
+  browser restart still offline, home publishes its
+  restored snapshot in offline mode, and the library
+  renders local content and its Downloaded tile
+  reaches the song, which plays from the download.
+  Desktop, desktop app, shared and webApp wasmJs, and
+  proxy compile in one run with the development
+  distribution.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -888,8 +942,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0072. After it
-lands, the next free number is 0073, and so on; the
+next patch takes the next free number: 0075. After it
+lands, the next free number is 0076, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1025,7 +1079,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0072 at the time of
+the export to the next free number (0075 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
