@@ -1,7 +1,7 @@
-From ba417d34f80a016f09b9da4d92b2ef67539603f7 Mon Sep 17 00:00:00 2001
+From 437e7c9fdeace71af43ee9f7d67f08ae253e2cb4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:49:58 +0000
-Subject: [PATCH] Keep the root history entry on the tab fragment
+Subject: [PATCH 72/99] Keep the root history entry on the tab fragment
 
 Opening an artist or album notified its fragment before
 the hierarchical navigation binding pushed its current
@@ -23,10 +23,10 @@ Assisted-By: Meta
  2 files changed, 23 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 1cf4765..ffe027b 100644
+index f25dbf3cb..eb17c8da6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -362,7 +362,10 @@ fun MobileApp(
+@@ -372,7 +372,10 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -38,7 +38,7 @@ index 1cf4765..ffe027b 100644
      initialSettingsPage: SettingsPageId? = null,
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
-@@ -531,6 +534,7 @@ fun MobileApp(
+@@ -541,6 +544,7 @@ fun MobileApp(
              } else {
                  (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
              },
@@ -47,7 +47,7 @@ index 1cf4765..ffe027b 100644
      }
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 81e882e..434e521 100644
+index 81e882ede..434e52162 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -152,15 +152,29 @@ private external fun locationHash(): JsString
