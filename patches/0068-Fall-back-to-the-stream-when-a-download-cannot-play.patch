@@ -1,0 +1,319 @@
+From de941ad553a2c7a22a180e8d602c12303b8c9b92 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 23:48:38 +0000
+Subject: [PATCH] Fall back to the stream when a download cannot play
+
+Playback preferred the downloaded copy on the strength
+of its index entry alone and never looked at the audio
+element's error. A copy evicted between reconciliations
+or torn by an interrupted write therefore failed
+silently on every play: no sound, no error state, and
+no path back to the stream.
+
+The poll loop now watches the element error. When the
+downloaded copy is the source, its index entry is
+dropped so the next play does not repeat the failure
+and playback falls back to the resolved stream once.
+A stream error, or a fallback that also fails,
+surfaces as stream-unavailable instead of spinning.
+
+The service worker range serving hardens alongside: an
+empty file no longer produces a negative Content-Range
+end, a malformed or multi-range header is ignored with
+the whole file served per RFC 9110 instead of 416, and
+OPFS responses drop the year-long immutable cache
+header, since the same file name is reused when a song
+is re-downloaded or a cover replaced and the HTTP cache
+entry would outlive the bytes it was stored from.
+
+A downloaded song also plays from a deep link while
+offline: resolving it fell back to the database row
+when the metadata fetch cannot answer, instead of
+refusing a song whose copy and metadata are both
+already on the device.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          |  2 +-
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 17 ++--
+ .../metrolist/web/WebPlaybackController.kt    | 77 ++++++++++++++++++-
+ webApp/src/wasmJsMain/resources/sw.js         | 27 +++++--
+ 4 files changed, 108 insertions(+), 15 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 1b58c00..81e882e 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -319,7 +319,7 @@ private fun WebApp() {
+     }
+     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+-    val playbackController = remember { WebPlaybackController() }
++    val playbackController = remember { WebPlaybackController(database) }
+     LaunchedEffect(database) {
+         SongLikeState.recoverDatabaseLikes(database)
+         SongMetadataState.bind(database, scope)
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index 54fa84e..defad01 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -295,7 +295,9 @@ private external fun localSet(
+ private external fun localRemove(key: JsString)
+ 
+ @JsFun("(message) => { try { console.warn(message); } catch (e) {} }")
+-private external fun consoleWarn(message: JsString)
++private external fun consoleWarnJs(message: JsString)
++
++internal fun consoleWarn(message: String) = consoleWarnJs(message.toJsString())
+ 
+ private var tokenCounter = 0
+ 
+@@ -308,6 +310,11 @@ private suspend fun awaitToken(token: String): String {
+ 
+ private fun indexKey(songId: String): String = "metrolist.download.$songId"
+ 
++/** Drop the index entry without touching file or record. */
++fun forgetDownloadIndex(songId: String) {
++    localRemove(indexKey(songId).toJsString())
++}
++
+ /** File name of the downloaded copy, or null. Playback prefers it. */
+ fun downloadedFileName(songId: String): String? =
+     localGet(indexKey(songId).toJsString())?.toString()?.takeIf(String::isNotBlank)
+@@ -337,7 +344,7 @@ suspend fun downloadSongs(
+             val file = downloadSong(song) ?: continue
+             runCatching { recordDownload(database, song, file) }
+                 .onFailure {
+-                    consoleWarn("download ${song.id} record failed: $it".toJsString())
++                    consoleWarn("download ${song.id} record failed: $it")
+                 }
+             downloaded++
+         }
+@@ -422,7 +429,7 @@ private suspend fun recordDownload(
+     }
+ }
+ 
+-private suspend fun forgetDownload(
++suspend fun forgetDownload(
+     database: MusicDatabase,
+     songId: String,
+ ) {
+@@ -463,7 +470,7 @@ suspend fun downloadSong(song: SongItem): DownloadedFile? {
+             }
+             return file
+         }
+-        consoleWarn("download ${song.id} failed: $result".toJsString())
++        consoleWarn("download ${song.id} failed: $result")
+         if (attempt == 0 && result.startsWith("err:expired:")) return@repeat
+         return null
+     }
+@@ -562,7 +569,7 @@ suspend fun reconcileDownloads(database: MusicDatabase) {
+             if (fileName !in keptFiles) removeDownloadFile(fileName)
+         }
+         if (dropped > 0) {
+-            consoleWarn("downloads reconciled: dropped $dropped unverified".toJsString())
++            consoleWarn("downloads reconciled: dropped $dropped unverified")
+         }
+     }
+ }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 7a62ecd..4bb4ae0 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -2,6 +2,8 @@
+ 
+ package com.metrolist.web
+ 
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.entities.toSongItem
+ import com.metrolist.shared.model.RepeatMode
+ import com.metrolist.shared.playback.SleepTimerController
+ import com.metrolist.shared.playback.SleepTimerPlayer
+@@ -69,6 +71,9 @@ private external fun audioPaused(a: JsAny): Boolean
+ @JsFun("(a) => a.ended")
+ private external fun audioEnded(a: JsAny): Boolean
+ 
++@JsFun("(a) => (a.error ? a.error.code : 0)")
++private external fun audioErrorCode(a: JsAny): Int
++
+ @JsFun("(a) => (isFinite(a.currentTime) ? a.currentTime : 0)")
+ private external fun audioPositionSeconds(a: JsAny): Double
+ 
+@@ -139,7 +144,9 @@ private external fun mediaSessionClear()
+ @JsFun("() => { const a = window.__metrolistAction || ''; window.__metrolistAction = ''; return a; }")
+ private external fun takeMediaAction(): JsString
+ 
+-class WebPlaybackController : PlaybackController {
++class WebPlaybackController(
++    private val database: MusicDatabase,
++) : PlaybackController {
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+     private val audio = audioElement()
+     // No audio-processing graph on web: the equalizer and
+@@ -160,6 +167,10 @@ class WebPlaybackController : PlaybackController {
+     override val supportsVideoPlayback: Boolean = false
+     override val supportsCasting: Boolean = false
+     private var generation = 0L
++    // Whether the loaded source is the downloaded copy, and
++    // whether this track already fell back to the stream.
++    private var sourceIsDownload = false
++    private var downloadFallbackTried = false
+     private var sleepTimerGain = 1f
+     private val sleepTimerProgress = MutableStateFlow(0L to 0L)
+     private val sleepTimer =
+@@ -224,11 +235,15 @@ class WebPlaybackController : PlaybackController {
+             "seekforward" -> seekTo(currentPositionMs() + 10_000)
+         }
+         val current = mutableState.value
+-        if (current.currentSong == null) return
++        val currentSong = current.currentSong ?: return
+         if (audioEnded(audio) && !current.isLoading) {
+             onEnded()
+             return
+         }
++        if (audioErrorCode(audio) != 0 && !current.isLoading && current.error == null) {
++            onAudioError(currentSong)
++            return
++        }
+         val positionMs = (audioPositionSeconds(audio) * 1000).toLong()
+         val durationMs = (audioDurationSeconds(audio) * 1000).toLong()
+             .takeIf { it > 0 } ?: current.durationMs
+@@ -248,6 +263,49 @@ class WebPlaybackController : PlaybackController {
+         )
+     }
+ 
++    // A downloaded copy can be missing or corrupt despite
++    // its index entry (eviction between reconciliations, a
++    // torn write). Drop the index entry so the next play
++    // does not repeat the failure, and fall back to the
++    // stream once. A stream error, or a fallback that also
++    // fails, surfaces as unavailable instead of spinning.
++    private fun onAudioError(song: SongItem) {
++        val playGeneration = generation
++        if (sourceIsDownload && !downloadFallbackTried) {
++            downloadFallbackTried = true
++            sourceIsDownload = false
++            forgetDownloadIndex(song.id)
++            mutableState.value = mutableState.value.copy(isLoading = true, isPlaying = false)
++            scope.launch {
++                // The record must not keep claiming a copy
++                // that cannot play.
++                runCatching { forgetDownload(database, song.id) }
++                val url = runCatching {
++                    GlobalYouTubeRepository.instance.getStreamUrl(song.id)
++                }.getOrNull()
++                if (playGeneration != generation) return@launch
++                if (url.isNullOrBlank()) {
++                    mutableState.value = mutableState.value.copy(
++                        isLoading = false,
++                        isPlaying = false,
++                        error = PlaybackError.STREAM_UNAVAILABLE,
++                    )
++                    return@launch
++                }
++                audioLoad(audio, url.toJsString())
++                audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
++                audioPlay(audio)
++                mutableState.value = mutableState.value.copy(isLoading = false, isPlaying = true)
++            }
++            return
++        }
++        mutableState.value = mutableState.value.copy(
++            isLoading = false,
++            isPlaying = false,
++            error = PlaybackError.STREAM_UNAVAILABLE,
++        )
++    }
++
+     private fun onEnded() {
+         if (sleepTimer.isStopAfterCurrentSong) {
+             sleepTimer.onEndOfMediaItem()
+@@ -310,8 +368,12 @@ class WebPlaybackController : PlaybackController {
+             (song.album?.name ?: "").toJsString(),
+             (song.thumbnail ?: "").toJsString(),
+         )
++        sourceIsDownload = false
++        downloadFallbackTried = false
+         scope.launch {
+-            val url = downloadedFileName(song.id)?.let { "/downloads/$it" }
++            val downloaded = downloadedFileName(song.id)
++            sourceIsDownload = downloaded != null
++            val url = downloaded?.let { "/downloads/$it" }
+                 ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
+             if (playGeneration != generation) return@launch
+             if (url.isNullOrBlank()) {
+@@ -329,8 +391,15 @@ class WebPlaybackController : PlaybackController {
+     }
+ 
+     suspend fun resolveAndPlayVideo(videoId: String): Boolean {
++        // Offline, the metadata fetch cannot answer, but a
++        // downloaded song is in the database with everything
++        // playback needs; the downloaded copy then plays
++        // without the network. The database is the fallback,
++        // not the first source, so online metadata stays
++        // fresh.
+         val song = runCatching { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }.getOrNull()
+-            ?: return false
++            ?: runCatching { database.dao().getSongById(videoId)?.toSongItem() }.getOrNull()
++            ?: return false.also { consoleWarn("resolve $videoId: no metadata or database song") }
+         play(song)
+         return true
+     }
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 5ef4234..9583511 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -288,7 +288,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
+   const baseHeaders = {
+     "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
+     "Accept-Ranges": "bytes",
+-    "Cache-Control": "private, max-age=31536000, immutable",
++    // No immutable caching: the same file name is reused
++    // when a song is re-downloaded or a cover replaced,
++    // and a year-long HTTP cache entry would outlive the
++    // OPFS bytes it was stored from. OPFS is local, so
++    // revalidating costs nothing.
++    "Cache-Control": "private, no-cache",
+   };
+   const rangeHeader = request.headers.get("Range");
+   if (!rangeHeader) {
+@@ -298,6 +303,15 @@ async function serveOpfsFile(request, url, prefix, directory) {
+     });
+   }
+   const range = parseRange(rangeHeader, size);
++  if (range === "ignore") {
++    // A malformed or multi-range header is ignored and
++    // the whole file served, per RFC 9110; only a
++    // well-formed but unsatisfiable range answers 416.
++    return new Response(request.method === "HEAD" ? null : file, {
++      status: 200,
++      headers: { ...baseHeaders, "Content-Length": String(size) },
++    });
++  }
+   if (range === null) {
+     return new Response(null, {
+       status: 416,
+@@ -315,13 +329,16 @@ async function serveOpfsFile(request, url, prefix, directory) {
+   });
+ }
+ 
+-// Single-range parser: inclusive {start, end}, or null when
+-// malformed or unsatisfiable (caller answers 416).
++// Single-range parser: inclusive {start, end}, null when
++// well-formed but unsatisfiable (caller answers 416), or
++// "ignore" when malformed or multi-range (caller serves
++// the whole file).
+ function parseRange(header, size) {
+   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+-  if (!match) return null;
++  if (!match) return "ignore";
+   const [, first, last] = match;
+-  if (first === "" && last === "") return null;
++  if (first === "" && last === "") return "ignore";
++  if (size === 0) return null;
+   if (first === "") {
+     const suffixLength = Number(last);
+     if (suffixLength === 0) return null;
+-- 
+2.43.0
+
