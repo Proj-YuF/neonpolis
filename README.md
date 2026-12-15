@@ -16,11 +16,14 @@ downstream permanently.
 - The web host is deployed as a static bundle:
   static assets on Cloudflare Pages, same-origin API and
   media routes to the proxy. The proven deploy path is
-  deploy/cloudflare-pages/deploy.sh over a development
-  distribution with a wasm-opt pass; the Tangled
-  Spindle workflow builds the production distribution
-  on push to main but has no recorded successful run
-  yet. See deploy/cloudflare-pages/README.md.
+  deploy/cloudflare-pages/deploy.sh over the production
+  distribution (`:webApp:wasmJsBrowserDistribution`);
+  it refuses a development bundle, whose webpack eval
+  devtool needed the `'unsafe-eval'` the CSP no longer
+  allows. The Tangled Spindle workflow builds the
+  production distribution on push to main; its build
+  is proven and its Cloudflare upload is blocked on
+  token scope. See deploy/cloudflare-pages/README.md.
 - The series runs to patch 0099 (101 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and

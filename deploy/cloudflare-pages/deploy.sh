@@ -27,6 +27,19 @@ echo "Deploy lock acquired (pid $$)." >&2
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
 cp static/_headers static/_routes.json static/404.html dist/
+# Production bundle only: script-src carries no
+# 'unsafe-eval', and the development distribution is a
+# webpack eval-devtool bundle that does not boot without
+# it. Refuse it at assembly, before wasm-opt or upload,
+# instead of letting the post-deploy gate find a dead
+# shell live. Build :webApp:wasmJsBrowserDistribution,
+# not the development executable.
+if grep -q 'eval-source-map' dist/metrolist.js; then
+  echo "metrolist.js is a webpack eval-devtool" \
+    "development bundle; deploy the production" \
+    "distribution (script-src has no unsafe-eval)" >&2
+  exit 1
+fi
 # Pages rejects files over 25 MiB; the development Wasm bundle is
 # larger. Optimize oversized Wasm with Binaryen, enabling only the
 # features the Kotlin/Wasm module uses. Enabling all features

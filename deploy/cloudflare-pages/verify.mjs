@@ -94,17 +94,23 @@ for (const directive of ["default-src 'none'", "script-src 'self'",
 // Script CSP contract (patch 0109): the shell scripts are
 // external files, so script-src must not re-admit inline
 // script, and must not grow sources beyond same-origin
-// plus the two eval allowances the bundle still needs
-// ('wasm-unsafe-eval' for WebAssembly compilation,
-// 'unsafe-eval' for the development bundle's webpack
-// eval devtool; see deploy README). An 'unsafe-inline'
-// regression would silently reopen inline injection, so
-// assert the exact directive, not a substring.
+// plus 'wasm-unsafe-eval' for WebAssembly compilation.
+// 'unsafe-eval' is gone: only the development bundle's
+// webpack eval devtool needed it, and the production
+// bundle is what deploys (deploy.sh refuses a development
+// bundle at assembly; the dist check below is the second
+// lock). An 'unsafe-inline' or 'unsafe-eval' regression
+// would silently reopen injection, so assert the exact
+// directive, not a substring.
 const scriptSrc = (csp.split(";").map((d) => d.trim())
   .find((d) => d.startsWith("script-src ")) || "");
-if (scriptSrc !== "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'")
-  fail(`CSP script-src ${JSON.stringify(scriptSrc)}, want exactly "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'" (no unsafe-inline)`);
-else console.log("ok CSP script-src has no unsafe-inline");
+if (scriptSrc !== "script-src 'self' 'wasm-unsafe-eval'")
+  fail(`CSP script-src ${JSON.stringify(scriptSrc)}, want exactly "script-src 'self' 'wasm-unsafe-eval'" (no unsafe-inline, no unsafe-eval)`);
+else console.log("ok CSP script-src has no unsafe-inline or unsafe-eval");
+if (readFileSync(join(dist, "metrolist.js"), "utf8")
+    .includes("eval-source-map"))
+  fail("dist metrolist.js is a webpack eval-devtool development bundle; deploy the production distribution (script-src has no unsafe-eval)");
+else console.log("ok dist bundle is not an eval-devtool development bundle");
 // Style CSP contract (patch 0110): the shell style sheet
 // is an external file, so style-src must not re-admit
 // inline style. The one hash allowance is Compose
