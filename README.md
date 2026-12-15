@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0096 (99 patch files;
+- The series runs to patch 0097 (100 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0097). MVP fixes are patches
+  the next free number is 0098). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -85,7 +85,12 @@ downstream permanently.
   failed precache download failing the install so no
   mixed build can activate, and Media Session seekto,
   so scrubbing in the system media controls seeks
-  within the current track instead of doing nothing.
+  within the current track instead of doing nothing,
+  and busy OPFS writes retried in the sqlite worker,
+  so a failed module load answers with its error
+  instead of hanging home behind writer timeouts, and
+  a write transaction in another tab no longer blocks
+  this tab's database queue for the 10 s default.
   Known post-MVP gaps are
   tracked in docs/tracked-issues.md.
 

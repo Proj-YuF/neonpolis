@@ -1346,6 +1346,38 @@ one the last patch in each chain leaves.
   unverified: the deep-link stream did not start in
   that run.
 
+- `0097-Retry-busy-OPFS-writes-in-the-sqlite-worker.patch`
+  Headless runs showed Room writer-acquisition
+  timeouts every 30 s with home stuck on its skeleton.
+  The sqlite worker loaded sqlite-wasm with a static
+  import, so a failed module load -- a bad .mjs MIME
+  type in the test harness, a poisoned cache entry in
+  the field -- left no message handler at all: the
+  first open hung forever, the single connection stayed
+  checked out, and every writer queued behind it timed
+  out in turn. The module now loads dynamically after
+  the handler is installed, and a load failure answers
+  each request with the error. Contention proper is
+  cross-tab: transactions are already short (boot steps
+  measure in milliseconds), but a write transaction in
+  another tab holds the OPFS file lock, and the
+  sqlite-wasm default busy_timeout of 10 s blocks the
+  worker's serialized request queue for that long. Each
+  connection now gets a 250 ms busy_timeout, and a busy
+  open, prepare, or step retries from the tail of the
+  queue with backoff for up to 15 s, so queued requests
+  run while it waits; a step that already produced rows
+  is never retried. Verified: compose.sh applies the
+  series through this patch cleanly; desktop, desktop
+  app, proxy, shared wasmJs, and webApp wasmJs compile
+  and the development distribution builds on the build
+  host; headless Chromium on a fresh profile publishes
+  home with zero writer timeouts across boot, reload,
+  and a second tab; a cross-tab probe holding a write
+  transaction for 12 s sees the other tab's insert land
+  after the commit; and a wrong .mjs MIME type now
+  fails open immediately with no writer timeouts.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1365,8 +1397,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0097. After it
-lands, the next free number is 0098, and so on; the
+next patch takes the next free number: 0098. After it
+lands, the next free number is 0099, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1512,7 +1544,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0097 at the time of
+the export to the next free number (0098 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
