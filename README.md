@@ -104,7 +104,9 @@ These are recorded, not vendored. Clone them separately.
 - DESIGN.md. The design record.
 - READING-NOTES.md. Platform guidance notes.
 - compose.sh. Clones or fetches the pinned Metrolist commit
-  into a target directory and applies patches/ in order.
+  into a target directory, initializes the metroproto
+  submodule at the recorded commit, and applies patches/
+  in order.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
 - patches/. The numbered patchset, currently 0001-0057.

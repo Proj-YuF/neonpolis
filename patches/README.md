@@ -1298,12 +1298,21 @@ From the repository root:
 
 This clones the pinned upstream commit into the target
 directory (or fetches into an existing clean checkout),
-checks the pin out, and applies `patches/*.patch` in order
-with `git am`. The target is a scratch tree: composing an
+checks the pin out, initializes the `metroproto` submodule
+at the commit the pin records, and applies `patches/*.patch`
+in order with `git am`. The submodule step is load-bearing:
+the desktop and proxy compiles generate the Listen Together
+protobuf classes from `metroproto/*.proto`, and a fresh
+checkout without it fails on unresolved proto imports (the
+failure recorded under 0089, 0093, and 0094). The `libopus`
+submodule stays uninitialized; only the Android JNI build
+needs it. The target is a scratch tree: composing an
 existing checkout resets it to the pin first, so never keep
-work only in the target. Set `METROLIST_REMOTE` to a local
-clone or mirror to compose offline. `./compose.sh --help`
-shows the full usage.
+work only in the target. Set `METROLIST_REMOTE` and
+`METROPROTO_REMOTE` to local clones or mirrors to compose
+offline; the metroproto commit checked out is always the
+one the pinned tree records. `./compose.sh --help` shows
+the full usage.
 
 ## Verify
 

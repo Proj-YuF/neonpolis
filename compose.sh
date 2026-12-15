@@ -13,7 +13,13 @@ usage() {
 Usage: $0 [--verify] <target-dir>
 
 Clone or fetch the pinned Metrolist commit into <target-dir>,
-check it out, and apply patches/*.patch in order with git am.
+check it out, initialize the metroproto submodule at the
+commit the pin records, and apply patches/*.patch in order
+with git am. The desktop and proxy compiles generate the
+Listen Together protobuf classes from metroproto, so a
+checkout without it fails on unresolved proto imports. The
+libopus submodule is not initialized: only the Android JNI
+build needs it.
 
 The target is a scratch tree: an existing checkout must be
 clean, and composing resets it to the pinned commit before
@@ -30,6 +36,11 @@ Environment:
                     Default: https://github.com/MetrolistGroup/Metrolist.git
                     Set it to a local clone or mirror to compose
                     offline.
+  METROPROTO_REMOTE Remote to fetch the metroproto submodule
+                    from, overriding the URL in .gitmodules.
+                    Set it to a local clone or mirror to compose
+                    offline; the checked-out commit is always
+                    the one the pinned tree records.
 
 Pinned Metrolist commit: $PIN
 EOF
@@ -157,6 +168,39 @@ else
 fi
 
 git -C "$target" checkout --detach "$PIN"
+
+# Initialize metroproto at the gitlink commit the pin
+# records, before applying patches, so a fetch failure
+# stops the compose before the tree is half-patched and
+# the desktop/proxy compiles always see the .proto files
+# listenTogetherProto generates from. Sync first so the
+# submodule URL is the one .gitmodules records, not
+# whatever a previous compose left in .git/config, then
+# apply the explicit mirror override when one is set.
+# Only metroproto: libopus serves the Android JNI build
+# alone and stays uninitialized.
+if [ "$(git -C "$target" ls-tree "$PIN" metroproto |
+        cut -d' ' -f1)" = "160000" ]; then
+    git -C "$target" submodule sync -- metroproto
+    if [ -n "${METROPROTO_REMOTE:-}" ]; then
+        git -C "$target" config \
+            submodule.metroproto.url "$METROPROTO_REMOTE"
+        # Git blocks the file transport for submodule
+        # clones by default; allow it only for this
+        # operator-supplied mirror override, never for
+        # the URL .gitmodules records.
+        git -c protocol.file.allow=always -C "$target" \
+            submodule update --init -- metroproto
+    else
+        git -C "$target" submodule update --init -- metroproto
+    fi
+    if ! ls "$target"/metroproto/*.proto >/dev/null 2>&1; then
+        echo "error: metroproto initialized without .proto" \
+            "files; the Listen Together proto import would" \
+            "not resolve" >&2
+        exit 1
+    fi
+fi
 
 # git am needs a committer identity; fall back to a neutral
 # local one only when the user has none configured.
