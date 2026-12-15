@@ -1,7 +1,7 @@
-From 84d4aa68ce76103000d43423cf8a972d5dd9f7f2 Mon Sep 17 00:00:00 2001
+From aff1bc8428ca9fe44bb1288b6c1d5f1f7c2faee7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:59:57 +0000
-Subject: [PATCH 3/3] Publish local library and home before refresh
+Subject: [PATCH 77/99] Publish local library and home before refresh
 
 Library local content only loaded while the library
 was on screen, and the session refresh that runs at
@@ -38,7 +38,7 @@ Assisted-By: Meta
  2 files changed, 59 insertions(+), 8 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index f1aa841..5789e1c 100644
+index ee53898e4..409965f86 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -364,8 +364,14 @@ class HomeViewModel(
@@ -84,7 +84,7 @@ index f1aa841..5789e1c 100644
  internal fun homeContentForCurrentSelection(
      currentState: HomeViewModel.HomeUiState,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index f9e69bb..0a052fc 100644
+index 20824c9d6..ffc42db5e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 @@ -67,6 +67,8 @@ import kotlinx.coroutines.flow.map
@@ -96,10 +96,10 @@ index f9e69bb..0a052fc 100644
  import kotlinx.coroutines.withContext
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.datetime.LocalDateTime
-@@ -350,6 +352,19 @@ class LibraryViewModel(
-     }
+@@ -382,6 +384,19 @@ class LibraryViewModel(
  
      init {
+         startInvalidationObservers()
 +        // Publish local content first. The observed reloads
 +        // below only run while the library is on screen, and
 +        // the session refresh waits on the network, so
@@ -116,10 +116,10 @@ index f9e69bb..0a052fc 100644
          scope.launch {
              localActive.collectLatest { active ->
                  if (active) observeLocal()
-@@ -371,7 +386,11 @@ class LibraryViewModel(
-         coroutineScope {
+@@ -460,7 +475,11 @@ class LibraryViewModel(
              launch {
                  localReloads.receiveAsFlow().debounce(100.milliseconds).collect {
+                     localReloadNeeded = false
 -                    loadLocal(pendingLocalCollections.getAndUpdate { emptySet() })
 +                    runCatching { loadLocal(pendingLocalCollections.getAndUpdate { emptySet() }) }
 +                        .onFailure { error ->
@@ -129,7 +129,7 @@ index f9e69bb..0a052fc 100644
                  }
              }
              launch {
-@@ -500,8 +519,17 @@ class LibraryViewModel(
+@@ -554,8 +573,17 @@ class LibraryViewModel(
          val deletionVersion = playlistDeletionVersion
          val scanStartedAt = Clock.System.now().toEpochMilliseconds()
          val bookmarkSnapshot = LibraryBookmarkMutations.capture()
@@ -148,7 +148,7 @@ index f9e69bb..0a052fc 100644
              try {
                  val canReconcile = repository.canManagePlaylists()
                  val musicResult = repository.getCompleteLibraryItemsResult(force = force)
-@@ -679,9 +707,11 @@ class LibraryViewModel(
+@@ -734,9 +762,11 @@ class LibraryViewModel(
          val offline = networkFailure || !PlaybackNetworkStateStore.current.connected
          _uiState.update {
              it.copy(
@@ -162,9 +162,9 @@ index f9e69bb..0a052fc 100644
              )
          }
          if (retryDelay == null && offline) {
-@@ -736,7 +766,14 @@ class LibraryViewModel(
-         return true
-     }
+@@ -780,7 +810,14 @@ class LibraryViewModel(
+         val downloadedAlbumSongIds: Map<String, List<String>>,
+     )
  
 -    private suspend fun loadLocal(requested: Set<LocalLibraryCollection>) {
 +    // The startup load and the observed reloads share the
@@ -176,8 +176,8 @@ index f9e69bb..0a052fc 100644
 +
 +    private suspend fun loadLocalLocked(requested: Set<LocalLibraryCollection>) {
          val deletionVersion = playlistDeletionVersion
+         val remoteRevision = cachedRemoteRevision
          val accountKey = currentLibraryAccountKey()
-         val pageId = currentLibraryPageId()
 -- 
 2.43.0
 
