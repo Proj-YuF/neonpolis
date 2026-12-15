@@ -1,7 +1,7 @@
-From b9b1b131bcaaf7e4cf49d9061f32de97cd8d394e Mon Sep 17 00:00:00 2001
+From 13aaef839f5a578568e888a2fc09d5af09ca9f34 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:16 +0000
-Subject: [PATCH 18/21] Return benign empties for unsupported web reads
+Subject: [PATCH 18/99] Return benign empties for unsupported web reads
 
 Opening Search crashed the whole composition:
 ProxyMusicService.getSearchHistory threw
@@ -31,14 +31,14 @@ songs, both gated and caught by their callers.
 
 Assisted-By: Meta
 ---
- .../metrolist/shared/api/ProxyMusicService.kt | 105 ++++++++++--------
- 1 file changed, 57 insertions(+), 48 deletions(-)
+ .../metrolist/shared/api/ProxyMusicService.kt | 109 ++++++++++--------
+ 1 file changed, 59 insertions(+), 50 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index c417c4c..c38147d 100644
+index 6d878fef8..06901d38d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -94,6 +94,7 @@ import kotlinx.coroutines.Dispatchers
+@@ -96,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +46,7 @@ index c417c4c..c38147d 100644
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
-@@ -117,9 +118,12 @@ import kotlinx.serialization.serializer
+@@ -119,9 +120,12 @@ import kotlinx.serialization.serializer
   * logged. With no stored cookie the service is logged out,
   * which is the MVP default.
   *
@@ -62,7 +62,7 @@ index c417c4c..c38147d 100644
   */
  class ProxyMusicService(
      initialLocale: MusicLocale =
-@@ -296,7 +300,7 @@ class ProxyMusicService(
+@@ -298,7 +302,7 @@ class ProxyMusicService(
      override suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean): AccountInfo? =
          ensureHello().account.also { lastAccountInfo = it }
  
@@ -71,7 +71,7 @@ index c417c4c..c38147d 100644
  
      override val sessionStateFlow: Flow<SessionState> = sessionFlow
  
-@@ -752,28 +756,28 @@ class ProxyMusicService(
+@@ -763,28 +767,28 @@ class ProxyMusicService(
              ?.accountKey
              ?.takeIf(String::isNotBlank)
  
@@ -105,7 +105,7 @@ index c417c4c..c38147d 100644
  
      override suspend fun registerPlayback(
          playbackTrackingUrl: String,
-@@ -781,7 +785,7 @@ class ProxyMusicService(
+@@ -792,7 +796,7 @@ class ProxyMusicService(
          currentMediaTime: String,
          format: Int?,
          playbackSession: PlaybackTrackingSession,
@@ -114,7 +114,7 @@ index c417c4c..c38147d 100644
  
      override suspend fun registerWatchtime(
          watchtimeTrackingUrl: String,
-@@ -793,85 +797,90 @@ class ProxyMusicService(
+@@ -804,88 +808,93 @@ class ProxyMusicService(
          final: Boolean,
          format: Int?,
          playbackSession: PlaybackTrackingSession,
@@ -222,13 +222,16 @@ index c417c4c..c38147d 100644
 +        // Remote history is empty on web; local removal proceeds.
      }
  
-     override suspend fun clearSearchHistory(initialFeedbackTokens: List<String>) {
+     override suspend fun clearSearchHistory(
+         initialFeedbackTokens: List<String>,
+         onProgress: (Int) -> Unit,
+     ) {
 -        unsupported("Search history")
 +        // Remote history is empty on web; local removal proceeds.
      }
  
      override suspend fun deleteUploadedSong(entityId: String): Boolean = unsupported("Uploads")
-@@ -882,45 +891,45 @@ class ProxyMusicService(
+@@ -896,46 +905,46 @@ class ProxyMusicService(
          content: () -> ByteReadChannel,
      ): UploadSongResult = unsupported("Uploads")
  
@@ -280,12 +283,31 @@ index c417c4c..c38147d 100644
      override suspend fun addPlaylistToPlaylist(
          playlistId: String,
          sourcePlaylistId: String,
+         session: PlaybackTrackingSession?,
+-    ): Result<Unit> = unsupported("Playlist management")
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     // No membership cache lives on the web client; callers
+     // treat a miss as unknown and fall back to local data.
+@@ -959,7 +968,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
+-    ): Result<Unit> = unsupported("Playlist management")
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addPlaylistBatchLocked(
+         playlistId: String,
+@@ -967,7 +976,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
 -    ): Result<Unit> = unsupported("Playlist management")
 +    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
  
      override suspend fun addToPlaylist(
          playlistId: String,
-@@ -928,24 +937,24 @@ class ProxyMusicService(
+@@ -975,24 +984,24 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession?,
