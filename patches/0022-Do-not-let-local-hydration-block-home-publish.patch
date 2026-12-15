@@ -1,7 +1,7 @@
-From c72aef780182d75ca71ccbe2983cf1b2f2c8ce7e Mon Sep 17 00:00:00 2001
+From df36f38a52ee0e2c1e645ca8c44584c59b232e2c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:25:11 +0000
-Subject: [PATCH] Do not let local hydration block home publish
+Subject: [PATCH 22/99] Do not let local hydration block home publish
 
 Between decoding the home response and publishing it,
 loadHomeData awaits two local database reads: stored
@@ -23,7 +23,7 @@ Assisted-By: Meta
  1 file changed, 20 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index a314b6c..f1aa841 100644
+index 41b97b47b..ee53898e4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1615,7 +1615,17 @@ class HomeViewModel(
