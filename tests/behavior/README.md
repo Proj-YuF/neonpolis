@@ -13,6 +13,11 @@ This complements, and does not replace,
 `deploy/cloudflare-pages/verify.mjs`: that gate owns deploy
 propagation and dist/live identity; this one owns user-visible
 behavior and runs standalone against any base URL or dist.
+Assertions both gates make about the live site -- shell
+headers and CSP, manifest identity, string sentinels,
+sessionHello, the artwork allowlist, the version contract --
+live once in `contracts.mjs` in this directory and are called
+from both, so the two gates cannot drift apart on them.
 
 ## Run it
 

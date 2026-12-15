@@ -24,8 +24,15 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  CANONICAL_ORIGIN, CF_JSD_RE, INLINE_SCRIPT_RE, checkArtworkRefusal,
+  checkArtworkYtimg, checkManifestCore, checkSessionHello,
+  checkMissingWasm404, checkShellHeaders, checkStringSentinels,
+  checkVersionParts, checkWasmKnowsSentinels,
+  fetchWithTransportRetry, parseCvr, precacheEntries, sleep,
+} from "./contracts.mjs";
 
-const CANONICAL = "https://metrolist-web.yuri.foundation";
+const CANONICAL = CANONICAL_ORIGIN;
 const args = process.argv.slice(2);
 const opt = { tier: "smoke", out: null, base: null, dist: null,
   only: null, song: process.env.SONG_ID || "", proxyBase: CANONICAL,
@@ -61,8 +68,6 @@ if (opt.base && opt.dist) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 opt.out = opt.out || path.join(here, "out");
 fs.mkdirSync(opt.out, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 class Skip extends Error {}
 const skip = (why) => { throw new Skip(why); };
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
@@ -228,15 +233,10 @@ const ctx = { base: opt.base || CANONICAL, live: !opt.dist,
   version: null, swText: "", precache: [], songId: opt.song,
   capturedIds: [], apiLog: [], consoleBad: [], shots: {} };
 
-async function fetchRetry(url, opts = {}, attempts = 4) {
-  // Retry transport errors only; HTTP statuses are answers.
-  let last;
-  for (let i = 1; i <= attempts; i++) {
-    try { return await fetch(url, opts); }
-    catch (e) { last = e; if (i < attempts) await sleep(800 * i); }
-  }
-  throw last;
-}
+// Transport-error-only retries live in contracts.mjs,
+// shared with the deploy gate.
+const fetchRetry = (url, opts = {}) =>
+  fetchWithTransportRetry(url, opts, 4, 800);
 const getText = async (p) => {
   const res = await fetchRetry(ctx.base + p, { cache: "no-store" });
   return { res, text: await res.text() };
@@ -250,47 +250,25 @@ const httpChecks = [
     const { res, text } = await getText("/version.txt");
     assert(res.status === 200, `version.txt status ${res.status}`);
     ctx.version = text.trim();
-    assert(/^[0-9a-f]{16}$/.test(ctx.version),
-      `version.txt ${JSON.stringify(ctx.version)} is not a build hash`);
-    assert((res.headers.get("cache-control") || "").includes("no-store"),
-      "version.txt is not no-store (update check would go stale)");
     const head = await getText(`/shell-head.js?__v=${ctx.version}`);
-    assert(head.text.includes(`window.__BUILD_HASH__="${ctx.version}"`),
-      "shell-head.js does not carry the version.txt hash");
     const sw = await getText("/sw.js");
     ctx.swText = sw.text;
-    assert(sw.text.includes(`const BUILD_HASH = "${ctx.version}"`),
-      "sw.js does not carry the version.txt hash");
-    const m = sw.text.match(/const BUNDLE_URLS = \[([\s\S]*?)\];/);
-    ctx.precache = m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+    checkVersionParts({
+      version: ctx.version,
+      cacheControl: res.headers.get("cache-control"),
+      headText: head.text, swText: sw.text,
+    }, assert);
+    ctx.precache = precacheEntries(sw.text) || [];
     return `build ${ctx.version}`;
   }],
   ["headers.csp-and-isolation", "smoke", async () => {
     const { res, text } = await getText("/");
     assert(res.status === 200, `home status ${res.status}`);
-    const csp = res.headers.get("content-security-policy") || "";
-    const directive = (name) => (csp.split(";").map((d) => d.trim())
-      .find((d) => d.startsWith(name + " ")) || "");
-    assert(directive("script-src") === "script-src 'self' 'wasm-unsafe-eval'",
-      `script-src ${JSON.stringify(directive("script-src"))}`);
-    assert(directive("style-src").startsWith("style-src 'self' 'sha256-") &&
-      !directive("style-src").includes("unsafe-inline"),
-      `style-src ${JSON.stringify(directive("style-src"))}`);
-    for (const d of ["default-src 'none'", "object-src 'none'",
-        "frame-ancestors 'none'", "base-uri 'none'"])
-      assert(csp.includes(d), `CSP missing ${d}`);
-    assert(res.headers.get("cross-origin-opener-policy") === "same-origin", "COOP");
-    assert(res.headers.get("cross-origin-embedder-policy") === "require-corp", "COEP");
-    assert(res.headers.get("x-content-type-options") === "nosniff", "nosniff");
-    assert(res.headers.get("referrer-policy") === "no-referrer", "referrer-policy");
-    const perms = res.headers.get("permissions-policy") || "";
-    for (const f of ["camera=()", "microphone=()", "geolocation=()", "payment=()"])
-      assert(perms.includes(f), `Permissions-Policy missing ${f}`);
-    if (ctx.live)
-      assert((res.headers.get("strict-transport-security") || "").includes("max-age="),
-        "HSTS missing");
-    assert(!/<script(?![^>]*\bsrc=)/.test(text.replace(
-      /<script>\(function\(\)\{function c\(\)\{[\s\S]*?__CF\$cv\$params[\s\S]*?<\/script>/, "")),
+    // Shared with the deploy gate (contracts.mjs): exact
+    // script/style CSP, directives, isolation, nosniff,
+    // no-referrer, Permissions-Policy, HSTS on live.
+    checkShellHeaders(res.headers, assert, { hsts: ctx.live });
+    assert(!INLINE_SCRIPT_RE.test(text.replace(CF_JSD_RE, "")),
       "shell carries an inline script");
     assert(text.includes(`src="metrolist.js?__v=${ctx.version}"`),
       "shell does not load the build-versioned bundle");
@@ -300,14 +278,10 @@ const httpChecks = [
     const { res, text } = await getText("/manifest.webmanifest");
     assert(res.status === 200, `manifest status ${res.status}`);
     const man = JSON.parse(text);
-    for (const k of ["id", "start_url", "scope"])
-      assert(man[k] === "/", `manifest ${k}=${JSON.stringify(man[k])}, want "/"`);
+    const shortcuts = checkManifestCore(man, assert);
     assert(man.name || man.short_name, "manifest has no name");
     assert(["standalone", "fullscreen", "minimal-ui"].includes(man.display),
       `manifest display ${JSON.stringify(man.display)}`);
-    const shortcuts = (man.shortcuts || []).map((s) => s.url);
-    for (const u of ["/#home", "/#search", "/#library"])
-      assert(shortcuts.includes(u), `manifest shortcut ${u} missing`);
     assert((man.icons || []).length > 0, "manifest has no icons");
     for (const icon of man.icons) {
       const r = await fetchRetry(new URL(icon.src, ctx.base + "/"),
@@ -319,10 +293,8 @@ const httpChecks = [
     return `${man.icons.length} icons, shortcuts ${shortcuts.join(" ")}`;
   }],
   ["assets.no-spa-fallback-and-wasm-mime", "smoke", async () => {
-    const missing = await fetchRetry(ctx.base + "/behavior-missing-asset.wasm",
-      { method: "HEAD" });
-    assert(missing.status === 404,
-      `missing .wasm returned ${missing.status}, want 404`);
+    await checkMissingWasm404(
+      fetchRetry, ctx.base, assert, "behavior-missing-asset.wasm");
     assert(ctx.precache.length > 0, "sw.js precache list is empty");
     const wasm = ctx.precache.filter((u) => u.endsWith(".wasm"));
     assert(wasm.length > 0, "precache list has no .wasm");
@@ -338,24 +310,11 @@ const httpChecks = [
   }],
   ["strings.single-build-consistency", "smoke", async () => {
     const dir = "/composeResources/com.metrolist.shared.generated.resources";
-    const parse = (text) => {
-      const map = new Map();
-      for (const line of text.split("\n")) {
-        const m = line.match(/^string\|([^|]+)\|(.*)$/);
-        if (m) map.set(m[1], Buffer.from(m[2], "base64").toString("utf8"));
-      }
-      return map;
-    };
-    const baseStrings = parse((await getText(`${dir}/values/strings.commonMain.cvr`)).text);
-    const enStrings = parse((await getText(`${dir}/values-en/strings.commonMain.cvr`)).text);
-    const sentinels = { tracks: "Tracks", artists: "Artists", albums: "Albums",
-      playlists: "Playlists", filter_downloaded: "Downloaded",
-      podcasts: "Podcasts", liked: "Liked", new_playlist: "New playlist",
-      library: "Library", form_factor: "Form factor" };
-    for (const [k, want] of Object.entries(sentinels)) {
-      const got = enStrings.get(k) ?? baseStrings.get(k);
-      assert(got === want, `sentinel ${k}=${JSON.stringify(got)}, want ${want} (mixed build?)`);
-    }
+    const baseStrings = parseCvr(
+      (await getText(`${dir}/values/strings.commonMain.cvr`)).text);
+    const enStrings = parseCvr(
+      (await getText(`${dir}/values-en/strings.commonMain.cvr`)).text);
+    checkStringSentinels(baseStrings, enStrings, assert);
     // The app Wasm must know every sentinel key, or strings slice
     // at wrong offsets and garble (the mixed-build failure).
     const wasmUrls = ctx.precache.filter((u) => u.endsWith(".wasm") && !u.includes("/sqlite"));
@@ -365,32 +324,13 @@ const httpChecks = [
       if (!appWasm || buf.length > appWasm.length) appWasm = buf;
     }
     assert(appWasm && WebAssembly.validate(appWasm), "app wasm does not validate");
-    for (const k of Object.keys(sentinels))
-      assert(appWasm.includes(Buffer.from(k)), `app wasm does not know string key ${k}`);
+    checkWasmKnowsSentinels(appWasm, assert);
     return `${baseStrings.size} base keys, sentinels exact, wasm knows them`;
   }],
   ["api.session-and-artwork-allowlist", "smoke", async () => {
-    const hello = await fetchRetry(ctx.base + "/api/music/sessionHello", {
-      method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    const helloText = await hello.text();
-    let helloJson = null;
-    try { helloJson = JSON.parse(helloText); } catch {}
-    assert(hello.status === 200 && helloJson?.session,
-      `sessionHello status ${hello.status}, body starts ` +
-      JSON.stringify(helloText.slice(0, 80)) +
-      " (a 530/HTML body means the proxy origin is unreachable)");
-    const bad = await fetchRetry(ctx.base +
-      "/artwork?u=" + encodeURIComponent("https://example.com/x.png"));
-    assert(bad.status === 403, `artwork open-proxy check status ${bad.status}`);
-    assert(bad.headers.get("x-content-type-options") === "nosniff",
-      "artwork refusal is sniffable");
-    await bad.text();
-    const good = await fetchRetry(ctx.base + "/artwork?u=" +
-      encodeURIComponent("https://i.ytimg.com/vi/twOUyTZDYvs/hqdefault.jpg"));
-    assert(good.status === 200 &&
-      (good.headers.get("content-type") || "").startsWith("image/"),
-      `artwork ytimg status ${good.status} type ${good.headers.get("content-type")}`);
-    await good.arrayBuffer();
+    await checkSessionHello(fetchRetry, ctx.base, assert);
+    await checkArtworkRefusal(fetchRetry, ctx.base, assert);
+    await checkArtworkYtimg(fetchRetry, ctx.base, assert);
     return opt.mockProxy ? "mock session + artwork allowlist"
       : "proxy session + artwork allowlist";
   }],

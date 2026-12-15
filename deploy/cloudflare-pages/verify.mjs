@@ -13,6 +13,13 @@
 // the header and validate checks still run and still gate).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import {
+  CANONICAL_ORIGIN, CF_JSD_RE, INLINE_SCRIPT_RE, checkArtworkRefusal,
+  checkArtworkYtimg, checkManifestCore, checkSessionHello,
+  checkMissingWasm404, checkShellHeaders, checkStringSentinels,
+  checkVersionParts, checkWasmKnowsSentinels,
+  fetchWithTransportRetry, parseCvr, precacheEntries, sleep,
+} from "../../tests/behavior/contracts.mjs";
 
 const [base, dist] = process.argv.slice(2);
 if (!base || !dist) {
@@ -22,27 +29,12 @@ if (!base || !dist) {
 const root = base.replace(/\/$/, "");
 let failures = 0;
 const fail = (msg) => { failures++; console.error("FAIL", msg); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Live fetches retry transport errors only, with backoff:
-// an egress proxy or edge connection closing mid-request
-// (UND_ERR_SOCKET) otherwise crashes the gate with an
-// uncaught stack and no verdict, on a healthy deploy.
-// HTTP statuses are never retried here: a 404, 403, or
-// 530 is the answer the checks below assert on, and
-// retrying it would mask exactly the regressions and
-// origin flapping the gate exists to catch.
-async function fetchLive(url, opts = {}, attempts = 5) {
-  let last;
-  for (let i = 1; i <= attempts; i++) {
-    try { return await fetch(url, opts); }
-    catch (e) {
-      last = e;
-      if (i < attempts) await sleep(1000 * i);
-    }
-  }
-  throw last;
-}
+// Shared contract assertions report through this adapter:
+// record the failure and keep checking, so one deploy
+// verdict names every broken contract, not just the first.
+const assert = (cond, msg) => { if (!cond) fail(msg); };
+// Transport-error-only retries live in contracts.mjs.
+const fetchLive = fetchWithTransportRetry;
 
 function wasmFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -120,101 +112,51 @@ for (const file of files) {
   else console.log(`ok ${rel} ${bytes.length} bytes, application/wasm, validates`);
 }
 
-// A missing asset must 404, never SPA-fallback to HTML 200: that
-// HTML body is what poisons caches and breaks streaming compile.
-const missing = await fetchLive(`${root}/verify-missing-asset.wasm`, { method: "HEAD" });
-if (missing.status !== 404)
-  fail(`missing .wasm returned ${missing.status}, want 404 (SPA fallback poisons caches)`);
-else console.log("ok missing .wasm returns 404");
+{
+  const before = failures;
+  await checkMissingWasm404(
+    fetchLive, root, assert, "verify-missing-asset.wasm");
+  if (failures === before) console.log("ok missing .wasm returns 404");
+}
 
 // Update check contract: /version.txt serves the build hash
 // baked into shell-head.js and sw.js, past every cache.
 if (versionRes.status !== 200) fail(`version.txt live status ${versionRes.status}`);
-if (!/^[0-9a-f]{16}$/.test(liveVersion)) fail(`version.txt ${JSON.stringify(liveVersion)} is not a build hash`);
 if (liveVersion !== localVersion)
   fail(`version.txt live ${liveVersion} != dist ${localVersion}`);
-const versionCache = versionRes.headers.get("cache-control") || "";
-if (!versionCache.includes("no-store"))
-  fail(`version.txt Cache-Control ${JSON.stringify(versionCache)}, want no-store`);
+checkVersionParts({
+  version: liveVersion,
+  cacheControl: versionRes.headers.get("cache-control"),
+  headText: liveHead, swText: liveSw,
+}, assert);
 for (const name of ["index.html", "shell-head.js", "sw.js"]) {
   if (!readFileSync(join(dist, name), "utf8").includes(localVersion))
     fail(`${name} does not carry build hash ${localVersion}`);
 }
 if (liveVersion === localVersion) console.log(`ok version.txt build hash ${liveVersion}, no-store`);
 
-// Canonical base URL and CSP contract.
-const CANONICAL = "https://metrolist-web.yuri.foundation/";
+// Canonical base URL and the shared shell-header contract
+// (exact script/style CSP, directives, isolation, nosniff,
+// no-referrer, Permissions-Policy, HSTS): contracts.mjs,
+// shared with the behavior gate so the two cannot drift.
+const CANONICAL = CANONICAL_ORIGIN + "/";
 // homeRes/homeHtml are the propagation snapshot above.
-const csp = homeRes.headers.get("content-security-policy") || "";
-for (const directive of ["default-src 'none'", "script-src 'self'",
-    "worker-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
-    "connect-src 'self' https: wss:", "img-src https: data: blob:", "media-src https: data: blob:",
-    "font-src 'self' data: https://fonts.gstatic.com"])
-  if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
-// Script CSP contract (patch 0109): the shell scripts are
-// external files, so script-src must not re-admit inline
-// script, and must not grow sources beyond same-origin
-// plus 'wasm-unsafe-eval' for WebAssembly compilation.
-// 'unsafe-eval' is gone: only the development bundle's
-// webpack eval devtool needed it, and the production
-// bundle is what deploys (deploy.sh refuses a development
-// bundle at assembly; the dist check below is the second
-// lock). An 'unsafe-inline' or 'unsafe-eval' regression
-// would silently reopen injection, so assert the exact
-// directive, not a substring.
-const scriptSrc = (csp.split(";").map((d) => d.trim())
-  .find((d) => d.startsWith("script-src ")) || "");
-if (scriptSrc !== "script-src 'self' 'wasm-unsafe-eval'")
-  fail(`CSP script-src ${JSON.stringify(scriptSrc)}, want exactly "script-src 'self' 'wasm-unsafe-eval'" (no unsafe-inline, no unsafe-eval)`);
-else console.log("ok CSP script-src has no unsafe-inline or unsafe-eval");
+const failuresBeforeHeaders = failures;
+const csp = checkShellHeaders(homeRes.headers, assert, { hsts: true });
+if (failures === failuresBeforeHeaders)
+  console.log("ok CSP script-src/style-src exact, no unsafe-inline/eval");
 if (readFileSync(join(dist, "metrolist.js"), "utf8")
     .includes("eval-source-map"))
   fail("dist metrolist.js is a webpack eval-devtool development bundle; deploy the production distribution (script-src has no unsafe-eval)");
 else console.log("ok dist bundle is not an eval-devtool development bundle");
-// Style CSP contract (patch 0110): the shell style sheet
-// is an external file, so style-src must not re-admit
-// inline style. The one hash allowance is Compose
-// Multiplatform's own shadow-root <style> element (the
-// :host user-select / canvas sizing sheet it injects at
-// boot; its text is fixed by the pinned Compose version,
-// and the fresh-profile boot check below fails on any
-// CSP console error if an upgrade changes it). Compose
-// and shell style attributes are set through CSSOM
-// (element.style), which CSP does not govern, so no
-// style-src-attr allowance is needed. The former
-// fonts.googleapis.com source is gone: nothing loads a
-// stylesheet from it (dynamic glyph fallback is FontFace
-// loads under font-src). Assert the exact directive.
-const styleSrc = (csp.split(";").map((d) => d.trim())
-  .find((d) => d.startsWith("style-src ")) || "");
-const wantStyleSrc = "style-src 'self' " +
-  "'sha256-Hm/tualSbYtFIS/krGDX1T6/lqsNMaVM5uCgDTlC8o4='";
-if (styleSrc !== wantStyleSrc)
-  fail(`CSP style-src ${JSON.stringify(styleSrc)}, want exactly ${JSON.stringify(wantStyleSrc)} (no unsafe-inline)`);
-else console.log("ok CSP style-src has no unsafe-inline");
-// Security-header contract: the shell must not be sniffable
-// into another type, must pin HTTPS, and must not hand out
-// device capabilities the app never uses.
-if (homeRes.headers.get("x-content-type-options") !== "nosniff")
-  fail("home X-Content-Type-Options is not nosniff");
-if (!(homeRes.headers.get("strict-transport-security") || "").includes("max-age="))
-  fail("home Strict-Transport-Security missing");
-const permissions = homeRes.headers.get("permissions-policy") || "";
-for (const feature of ["camera=()", "microphone=()", "geolocation=()", "payment=()"])
-  if (!permissions.includes(feature))
-    fail(`Permissions-Policy missing ${feature}: ${JSON.stringify(permissions)}`);
-// The artwork proxy is allowlist-only and its refusals are
-// inert documents: a disallowed host answers 403 with
-// nosniff and a sandbox CSP, never a relayed body.
-const artworkRes = await fetchLive(
-  `${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
-if (artworkRes.status !== 403)
-  fail(`artwork disallowed host returned ${artworkRes.status}, want 403`);
-if (artworkRes.headers.get("x-content-type-options") !== "nosniff")
-  fail("artwork refusal X-Content-Type-Options is not nosniff");
-if (!(artworkRes.headers.get("content-security-policy") || "").includes("sandbox"))
-  fail("artwork refusal CSP has no sandbox");
-await artworkRes.text();
+// The artwork proxy refusal half of the allowlist contract
+// is shared; the allowlisted-host checks stay below with
+// the rest of the proxy contract.
+const artworkRefusalOk = await (async () => {
+  const before = failures;
+  await checkArtworkRefusal(fetchLive, root, assert);
+  return failures === before;
+})();
 
 if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
   fail("index.html canonical is not the canonical base URL");
@@ -270,23 +212,17 @@ console.log("ok cold-start preloads for bundle and Wasm");
 // shell.js must be preloaded like the bundle, and the
 // stamped shell-head.js must carry this build's hash and
 // load totals, live and in dist.
-// Cloudflare JavaScript Detections injects its own
-// inline script into live HTML (the __CF$cv$params
-// loader for /cdn-cgi/challenge-platform/scripts/jsd/).
-// It is not in dist, script-src blocks it, and only
-// the owner can turn the injection off in the
-// Cloudflare dashboard. Strip exactly that script
-// from the live check so the gate stays usable; dist
-// stays strict, and any other live inline script
-// still fails.
-const cfJsd = /<script>\(function\(\)\{function c\(\)\{[\s\S]*?__CF\$cv\$params[\s\S]*?\/cdn-cgi\/challenge-platform\/scripts\/jsd\/main\.js[\s\S]*?<\/script>/;
+// Strip exactly Cloudflare's injected JSD script from
+// the live check (contracts.mjs); dist stays strict, and
+// any other live inline script still fails.
+const cfJsd = CF_JSD_RE;
 const cfInjected = cfJsd.test(homeHtml);
 if (cfInjected)
   console.warn("WARN live HTML carries Cloudflare's injected JSD inline script (blocked by script-src; owner can disable JavaScript Detections for this hostname)");
 for (const [label, html, version] of [
     ["live", homeHtml.replace(cfJsd, ""), liveVersion],
     ["dist", distHtml, localVersion]]) {
-  if (/<script(?![^>]*\bsrc=)/.test(html))
+  if (INLINE_SCRIPT_RE.test(html))
     fail(`${label} index.html carries an inline script (patch 0109)`);
   if (/\son[a-z]+\s*=/i.test(html))
     fail(`${label} index.html carries an inline event handler (patch 0109)`);
@@ -363,11 +299,6 @@ const expectedPrecache = [
   `/metrolist.js?__v=${localVersion}`,
   ...files.map((f) => "/" + relative(dist, f)).sort(),
 ].sort();
-function precacheEntries(swText) {
-  const m = swText.match(/const BUNDLE_URLS = \[([\s\S]*?)\];/);
-  if (!m) return null;
-  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
-}
 const distSw = readFileSync(join(dist, "sw.js"), "utf8");
 if (distSw.includes("Deploy stamps shell/bundle/Wasm precache URLs"))
   fail("dist sw.js still carries the precache placeholder (patch 0095)");
@@ -391,18 +322,11 @@ try {
 } catch (e) {
   fail(`manifest is not JSON: ${e.cause?.code || e.message}`);
 }
-for (const key of ["id", "start_url", "scope"])
-  if (manifest[key] !== "/")
-    fail(`manifest ${key} ${JSON.stringify(manifest[key])} != "/" (same-origin relative)`);
-const shortcuts = (manifest.shortcuts || []).map(s => s.url);
-for (const url of ["/#home", "/#search", "/#library"])
-  if (!shortcuts.includes(url)) fail(`manifest shortcut ${url} missing`);
+const shortcuts = checkManifestCore(manifest, assert);
 console.log("ok manifest shortcuts", shortcuts.join(" "));
 if (csp) console.log("ok CSP enforced, canonical base URL", CANONICAL);
-// No referrer anywhere: the domain must not leak to YouTube's CDN
-// (or anywhere else) on fetches, images, or media.
-const refPol = homeRes.headers.get("referrer-policy") || "";
-if (refPol !== "no-referrer") fail(`Referrer-Policy ${JSON.stringify(refPol)}, want no-referrer`);
+// No-referrer header is in the shared shell-header check;
+// the meta is dist/live identity and stays here.
 if (!homeHtml.includes('<meta name="referrer" content="no-referrer">'))
   fail("index.html missing no-referrer meta");
 else console.log("ok no-referrer header + meta");
@@ -423,36 +347,24 @@ else console.log("ok pages.dev redirects to canonical, path+query preserved");
 if (root + "/" !== CANONICAL)
   fail(`verify base ${root}/ is not canonical ${CANONICAL}`);
 
-// API proxy contract: sessionHello must reach the real proxy
-// origin. A placeholder API_ORIGIN surfaces here as Cloudflare
-// Error 1003/1016 instead of the session DTO.
-// Repeated, not once: a flapping proxy origin (530
-// Error 1016) must fail the gate, not slip through on
-// a single lucky request.
+// API proxy contract: sessionHello must reach the real
+// proxy origin, repeated, not once: a flapping proxy
+// origin (530 Error 1016) must fail the gate, not slip
+// through on a single lucky request. One attempt is the
+// shared check in contracts.mjs.
 let helloOk = 0;
-for (let attempt = 1; attempt <= 5; attempt++) {
-  // fetchLive retries transport errors only; an HTTP
-  // 530 from a flapping origin still fails this attempt.
-  const helloRes = await fetchLive(`${root}/api/music/sessionHello`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  });
-  const helloText = await helloRes.text();
-  let hello = null;
-  try { hello = JSON.parse(helloText); } catch {}
-  if (helloRes.status !== 200 || !hello?.session)
-    fail(`sessionHello #${attempt} status ${helloRes.status}, body starts ${JSON.stringify(helloText.slice(0, 120))}`);
-  else helloOk++;
-}
+for (let attempt = 1; attempt <= 5; attempt++)
+  if (await checkSessionHello(fetchLive, root, assert)) helloOk++;
 if (helloOk === 5)
   console.log("ok sessionHello reaches proxy origin (5/5)");
 // Artwork proxy: ytimg sends no CORS headers; /artwork must
 // return the image same-origin, and refuse other hosts.
-const art = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://i.ytimg.com/vi/twOUyTZDYvs/hqdefault.jpg")}`);
-if (art.status !== 200 || !(art.headers.get("content-type") || "").startsWith("image/"))
-  fail(`artwork proxy ytimg: status ${art.status} type ${art.headers.get("content-type")}`);
-else console.log("ok artwork proxy serves ytimg same-origin");
+{
+  const before = failures;
+  await checkArtworkYtimg(fetchLive, root, assert);
+  if (failures === before)
+    console.log("ok artwork proxy serves ytimg same-origin");
+}
 const mix = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://music.youtube.com/mixart?list=RDtwOUyTZDYvs")}`);
 if (mix.status === 403)
   fail("artwork proxy mixart: host refused, want allowlisted");
@@ -474,9 +386,8 @@ const yt3 = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://yt3
 if (yt3.status !== 200 || !(yt3.headers.get("content-type") || "").startsWith("image/"))
   fail(`artwork proxy yt3: status ${yt3.status} type ${yt3.headers.get("content-type")}`);
 else console.log("ok artwork proxy serves yt3 googleusercontent same-origin, worker routes it there");
-const artBad = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
-if (artBad.status !== 403) fail(`artwork proxy open-proxy check: status ${artBad.status}, want 403`);
-else console.log("ok artwork proxy refuses non-allowlisted host");
+if (artworkRefusalOk)
+  console.log("ok artwork proxy refuses non-allowlisted host");
 
 // Font/text contract. Compose strings are sliced by byte offset
 // from .cvr files at stable URLs; a stale or HTML-poisoned .cvr
@@ -504,44 +415,20 @@ if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
 if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
   fail(`metrolist.js Cache-Control ${JSON.stringify(jsCache)}, want no-store`);
 else console.log("ok metrolist.js no-store");
-// Single-build string consistency. Compose string accessors in
-// the Wasm slice values out of .cvr files by offset, so a dist
-// assembled from a Wasm and composeResources of different builds
-// garbles every key after the first added/removed one (the
-// form_factor addition garbled Library chips, the New playlist
-// FAB, and the Library nav label while earlier keys stayed
-// intact). The base .cvr must carry the Library sentinel keys
-// with their exact values, every .cvr key must be known to the
-// app Wasm, and sentinel keys the Wasm knows must exist in the
-// .cvr. A mixed dist fails here, before it ships.
-function parseCvr(path) {
-  const map = new Map();
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const m = line.match(/^string\|([^|]+)\|(.*)$/);
-    if (m) map.set(m[1], Buffer.from(m[2], "base64").toString("utf8"));
-  }
-  return map;
-}
+// Single-build string consistency (contracts.mjs): the
+// .cvr sentinels exact, every sentinel key known to the
+// app Wasm, and -- deploy-gate only, it has the dist --
+// every base .cvr key known to the Wasm, so a mixed dist
+// fails here, before it ships.
 const resDir = join(dist, "composeResources/com.metrolist.shared.generated.resources");
-const baseStrings = parseCvr(join(resDir, "values/strings.commonMain.cvr"));
-const enStrings = parseCvr(join(resDir, "values-en/strings.commonMain.cvr"));
-const sentinels = {
-  tracks: "Tracks", artists: "Artists", albums: "Albums",
-  playlists: "Playlists", filter_downloaded: "Downloaded",
-  podcasts: "Podcasts", liked: "Liked",
-  new_playlist: "New playlist", library: "Library",
-  form_factor: "Form factor",
-};
-for (const [key, want] of Object.entries(sentinels)) {
-  const got = enStrings.get(key) ?? baseStrings.get(key);
-  if (got !== want)
-    fail(`strings sentinel ${key}: dist .cvr has ${JSON.stringify(got)}, want ${JSON.stringify(want)} (mixed-build dist?)`);
-}
+const baseStrings = parseCvr(
+  readFileSync(join(resDir, "values/strings.commonMain.cvr"), "utf8"));
+const enStrings = parseCvr(
+  readFileSync(join(resDir, "values-en/strings.commonMain.cvr"), "utf8"));
+checkStringSentinels(baseStrings, enStrings, assert);
 const appWasm = files.map((f) => readFileSync(f))
   .sort((a, b) => b.length - a.length)[0];
-for (const key of Object.keys(sentinels))
-  if (!appWasm.includes(Buffer.from(key)))
-    fail(`strings sentinel ${key}: app Wasm does not know this key (mixed-build dist?)`);
+checkWasmKnowsSentinels(appWasm, assert);
 let unknownKeys = 0;
 for (const key of baseStrings.keys())
   if (!appWasm.includes(Buffer.from(key))) unknownKeys++;
@@ -550,11 +437,13 @@ if (unknownKeys > 0)
 else if (failures === 0)
   console.log(`ok strings .cvr/Wasm single-build consistency (${baseStrings.size} base keys, Library sentinels exact)`);
 
-// Dynamic glyph fallback (Noto subsets from fonts.gstatic.com)
-// must not be CSP/COEP-blocked, or non-Roboto glyphs are tofu.
-if (!csp.includes("font-src") || !csp.includes("https://fonts.gstatic.com"))
-  fail(`CSP font-src does not allow fonts.gstatic.com: ${JSON.stringify(csp)}`);
-else console.log("ok CSP allows gstatic font fallback");
+// Dynamic glyph fallback (Noto subsets from
+// fonts.gstatic.com) must not be CSP/COEP-blocked, or
+// non-Roboto glyphs are tofu: font-src is in the shared
+// CSP directive list, and the boot check below fetches a
+// subset from the page to prove it loads.
+if (csp.includes("https://fonts.gstatic.com"))
+  console.log("ok CSP allows gstatic font fallback");
 
 // Bundled Google Sans Flex is the default family: all four
 // weights must serve live as real TTFs, or the app silently
