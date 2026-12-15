@@ -110,6 +110,33 @@ else console.log("ok shell loads build-versioned bundle URL");
 if (!readFileSync(join(dist, "index.html"), "utf8")
     .includes(`src="metrolist.js?__v=${localVersion}"`))
   fail(`dist index.html does not load metrolist.js?__v=${localVersion}`);
+// Cold-start preloads (patch 0090): the bundle and every
+// top-level Wasm module must be preloaded from the head, or
+// the modules are discovered only once the bundle script at
+// the end of the body runs and the largest downloads start
+// last, in series. The Wasm preloads must not carry
+// crossorigin: both instantiateStreaming fetches use
+// same-origin credentials, and an anonymous preload would
+// miss and download each module a second time.
+const distHtml = readFileSync(join(dist, "index.html"), "utf8");
+for (const [label, html, version] of [
+    ["live", homeHtml, liveVersion],
+    ["dist", distHtml, localVersion]]) {
+  if (!html.includes(
+      `<link rel="preload" href="metrolist.js?__v=${version}" as="script"`))
+    fail(`${label} index.html does not preload the versioned bundle`);
+  for (const file of files) {
+    const rel = relative(dist, file);
+    if (rel.includes("/")) continue;
+    const tag = `<link rel="preload" href="${rel}" as="fetch" type="application/wasm"`;
+    if (!html.includes(tag))
+      fail(`${label} index.html does not preload ${rel}`);
+    else if (html.slice(html.indexOf(tag)).split(">")[0]
+        .includes("crossorigin"))
+      fail(`${label} ${rel} preload carries crossorigin (would double-download)`);
+  }
+}
+console.log("ok cold-start preloads for bundle and Wasm");
 const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
 for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")

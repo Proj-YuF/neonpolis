@@ -100,11 +100,37 @@ s=re.sub(r'window\.__BUILD_HASH__="[^"]*"',
 # pairs this shell with a previous build's bundle and its
 # deleted Wasm. Fail assembly if the placeholder is gone:
 # shipping the plain URL reopens that trap silently.
-s,n=re.subn(r'src="metrolist\.js\?__v=[^"]*"',
-            'src="metrolist.js?__v=%s"'%build,s,count=1)
-if n!=1:
-    sys.exit('index.html has no versioned metrolist.js URL '
-             'to stamp; refusing to ship the plain stable URL')
+s,n=re.subn(r'(src|href)="metrolist\.js\?__v=[^"]*"',
+            r'\1="metrolist.js?__v=%s"'%build,s)
+if n!=2:
+    sys.exit('index.html does not carry exactly the bundle '
+             'script and its head preload (patch 0090) to '
+             'stamp; refusing to ship a plain stable URL or '
+             'a preload that misses the script it warms')
+# Stamp one Wasm preload per hashed module in dist, largest
+# first (patch 0090): the modules are otherwise discovered
+# only once the bundle script runs, serialising the largest
+# cold-start downloads behind it. No crossorigin attribute:
+# both instantiateStreaming fetches use same-origin
+# credentials, and an anonymous preload would not match
+# them and would download each module a second time.
+wasms=sorted(dist.glob('*.wasm'),
+             key=lambda p:-p.stat().st_size)
+if not wasms:
+    sys.exit('dist has no Wasm module to preload')
+preloads='\n'.join(
+    '<link rel="preload" href="%s" as="fetch" '
+    'type="application/wasm" fetchpriority="high">'%w.name
+    for w in wasms)
+placeholder='<!-- Deploy stamps Wasm preloads here. -->'
+if s.count(placeholder)!=1:
+    sys.exit('index.html has no Wasm preload placeholder '
+             '(patch 0090); refusing to ship serial Wasm '
+             'discovery')
+s=s.replace(placeholder,preloads,1)
+print('Wasm preloads:',', '.join(
+    '%s (%d bytes)'%(w.name,w.stat().st_size)
+    for w in wasms))
 files=sorted(p for p in dist.rglob('*') if p.is_file())
 def initial_load(p):
     rel=p.relative_to(dist).as_posix()
