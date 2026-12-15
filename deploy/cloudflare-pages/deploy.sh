@@ -53,9 +53,10 @@ done
 # Stamp the build hash into /version.txt, shell-head.js,
 # and sw.js, stamp the build-versioned script URLs in
 # index.html, and stamp load totals for the initial-load
-# card into shell-head.js. The shell scripts are external
-# files (patch 0109), so no stamp ever injects an inline
-# script into the shell.
+# card into shell-head.js. The shell scripts and style
+# sheet are external files (patches 0109, 0110), so no
+# stamp ever injects inline script or style into the
+# shell.
 # The hash covers every assembled file except version.txt
 # itself, computed before stamping, so identical content
 # deploys under an identical hash. Clients fetch
@@ -100,13 +101,21 @@ if '<script>' in s:
     sys.exit('index.html carries an inline script; shell '
              'scripts are external (patch 0109) so script-src '
              'needs no unsafe-inline')
-# Stamp the script URLs with the build hash (patch 0065,
-# extended to the shell scripts in patch 0109). The plain
+if '<style' in s or re.search(r'\sstyle\s*=', s):
+    sys.exit('index.html carries inline style; the shell '
+             'style sheet is external (patch 0110) so '
+             'style-src needs no unsafe-inline')
+# Stamp the script and style sheet URLs with the build
+# hash (patch 0065, extended to the shell scripts in
+# patch 0109 and the shell style sheet in patch 0110).
+# The plain
 # metrolist.js URL has been served stale and immutable
 # from shared edge caches across builds, which pairs this
 # shell with a previous build's bundle and its deleted
 # Wasm; a stale shell-head.js likewise pairs it with a
-# previous build's hash and load totals. Fail assembly if
+# previous build's hash and load totals, and a stale
+# shell.css styles it with a previous build's skeleton.
+# Fail assembly if
 # a placeholder is gone: shipping a plain stable URL
 # reopens that trap silently.
 s,n=re.subn(r'(src|href)="(shell-head|shell|metrolist)'
@@ -118,6 +127,12 @@ if n!=5:
              '(patches 0090, 0109) to stamp; refusing to '
              'ship a plain stable URL or a preload that '
              'misses the script it warms')
+s,n=re.subn(r'href="shell\.css\?__v=[^"]*"',
+            'href="shell.css?__v=%s"'%build,s)
+if n!=1:
+    sys.exit('index.html does not carry exactly one shell '
+             'style sheet link (patch 0110) to stamp; '
+             'refusing to ship a plain stable URL')
 # Stamp one Wasm preload per hashed module in dist, largest
 # first (patch 0090): the modules are otherwise discovered
 # only once the bundle script runs, serialising the largest
@@ -185,7 +200,8 @@ s,n=re.subn(r'const BUILD_HASH = "[^"]*"',
 if n!=1:
     sys.exit('sw.js has no BUILD_HASH to stamp')
 # Stamp the shell/bundle/Wasm precache list (patch 0095,
-# shell scripts added in patch 0109): the worker
+# shell scripts added in patch 0109, shell style sheet
+# in patch 0110): the worker
 # precaches these at install, so a waiting update has
 # already downloaded the whole next build in the
 # background and a repeat visit survives HTTP-cache
@@ -196,15 +212,18 @@ if n!=1:
 # first. Fail assembly without the placeholder or a
 # script: shipping an empty list silently reopens
 # foreground update downloads and eviction
-# re-downloads, and a shell script missing from the
-# precache pairs an offline shell with no head script.
-for script in ('shell-head.js','shell.js','metrolist.js'):
+# re-downloads, and a shell script or style sheet
+# missing from the precache pairs an offline shell with
+# no head script or no skeleton styling.
+for script in ('shell-head.js','shell.js','shell.css',
+               'metrolist.js'):
     if not (dist/script).is_file():
         sys.exit('dist has no %s to precache'%script)
 all_wasms=sorted(dist.rglob('*.wasm'),
                  key=lambda p:-p.stat().st_size)
 entries=['"/shell-head.js?__v=%s"'%build,
          '"/shell.js?__v=%s"'%build,
+         '"/shell.css?__v=%s"'%build,
          '"/metrolist.js?__v=%s"'%build]+[
     '"/%s"'%w.relative_to(dist).as_posix() for w in all_wasms]
 placeholder='  // Deploy stamps shell/bundle/Wasm precache URLs here.'

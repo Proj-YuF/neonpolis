@@ -105,6 +105,27 @@ const scriptSrc = (csp.split(";").map((d) => d.trim())
 if (scriptSrc !== "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'")
   fail(`CSP script-src ${JSON.stringify(scriptSrc)}, want exactly "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'" (no unsafe-inline)`);
 else console.log("ok CSP script-src has no unsafe-inline");
+// Style CSP contract (patch 0110): the shell style sheet
+// is an external file, so style-src must not re-admit
+// inline style. The one hash allowance is Compose
+// Multiplatform's own shadow-root <style> element (the
+// :host user-select / canvas sizing sheet it injects at
+// boot; its text is fixed by the pinned Compose version,
+// and the fresh-profile boot check below fails on any
+// CSP console error if an upgrade changes it). Compose
+// and shell style attributes are set through CSSOM
+// (element.style), which CSP does not govern, so no
+// style-src-attr allowance is needed. The former
+// fonts.googleapis.com source is gone: nothing loads a
+// stylesheet from it (dynamic glyph fallback is FontFace
+// loads under font-src). Assert the exact directive.
+const styleSrc = (csp.split(";").map((d) => d.trim())
+  .find((d) => d.startsWith("style-src ")) || "");
+const wantStyleSrc = "style-src 'self' " +
+  "'sha256-Hm/tualSbYtFIS/krGDX1T6/lqsNMaVM5uCgDTlC8o4='";
+if (styleSrc !== wantStyleSrc)
+  fail(`CSP style-src ${JSON.stringify(styleSrc)}, want exactly ${JSON.stringify(wantStyleSrc)} (no unsafe-inline)`);
+else console.log("ok CSP style-src has no unsafe-inline");
 // Security-header contract: the shell must not be sniffable
 // into another type, must pin HTTPS, and must not hand out
 // device capabilities the app never uses.
@@ -215,9 +236,41 @@ for (const name of ["shell-head.js", "shell.js"]) {
     fail(`live shell-head.js does not carry build hash ${liveVersion}`);
 }
 console.log("ok shell scripts external, versioned, stamped; no inline script");
+// Shell style contract (patch 0110): no inline <style>
+// element or style attribute may return to the shell, or
+// the tightened style-src above blocks it and the shell
+// renders unstyled; the external style sheet must load
+// under its build-versioned URL, live and in dist.
+for (const [label, html, version] of [
+    ["live", homeHtml, liveVersion],
+    ["dist", distHtml, localVersion]]) {
+  if (/<style[\s>]/i.test(html))
+    fail(`${label} index.html carries an inline style element (patch 0110)`);
+  if (/\sstyle\s*=/i.test(html))
+    fail(`${label} index.html carries a style attribute (patch 0110)`);
+  if (!html.includes(
+      `<link rel="stylesheet" href="shell.css?__v=${version}">`))
+    fail(`${label} index.html does not load shell.css?__v=${version}`);
+}
+if (!readFileSync(join(dist, "shell.css"), "utf8")
+    .includes("#shell"))
+  fail("dist shell.css does not carry the shell rules");
+{
+  const res = await fetch(`${root}/shell.css?__v=${liveVersion}`,
+    { cache: "no-store" });
+  const text = await res.text();
+  if (res.status !== 200)
+    fail(`shell.css live status ${res.status}`);
+  if (!(res.headers.get("content-type") || "").includes("text/css"))
+    fail(`shell.css live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want text/css`);
+  if (!text.includes("#shell"))
+    fail("live shell.css does not carry the shell rules");
+}
+console.log("ok shell style sheet external, versioned; no inline style");
 // Shell/bundle/Wasm precache (patch 0095, shell scripts
-// patch 0109): the worker must precache the versioned
-// shell scripts, the versioned bundle, and every Wasm
+// patch 0109, shell style sheet patch 0110): the worker
+// must precache the versioned shell scripts and style
+// sheet, the versioned bundle, and every Wasm
 // module in dist at install, so an update downloads in the
 // background while the old build keeps playing and a
 // repeat visit survives HTTP-cache eviction. An empty
@@ -227,6 +280,7 @@ console.log("ok shell scripts external, versioned, stamped; no inline script");
 const expectedPrecache = [
   `/shell-head.js?__v=${localVersion}`,
   `/shell.js?__v=${localVersion}`,
+  `/shell.css?__v=${localVersion}`,
   `/metrolist.js?__v=${localVersion}`,
   ...files.map((f) => "/" + relative(dist, f)).sort(),
 ].sort();
