@@ -1,7 +1,7 @@
-From 5b00127d0165a273c93c68b961bc906f7c24715d Mon Sep 17 00:00:00 2001
+From dbacdeb3c3a9f5c23cce60388615efbe5f669ac5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:04:46 +0000
-Subject: [PATCH] Mint page-bound PO tokens in proxy Chromium
+Subject: [PATCH 50/99] Mint page-bound PO tokens in proxy Chromium
 
 The proxy resolved progressive streams only because SABR
 collection demands page-bound PO token attestation part-way
@@ -65,7 +65,7 @@ Assisted-By: Meta
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
 new file mode 100644
-index 0000000..910aa96
+index 000000000..910aa9633
 --- /dev/null
 +++ b/proxy/Containerfile
 @@ -0,0 +1,32 @@
@@ -102,7 +102,7 @@ index 0000000..910aa96
 +EXPOSE 8080
 +ENTRYPOINT ["/app/bin/proxy"]
 diff --git a/proxy/README.md b/proxy/README.md
-index 2d242be..037a447 100644
+index 2d242becc..037a447d4 100644
 --- a/proxy/README.md
 +++ b/proxy/README.md
 @@ -18,6 +18,21 @@ Environment:
@@ -186,7 +186,7 @@ index 2d242be..037a447 100644
    bind them to a client.
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 new file mode 100644
-index 0000000..5b336e7
+index 000000000..5b336e743
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 @@ -0,0 +1,514 @@
@@ -705,10 +705,10 @@ index 0000000..5b336e7
 +"""
 +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 9be25a1..32ca9ce 100644
+index 83f5a33c6..2a918859a 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -169,11 +169,31 @@ fun main() {
+@@ -170,11 +170,31 @@ fun main() {
                  guard(call, ctx.clientKey, "player") {
                      val request = receiveOrBad<PlayerRequest>(call)
                      requireField(request.videoId, "videoId")
@@ -743,7 +743,7 @@ index 9be25a1..32ca9ce 100644
                      call.respond(
                          WebPlaybackResource(
                              videoId = resource.videoId,
-@@ -729,6 +749,7 @@ private suspend fun fetchLyricsResults(
+@@ -737,6 +757,7 @@ private suspend fun fetchLyricsResults(
  private suspend fun resolvePlayer(
      session: ClientSession,
      request: PlayerRequest,
@@ -751,7 +751,7 @@ index 9be25a1..32ca9ce 100644
  ) = run {
      val quality =
          when (request.formatPreference?.lowercase()) {
-@@ -758,20 +779,38 @@ private suspend fun resolvePlayer(
+@@ -766,20 +787,38 @@ private suspend fun resolvePlayer(
                  throw badRequest("unknown formatPreference")
              }
          }
@@ -799,7 +799,7 @@ index 9be25a1..32ca9ce 100644
          resource.sabrBootstrap == null &&
              (
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index 820114e..bf21ff0 100644
+index 820114ead..bf21ff029 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -53,12 +53,14 @@ private const val MEDIA_WAIT_MS: Long = 10_000L
@@ -944,7 +944,7 @@ index 820114e..bf21ff0 100644
                  if (attestationRequired ||
                      error.message.orEmpty().contains("attestation", ignoreCase = true)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 10ae463..f855306 100644
+index 10ae463ed..f855306e3 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.youtube.di.sharedModule
@@ -1052,7 +1052,7 @@ index 10ae463..f855306 100644
 +    return configured
 +}
 diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
-index 2ac2cbd..226a137 100755
+index ab77512b0..95a9ee199 100755
 --- a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
 +++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
 @@ -69,6 +69,7 @@ class DesktopTokenProvider internal constructor(
@@ -1076,7 +1076,7 @@ index 2ac2cbd..226a137 100755
          upcomingVideoIds = upcomingVideoIds,
      )
  
-@@ -453,7 +456,7 @@ class DesktopTokenProvider internal constructor(
+@@ -454,7 +457,7 @@ class DesktopTokenProvider internal constructor(
              ?.let { return it }
          resetPageBoundMinter()
          return DesktopPageBoundPoTokenMinter
