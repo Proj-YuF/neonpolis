@@ -701,6 +701,36 @@ one the last patch in each chain leaves.
   in that run, so audible playback stopping is
   unverified.
 
+
+- `0064-Add-Listen-Together-codec-and-relay-for-web.patch`
+  Listen Together gains a web codec and a proxy relay,
+  but stays gated off pending deploy verification. The
+  portable protobuf codec iOS uses is already common
+  code; web now uses it with a pure-Kotlin gzip (full
+  RFC 1951 inflate inbound, stored-block deflate
+  outbound, so plain envelopes are sent), because Okio
+  has no gzip on wasmJs and the browser compression API
+  is asynchronous while the codec is synchronous. The
+  second blocker is Origin: browsers always send one on
+  the WebSocket handshake and the default server answers
+  403 to any Origin value, verified live, so the manager
+  dials a same-origin relay on web and the proxy opens
+  the upstream socket with no browser headers. The relay
+  is allowlist-only (LISTEN_TOGETHER_RELAY_HOSTS,
+  default the default server, wss only), frame-capped
+  at the 256 KiB envelope limit, and counted against
+  the API rate limit plus connection caps. Verified on
+  the build host in a rootless Podman JDK 25 container:
+  shared wasmJs, webApp wasmJs, desktop, desktop app,
+  and proxy compile; gzip tests pass against zlib
+  fixtures and a captured live server_capabilities
+  payload; relay tests pass, including Origin dropping;
+  and a live capability handshake through the relay
+  against the real server succeeds with a browser Origin
+  on the client side. Unverified: the deployed Pages
+  101 pass-through and a browser session end to end, so
+  the 0058 gate stays until those are checked.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
