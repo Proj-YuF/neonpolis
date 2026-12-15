@@ -1,0 +1,494 @@
+From b11410c2a5f959436fae13ed83959f3988ce9dbf Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 07:22:04 -0500
+Subject: [PATCH] Add quick font downloads to the web Fonts page
+
+The web Fonts page was a stub next to the Android host:
+only the bundled Google Sans Flex and the system family,
+with no Google Sans or the other quick fonts, and a reset
+action that stayed disabled unless a custom font was
+imported and described returning to the system font even
+though the web default is Google Sans Flex. The bundled
+load also latched its first attempt, so one failed fetch
+(offline first visit, a service-worker update racing a
+deploy) left the session in the system family while the
+page claimed Google Sans Flex was active.
+
+Offer the Android quick fonts on web (Google Sans, Lato,
+Roboto, Comic Neue, Atkinson Hyperlegible Next): the same
+regular and bold TTFs from fonts.gstatic.com, fetched only
+on an explicit tap, validated as fonts with Skia before
+caching, stored in OPFS, and loaded from there on later
+visits. Only a family that actually loaded becomes the
+persisted choice, and the bundled family is the interim
+fallback while one downloads. Google Sans Flex stays the
+default. Reset now returns to that default and is enabled
+whenever the current family is not already it. The
+bundled load retries after a failure and rejects non-font
+bytes, so an HTML error page cannot poison the family.
+
+Verified on the build host: the development distribution
+builds, and headless Chromium against it shows Google
+Sans Flex active by default above System default and the
+five quick fonts; tapping Google Sans downloads both
+weights, marks it active, persists across reload from the
+OPFS cache with no second download, and reset restores
+Google Sans Flex active with Google Sans installed.
+Assisted-By: Meta
+---
+ .../composeResources/values/strings.xml       |   2 +
+ .../metrolist/shared/settings/SettingEnums.kt |   5 +
+ .../shared/ui/settings/IosSettingsHost.web.kt |  78 ++++++-
+ .../shared/ui/theme/WebFontManager.kt         | 201 ++++++++++++++++--
+ .../com/metrolist/shared/ui/theme/WebTheme.kt |  23 +-
+ 5 files changed, 274 insertions(+), 35 deletions(-)
+
+diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
+index efa9f7672..695c85289 100644
+--- a/shared/src/commonMain/composeResources/values/strings.xml
++++ b/shared/src/commonMain/composeResources/values/strings.xml
+@@ -1135,6 +1135,8 @@
+     <string name="app_font_bundled">Bundled · Tap to use</string>
+     <!-- Translators: Supporting text beneath a font option that is not active. -->
+     <string name="app_font_tap_to_use">Tap to use</string>
++    <!-- Translators: Supporting text beneath the web font reset action. -->
++    <string name="app_font_reset_web_description">Use Google Sans Flex and remove the imported font</string>
+     <!-- Translators: Font family name shown in the font settings. -->
+     <string name="app_font_inter" translatable="false">Inter</string>
+     <!-- Translators: Font family name shown in the font settings. -->
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
+index b4b213bda..06314c88b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
+@@ -20,6 +20,11 @@ enum class ThemeMode {
+ enum class WebFontChoice {
+     GOOGLE_SANS_FLEX,
+     SYSTEM,
++    GOOGLE_SANS,
++    LATO,
++    ROBOTO,
++    COMIC_NEUE,
++    ATKINSON_HYPERLEGIBLE_NEXT,
+ }
+ 
+ enum class FormFactorOverride {
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+index 6b85ad874..1602191ac 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.settings
+ 
+ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.remember
+@@ -21,6 +22,16 @@ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.LayoutDirection
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.app_font_active
++import com.metrolist.shared.generated.resources.app_font_roboto
++import com.metrolist.shared.generated.resources.app_font_reset_web_description
++import com.metrolist.shared.generated.resources.app_font_lato
++import com.metrolist.shared.generated.resources.app_font_installed
++import com.metrolist.shared.generated.resources.app_font_google_sans
++import com.metrolist.shared.generated.resources.app_font_downloading
++import com.metrolist.shared.generated.resources.app_font_download_error
++import com.metrolist.shared.generated.resources.app_font_download_and_use
++import com.metrolist.shared.generated.resources.app_font_comic_neue
++import com.metrolist.shared.generated.resources.app_font_atkinson_hyperlegible_next
+ import com.metrolist.shared.generated.resources.app_font_bundled
+ import com.metrolist.shared.generated.resources.app_font_google_sans_flex
+ import com.metrolist.shared.generated.resources.app_font_system
+@@ -57,9 +68,10 @@ import org.jetbrains.compose.resources.stringResource
+ // (the choice list is empty, so the row never renders); the
+ // appearance provider applies the display-density scale and
+ // the app language, mirroring the iOS host. The font page
+-// offers the bundled
+-// Google Sans Flex (the default) and the system family
+-// alongside custom font import, log export runs through the
++// offers the bundled Google Sans Flex (the default), the
++// system family, and the quick font downloads the Android
++// host offers, alongside custom font import; log export
++// runs through the
+ // web file picker and anchor download, and the player
+ // visibility effect holds a screen wake lock.
+ 
+@@ -178,18 +190,63 @@ actual fun rememberIosFontActions(
+     val scope = rememberCoroutineScope()
+     val settings = Settings.shared
+     val hasCustomFont = settings.iosCustomFontFile.isNotBlank()
+-    // Choosing a bundled or system family clears any imported
+-    // font, so the choice takes effect immediately; importing
+-    // a custom font wins over both until it is reset.
++    LaunchedEffect(Unit) { WebFontManager.refreshInstalledQuickFonts() }
++    // Choosing a bundled, system, or quick family clears any
++    // imported font, so the choice takes effect immediately;
++    // importing a custom font wins over all of them until it
++    // is reset.
+     fun choose(choice: WebFontChoice) {
+         settings.webFontChoice = choice
+         if (hasCustomFont) {
+             scope.launch {
+                 WebFontManager.reset()
++                // Reset restores the default; re-apply the
++                // family the user actually tapped.
++                settings.webFontChoice = choice
+                 onImportResult(null)
+             }
+         }
+     }
++    val quickTitles =
++        mapOf(
++            WebFontChoice.GOOGLE_SANS to stringResource(Res.string.app_font_google_sans),
++            WebFontChoice.LATO to stringResource(Res.string.app_font_lato),
++            WebFontChoice.ROBOTO to stringResource(Res.string.app_font_roboto),
++            WebFontChoice.COMIC_NEUE to stringResource(Res.string.app_font_comic_neue),
++            WebFontChoice.ATKINSON_HYPERLEGIBLE_NEXT to
++                stringResource(Res.string.app_font_atkinson_hyperlegible_next),
++        )
++    val quickActions =
++        WebFontManager.quickFonts.map { font ->
++            val choice = font.choice
++            val title = quickTitles.getValue(choice)
++            SettingsHostAction(
++                id = "webFontQuick-${font.id}",
++                title = title,
++                description =
++                    when {
++                        !hasCustomFont && settings.webFontChoice == choice ->
++                            stringResource(Res.string.app_font_active)
++                        WebFontManager.downloadingQuickFont == choice ->
++                            stringResource(Res.string.app_font_downloading, title)
++                        WebFontManager.failedQuickFont == choice ->
++                            stringResource(Res.string.app_font_download_error, title)
++                        choice in WebFontManager.installedQuickFonts ->
++                            stringResource(Res.string.app_font_installed)
++                        else -> stringResource(Res.string.app_font_download_and_use)
++                    },
++                onClick = {
++                    scope.launch {
++                        // Download (or load from the OPFS cache)
++                        // first; only a family that actually
++                        // loaded becomes the persisted choice.
++                        if (WebFontManager.loadQuickFont(choice)) {
++                            choose(choice)
++                        }
++                    }
++                },
++            )
++        }
+     return listOf(
+         SettingsHostAction(
+             id = "webFontGoogleSansFlex",
+@@ -213,6 +270,7 @@ actual fun rememberIosFontActions(
+                 },
+             onClick = { choose(WebFontChoice.SYSTEM) },
+         ),
++    ) + quickActions + listOf(
+         SettingsHostAction(
+             id = "iosFontChoose",
+             title = chooseTitle,
+@@ -235,8 +293,12 @@ actual fun rememberIosFontActions(
+         SettingsHostAction(
+             id = "iosFontReset",
+             title = resetTitle,
+-            description = resetDescription,
+-            enabled = settings.iosCustomFontFile.isNotBlank(),
++            // The shared copy says "use the system font"; on
++            // web reset returns to the Google Sans Flex
++            // default, and is available whenever the current
++            // family is not already that default.
++            description = stringResource(Res.string.app_font_reset_web_description),
++            enabled = hasCustomFont || settings.webFontChoice != WebFontChoice.GOOGLE_SANS_FLEX,
+             onClick = {
+                 scope.launch {
+                     WebFontManager.reset()
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
+index 63ba0deb2..4cf2d81cc 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
+@@ -11,6 +11,7 @@ import androidx.compose.ui.text.platform.Typeface
+ import com.metrolist.shared.settings.FontOption
+ import com.metrolist.shared.settings.MAX_FONT_IMPORT_BYTES
+ import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.settings.WebFontChoice
+ import com.metrolist.shared.settings.isValidFontImport
+ import com.metrolist.shared.web.WebPickedFile
+ import com.metrolist.shared.web.deleteWebOpfsFile
+@@ -30,6 +31,15 @@ import org.jetbrains.skia.impl.use
+  * license ships beside the files as `fonts/OFL.txt`. No
+  * runtime request leaves the origin for it.
+  *
++ * The Fonts page also offers the quick font downloads the
++ * Android host offers (Google Sans, Lato, Roboto, Comic
++ * Neue, Atkinson Hyperlegible Next): regular and bold TTFs
++ * fetched from fonts.gstatic.com on explicit tap, validated,
++ * and cached in OPFS under `fonts/quick-<id>-<weight>.ttf`
++ * so later visits load them same-origin from storage. The
++ * bundled family stays the default and the interim fallback
++ * while a quick font is still downloading.
++ *
+  * An imported custom font mirrors the iOS manager: the
+  * file lives in OPFS under `fonts/`, and the shared mobile
+  * settings keys record its name and revision so a backup
+@@ -48,29 +58,168 @@ internal object WebFontManager {
+     var bundledFontFamily by mutableStateOf<FontFamily?>(null)
+         private set
+ 
+-    private var bundledLoadStarted = false
++    private var bundledLoading = false
+ 
+-    /** Fetch the bundled Google Sans Flex files once. */
++    /**
++     * Fetch the bundled Google Sans Flex files. A failed
++     * fetch (offline first visit, a service-worker update
++     * racing the deploy, a transient edge error) must not
++     * latch: the next composition retries, instead of the
++     * session silently keeping the system family while the
++     * Fonts page claims Google Sans Flex is active. Bytes
++     * are validated as a font before registration, so an
++     * HTML error page served in place of a TTF cannot poison
++     * the family either.
++     */
+     suspend fun loadBundledFont() {
+-        if (bundledLoadStarted) return
+-        bundledLoadStarted = true
+-        val weights =
+-            listOf(
+-                "Regular" to FontWeight.Normal,
+-                "Medium" to FontWeight.Medium,
+-                "SemiBold" to FontWeight.SemiBold,
+-                "Bold" to FontWeight.Bold,
+-            )
+-        val fonts =
+-            weights.mapNotNull { (name, weight) ->
+-                fetchWebBytes("fonts/GoogleSansFlex-$name.ttf")?.let { bytes ->
+-                    LoadedFont("google-sans-flex-$name", { bytes }, weight, FontStyle.Normal)
++        if (bundledFontFamily != null || bundledLoading) return
++        bundledLoading = true
++        try {
++            val weights =
++                listOf(
++                    "Regular" to FontWeight.Normal,
++                    "Medium" to FontWeight.Medium,
++                    "SemiBold" to FontWeight.SemiBold,
++                    "Bold" to FontWeight.Bold,
++                )
++            val fonts =
++                weights.mapNotNull { (name, weight) ->
++                    fetchWebBytes("fonts/GoogleSansFlex-$name.ttf")
++                        ?.takeIf(::isFontBytes)
++                        ?.let { bytes ->
++                            LoadedFont("google-sans-flex-$name", { bytes }, weight, FontStyle.Normal)
++                        }
+                 }
++            // All four weights or none: a partial family would
++            // silently synthesize the missing weights.
++            if (fonts.size == weights.size) {
++                bundledFontFamily = FontFamily(fonts)
+             }
+-        // All four weights or none: a partial family would
+-        // silently synthesize the missing weights.
+-        if (fonts.size == weights.size) {
+-            bundledFontFamily = FontFamily(fonts)
++        } finally {
++            bundledLoading = false
++        }
++    }
++
++    /** One downloadable quick font: regular and bold TTFs. */
++    internal data class QuickFont(
++        val choice: WebFontChoice,
++        val id: String,
++        val regularUrl: String,
++        val boldUrl: String,
++    )
++
++    // Same files the Android quick-font manager downloads.
++    internal val quickFonts: List<QuickFont> =
++        listOf(
++            QuickFont(
++                WebFontChoice.GOOGLE_SANS,
++                "google_sans",
++                "https://fonts.gstatic.com/s/googlesans/v70/4Ua_rENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iqcsih3SAyH6cAwhX9RFD48TE63OOYKtrwEIKlirS7iEw.ttf",
++                "https://fonts.gstatic.com/s/googlesans/v70/4Ua_rENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iqcsih3SAyH6cAwhX9RFD48TE63OOYKtrzjJ6lirS7iEw.ttf",
++            ),
++            QuickFont(
++                WebFontChoice.LATO,
++                "lato",
++                "https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHvxk6WQev.ttf",
++                "https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVew-FHi_o.ttf",
++            ),
++            QuickFont(
++                WebFontChoice.ROBOTO,
++                "roboto",
++                "https://fonts.gstatic.com/s/roboto/v51/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbWmTgg3Wlg.ttf",
++                "https://fonts.gstatic.com/s/roboto/v51/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjammTgg3Wlg.ttf",
++            ),
++            QuickFont(
++                WebFontChoice.COMIC_NEUE,
++                "comic_neue",
++                "https://fonts.gstatic.com/s/comicneue/v9/4UaHrEJDsxBrF37olUeDx63j4JN0.ttf",
++                "https://fonts.gstatic.com/s/comicneue/v9/4UaErEJDsxBrF37olUeD_xHMwpteKQtG.ttf",
++            ),
++            QuickFont(
++                WebFontChoice.ATKINSON_HYPERLEGIBLE_NEXT,
++                "atkinson_hyperlegible_next",
++                "https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaP4cYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGscKFt4tOOfV4ZmW37LQhtNl73T0.ttf",
++                "https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaP4cYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGscKFt4tOOfV4ZmW3C7MhtNl73T0.ttf",
++            ),
++        )
++
++    private var loadedQuickChoice by mutableStateOf<WebFontChoice?>(null)
++    private var loadedQuickFamily by mutableStateOf<FontFamily?>(null)
++
++    /** Quick fonts already cached in OPFS, for the Fonts page. */
++    var installedQuickFonts by mutableStateOf<Set<WebFontChoice>>(emptySet())
++        private set
++
++    /** The quick font downloading now, if any. */
++    var downloadingQuickFont by mutableStateOf<WebFontChoice?>(null)
++        private set
++
++    /** The quick font whose last download failed, if any. */
++    var failedQuickFont by mutableStateOf<WebFontChoice?>(null)
++        private set
++
++    fun quickFontFamily(choice: WebFontChoice): FontFamily? =
++        loadedQuickFamily.takeIf { loadedQuickChoice == choice }
++
++    private fun quickFontFile(
++        font: QuickFont,
++        weight: String,
++    ): String = "fonts/quick-${font.id}-$weight.ttf"
++
++    /** Refresh which quick fonts are cached in OPFS. */
++    suspend fun refreshInstalledQuickFonts() {
++        installedQuickFonts =
++            quickFonts
++                .filter { font ->
++                    readWebOpfsFile(quickFontFile(font, "regular"))?.let(::isFontBytes) == true &&
++                        readWebOpfsFile(quickFontFile(font, "bold"))?.let(::isFontBytes) == true
++                }.map { it.choice }
++                .toSet()
++    }
++
++    /**
++     * Load a quick font from the OPFS cache, downloading and
++     * caching it first when absent. Returns true when the
++     * family is ready to render with. A download only runs
++     * on an explicit Fonts-page tap or when the persisted
++     * choice already names this font.
++     */
++    suspend fun loadQuickFont(choice: WebFontChoice): Boolean {
++        if (loadedQuickChoice == choice && loadedQuickFamily != null) return true
++        val font = quickFonts.firstOrNull { it.choice == choice } ?: return false
++        if (downloadingQuickFont == choice) return false
++        downloadingQuickFont = choice
++        failedQuickFont = null
++        try {
++            val regular =
++                readWebOpfsFile(quickFontFile(font, "regular"))?.takeIf(::isFontBytes)
++                    ?: fetchWebBytes(font.regularUrl)?.takeIf(::isFontBytes)
++            val bold =
++                readWebOpfsFile(quickFontFile(font, "bold"))?.takeIf(::isFontBytes)
++                    ?: fetchWebBytes(font.boldUrl)?.takeIf(::isFontBytes)
++            if (regular == null || bold == null) {
++                failedQuickFont = choice
++                return false
++            }
++            // Validate with Skia before caching or registering:
++            // a truncated or substituted download must not
++            // become the persisted family.
++            if (fontFamilyFromBytes(regular) == null || fontFamilyFromBytes(bold) == null) {
++                failedQuickFont = choice
++                return false
++            }
++            writeWebOpfsFile(quickFontFile(font, "regular"), regular)
++            writeWebOpfsFile(quickFontFile(font, "bold"), bold)
++            loadedQuickFamily =
++                FontFamily(
++                    LoadedFont("quick-${font.id}-regular", { regular }, FontWeight.Normal, FontStyle.Normal),
++                    LoadedFont("quick-${font.id}-bold", { bold }, FontWeight.Bold, FontStyle.Normal),
++                )
++            loadedQuickChoice = choice
++            installedQuickFonts = installedQuickFonts + choice
++            return true
++        } finally {
++            if (downloadingQuickFont == choice) downloadingQuickFont = null
+         }
+     }
+ 
+@@ -130,6 +279,9 @@ internal object WebFontManager {
+ 
+     suspend fun reset() {
+         val settings = Settings.shared
++        // Reset means back to the web default, not to the
++        // system family the shared reset copy describes.
++        settings.webFontChoice = WebFontChoice.GOOGLE_SANS_FLEX
+         settings.iosCustomFontFile = ""
+         settings.iosCustomFontName = ""
+         settings.iosCustomFontRevision++
+@@ -139,6 +291,17 @@ internal object WebFontManager {
+         runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_OTF_FILE") }
+     }
+ 
++    /** TTF/OTF magic: 0x00010000, 'true', 'OTTO', or 'ttcf'. */
++    private fun isFontBytes(bytes: ByteArray): Boolean {
++        if (bytes.size < 4) return false
++        val magic =
++            (bytes[0].toInt() and 0xFF shl 24) or
++                (bytes[1].toInt() and 0xFF shl 16) or
++                (bytes[2].toInt() and 0xFF shl 8) or
++                (bytes[3].toInt() and 0xFF)
++        return magic == 0x00010000 || magic == 0x74727565 || magic == 0x4F54544F || magic == 0x74746366
++    }
++
+     private fun fontFamilyFromBytes(bytes: ByteArray): FontFamily? =
+         runCatching {
+             val typeface = Data.makeFromBytes(bytes).use { FontMgr.default.makeFromData(it) } ?: return null
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
+index 879a2bffc..150fcd604 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
+@@ -99,20 +99,27 @@ internal actual fun systemLocaleList(): LocaleList =
+ actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
+     // An imported font wins, matching the iOS host. Without
+     // one, the persisted web choice applies: bundled Google
+-    // Sans Flex by default, or the system family. Loads land
++    // Sans Flex by default, the system family, or a quick
++    // font downloaded from the Fonts page. Loads land
+     // asynchronously and the state-backed families recompose
+-    // typography when they do.
++    // typography when they do; the bundled family is the
++    // interim fallback while a quick font downloads, so text
++    // never drops to an unstyled default mid-switch.
+     val choice = Settings.shared.webFontChoice
+     LaunchedEffect(Unit) { WebFontManager.loadImportedFont() }
+     LaunchedEffect(choice) {
+-        if (choice == WebFontChoice.GOOGLE_SANS_FLEX) {
+-            WebFontManager.loadBundledFont()
++        WebFontManager.loadBundledFont()
++        if (choice != WebFontChoice.GOOGLE_SANS_FLEX && choice != WebFontChoice.SYSTEM) {
++            WebFontManager.loadQuickFont(choice)
+         }
+     }
+     return WebFontManager.fontFamily
+-        ?: if (choice == WebFontChoice.GOOGLE_SANS_FLEX) {
+-            WebFontManager.bundledFontFamily ?: FontFamily.Default
+-        } else {
+-            FontFamily.Default
++        ?: when (choice) {
++            WebFontChoice.SYSTEM -> FontFamily.Default
++            WebFontChoice.GOOGLE_SANS_FLEX -> WebFontManager.bundledFontFamily ?: FontFamily.Default
++            else ->
++                WebFontManager.quickFontFamily(choice)
++                    ?: WebFontManager.bundledFontFamily
++                    ?: FontFamily.Default
+         }
+ }
+-- 
+2.47.3
+
