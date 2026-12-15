@@ -1,7 +1,7 @@
-From 9163b7c945db40b264fdc056edf1fa0f57be6c78 Mon Sep 17 00:00:00 2001
+From f8d69e56f9523f7090aeb53405a0996adf908f9e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:17:16 +0000
-Subject: [PATCH] Notify route fragment at mutation sites
+Subject: [PATCH 52/99] Notify route fragment at mutation sites
 
 Observing tab state from the MobileApp scope never
 fired on tab switches, so the URL stayed on #home.
@@ -16,10 +16,10 @@ Assisted-By: Meta
  1 file changed, 22 insertions(+), 10 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index f7ece03..78b25ce 100644
+index fec2e4387..2fe612b59 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -510,21 +510,21 @@ fun MobileApp(
+@@ -520,21 +520,21 @@ fun MobileApp(
      val showPlayerState = remember { mutableStateOf(false) }
      var showPlayer by showPlayerState
      // Browser hosts mirror the current destination into the
@@ -51,7 +51,7 @@ index f7ece03..78b25ce 100644
      val libraryNeeded =
          currentRoute == MobileRoute.Library ||
              (currentRoute is MobileRoute.SongCollection && currentRoute.localPlaylistId?.let(::isHistoryPlaylistId) == true)
-@@ -539,14 +539,18 @@ fun MobileApp(
+@@ -549,14 +549,18 @@ fun MobileApp(
              MobileVideoLookup(scope, { latestVideoResolver.value(it) }) {
                  if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) routeStack.removeAt(routeStack.lastIndex)
                  showPlayer = true
@@ -70,7 +70,7 @@ index f7ece03..78b25ce 100644
      }
  
      fun playVideo(videoId: String) = videoLookup.play(videoId)
-@@ -687,6 +691,7 @@ fun MobileApp(
+@@ -684,6 +688,7 @@ fun MobileApp(
          } else if (routeStack.lastOrNull()?.route != route) {
              routeStack += MobileRouteEntry(route)
          }
@@ -78,7 +78,7 @@ index f7ece03..78b25ce 100644
      }
  
      ContentUndoHintsSnackbar(snackbarHostState) { page ->
-@@ -706,6 +711,7 @@ fun MobileApp(
+@@ -703,6 +708,7 @@ fun MobileApp(
          dismissKeyboard()
          containers.pendingPopup = null
          if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
@@ -86,7 +86,7 @@ index f7ece03..78b25ce 100644
      }
  
      fun selectTab(route: MobileRoute) {
-@@ -733,6 +739,7 @@ fun MobileApp(
+@@ -730,6 +736,7 @@ fun MobileApp(
              routeStack.clear()
              selectedTab = route
          }
@@ -94,15 +94,15 @@ index f7ece03..78b25ce 100644
      }
  
      LaunchedEffect(oauthCallbackUrls) {
-@@ -2162,6 +2169,7 @@ fun MobileApp(
+@@ -2155,6 +2162,7 @@ fun MobileApp(
                      LaunchedEffect(sheetState) {
                          snapshotFlow { sheetState.targetAnchor }.drop(1).collect { anchor ->
                              showPlayer = anchor == EXPANDED_ANCHOR
 +                            notifyRouteFragment()
                          }
                      }
-                     LaunchedEffect(showPlayer) {
-@@ -2315,14 +2323,17 @@ fun MobileApp(
+                     val hapticManager = rememberMetrolistHaptics()
+@@ -2322,14 +2330,17 @@ fun MobileApp(
                                  },
                                  onNavigateToListenTogether = {
                                      showPlayer = false
@@ -120,7 +120,7 @@ index f7ece03..78b25ce 100644
                                      open(
                                          MobileRoute.Artist(
                                              artistId,
-@@ -2335,6 +2346,7 @@ fun MobileApp(
+@@ -2342,6 +2353,7 @@ fun MobileApp(
                                  },
                                  onNavigateToAlbum = { albumId ->
                                      showPlayer = false
