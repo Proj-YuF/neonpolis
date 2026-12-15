@@ -1259,6 +1259,51 @@ one the last patch in each chain leaves.
   unresolved Listen Together proto import recorded
   under 0089.
 
+- `0095-Precache-the-bundle-and-Wasm-in-the-service-worker.patch`
+  The worker precached only the shell, manifest, icons,
+  and fonts; the bundle and Wasm were runtime-cached on
+  first controlled load, but the worker registers after
+  first boot, so a first visit populated no runtime
+  entries, the bundle is no-store, and the Wasm HTTP
+  entry is evictable. A repeat visit after HTTP
+  eviction re-downloaded the whole bundle, and an update
+  downloaded it in the foreground on the apply reload,
+  because a waiting worker had fetched only the shell.
+  Apply also purged every build cache from the page,
+  deleting the waiting build's precache, and the update
+  check flagged a reload stub after three seconds,
+  before a bundle-sized install could finish. Deploy
+  now stamps the bundle (build-versioned URL) and every
+  Wasm module in dist, sqlite included, into a
+  BUNDLE_URLS list the worker precaches at install into
+  its per-build cache: HTTP-cache reuse when first boot
+  already downloaded a module, otherwise a low-priority
+  no-store fetch under the versioned query, content
+  type validated so poisoned HTML never enters the
+  precache. A failed download fails the install and
+  drops the partial per-build cache, so the previous
+  build keeps serving whole and a waiting worker means
+  the next build is already downloaded. Apply no longer
+  purges from the page when a worker waits, the heal
+  fallback keeps the target build's caches and waits a
+  minute for the precache, and the update check waits
+  for install to finish or fail. Install also no longer
+  skips waiting whenever a previous build's caches
+  exist, which is every update: that auto-activated and
+  reloaded mid-playback and made the prompt unreachable;
+  the initial version check still force-activates a
+  trapped stale shell before playback can start. Assembly refuses to
+  ship without the placeholder or bundle, and the
+  deploy gate asserts the exact precache list live and
+  in dist. Verified by composing the series cleanly, a
+  dry-run assembly stamping the list (and failing
+  without the placeholder), a Node simulation of the
+  worker, and headless Chromium against an assembled
+  dist: v1 precache complete, offline repeat visit
+  served from it, a v2 worker waiting with its precache
+  already downloaded in the background, and apply
+  purging only v1 and serving v2 offline.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1425,7 +1470,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0095 at the time of
+the export to the next free number (0096 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
