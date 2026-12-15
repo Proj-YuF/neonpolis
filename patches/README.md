@@ -1087,6 +1087,29 @@ one the last patch in each chain leaves.
   proxy compile in the same run, and compose.sh
   applies the series through this patch cleanly.
 
+- `0088-Stop-playlist-pagination-at-the-last-page-on-web.patch`
+  Every playlist page on web reported more pages to
+  load, including the last one: the proxy put a
+  continuation handle on every playlist page DTO and
+  the web client derived hasMore from handle presence
+  instead of the DTO hasMore field, so loaders looping
+  while hasMore -- complete() behind play-all, shuffle,
+  and download -- requested the same complete page
+  forever, and playlist suggestions always reported
+  canReload. Handles are now issued only for pages
+  that can continue, and the client trusts hasMore and
+  canReload over handle presence, so either side alone
+  stops the loop against an older peer. Found by a
+  search and browse parity pass against the live
+  proxy: all nine search filters, filtered
+  continuation, summary, suggestions, home chips and
+  chip feed, browse pages, shelf continuation, and
+  artist and album pages answered correctly, while a
+  playlist continuation loop showed hasMore false with
+  a handle present on every iteration. Verified on the
+  build host: proxy compile and tests and shared
+  wasmJs compile pass in one run.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1243,7 +1266,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0088 at the time of
+the export to the next free number (0089 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

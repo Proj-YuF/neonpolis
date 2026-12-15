@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0087 (90 patch files;
+- The series runs to patch 0088 (91 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0088). MVP fixes are patches
+  the next free number is 0089). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -58,7 +58,9 @@ downstream permanently.
   prefer-word-synced setting sent per request, an
   explicit LYPRIO miss answering empty instead of a
   500, and AUTO trying providers in the client's
-  order.
+  order, and playlist pagination that stops at the
+  last page instead of continuing a complete page
+  forever.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 
