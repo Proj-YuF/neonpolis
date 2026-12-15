@@ -1,0 +1,82 @@
+From 881df14df053da797fbcaa2f32aff7fd13ccc1a8 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 03:39:31 -0500
+Subject: [PATCH] Do not block web downloads on the persist prompt
+
+Headless Firefox audit of the live build: boot, OPFS
+database and download range serving, Opus playback,
+the file-picker fallback, fullscreen, and WakeLock
+all work, but downloads stall before writing a byte.
+The download writer awaited
+navigator.storage.persist() before writing, and
+Firefox answers persist() with a permission prompt
+whose promise stays pending until the user answers
+it, where Chromium answers heuristically with no
+prompt. A user who does not notice the prompt gets
+a download that never starts and never errors; in
+headless Firefox the promise never resolves at all.
+
+The request now starts at the same moment, while
+the download is the user's evident intent, but the
+write proceeds in parallel and only a short grace
+wait before reporting keeps the reported persisted
+flag accurate where the answer is promptless. The
+grant is origin-wide and best-effort whenever it
+lands, so nothing about eviction protection
+changes when the user does answer.
+
+Verified headless in Firefox 144 against the live
+origin: the old await shape stayed pending past
+4 s, the new shape wrote and reported in about
+1.2 s with the prompt still unanswered. Compile
+gate on the build host: see patches/README.md.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 22 +++++++++++++++----
+ 1 file changed, 18 insertions(+), 4 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index defad01f0..67793ed8e 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -71,11 +71,24 @@ import kotlin.js.toJsString
+             let fileName = null;
+             let writable = null;
+             try {
+-                // Ask for persistence before writing, while the
+-                // download is the user's evident intent; the
+-                // grant is heuristic and best-effort either way.
++                // Ask for persistence while the download is
++                // the user's evident intent, but never await
++                // the answer before writing: Firefox shows a
++                // permission prompt for persist() and the
++                // promise stays pending until the user
++                // answers it, so awaiting here stalls the
++                // download indefinitely behind a prompt the
++                // user may not notice. Chromium answers
++                // heuristically with no prompt. The grant is
++                // origin-wide and best-effort whenever it
++                // lands, so the write proceeds in parallel;
++                // a short grace wait before reporting keeps
++                // the reported flag accurate where the
++                // answer is promptless.
+                 let persisted = false;
+-                try { persisted = await navigator.storage.persist(); } catch (e) {}
++                const persistRequest = (async () => {
++                    try { persisted = await navigator.storage.persist(); } catch (e) {}
++                })();
+                 const root = await navigator.storage.getDirectory();
+                 dir = await root.getDirectoryHandle('downloads', { create: true });
+                 const safeId = songId.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '') || 'audio';
+@@ -177,6 +190,7 @@ import kotlin.js.toJsString
+                 if (stored !== offset || (total !== null && stored !== total)) {
+                     throw new Error('short:stored ' + stored + ' of ' + total);
+                 }
++                await Promise.race([persistRequest, sleep(250)]);
+                 window.__metrolistDl[token] =
+                     'ok:' + fileName + ':' + stored + ':' + mimeType + ':' + (persisted ? '1' : '0');
+             } catch (e) {
+-- 
+2.47.3
+
