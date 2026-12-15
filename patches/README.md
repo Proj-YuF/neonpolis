@@ -1462,6 +1462,55 @@ one the last patch in each chain leaves.
   client is not deployed yet, so the home-load saving
   is unmeasured live.
 
+- `0102-Record-playlist-origin-in-web-history-events.patch`
+  Upstream parity check of the new library sort: albums
+  and playlists sort by most recently played, reading
+  the playlist id stored on each local history event.
+  The other hosts record the queue's playlist there;
+  the web controller inserted its events without it, so
+  web plays never moved a playlist up that sort. Album
+  sorting joins through the song's album and was
+  unaffected. The event now records
+  song.queuePlaylistId, and the persistent-queue
+  checkpoint keeps it beside the queue, since the field
+  is transient on SongItem. Verified: shared and webApp
+  wasmJs, shared desktop, desktop app, and proxy
+  compile on the build host; the series applies cleanly
+  through 0104. The fixed client is not deployed yet.
+
+- `0103-Refresh-the-AI-artist-blocklist-at-web-startup.patch`
+  The AI filter has two halves: per-song labels, which
+  patch 0100 covers against an older proxy, and the
+  artist blocklist Android and iOS refresh at startup.
+  The web host never refreshed it, so its cache stayed
+  empty and the default-on filter matched nothing until
+  the setting was toggled off and on. The web host now
+  launches the same refresh beside its other startup
+  wiring. The list is served with CORS headers, so the
+  browser fetch needs no proxy; an over-quota cache
+  write keeps the in-memory entries for the session and
+  refetches next load. Verified: the compile gate above
+  passes. The fixed client is not deployed yet.
+
+- `0104-Show-playlist-search-no-results-once-paging-ends.patch`
+  Playlist search itself works on web, verified live
+  against an 86-song playlist: a matching query
+  filtered to its song. A non-matching query left a
+  blank list instead of the no-results text, which was
+  gated on paginationContent being absent while the
+  mobile playlist screen always passes that lambda.
+  The gate is now hasMoreSongs, which the caller
+  reports from the same page state: while pages remain
+  the pagination row shows its spinner or retry, and
+  once paging ends an empty search says so. The artist
+  hero needed no patch: the header, banner, and
+  controls are common code, the banner host serves
+  CORS headers for the direct fetch, and the Apple
+  Music logo and video stay behind settings the web
+  host does not expose, as on iOS. Verified: the
+  compile gate above passes. The fixed client is not
+  deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1481,8 +1530,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0102. After it
-lands, the next free number is 0103, and so on; the
+next patch takes the next free number: 0105. After it
+lands, the next free number is 0106, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1654,7 +1703,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0102 at the time of
+the export to the next free number (0105 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
