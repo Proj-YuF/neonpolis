@@ -1,7 +1,7 @@
-From 86abb849a8ea022e1c4bb1f0d06a0c7db8593d99 Mon Sep 17 00:00:00 2001
+From b03ecf00bda6ad8dc63a4baff63d09e09bf18542 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:52 +0000
-Subject: [PATCH 3/6] Send the audio-quality setting to the proxy
+Subject: [PATCH 80/99] Send the audio-quality setting to the proxy
 
 Player audio quality persisted on web but resolution
 hardcoded quality auto in an AAC container, so Low and
@@ -26,10 +26,10 @@ Assisted-By: Meta
  3 files changed, 24 insertions(+), 6 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index e191365..9aa8966 100644
+index a4ae55a0e..b98260e2d 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -778,10 +778,11 @@ private suspend fun resolvePlayer(
+@@ -786,10 +786,11 @@ private suspend fun resolvePlayer(
              }
  
              "opus", "webm" -> {
@@ -46,10 +46,10 @@ index e191365..9aa8966 100644
              }
  
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 33e99bc..7c711d3 100644
+index ef6e48a03..5c4728416 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -74,7 +74,9 @@ import com.metrolist.shared.model.SearchSummaryPage
+@@ -75,7 +75,9 @@ import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
  import com.metrolist.shared.platform.UnsupportedFeatureException
@@ -59,7 +59,7 @@ index 33e99bc..7c711d3 100644
  import com.metrolist.shared.web.jsNavigatorLanguage
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
  import io.ktor.client.HttpClient
-@@ -690,11 +692,21 @@ class ProxyMusicService(
+@@ -701,11 +703,21 @@ class ProxyMusicService(
              GetSongAlbumRequest(videoId),
          ).value
  
@@ -84,7 +84,7 @@ index 33e99bc..7c711d3 100644
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index ee36a12..9d29f55 100644
+index ee36a12e0..9d29f5583 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -39,6 +39,11 @@ internal external fun jsNavigatorLanguages(): JsString
