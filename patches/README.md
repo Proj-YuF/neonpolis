@@ -1442,6 +1442,26 @@ one the last patch in each chain leaves.
   applies cleanly after 0099. The fixed client is not
   deployed yet.
 
+- `0101-Size-web-artwork-to-its-layout-bucket.patch`
+  The web image loader registered only the Ktor
+  fetcher; Android, iOS, and desktop also register
+  ArtworkSizingInterceptor, which rewrites a thumbnail
+  URL to the size bucket matching the layout size that
+  asked for it. Without it, home tiles and song rows
+  downloaded and decoded the raw thumbnail URL at full
+  size: the live harness logged proxied artwork of
+  90-166 KB apiece, over 1 MB for the proxied subset
+  of one home load, before the direct
+  googleusercontent artwork it does not log. The web
+  loader now registers the interceptor ahead of the
+  fetcher, so a 48 dp song row fetches the 256 px
+  bucket and a home card the 256 or 544 px bucket;
+  the player still resolves the larger buckets.
+  Verified: webApp wasmJs compiles on the build host;
+  the patch applies cleanly after 0100. The fixed
+  client is not deployed yet, so the home-load saving
+  is unmeasured live.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1461,8 +1481,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0101. After it
-lands, the next free number is 0102, and so on; the
+next patch takes the next free number: 0102. After it
+lands, the next free number is 0103, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1634,7 +1654,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0101 at the time of
+the export to the next free number (0102 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
