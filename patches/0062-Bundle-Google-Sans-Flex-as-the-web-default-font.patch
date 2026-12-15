@@ -1,7 +1,7 @@
-From 270c3989cc5ff41a75719e3cf68bc0d8e5011f52 Mon Sep 17 00:00:00 2001
+From 400665d4339bbfbde63439ec7c6004d8d8aed69b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:32:48 +0000
-Subject: [PATCH] Bundle Google Sans Flex as the web default font
+Subject: [PATCH 65/99] Bundle Google Sans Flex as the web default font
 
 The web host rendered typography in the platform default
 family, and the Fonts settings page only offered custom
@@ -64,10 +64,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/fonts/OFL.txt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index aa8eb6e..1401dbd 100644
+index 26b057832..88a879a01 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -1099,6 +1099,12 @@
+@@ -1130,6 +1130,12 @@
      <!-- Translators: Option or section label for google sans in the font settings. -->
      <string name="app_font_google_sans" translatable="false">Google Sans</string>
      <!-- Translators: Font family name shown in the font settings. -->
@@ -81,10 +81,10 @@ index aa8eb6e..1401dbd 100644
      <!-- Translators: Font family name shown in the font settings. -->
      <string name="app_font_maple_mono" translatable="false">Maple Mono</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-index 331329d..a0a34ba 100644
+index a957078f5..bf65328dc 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-@@ -60,6 +60,7 @@ val EnableLandscapeScalingKey = "enableLandscapeScaling"
+@@ -62,6 +62,7 @@ val EnableLandscapeScalingKey = "enableLandscapeScaling"
  val MultilineSongTitlesKey = "multilineSongTitles"
  val ForceBottomNavBarKey = "forceBottomNavBar"
  val FormFactorOverrideKey = "formFactorOverride"
@@ -93,7 +93,7 @@ index 331329d..a0a34ba 100644
  val FloatingNavBarKey = "floatingNavBar"
  val FloatingTopBarKey = "floatingTopBar"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
-index 96a8a3e..b8b3d31 100644
+index 38bd975a9..b4b213bda 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 @@ -14,6 +14,14 @@ enum class ThemeMode {
@@ -112,10 +112,10 @@ index 96a8a3e..b8b3d31 100644
      AUTO,
      TOUCH,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 460400f..d81d0c2 100644
+index bb44355e6..650a87e09 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -246,6 +246,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
+@@ -250,6 +250,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
  import com.metrolist.shared.constants.VarispeedKey
  import com.metrolist.shared.constants.VideoViewerVisibleKey
  import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -123,7 +123,7 @@ index 460400f..d81d0c2 100644
  import com.metrolist.shared.constants.WrappedCardDismissedYearKey
  import com.metrolist.shared.constants.WrappedCardV141ResetKey
  import com.metrolist.shared.constants.YouTubeCanvasModeKey
-@@ -405,6 +406,7 @@ class Settings(
+@@ -418,6 +419,7 @@ class Settings(
      var matugenTheme by preference(MatugenThemeKey, false)
  
      var appFont by preference(FontOption.SYSTEM)
@@ -132,7 +132,7 @@ index 460400f..d81d0c2 100644
      var androidCustomFontName by preference(AndroidCustomFontNameKey, "")
      var androidActiveFontId by preference(AndroidActiveFontIdKey, "")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
-index 06150a3..9a7209b 100644
+index 06150a34e..9a7209b91 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 @@ -3,8 +3,15 @@ package com.metrolist.shared.ui.settings
@@ -213,7 +213,7 @@ index 06150a3..9a7209b 100644
              id = "iosFontChoose",
              title = chooseTitle,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
-index c4f3695..63ba0de 100644
+index c4f369595..63ba0deb2 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 @@ -3,7 +3,10 @@ package com.metrolist.shared.ui.theme
@@ -289,7 +289,7 @@ index c4f3695..63ba0de 100644
      private var loadingRevision = -1L
  
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 20eb04f..879a2bf 100644
+index 20eb04f42..879a2bffc 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.asSkiaBitmap
@@ -329,7 +329,7 @@ index 20eb04f..879a2bf 100644
 +        }
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
-index 4b82621..6f93b45 100644
+index 4b8262184..6f93b4597 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 @@ -620,3 +620,29 @@ internal suspend fun jsDiscardRestoreRollback(): String = jsCallbackResult { jsD
@@ -363,7 +363,7 @@ index 4b82621..6f93b45 100644
 +
 +internal suspend fun jsFetch(path: JsString): String = jsCallbackResult { jsFetchCallback(path, it) }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
-index 7d12271..38a919e 100644
+index 7d122717d..38a919e95 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
 @@ -110,6 +110,16 @@ suspend fun readWebOpfsFile(path: String): ByteArray? {
@@ -4251,7 +4251,7 @@ HcmV?d00001
 
 diff --git a/webApp/src/wasmJsMain/resources/fonts/OFL.txt b/webApp/src/wasmJsMain/resources/fonts/OFL.txt
 new file mode 100644
-index 0000000..01fb4da
+index 000000000..01fb4daff
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/fonts/OFL.txt
 @@ -0,0 +1,93 @@
@@ -4350,7 +4350,7 @@ index 0000000..01fb4da
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 \ No newline at end of file
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index de7fbd0..5469a3f 100644
+index de7fbd067..5469a3f66 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -12,6 +12,7 @@
@@ -4403,7 +4403,7 @@ index de7fbd0..5469a3f 100644
  @media(min-width:600px){
    #shell .rail{display:flex}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 5d36615..5ef4234 100644
+index 5d366153b..5ef423467 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -2,7 +2,8 @@
