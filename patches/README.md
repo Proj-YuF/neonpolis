@@ -1237,27 +1237,15 @@ one the last patch in each chain leaves.
   compile in the same run failed on the unresolved
   Listen Together proto import recorded under 0089.
 
-- `0094-Keep-tile-taps-alive-while-home-sections-load.patch`
-  Playlist tile taps were occasionally swallowed while
-  home sections were still loading, and a retry opened
-  the playlist. Two identities changed under the finger
-  on every loading publish. The secondary-click
-  detector on tiles was keyed by the caller's lambda,
-  recreated on most recompositions, so loading
-  recompositions restarted it repeatedly and cancelled
-  taps in flight; it now reads the latest callback
-  through rememberUpdatedState and is keyed once. A
-  home shelf's AnimatedContent was keyed by its item
-  ids, so a section publish with new items swapped the
-  whole shelf content, crossfading and scaling tiles
-  mid-tap; shelf identity is now the shelf key, item
-  changes update in place, and only a different shelf
-  in the same slot crossfades. Verified: compose.sh
-  applies the series through this patch cleanly, and
-  shared and webApp wasmJs compile on the build host.
-  Desktop compile in the same run failed on the
-  unresolved Listen Together proto import recorded
-  under 0089.
+- Number 0094 is a gap. That patch kept tile taps alive
+  while home sections loaded; upstream absorbed both
+  halves before bb608008 (the secondary-click detector
+  became a modifier node whose callback updates in
+  place, and home shelves are keyed by shelf identity in
+  the lazy list), so the rebase dropped the patch and
+  kept the number empty rather than renumbering 0095
+  and later.
+
 
 - `0095-Precache-the-bundle-and-Wasm-in-the-service-worker.patch`
   The worker precached only the shell, manifest, icons,
@@ -1498,6 +1486,31 @@ build host in a capped rootless Podman JDK container:
 - `compose.sh` applies all sixteen patches to the pin
   with clean `git am`.
 
+Gate evidence for the rebase onto bb608008 (616 upstream
+commits, database version 70 to 72), on the build host in
+a rootless Podman JDK 25 container:
+
+- `compose.sh` applies all 99 patches to the pin with
+  clean `git am`; the composed tree matches the rebased
+  series tree.
+- Desktop, desktop app, shared wasmJs, webApp wasmJs,
+  and proxy compile in one run. The seam grew with
+  upstream: visitor-data continuation parameters,
+  playlist membership and locked-add operations, search
+  history progress, and the AI-label fetch are
+  `MusicService` operations, with proxy endpoints where
+  the web client needs them; playlist management stays
+  unsupported on web.
+- `:shared:desktopTest` ran 662 tests with 5 failures
+  and 3 skipped, all environmental: Skiko and video
+  native library loading, and settings-corruption tests
+  that assume a non-root user. The reflection-free
+  server suite has the same Skiko load failure, so it
+  was excluded for that run. Database migration tests
+  cover the 70 to 71 to 72 path and pass.
+- Android and iOS remain unverified, as above. No live
+  browser or deploy verification ran for this rebase.
+
 Re-run the gate after any patch change and update this
 section with what actually ran.
 
@@ -1528,9 +1541,10 @@ section with what actually ran.
    ```
 
    Delete patch files the export no longer produces, and
-   check the numbering: contiguous from `0001`, with the
-   legacy duplicated numbers (0031, 0038, 0045) kept in
-   bytewise filename order. A format-patch export
+   check the numbering: contiguous from `0001` apart from
+   documented gaps (0094), with the legacy duplicated
+   numbers (0031, 0038, 0045) kept in bytewise filename
+   order. A format-patch export
    renumbers sequentially, so restore the legacy numbers
    by hand or accept the renumbering as its own reviewed
    change; do not let it slip in unnoticed.
