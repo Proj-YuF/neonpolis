@@ -1110,6 +1110,33 @@ one the last patch in each chain leaves.
   build host: proxy compile and tests and shared
   wasmJs compile pass in one run.
 
+- `0089-Checkpoint-qualified-history-while-a-song-plays-on-web.patch`
+  Local listen history was recorded only when playback
+  advanced to another song or stopped. Closing the tab
+  mid-track is the normal end of a web session, so a
+  qualified play was lost entirely: in a library and
+  playlists CRUD pass against the live deployment, a
+  38-second play left no history entry after the tab
+  closed, while create, rename, delete, add and remove
+  songs, like, history on skip, and offline local
+  playlists all passed. The history event is now
+  written as soon as the play qualifies under the
+  history-duration setting, and its play time and the
+  total-play-time counter are checkpointed every ten
+  seconds of further play; writes for one session are
+  chained so a checkpoint and the final flush cannot
+  insert two events. Restarting the same song through
+  playIndex also flushes first instead of discarding
+  the accumulated play. Verified on the build host:
+  shared and webApp wasmJs compile with the
+  development distribution, and headless Chromium
+  against that distribution played a song past the
+  threshold, closed the tab without advancing, and
+  showed the history entry on reopen. Desktop compile
+  in the same run failed before this change's code on
+  an unresolved Listen Together proto import in the
+  composed tree.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1129,8 +1156,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0088. After it
-lands, the next free number is 0089, and so on; the
+next patch takes the next free number: 0089. After it
+lands, the next free number is 0090, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1266,7 +1293,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0089 at the time of
+the export to the next free number (0090 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
