@@ -1570,6 +1570,34 @@ one the last patch in each chain leaves.
   including the new RequestBoundsTest; the patch
   applies cleanly after 0106. Not deployed yet.
 
+- `0108-Do-not-block-web-downloads-on-the-persist-prompt.patch`
+  Headless Firefox audit (Firefox 144, persistent
+  profile, live build): boot publishes home, the
+  OPFS database opens on the plain VFS and persists
+  across reload and a second tab, service-worker
+  download range serving answers 200/206/416 and
+  seeks, Opus playback advances with Media Session
+  state, the input[type=file] picker fallback
+  returns the chosen file, fullscreen enters and
+  exits, and WakeLock acquires and releases. The
+  one stall: downloads awaited
+  navigator.storage.persist() before writing, and
+  Firefox answers persist() with a permission
+  prompt whose promise stays pending until the
+  user answers it (Chromium answers heuristically,
+  no prompt), so an unnoticed prompt meant a
+  download that never started and never errored.
+  The request now starts at the same moment but
+  the write proceeds in parallel, with a 250 ms
+  grace wait before reporting the persisted flag;
+  the grant is origin-wide whenever it lands.
+  Verified headless in Firefox against the live
+  origin (old shape pending past 4 s, new shape
+  wrote and reported in about 1.2 s with the
+  prompt unanswered) and :shared and :webApp
+  compileKotlinWasmJs pass on the build host.
+  Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
