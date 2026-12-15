@@ -91,6 +91,29 @@ for (const directive of ["default-src 'none'", "script-src 'self'",
     "connect-src 'self' https: wss:", "img-src https: data: blob:", "media-src https: data: blob:",
     "font-src 'self' data: https://fonts.gstatic.com"])
   if (!csp.includes(directive)) fail(`CSP missing ${directive}: ${JSON.stringify(csp)}`);
+// Security-header contract: the shell must not be sniffable
+// into another type, must pin HTTPS, and must not hand out
+// device capabilities the app never uses.
+if (homeRes.headers.get("x-content-type-options") !== "nosniff")
+  fail("home X-Content-Type-Options is not nosniff");
+if (!(homeRes.headers.get("strict-transport-security") || "").includes("max-age="))
+  fail("home Strict-Transport-Security missing");
+const permissions = homeRes.headers.get("permissions-policy") || "";
+for (const feature of ["camera=()", "microphone=()", "geolocation=()", "payment=()"])
+  if (!permissions.includes(feature))
+    fail(`Permissions-Policy missing ${feature}: ${JSON.stringify(permissions)}`);
+// The artwork proxy is allowlist-only and its refusals are
+// inert documents: a disallowed host answers 403 with
+// nosniff and a sandbox CSP, never a relayed body.
+const artworkRes = await fetch(
+  `${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
+if (artworkRes.status !== 403)
+  fail(`artwork disallowed host returned ${artworkRes.status}, want 403`);
+if (artworkRes.headers.get("x-content-type-options") !== "nosniff")
+  fail("artwork refusal X-Content-Type-Options is not nosniff");
+if (!(artworkRes.headers.get("content-security-policy") || "").includes("sandbox"))
+  fail("artwork refusal CSP has no sandbox");
+await artworkRes.text();
 const homeHtml = await homeRes.text();
 if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
   fail("index.html canonical is not the canonical base URL");
