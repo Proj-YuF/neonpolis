@@ -1427,6 +1427,21 @@ one the last patch in each chain leaves.
   mini-player and expanded-player focus with a song
   playing, are unverified.
 
+- `0100-Stop-AI-label-checks-against-an-older-proxy-on-web.patch`
+  Live verification after the bb608008 rebase found the
+  deployed proxy predating the fetchAiLabel operation:
+  it answers unsupported, and the caller retries a
+  failed check every minute for every visible song, so
+  one home load produced 27 identical 501 responses.
+  One unsupported answer now disables the check for
+  the session and returns null, the unknown the caller
+  already handles. A proxy implementing the operation
+  is unaffected; redeploying the proxy from the
+  current series restores the labels. Verified:
+  shared wasmJs compiles on the build host; the patch
+  applies cleanly after 0099. The fixed client is not
+  deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1446,8 +1461,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0100. After it
-lands, the next free number is 0101, and so on; the
+next patch takes the next free number: 0101. After it
+lands, the next free number is 0102, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1619,7 +1634,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0100 at the time of
+the export to the next free number (0101 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
