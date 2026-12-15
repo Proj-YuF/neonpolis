@@ -1,7 +1,7 @@
-From 1051866cdfe1345b19734cb1f00fb52ab6d12d52 Mon Sep 17 00:00:00 2001
+From aae9d951dded9903db35314b43383620309c9075 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:50:35 +0000
-Subject: [PATCH] Observe route fragment with snapshotFlow
+Subject: [PATCH 48/99] Observe route fragment with snapshotFlow
 
 Tab state is read in child scopes, so the MobileApp
 scope holding the SideEffect never recomposed on tab
@@ -16,10 +16,10 @@ Assisted-By: Meta
  1 file changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index ca95210..b299674 100644
+index cfe38ef5b..cf116637b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -507,8 +507,18 @@ fun MobileApp(
+@@ -517,8 +517,18 @@ fun MobileApp(
      // Browser hosts mirror the current destination into the
      // URL fragment; the expanded player sheet is its own
      // destination so Back and copied links agree.
