@@ -607,7 +607,14 @@ const browserChecks = [
     let retried = false;
     if (!playing) {
       retried = true;
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+      const stalled = await audioState();
+      if (stalled.src && stalled.paused) {
+        // Resolved but autoplay never started: tap Play,
+        // as a user would, instead of reloading.
+        await tap(0.5, 650 / VIEW.height);
+      } else {
+        await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+      }
       playing = await waitPlaying(120000);
     }
     assert(playing, `song ${ctx.songId} never started playing; ` +
@@ -627,7 +634,7 @@ const browserChecks = [
     ctx.playing = true;
     await shot("playback-playing");
     return `"${playing.title}" ${Math.round(playing.dur)}s, t ${t0.toFixed(1)}->${later.t.toFixed(1)}` +
-      (retried ? " (after one reload retry)" : "");
+      (retried ? " (after one retry)" : "");
   }],
   ["playback.media-ranges", "full", async () => {
     if (opt.mockProxy) skip("mock proxy cannot resolve a real stream");
