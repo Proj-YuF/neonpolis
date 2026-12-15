@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0085 (88 patch files;
+- The series runs to patch 0086 (89 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0086). MVP fixes are patches
+  the next free number is 0087). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -51,7 +51,9 @@ downstream permanently.
   identity health bounds with orphan-proof browser
   teardown, and one stream re-resolve on audio error
   so an expired media token resumes instead of
-  failing.
+  failing, and a lone song followed by its radio
+  queue as suggested entries with chips and
+  continuation instead of stopping after one track.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 

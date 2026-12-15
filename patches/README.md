@@ -1035,6 +1035,35 @@ one the last patch in each chain leaves.
   TMPDIR inside the identity profile, so profile
   deletion cleans them. Found in load testing.
 
+- `0086-Follow-a-lone-song-with-its-radio-on-web.patch`
+  A lone song played as a one-item queue and stopped:
+  headless Chromium against the live site showed a song
+  deep link playing with no radio request at all and
+  pausing at the end of the track. Auto-load-more
+  appended one radio page to the queue near its end,
+  but recommendations never showed as suggested queue
+  entries, the radio chips never appeared, and no
+  continuation kept the feed going. The radio queue now
+  bootstraps for a lone song, an explicit radio, a
+  multi-song queue, and a restored queue, honouring
+  the classic recommendations and auto-load-more
+  settings, with a finite queue deferring the fetch
+  until it can be extended. Suggestions are filtered
+  like iOS, chips select their feed, the continuation
+  extends the feed near the end of the queue, and the
+  end of the queue promotes the next suggestion,
+  fetching a page first when none is loaded. playQueue
+  keeps its title and startRadio keeps the playing seed
+  track and its position. Verified headless on the
+  build host against the development distribution with
+  the live proxy behind it: a song deep link plays,
+  startRadioQueue answers, and seeking to the end
+  advances into the first radio suggestion with a
+  second player resolution. Desktop, desktop app,
+  shared and webApp wasmJs, and proxy compile in one
+  run with the development distribution, and compose.sh
+  applies the series through this patch cleanly.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1054,8 +1083,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0086. After it
-lands, the next free number is 0087, and so on; the
+next patch takes the next free number: 0087. After it
+lands, the next free number is 0088, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1191,7 +1220,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0086 at the time of
+the export to the next free number (0087 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
