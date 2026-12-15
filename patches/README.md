@@ -1511,6 +1511,24 @@ one the last patch in each chain leaves.
   compile gate above passes. The fixed client is not
   deployed yet.
 
+- `0105-Use-opfs-sahpool-for-the-web-database-on-WebKit.patch`
+  Headless WebKit against the live build never
+  published home: Room's concurrent connections stalled
+  on the plain OPFS VFS until acquisition timed out,
+  and the first service-worker claim reloaded the page
+  mid-boot. The sqlite worker now picks its VFS per
+  engine: Chromium keeps oo1.OpfsDb at the OPFS root,
+  WebKit (every iOS browser shell) uses opfs-sahpool.
+  A root database file on WebKit, pre-sahpool or a
+  staged restore, imports into the pool on open.
+  Backup export posts an export command to Room's
+  worker, and first controller acquisition no longer
+  reloads. Verified headless on the build host: WebKit
+  legacy import, concurrent opens, export, restore
+  re-import, and the built dist publishing home on
+  both visits; Chromium unchanged and publishing. The
+  fixed client is not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1530,8 +1548,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0105. After it
-lands, the next free number is 0106, and so on; the
+next patch takes the next free number: 0106. After it
+lands, the next free number is 0107, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
