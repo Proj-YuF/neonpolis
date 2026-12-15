@@ -1,7 +1,7 @@
-From 1c4d9a350d9b2136d79b81bab971817828907d11 Mon Sep 17 00:00:00 2001
+From 4c2478899435992a9f5b3dd550488377b275f360 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:12:19 +0000
-Subject: [PATCH] Add basic rate limiting to the public proxy
+Subject: [PATCH 57/99] Add basic rate limiting to the public proxy
 
 The site is public with no access gateway, so basic
 rate limiting in the proxy is the whole access story.
@@ -58,7 +58,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt
 
 diff --git a/proxy/README.md b/proxy/README.md
-index 28b4d3f..3b24ac2 100644
+index 28b4d3fc1..3b24ac2b6 100644
 --- a/proxy/README.md
 +++ b/proxy/README.md
 @@ -21,6 +21,24 @@ Environment:
@@ -125,7 +125,7 @@ index 28b4d3f..3b24ac2 100644
  Each identity gets its own server-side session: HTTP client,
  transport session, repository, stream resolver, and lyrics
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
-index 470e0ab..dd922e7 100644
+index 470e0ab29..dd922e7c1 100644
 --- a/proxy/build.gradle.kts
 +++ b/proxy/build.gradle.kts
 @@ -55,6 +55,7 @@ dependencies {
@@ -137,7 +137,7 @@ index 470e0ab..dd922e7 100644
  
  // Shared desktop variants bring duplicate Compose jars.
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
-index 6edf4d3..3f92753 100644
+index 6edf4d310..3f927538b 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 @@ -22,6 +22,7 @@ class ProxyException(
@@ -149,10 +149,10 @@ index 6edf4d3..3f92753 100644
      fun toProxyError(): ProxyError = ProxyError(code, message ?: "request failed", retryable)
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index fee187a..5b5491e 100644
+index cb6d40233..a38e2c379 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -65,7 +65,9 @@ import io.ktor.server.cio.CIO
+@@ -66,7 +66,9 @@ import io.ktor.server.cio.CIO
  import io.ktor.server.engine.embeddedServer
  import io.ktor.server.plugins.BadRequestException
  import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -162,7 +162,7 @@ index fee187a..5b5491e 100644
  import io.ktor.server.response.respond
  import io.ktor.server.response.respondText
  import io.ktor.server.routing.get
-@@ -87,6 +89,7 @@ private const val ATTESTATION_ATTEMPTS = 16
+@@ -88,6 +90,7 @@ private const val ATTESTATION_ATTEMPTS = 16
  
  private class RequestContext(
      val clientKey: String,
@@ -170,7 +170,7 @@ index fee187a..5b5491e 100644
      val cookie: String?,
      val session: ClientSession,
  )
-@@ -97,20 +100,72 @@ fun main() {
+@@ -98,20 +101,72 @@ fun main() {
      val sessions = SessionRegistry()
      val handles = HandleStore()
      val media = MediaStore(System.getenv("PROXY_MEDIA_SECRET"))
@@ -247,7 +247,7 @@ index fee187a..5b5491e 100644
      val webRoot = java.io.File(System.getenv("WEB_ROOT") ?: "web")
      embeddedServer(CIO, host = host, port = port) {
          install(
-@@ -136,15 +191,13 @@ fun main() {
+@@ -137,15 +192,13 @@ fun main() {
  
              post("/api/music/{method}") {
                  val method = call.parameters["method"].orEmpty()
@@ -265,7 +265,7 @@ index fee187a..5b5491e 100644
                      val request = receiveOrBad<LyricsRequest>(call)
                      when (method) {
                          "getLyrics" -> {
-@@ -172,8 +225,7 @@ fun main() {
+@@ -173,8 +226,7 @@ fun main() {
                  }
              }
              post("/api/player") {
@@ -275,7 +275,7 @@ index fee187a..5b5491e 100644
                      val request = receiveOrBad<PlayerRequest>(call)
                      requireField(request.videoId, "videoId")
                      // Attested SABR only, with bounded retries:
-@@ -236,14 +288,12 @@ fun main() {
+@@ -237,14 +289,12 @@ fun main() {
                  }
              }
              get("/media/{token}") {
@@ -292,7 +292,7 @@ index fee187a..5b5491e 100644
                      media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
                      webStaticFiles(webRoot)
          }
-@@ -254,25 +304,6 @@ fun main() {
+@@ -255,25 +305,6 @@ fun main() {
      }.start(wait = true)
  }
  
@@ -320,7 +320,7 @@ index fee187a..5b5491e 100644
          call.receive<T>()
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
 new file mode 100644
-index 0000000..33dcd0c
+index 000000000..33dcd0c54
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
 @@ -0,0 +1,316 @@
@@ -642,7 +642,7 @@ index 0000000..33dcd0c
 +    MessageDigest.isEqual(a.encodeToByteArray(), b.encodeToByteArray())
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt
 new file mode 100644
-index 0000000..517153a
+index 000000000..517153ab5
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt
 @@ -0,0 +1,194 @@
@@ -841,10 +841,10 @@ index 0000000..517153a
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 95490a0..33e99bc 100644
+index 3f223cec0..ef6e48a03 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -102,6 +102,7 @@ import kotlinx.coroutines.sync.withLock
+@@ -104,6 +104,7 @@ import kotlinx.coroutines.sync.withLock
  import kotlinx.serialization.json.Json
  import kotlinx.serialization.serializer
  import kotlin.time.Clock
@@ -852,7 +852,7 @@ index 95490a0..33e99bc 100644
  
  /**
   * [MusicService] over the companion proxy: typed JSON POSTs
-@@ -137,6 +138,17 @@ class ProxyMusicService(
+@@ -139,6 +140,17 @@ class ProxyMusicService(
      private val persistCookie: Boolean = true,
  ) : MusicService {
      private var inMemoryCookie: String? = initialCookie?.takeIf(String::isNotBlank)
@@ -870,7 +870,7 @@ index 95490a0..33e99bc 100644
      private val json =
          Json {
              // Must match the proxy: AlbumItem.type collides
-@@ -247,6 +259,7 @@ class ProxyMusicService(
+@@ -249,6 +261,7 @@ class ProxyMusicService(
          val response =
              client.post(path) {
                  contentType(ContentType.Application.Json)
@@ -878,7 +878,7 @@ index 95490a0..33e99bc 100644
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
              }
-@@ -982,6 +995,8 @@ class ProxyMusicService(
+@@ -1029,6 +1042,8 @@ class ProxyMusicService(
      companion object {
          const val COOKIE_STORAGE_KEY = "metrolist.cookies"
          const val COOKIE_HEADER = "X-Metrolist-Cookie"
