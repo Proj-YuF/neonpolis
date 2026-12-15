@@ -1,0 +1,416 @@
+From 5f59d09b98e8f2f5fdb5e790ea51dc42516506a1 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:31:48 +0000
+Subject: [PATCH 2/4] Expire media entries and fix cache accounting
+
+Media entries only left the store when a later request
+presented their expired token or budget pressure
+evicted a completed entry with no readers. A failed
+collection, or a track nobody finished reading, held
+its segments and its share of the 256 MiB budget
+forever; enough of them pinned the budget so new
+tracks could not evict anything. The expired-token
+path also removed the entry without cancelling its
+collector or returning its bytes, so the byte count
+drifted up over a long run and collectors kept
+fetching tracks nobody could play any more.
+
+Every removal now goes through one path that cancels
+the collector and returns the bytes exactly once. A
+background sweep removes entries at token expiry and
+failed entries after a short grace period, kept so a
+range request can still read the collection error.
+Budget eviction prefers failed, then completed, then
+abandoned incomplete entries, and the entry count is
+capped as well as the byte budget. Entries with
+active readers are never evicted.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Media.kt  | 175 +++++++++++++++---
+ .../com/metrolist/proxy/MediaStoreTest.kt     |  86 +++++++++
+ 2 files changed, 233 insertions(+), 28 deletions(-)
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+index bcc6489..d309025 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -39,6 +39,10 @@ private const val MEDIA_BUDGET_BYTES: Long = 256L * 1024 * 1024
+ private const val MEDIA_TOKEN_CAP_MS: Long = 4 * 60 * 60 * 1000L
+ private const val MEDIA_WAIT_MS: Long = 10_000L
+ private const val ATTESTATION_WAIT_MS: Long = 60_000L
++private const val MEDIA_SWEEP_INTERVAL_MS: Long = 60_000L
++private const val MEDIA_FAILED_GRACE_MS: Long = 10 * 60 * 1000L
++private const val MEDIA_ABANDONED_MS: Long = 5 * 60 * 1000L
++private const val MEDIA_MAX_ENTRIES: Int = 512
+ 
+ /**
+  * Signed media tokens and the SABR segment cache.
+@@ -62,6 +66,9 @@ private const val ATTESTATION_WAIT_MS: Long = 60_000L
+ @OptIn(ExperimentalSabrApi::class)
+ class MediaStore(
+     secret: String?,
++    private val budgetBytes: Long = MEDIA_BUDGET_BYTES,
++    sweepIntervalMs: Long = MEDIA_SWEEP_INTERVAL_MS,
++    private val failedGraceMs: Long = MEDIA_FAILED_GRACE_MS,
+ ) {
+     private val secretKey: ByteArray =
+         if (secret.isNullOrBlank()) {
+@@ -87,6 +94,69 @@ class MediaStore(
+             expectSuccess = false
+         }
+ 
++    init {
++        // Entries used to leave only when a later request
++        // presented their expired token or budget pressure
++        // evicted a completed one. Failed and abandoned
++        // entries held their segments (and budget) forever.
++        // Sweep expired entries and failed entries past a
++        // grace period (kept briefly so a range request can
++        // still read the collection error) in the
++        // background instead.
++        if (sweepIntervalMs > 0) {
++            scope.launch {
++                while (true) {
++                    delay(sweepIntervalMs)
++                    sweepExpired()
++                }
++            }
++        }
++    }
++
++    /** Entries and cached bytes held; for tests and logs. */
++    internal fun stats(): Pair<Int, Long> =
++        entries.size to cachedBytes.get()
++
++    /**
++     * Remove entries whose token expired, and failed
++     * entries past their grace period, cancelling any
++     * collector still running. Returns how many left.
++     */
++    internal fun sweepExpired(
++        nowMs: Long = System.currentTimeMillis(),
++    ): Int {
++        val doomed =
++            entries.values.filter { entry ->
++                entry.readers.get() == 0 &&
++                    (entry.expiresAtMs <= nowMs ||
++                        (entry.failure != null &&
++                            entry.failedAtMs in 1..(nowMs - failedGraceMs)))
++            }
++        val removed = doomed.count { removeEntry(it) }
++        if (removed > 0) {
++            System.err.println(
++                "[proxy] media sweep removed=$removed " +
++                    "entries=${entries.size} " +
++                    "cachedBytes=${cachedBytes.get()}",
++            )
++        }
++        return removed
++    }
++
++    /**
++     * Drop [entry] exactly once: cancel its collector and
++     * return its bytes to the budget. Every removal path
++     * goes through here; the expired-token path used to
++     * remove the entry without either, so the byte count
++     * drifted up and collectors kept running.
++     */
++    private fun removeEntry(entry: MediaEntry): Boolean {
++        if (!entries.remove(entry.id, entry)) return false
++        cachedBytes.addAndGet(-entry.availableBytes.value)
++        entry.collector?.cancel()
++        return true
++    }
++
+     class MediaEntry(
+         val id: String,
+         val videoId: String,
+@@ -94,6 +164,7 @@ class MediaStore(
+         @Volatile var totalBytes: Long?,
+         val bootstrap: SabrBootstrap,
+         val tokenSupplier: (suspend () -> ByteArray?)?,
++        val expiresAtMs: Long,
+     ) {
+         val segments = mutableListOf<ByteArray>()
+         val prefixOffsets = mutableListOf<Long>()
+@@ -113,6 +184,9 @@ class MediaStore(
+         @Volatile
+         var failure: ProxyException? = null
+ 
++        @Volatile
++        var failedAtMs: Long = 0L
++
+         @Volatile
+         var lastAccessMs: Long = System.currentTimeMillis()
+ 
+@@ -182,6 +256,11 @@ class MediaStore(
+                     }
+                 }
+             }
++        val now = System.currentTimeMillis()
++        val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
++        val expiresAtMs =
++            minOf(now + MEDIA_TOKEN_CAP_MS, upstreamExpiryMs ?: Long.MAX_VALUE)
++                .coerceAtLeast(now + 60_000L)
+         val id = b64(ByteArray(16).also { random.nextBytes(it) })
+         val entry =
+             MediaEntry(
+@@ -191,15 +270,12 @@ class MediaStore(
+                 totalBytes = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
+                 bootstrap = bootstrap,
+                 tokenSupplier = tokenSupplier,
++                expiresAtMs = expiresAtMs,
+             )
+         entries[id] = entry
+         entry.collector = scope.launch { collect(entry, bootstrap, onAttestationFailure) }
+         evictOverBudget(except = entry)
+-        val now = System.currentTimeMillis()
+-        val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
+-        val expiresAtMs =
+-            minOf(now + MEDIA_TOKEN_CAP_MS, upstreamExpiryMs ?: Long.MAX_VALUE)
+-                .coerceAtLeast(now + 60_000L)
++        evictOverEntryCap(except = entry)
+         val payload = "v1|$id|${resource.videoId}|${expiresAtMs / 1000}"
+         val token = "${b64(payload.encodeToByteArray())}.${b64(mac(payload))}"
+         return Minted("/media/$token", expiresAtMs, entry)
+@@ -236,9 +312,32 @@ class MediaStore(
+     /** Drop an entry whose attestation was rejected. */
+     suspend fun discard(entry: MediaEntry) {
+         entry.collector?.cancelAndJoin()
+-        if (entries.remove(entry.id, entry)) {
+-            cachedBytes.addAndGet(-entry.availableBytes.value)
++        removeEntry(entry)
++    }
++
++    /** Append one collected chunk and charge the budget. */
++    internal fun appendChunk(
++        entry: MediaEntry,
++        startRange: Long,
++        data: ByteArray,
++    ) {
++        check(startRange == entry.availableBytes.value) {
++            "non-contiguous SABR chunk"
++        }
++        synchronized(entry.segments) {
++            entry.prefixOffsets += startRange
++            entry.segments += data
+         }
++        cachedBytes.addAndGet(data.size.toLong())
++        entry.availableBytes.value = startRange + data.size
++    }
++
++    private fun fail(
++        entry: MediaEntry,
++        error: ProxyException,
++    ) {
++        entry.failedAtMs = System.currentTimeMillis()
++        entry.failure = error
+     }
+ 
+     private suspend fun collect(
+@@ -278,29 +377,22 @@ class MediaStore(
+                     )
+                 },
+             ).chunks().collect { chunk ->
+-                val available = entry.availableBytes.value
+-                check(chunk.startRange == available) {
+-                    "non-contiguous SABR chunk"
+-                }
+-                synchronized(entry.segments) {
+-                    entry.prefixOffsets += chunk.startRange
+-                    entry.segments += chunk.data
+-                }
+-                cachedBytes.addAndGet(chunk.data.size.toLong())
+-                entry.availableBytes.value = chunk.endRangeExclusive
++                appendChunk(entry, chunk.startRange, chunk.data)
+                 evictOverBudget(except = entry)
+             }
+             val available = entry.availableBytes.value
+             val expected = entry.totalBytes
+             if (available == 0L || (expected != null && expected != available)) {
+                 if (attestationRequired) onAttestationFailure?.invoke()
+-                entry.failure =
++                fail(
++                    entry,
+                     ProxyException(
+                         HttpStatusCode.BadGateway,
+                         if (attestationRequired) "sabr_attestation_required" else "upstream_network",
+                         retryable = true,
+                         message = "media collection ended early",
+-                    )
++                    ),
++                )
+             } else {
+                 entry.totalBytes = available
+                 entry.completed = true
+@@ -317,7 +409,8 @@ class MediaStore(
+             ) {
+                 val _ = runCatching { onAttestationFailure?.invoke() }
+             }
+-            entry.failure =
++            fail(
++                entry,
+                 if (attestationRequired ||
+                     error.message.orEmpty().contains("attestation", ignoreCase = true)
+                 ) {
+@@ -334,21 +427,47 @@ class MediaStore(
+                         retryable = true,
+                         message = "media collection failed",
+                     )
+-                }
++                },
++            )
+         }
+     }
+ 
+     private fun evictOverBudget(except: MediaEntry) {
+-        while (cachedBytes.get() > MEDIA_BUDGET_BYTES) {
++        while (cachedBytes.get() > budgetBytes) {
++            val now = System.currentTimeMillis()
++            // Failed entries first, then completed ones,
++            // then abandoned incomplete ones: an entry
++            // nobody has read for a while and whose
++            // collector is still running must not pin the
++            // budget forever. Entries with active readers
++            // and the entry just minted are never victims;
++            // if nothing is evictable the cache stays over
++            // budget until readers finish or the sweep runs.
+             val victim =
+                 entries.values
+-                    .filter { it !== except && it.completed && it.readers.get() == 0 }
++                    .filter { it !== except && it.readers.get() == 0 }
++                    .filter {
++                        it.failure != null || it.completed ||
++                            now - it.lastAccessMs > MEDIA_ABANDONED_MS
++                    }.minWithOrNull(
++                        compareBy(
++                            { it.failure == null },
++                            { !it.completed },
++                            { it.lastAccessMs },
++                        ),
++                    ) ?: return
++            if (!removeEntry(victim)) return
++        }
++    }
++
++    private fun evictOverEntryCap(except: MediaEntry) {
++        while (entries.size > MEDIA_MAX_ENTRIES) {
++            val victim =
++                entries.values
++                    .filter { it !== except && it.readers.get() == 0 }
+                     .minByOrNull { it.lastAccessMs }
+                     ?: return
+-            if (entries.remove(victim.id, victim)) {
+-                cachedBytes.addAndGet(-victim.availableBytes.value)
+-                victim.collector?.cancel()
+-            }
++            if (!removeEntry(victim)) return
+         }
+     }
+ 
+@@ -373,7 +492,7 @@ class MediaStore(
+         if (fields.size != 4 || fields[0] != "v1") throw invalidToken()
+         val expirySec = fields[3].toLongOrNull() ?: throw invalidToken()
+         if (System.currentTimeMillis() / 1000 >= expirySec) {
+-            entries.remove(fields[1])
++            entries[fields[1]]?.let { removeEntry(it) }
+             throw ProxyException(
+                 HttpStatusCode.Gone,
+                 "media_token_expired",
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
+new file mode 100644
+index 0000000..a3acf93
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
+@@ -0,0 +1,86 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.sabr.ExperimentalSabrApi
++import com.metrolist.innertubex.sabr.SabrBootstrap
++import com.metrolist.innertubex.sabr.SabrFormatId
++import com.metrolist.shared.youtube.playback.PlaybackResource
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++@OptIn(ExperimentalSabrApi::class)
++class MediaStoreTest {
++    // A bootstrap pointing at a dead local port: collection
++    // fails fast without touching the real upstream, which
++    // is exactly the failed-entry shape under test.
++    private fun resource(videoId: String): PlaybackResource =
++        PlaybackResource(
++            videoId = videoId,
++            url = "",
++            headers = emptyMap(),
++            loudnessDb = null,
++            expiresAt = null,
++            sabrBootstrap =
++                SabrBootstrap(
++                    videoId = videoId,
++                    serverAbrStreamingUrl = "http://127.0.0.1:1/sabr",
++                    videoPlaybackUstreamerConfig = ByteArray(0),
++                    clientName = 1,
++                    clientVersion = "test",
++                    audioFormat = SabrFormatId(itag = 140),
++                    discardVideoFormat = SabrFormatId(itag = 137),
++                    discardVideoHeight = 0,
++                    durationMs = 1_000,
++                    contentLengthBytes = null,
++                    mimeType = "audio/mp4",
++                    poToken = byteArrayOf(1),
++                ),
++        )
++
++    @Test
++    fun expiredEntrySweepReturnsItsBytesToTheBudget() {
++        val store = MediaStore("test-secret", sweepIntervalMs = 0)
++        val minted = store.mint(resource("video-a"))
++        store.appendChunk(minted.entry, 0, ByteArray(1_024))
++        assertEquals(1 to 1_024L, store.stats())
++        // Sweep as of after the token expiry: the entry and
++        // its bytes leave together, exactly once.
++        val removed = store.sweepExpired(minted.expiresAtMs + 1)
++        assertEquals(1, removed)
++        assertEquals(0 to 0L, store.stats())
++        assertEquals(0, store.sweepExpired(minted.expiresAtMs + 2))
++        assertEquals(0 to 0L, store.stats())
++    }
++
++    @Test
++    fun failedEntryIsSweptAfterItsGracePeriod() =
++        runBlocking {
++            val store =
++                MediaStore(
++                    "test-secret",
++                    sweepIntervalMs = 0,
++                    failedGraceMs = 1_000,
++                )
++            val minted = store.mint(resource("video-b"))
++            // Wait for the dead-port collection to fail.
++            val deadline = System.currentTimeMillis() + 10_000
++            while (minted.entry.failure == null &&
++                System.currentTimeMillis() < deadline
++            ) {
++                Thread.sleep(25)
++            }
++            assertEquals(1, store.stats().first)
++            // Inside the grace period the failure stays
++            // readable; past it the entry is swept even
++            // though its token has hours left.
++            assertEquals(
++                0,
++                store.sweepExpired(minted.entry.failedAtMs + 500),
++            )
++            assertEquals(
++                1,
++                store.sweepExpired(minted.entry.failedAtMs + 1_001),
++            )
++            assertEquals(0, store.stats().first)
++        }
++}
+-- 
+2.43.0
+
