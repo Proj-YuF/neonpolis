@@ -1,7 +1,7 @@
-From 9fc415ce108a3c2e4c208ea846bed2044df37eed Mon Sep 17 00:00:00 2001
+From b5ceebc9d8739dcbc4ad7ac9e74764d1f6f97ffe Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:09:44 +0000
-Subject: [PATCH] Pass SABR token supplier to media collection
+Subject: [PATCH 38/99] Pass SABR token supplier to media collection
 
 Media collection passed tokenSupplier=null, so SABR demanded
 attestation part-way through the track and range requests past
@@ -20,7 +20,7 @@ Assisted-By: Meta
  1 file changed, 19 insertions(+), 6 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index 59c4c62..820114e 100644
+index 59c4c6208..820114ead 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -96,6 +96,7 @@ class MediaStore(
