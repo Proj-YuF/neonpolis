@@ -1,7 +1,7 @@
-From 24e9e613810d3c51842337e08931e9a063248635 Mon Sep 17 00:00:00 2001
+From ce8bd874f6640f7980e4777e6f9299de3e77754f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:51:00 +0000
-Subject: [PATCH] Apply manual hash edits after boot
+Subject: [PATCH 73/99] Apply manual hash edits after boot
 
 A manual URL edit fires popstate with a null state and
 then hashchange, in that order. The hashchange listener
@@ -28,7 +28,7 @@ Assisted-By: Meta
  1 file changed, 66 insertions(+), 9 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 434e521..fb0144d 100644
+index 434e52162..fb0144d90 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -176,20 +176,46 @@ private external fun replaceFragment(
