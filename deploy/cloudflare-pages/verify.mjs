@@ -96,6 +96,20 @@ if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
   fail("index.html canonical is not the canonical base URL");
 if (!homeHtml.includes(`property="og:url" content="${CANONICAL}"`))
   fail("index.html og:url is not the canonical base URL");
+// The shell must load the bundle under its build-versioned
+// URL (patch 0065). The plain metrolist.js URL has been
+// served stale and immutable from shared edge caches across
+// builds, pairing a current shell with a previous build's
+// bundle and its deleted Wasm: the app never boots, or its
+// strings garble. A fresh-profile boot from one location
+// cannot catch a stale entry at another, so assert the
+// versioned URL itself, live and in dist.
+if (!homeHtml.includes(`src="metrolist.js?__v=${liveVersion}"`))
+  fail(`live index.html does not load metrolist.js?__v=${liveVersion} (plain stable URL can be edge-cached stale)`);
+else console.log("ok shell loads build-versioned bundle URL");
+if (!readFileSync(join(dist, "index.html"), "utf8")
+    .includes(`src="metrolist.js?__v=${localVersion}"`))
+  fail(`dist index.html does not load metrolist.js?__v=${localVersion}`);
 const manifest = await (await fetch(root + "/manifest.webmanifest")).json();
 for (const key of ["id", "start_url", "scope"])
   if (manifest[key] !== "/")

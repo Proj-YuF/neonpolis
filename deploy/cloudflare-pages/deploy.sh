@@ -94,6 +94,17 @@ build=h.hexdigest()[:16]
 idx=dist/'index.html';s=idx.read_text()
 s=re.sub(r'window\.__BUILD_HASH__="[^"]*"',
          'window.__BUILD_HASH__="%s"'%build,s,count=1)
+# Stamp the bundle URL with the build hash (patch 0065).
+# The plain metrolist.js URL has been served stale and
+# immutable from shared edge caches across builds, which
+# pairs this shell with a previous build's bundle and its
+# deleted Wasm. Fail assembly if the placeholder is gone:
+# shipping the plain URL reopens that trap silently.
+s,n=re.subn(r'src="metrolist\.js\?__v=[^"]*"',
+            'src="metrolist.js?__v=%s"'%build,s,count=1)
+if n!=1:
+    sys.exit('index.html has no versioned metrolist.js URL '
+             'to stamp; refusing to ship the plain stable URL')
 files=sorted(p for p in dist.rglob('*') if p.is_file())
 def initial_load(p):
     rel=p.relative_to(dist).as_posix()
