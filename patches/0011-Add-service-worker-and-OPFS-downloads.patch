@@ -1,7 +1,7 @@
-From fdf145e26e2a8971df895d71cfd42aa519d882cb Mon Sep 17 00:00:00 2001
+From 4488af984fa4178c602b06686c49dac783b4ed2e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:17:54 +0000
-Subject: [PATCH 11/16] Add service worker and OPFS downloads
+Subject: [PATCH 11/99] Add service worker and OPFS downloads
 
 The service worker precaches the shell, manifest, and
 icons under a versioned cache, runtime-caches the
@@ -30,7 +30,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sw.js
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index c3deac1..c56f631 100644
+index c3deac1d1..c56f631db 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -2,6 +2,7 @@
@@ -188,7 +188,7 @@ index c3deac1..c56f631 100644
  }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 new file mode 100644
-index 0000000..766eca4
+index 000000000..766eca474
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -0,0 +1,167 @@
@@ -360,7 +360,7 @@ index 0000000..766eca4
 +    return quota to (quota - usage).coerceAtLeast(0)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 8228238..479cd7a 100644
+index 8228238a6..479cd7a4b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -236,7 +236,8 @@ class WebPlaybackController : PlaybackController {
@@ -375,7 +375,7 @@ index 8228238..479cd7a 100644
                  mutableState.value = mutableState.value.copy(
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
 new file mode 100644
-index 0000000..8ea454d
+index 000000000..8ea454d7a
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -0,0 +1,183 @@
