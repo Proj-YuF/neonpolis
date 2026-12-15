@@ -1,0 +1,267 @@
+From 33cfda8577b56ece761a0d1658d495e63463bdaa Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 02:33:01 +0000
+Subject: [PATCH] Honour lyrics preferences in the web proxy
+
+The prefer-word-synced setting persisted on web but the
+lyrics request never sent it, so the proxy always used
+its word-synced default. The fetcher now sends the
+persisted setting per request, like the provider order,
+enabled set, and caption preference already did.
+
+An explicit LYPRIO request answered with a proxy 500
+when LYPRIO was not configured server-side or its
+upstream failed, because the direct client throws for
+both. That is a miss, not a server error: explicit
+LYPRIO now answers empty, so the caller's provider loop
+falls back to the next provider, while other providers
+keep the failure signal the provider search relies on
+and cancellation still propagates.
+
+AUTO also reordered the client's providers, putting
+LYPRIO and its fallbacks first whatever order the
+client sent. AUTO now tries providers in the client's
+order, with only the YouTube fallbacks last, for both
+the single-result and results endpoints.
+
+Verified on the build host: the new proxy tests cover
+client order, disabled providers, and explicit LYPRIO
+empty answers; desktop, shared and webApp wasmJs, and
+proxy compile in the same run, and compose.sh applies
+the series through this patch cleanly.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  73 +++++++++----
+ .../metrolist/proxy/LyricsProvidersTest.kt    | 103 ++++++++++++++++++
+ .../shared/api/lyrics/ProxyLyricsFetcher.kt   |   1 +
+ 3 files changed, 155 insertions(+), 22 deletions(-)
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 90d4caf..267586c 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -681,15 +681,40 @@ private suspend fun dispatchMusic(
+     }
+ }
+ 
+-private fun lyricsProviders(request: LyricsRequest): List<LyricsProvider> {
++internal fun lyricsProviders(request: LyricsRequest): List<LyricsProvider> {
+     val order = request.order.ifEmpty { LyricsProvider.userConfigurable }
+     val enabled =
+         request.enabledProviders.ifEmpty { LyricsProvider.userConfigurable }.toSet()
+-    return LyricsProvider.automaticFetchOrder(
+-        LyricsProvider.preferredProvidersForFetch(order, enabled, request.captionsEnabled),
+-    )
++    // The client's provider order is the order AUTO tries
++    // providers in; only the YouTube fallbacks stay last.
++    // Reordering here would silently override the setting
++    // the client sent per request.
++    return LyricsProvider.preferredProvidersForFetch(order, enabled, request.captionsEnabled)
+ }
+ 
++/**
++ * Runs an explicit provider fetch. LYPRIO is optional
++ * server configuration: with no signing key configured, or
++ * when its upstream fails, the direct client throws, and an
++ * explicit LYPRIO request used to surface as a proxy 500.
++ * That is a miss, not a server error, so it answers empty
++ * and the caller's provider loop falls back to the next
++ * provider in order. Other providers keep their failure
++ * signal, which the provider search relies on.
++ */
++internal suspend fun <T> explicitLyricsOrEmpty(
++    provider: LyricsProvider,
++    empty: T,
++    fetch: suspend () -> T,
++): T =
++    try {
++        fetch()
++    } catch (error: CancellationException) {
++        throw error
++    } catch (error: Exception) {
++        if (provider == LyricsProvider.LYPRIO) empty else throw error
++    }
++
+ private suspend fun fetchLyrics(
+     session: ClientSession,
+     request: LyricsRequest,
+@@ -698,15 +723,17 @@ private suspend fun fetchLyrics(
+     val artist = song.artists.joinToString(", ") { it.name }
+     val durationMs = song.duration?.times(1000)
+     if (request.provider != LyricsProvider.AUTO) {
+-        return session.lyricsClient.getLyrics(
+-            song.title,
+-            artist,
+-            durationMs,
+-            song.album?.name,
+-            song.id,
+-            request.provider,
+-            song.isVideoSong,
+-        )
++        return explicitLyricsOrEmpty(request.provider, null) {
++            session.lyricsClient.getLyrics(
++                song.title,
++                artist,
++                durationMs,
++                song.album?.name,
++                song.id,
++                request.provider,
++                song.isVideoSong,
++            )
++        }
+     }
+     // AUTO honors the request's provider order and preferences
+     // instead of the server's global settings.
+@@ -748,15 +775,17 @@ private suspend fun fetchLyricsResults(
+     val artist = song.artists.joinToString(", ") { it.name }
+     val durationMs = song.duration?.times(1000)
+     if (request.provider != LyricsProvider.AUTO) {
+-        return session.lyricsClient.getLyricsResults(
+-            song.title,
+-            artist,
+-            durationMs,
+-            song.album?.name,
+-            song.id,
+-            request.provider,
+-            song.isVideoSong,
+-        )
++        return explicitLyricsOrEmpty(request.provider, emptyList()) {
++            session.lyricsClient.getLyricsResults(
++                song.title,
++                artist,
++                durationMs,
++                song.album?.name,
++                song.id,
++                request.provider,
++                song.isVideoSong,
++            )
++        }
+     }
+     val results = mutableListOf<LyricsWithProvider>()
+     for (provider in lyricsProviders(request)) {
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
+new file mode 100644
+index 0000000..65d7292
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
+@@ -0,0 +1,103 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.proxy.LyricsRequest
++import com.metrolist.shared.model.LyricsProvider
++import com.metrolist.shared.model.LyricsWithProvider
++import com.metrolist.shared.model.SongItem
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.fail
++import org.junit.Test
++
++class LyricsProvidersTest {
++    private fun request(
++        order: List<LyricsProvider>,
++        enabled: List<LyricsProvider>,
++        captionsEnabled: Boolean = false,
++    ) = LyricsRequest(
++        song =
++            SongItem(
++                id = "video",
++                title = "Song",
++                thumbnail = null,
++                artists = emptyList(),
++                album = null,
++            ),
++        order = order,
++        enabledProviders = enabled,
++        captionsEnabled = captionsEnabled,
++    )
++
++    @Test
++    fun autoKeepsTheClientProviderOrder() {
++        val order =
++            listOf(
++                LyricsProvider.KUGOU,
++                LyricsProvider.LYPRIO,
++                LyricsProvider.BETTERLYRICS,
++            )
++        assertEquals(
++            order + LyricsProvider.YOUTUBE,
++            lyricsProviders(request(order, order)),
++        )
++    }
++
++    @Test
++    fun autoDropsDisabledProvidersWithoutReordering() {
++        val order =
++            listOf(
++                LyricsProvider.KUGOU,
++                LyricsProvider.LYPRIO,
++                LyricsProvider.BETTERLYRICS,
++            )
++        assertEquals(
++            listOf(LyricsProvider.KUGOU, LyricsProvider.BETTERLYRICS, LyricsProvider.YOUTUBE),
++            lyricsProviders(
++                request(order, listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.KUGOU)),
++            ),
++        )
++    }
++
++    @Test
++    fun explicitLyprioFailureAnswersEmpty() =
++        runBlocking {
++            val lyrics: LyricsWithProvider? =
++                explicitLyricsOrEmpty(LyricsProvider.LYPRIO, null) {
++                    throw IllegalStateException("Lyprio is not configured")
++                }
++            assertNull(lyrics)
++            val results: List<LyricsWithProvider> =
++                explicitLyricsOrEmpty(LyricsProvider.LYPRIO, emptyList()) {
++                    error("Lyprio request failed with 500")
++                }
++            assertEquals(emptyList<LyricsWithProvider>(), results)
++        }
++
++    @Test
++    fun explicitOtherProviderFailureStillThrows() =
++        runBlocking {
++            try {
++                explicitLyricsOrEmpty<LyricsWithProvider?>(LyricsProvider.KUGOU, null) {
++                    throw IllegalStateException("upstream failed")
++                }
++                fail("expected the failure to propagate")
++            } catch (error: IllegalStateException) {
++                assertEquals("upstream failed", error.message)
++            }
++        }
++
++    @Test
++    fun explicitLyprioCancellationStillThrows() =
++        runBlocking {
++            try {
++                explicitLyricsOrEmpty<LyricsWithProvider?>(LyricsProvider.LYPRIO, null) {
++                    throw CancellationException("cancelled")
++                }
++                fail("expected cancellation to propagate")
++            } catch (_: CancellationException) {
++                // Expected: cancellation is never an empty miss.
++            }
++        }
++}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
+index 3ab12d6..497bce0 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
+@@ -64,6 +64,7 @@ class ProxyLyricsFetcher : LyricsFetcher {
+             order = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder),
+             enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders).toList(),
+             captionsEnabled = settings.lyricsYoutubeCaptionsEnabled,
++            preferWords = settings.preferWordSyncedLyrics,
+         )
+     }
+ }
+-- 
+2.43.0
+
