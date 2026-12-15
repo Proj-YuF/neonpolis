@@ -738,11 +738,12 @@ const browserChecks = [
 // Runner
 // ------------------------------------------------------------------
 const results = [];
-async function runCheck(id, tier, fn) {
+async function runCheck(id, tier, fn, isBrowser = false) {
   if (opt.tier === "smoke" && tier === "full") return;
   if (opt.only && !id.includes(opt.only)) return;
   const t0 = Date.now();
   try {
+    if (isBrowser && ctx.recoverPage) await ctx.recoverPage();
     const detail = await fn();
     results.push({ id, status: "PASS", detail: detail || "",
       ms: Date.now() - t0 });
@@ -787,26 +788,44 @@ if (!opt.browser) {
     executablePath: process.env.CHROMIUM_EXE || undefined,
     args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
   context = await browser.newContext({
-    viewport: VIEW, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+    viewport: VIEW, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
     userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
       "(KHTML, like Gecko) Chrome/160.0.0.0 Mobile Safari/537.36" });
-  page = await context.newPage();
-  page.on("console", (m) => {
-    if (m.type() === "error") ctx.consoleBad.push(m.text());
-  });
-  page.on("pageerror", (e) => ctx.consoleBad.push(String(e)));
-  page.on("response", async (res) => {
-    const u = res.url();
-    if (!u.includes("/api/")) return;
-    ctx.apiLog.push(`${res.status()} ${res.request().method()} ` +
-      u.replace(ctx.base, "").slice(0, 80));
-    try {
-      const t = await res.text();
-      for (const m of t.matchAll(/SongItem","id":"([A-Za-z0-9_-]{11})"/g))
-        if (!ctx.capturedIds.includes(m[1])) ctx.capturedIds.push(m[1]);
-    } catch {}
-  });
-  for (const [id, tier, fn] of browserChecks) await runCheck(id, tier, fn);
+  const wirePage = (p) => {
+    p.on("console", (m) => {
+      if (m.type() === "error") ctx.consoleBad.push(m.text());
+    });
+    p.on("pageerror", (e) => ctx.consoleBad.push(String(e)));
+    p.on("response", async (res) => {
+      const u = res.url();
+      if (!u.includes("/api/")) return;
+      ctx.apiLog.push(`${res.status()} ${res.request().method()} ` +
+        u.replace(ctx.base, "").slice(0, 80));
+      try {
+        const t = await res.text();
+        for (const m of t.matchAll(/SongItem","id":"([A-Za-z0-9_-]{11})"/g))
+          if (!ctx.capturedIds.includes(m[1])) ctx.capturedIds.push(m[1]);
+      } catch {}
+    });
+    return p;
+  };
+  page = wirePage(await context.newPage());
+  // A renderer crash (memory pressure on a shared build host)
+  // must fail one check, not cascade through the rest of the
+  // tier. Before each browser check, probe the page and
+  // replace it if it is gone; profile state (OPFS, caches)
+  // lives in the context and survives a page swap.
+  ctx.recoverPage = async () => {
+    try { await page.evaluate(() => 1); return; } catch {}
+    console.log("WARN page crashed; opening a fresh page in the same context");
+    try { page = wirePage(await context.newPage()); }
+    catch {
+      context = await browser.newContext({
+        viewport: VIEW, isMobile: true, hasTouch: true });
+      page = wirePage(await context.newPage());
+    }
+  };
+  for (const [id, tier, fn] of browserChecks) await runCheck(id, tier, fn, true);
   await browser.close();
 }
 distServer?.close();
