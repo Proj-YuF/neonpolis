@@ -1,7 +1,7 @@
-From 66e8537861459e4ec491b64d24179dd2eb10d22a Mon Sep 17 00:00:00 2001
+From 181a458e042d806b977d0d940112506810df9089 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:54:05 +0000
-Subject: [PATCH] Keep Chrome temp dirs inside the identity profile
+Subject: [PATCH 88/99] Keep Chrome temp dirs inside the identity profile
 
 Headless Chrome creates a com.google.Chrome.* temp
 directory in TMPDIR on every launch and does not
@@ -21,7 +21,7 @@ Assisted-By: Meta
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
-index 39478ae..fb8ebe1 100644
+index 39478aed1..fb8ebe114 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 @@ -545,7 +545,15 @@ const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default
