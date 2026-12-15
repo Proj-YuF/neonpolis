@@ -556,6 +556,21 @@ if (!csp.includes("font-src") || !csp.includes("https://fonts.gstatic.com"))
   fail(`CSP font-src does not allow fonts.gstatic.com: ${JSON.stringify(csp)}`);
 else console.log("ok CSP allows gstatic font fallback");
 
+// Bundled Google Sans Flex is the default family: all four
+// weights must serve live as real TTFs, or the app silently
+// falls back to the system family while the Fonts page
+// claims Google Sans Flex is active.
+for (const weight of ["Regular", "Medium", "SemiBold", "Bold"]) {
+  const res = await fetchLive(`${root}/fonts/GoogleSansFlex-${weight}.ttf`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const magic = bytes.length >= 4
+    ? (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]
+    : 0;
+  if (res.status !== 200 || magic !== 0x00010000)
+    fail(`bundled font ${weight}: status ${res.status}, magic ${magic.toString(16)}`);
+  else console.log(`ok bundled Google Sans Flex ${weight} serves as TTF`);
+}
+
 const pwPath = process.env.PLAYWRIGHT_CORE;
 if (!pwPath) {
   console.warn("WARN PLAYWRIGHT_CORE unset: fresh-profile boot check skipped");
