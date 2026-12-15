@@ -923,6 +923,74 @@ one the last patch in each chain leaves.
   proxy compile in one run with the development
   distribution.
 
+- `0075-Apply-density-and-app-language-on-web.patch`
+  Settings audit: display density persisted but no web
+  consumer read it, the app-language picker wrote
+  nothing on web (the platform actual was a no-op the
+  shared host relied on to persist), home-section
+  visibility never rendered because the host supplied
+  no sections, and the mobile-data animated-artwork
+  switch stayed live while animated covers are gated
+  off. The web appearance provider now scales density,
+  window info, and touch targets, applies the selected
+  language to the resource environment and layout
+  direction, and the language actual persists the
+  choice. Home sections render and toggle, and the
+  animated-artwork switch is capability-gated.
+
+- `0076-Gate-crash-reporting-and-honour-diagnostic-logging.patch`
+  The Sentry switch rendered live with no Sentry client
+  on web, resume-on-Bluetooth-connect rendered live
+  with no browser audio-route event, and diagnostic
+  logging persisted while the web log retained and
+  exported lines regardless. Crash reporting and
+  Bluetooth resume are capability-gated with unsupported
+  notices; the diagnostics log records and exports only
+  while logging is enabled.
+
+- `0077-Send-the-audio-quality-setting-to-the-proxy.patch`
+  Audio quality persisted but the proxy client hardcoded
+  auto quality and AAC. Resolution now sends the setting
+  and prefers Opus when the browser can play it; the
+  proxy maps low and high onto the Opus branch and
+  rejects unknown values. Downloads follow the same
+  choice.
+
+- `0078-Honour-Player-settings-in-the-web-controller.patch`
+  The web playback controller read no settings. It now
+  honours keep-paused-on-song-change, auto-skip on
+  error, Media Session seek duration, varispeed and
+  persisted playback speed, SponsorBlock skipping,
+  loudness normalization, pause on mute,
+  prevent-duplicate queue tracks, real shuffle with
+  legacy and persistent modes, auto-load-more radio,
+  local listen-history recording under the history
+  settings, and auto-download on like.
+
+- `0079-Persist-and-restore-the-web-playback-queue.patch`
+  Persistent queue, resume-on-open, and
+  remember-shuffle-and-repeat persisted with no web
+  checkpoint behind them. The controller checkpoints
+  queue, index, position, and modes into the existing
+  persistent state setting and restores on boot:
+  ask, continue, or paused per resume-on-open, with
+  shuffle and repeat only when remembered.
+
+- `0080-Crossfade-and-skip-silence-on-web.patch`
+  Crossfade with duration and gapless-album exemption
+  preloads the next song on a second element, rides the
+  shared equal-power gains, and swaps elements without
+  reloading; manual changes cancel the fade. Skip
+  silence taps the element output through captureStream
+  into an analyser, a copy that never reroutes
+  playback, and steps forward through silence;
+  browsers without the tap degrade to no skipping.
+  Gate for 0075-0080: desktop, desktop app, shared
+  and webApp wasmJs, and proxy compile in one run on
+  the build host, and patches 0081-0085 apply cleanly
+  on top. Runtime behaviour in a real browser is not
+  yet verified.
+
 - `0081-Expire-idle-proxy-sessions-without-new-requests.patch`
   Proxy session eviction only ran on new requests, so
   idle sessions held browsers open indefinitely in quiet
