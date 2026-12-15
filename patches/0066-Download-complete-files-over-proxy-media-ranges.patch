@@ -1,7 +1,7 @@
-From d1b47442b0efc47d940aba2629332bc4c37642ca Mon Sep 17 00:00:00 2001
+From 2da4d36429e14b17de85350bc864a667a915b765 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:45:01 +0000
-Subject: [PATCH] Download complete files over proxy media ranges
+Subject: [PATCH 69/99] Download complete files over proxy media ranges
 
 The proxy media endpoint answers every request with a
 bounded 206 range, including a request with no Range
@@ -36,7 +36,7 @@ Assisted-By: Meta
  1 file changed, 214 insertions(+), 32 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index d695b7b..088804f 100644
+index d695b7b0e..088804fc0 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -5,6 +5,8 @@ package com.metrolist.web
