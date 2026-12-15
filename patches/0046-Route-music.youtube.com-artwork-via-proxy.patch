@@ -1,7 +1,7 @@
-From d6ced3dcef7607e8135084a8981a8ae580c7364a Mon Sep 17 00:00:00 2001
+From 20fcd3e96f32ced0016a6744540a125aaad5c011 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:48:43 +0000
-Subject: [PATCH] Route music.youtube.com artwork via proxy
+Subject: [PATCH 49/99] Route music.youtube.com artwork via proxy
 
 Mix artwork is served from music.youtube.com without CORS
 headers. Route that host through the same-origin artwork
@@ -14,7 +14,7 @@ Assisted-By: Meta
  1 file changed, 1 insertion(+)
 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 9a988dc..46bb848 100644
+index 9a988dcec..46bb84846 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -222,6 +222,7 @@ const ARTWORK_HOSTS = [
