@@ -1,7 +1,7 @@
-From 6bfc2246d3d9f45c7a8c067a2c7ae160b8a17a0b Mon Sep 17 00:00:00 2001
+From 8912163b772f397ae2e85e7686c658ed0f457afd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
-Subject: [PATCH] Remove progressive fallback from proxy playback
+Subject: [PATCH 55/99] Remove progressive fallback from proxy playback
 
 Progressive fallback was not authorized. Attested SABR,
 with PO tokens minted server-side in headless Chrome, is
@@ -57,7 +57,7 @@ Assisted-By: Meta
  8 files changed, 266 insertions(+), 289 deletions(-)
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
-index 910aa96..c5a5492 100644
+index 910aa9633..c5a54924e 100644
 --- a/proxy/Containerfile
 +++ b/proxy/Containerfile
 @@ -1,15 +1,20 @@
@@ -104,7 +104,7 @@ index 910aa96..c5a5492 100644
  WORKDIR /app
  COPY . /app/
 diff --git a/proxy/README.md b/proxy/README.md
-index 037a447..28b4d3f 100644
+index 037a447d4..28b4d3fc1 100644
 --- a/proxy/README.md
 +++ b/proxy/README.md
 @@ -25,8 +25,11 @@ Environment:
@@ -175,7 +175,7 @@ index 037a447..28b4d3f 100644
  Media tokens are HMAC-SHA256 signed, bind the entry, video,
  and expiry, and live for the lesser of a fixed cap and the
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
-index 5b336e7..882b390 100644
+index 5b336e743..882b3903d 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
 @@ -62,7 +62,8 @@ private const val CHROME_MAJOR = "136"
@@ -189,10 +189,10 @@ index 5b336e7..882b390 100644
  class ChromiumPoTokenRuntime(
      private val chromiumExecutable: String? = resolveExecutable(
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 32ca9ce..fee187a 100644
+index 2a918859a..cb6d40233 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -53,6 +53,7 @@ import com.metrolist.shared.model.LyricsWithProvider
+@@ -54,6 +54,7 @@ import com.metrolist.shared.model.LyricsWithProvider
  import com.metrolist.shared.model.isVideoSong
  import com.metrolist.shared.youtube.playback.AudioQuality
  import com.metrolist.shared.youtube.playback.ContentHints
@@ -200,7 +200,7 @@ index 32ca9ce..fee187a 100644
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
  import io.ktor.http.HttpStatusCode
  import io.ktor.serialization.ContentConvertException
-@@ -78,6 +79,12 @@ private const val CLIENT_HEADER = "X-Metrolist-Client"
+@@ -79,6 +80,12 @@ private const val CLIENT_HEADER = "X-Metrolist-Client"
  private const val ACCESS_IDENTITY_HEADER = "Cf-Access-Authenticated-User-Email"
  private const val COOKIE_HEADER = "X-Metrolist-Cookie"
  
@@ -213,7 +213,7 @@ index 32ca9ce..fee187a 100644
  private class RequestContext(
      val clientKey: String,
      val cookie: String?,
-@@ -169,30 +176,44 @@ fun main() {
+@@ -170,30 +177,44 @@ fun main() {
                  guard(call, ctx.clientKey, "player") {
                      val request = receiveOrBad<PlayerRequest>(call)
                      requireField(request.videoId, "videoId")
@@ -280,7 +280,7 @@ index 32ca9ce..fee187a 100644
                          }
                      call.respond(
                          WebPlaybackResource(
-@@ -749,7 +770,6 @@ private suspend fun fetchLyricsResults(
+@@ -757,7 +778,6 @@ private suspend fun fetchLyricsResults(
  private suspend fun resolvePlayer(
      session: ClientSession,
      request: PlayerRequest,
@@ -288,7 +288,7 @@ index 32ca9ce..fee187a 100644
  ) = run {
      val quality =
          when (request.formatPreference?.lowercase()) {
-@@ -779,32 +799,36 @@ private suspend fun resolvePlayer(
+@@ -787,32 +807,36 @@ private suspend fun resolvePlayer(
                  throw badRequest("unknown formatPreference")
              }
          }
@@ -345,7 +345,7 @@ index 32ca9ce..fee187a 100644
      System.err.println(
          "[proxy] resolved video=${request.videoId} profile=${resource.profileId} " +
              "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
-@@ -824,5 +848,21 @@ private suspend fun resolvePlayer(
+@@ -832,5 +856,21 @@ private suspend fun resolvePlayer(
              message = "HLS streams are not supported by this proxy",
          )
      }
@@ -368,7 +368,7 @@ index 32ca9ce..fee187a 100644
      resource
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index bf21ff0..bcc6489 100644
+index bf21ff029..bcc648930 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -8,10 +8,6 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -800,7 +800,7 @@ index bf21ff0..bcc6489 100644
 -    }
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index f855306..fb053aa 100644
+index f855306e3..fb053aa91 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -62,8 +62,9 @@ fun systemLocale(): MusicLocale {
@@ -869,7 +869,7 @@ index f855306..fb053aa 100644
      }
      return configured
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-index c4f765f..02ea89a 100644
+index c4f765f22..02ea89a82 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 @@ -1222,7 +1222,6 @@ class DefaultStreamResolver(
@@ -881,7 +881,7 @@ index c4f765f..02ea89a 100644
          val durationSeconds = finiteDurationSeconds ?: sourceDurationSeconds?.takeIf { it > 0L }
          val isHls =
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-index 7f5bf47..803f257 100644
+index 7f5bf47cd..803f25785 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 @@ -15,7 +15,11 @@ internal fun sabrStreamingTokenSupplier(
