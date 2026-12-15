@@ -457,6 +457,23 @@ const mix = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://mus
 if (mix.status === 403)
   fail("artwork proxy mixart: host refused, want allowlisted");
 else console.log("ok artwork proxy allowlists music.youtube.com mixart");
+// googleusercontent/ggpht artwork (patch 0111): the hosts
+// send Access-Control-Allow-Origin but no allow-headers,
+// and Coil's cache-control: only-if-cached probe makes
+// the direct fetch preflight and fail CORS on a fresh
+// boot. The worker must route those suffixes through
+// /artwork (asserted in dist and live sw.js, since a
+// dropped patch otherwise only shows as a console error
+// when home happens to carry such artwork), and the
+// proxy must serve a yt3 thumbnail same-origin.
+for (const [label, swText] of [["dist", distSw], ["live", liveSw]])
+  for (const suffix of [".googleusercontent.com", ".ggpht.com"])
+    if (!swText.includes(`hostname.endsWith("${suffix}")`))
+      fail(`${label} sw.js does not route ${suffix} artwork via /artwork (patch 0111)`);
+const yt3 = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://yt3.googleusercontent.com/rxBhiakourW7eVAdmEtdgGjQ1B7_a0ymD0w39U_vIMiziBb-5fiN7mI9SsX8poDDzffqnAXAF4vaTxY=s256")}`);
+if (yt3.status !== 200 || !(yt3.headers.get("content-type") || "").startsWith("image/"))
+  fail(`artwork proxy yt3: status ${yt3.status} type ${yt3.headers.get("content-type")}`);
+else console.log("ok artwork proxy serves yt3 googleusercontent same-origin, worker routes it there");
 const artBad = await fetchLive(`${root}/artwork?u=${encodeURIComponent("https://example.com/x.png")}`);
 if (artBad.status !== 403) fail(`artwork proxy open-proxy check: status ${artBad.status}, want 403`);
 else console.log("ok artwork proxy refuses non-allowlisted host");

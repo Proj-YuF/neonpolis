@@ -1,5 +1,9 @@
-// Same-origin artwork proxy for hosts without CORS headers
-// (i.ytimg.com, github.com avatars). Coil fetches artwork
+// Same-origin artwork proxy for hosts whose CORS headers
+// do not cover Coil's fetches: i.ytimg.com and github.com
+// send none, and googleusercontent/ggpht send
+// Access-Control-Allow-Origin without allow-headers, so
+// Coil's cache-control probe preflights and fails there
+// (patch 0111). Coil fetches artwork
 // bytes, so an opaque no-cors response is useless; this
 // returns the image same-origin. Allowlisted hosts only:
 // this is not an open proxy.
