@@ -1400,6 +1400,33 @@ one the last patch in each chain leaves.
   expanded-player focus with a song playing, are
   unverified.
 
+- `0099-Make-the-automotive-form-factor-work-on-web.patch`
+  The automotive layout rendered on web (expanded
+  rail, or a bottom bar on short, wide screens), but
+  nothing navigated it: Android treats automotive as
+  directional navigation like TV, without the TV
+  branches, while the web host had no initial focus,
+  no arrow-key focus movement, and browser focus on
+  the body at boot. The floating navigation bar could
+  also apply, and landscape lyrics expansion and
+  overlay controls stayed on. MobileApp now derives
+  usesDirectionalNavigation as the Android host does
+  and applies the TV focus wiring through it, with
+  bar geometry on short screens; LocalIsTv stays
+  television-only. The web host focuses the Compose
+  canvas for both directional form factors. Verified:
+  compose.sh applies the series through this patch
+  cleanly; shared and webApp wasmJs, shared desktop,
+  desktop app, and proxy compile and the development
+  distribution builds on the build host; headless
+  Chromium with the automotive override moves
+  expanded-rail focus and opens Search at 1280x800,
+  moves along the bottom bar and enters the search
+  field at 1280x400; the Desktop override is
+  unchanged. A real car browser and controls, and
+  mini-player and expanded-player focus with a song
+  playing, are unverified.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1419,8 +1446,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0099. After it
-lands, the next free number is 0100, and so on; the
+next patch takes the next free number: 0100. After it
+lands, the next free number is 0101, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1592,7 +1619,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0099 at the time of
+the export to the next free number (0100 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

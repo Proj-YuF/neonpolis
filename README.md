@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0098 (100 patch files;
+- The series runs to patch 0099 (101 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0099). Number 0094 is a gap:
+  the next free number is 0100). Number 0094 is a gap:
   upstream absorbed that patch, so the rebase onto
   bb608008 dropped it. The pin moved 616 commits, with
   the database at version 72. MVP fixes are patches
