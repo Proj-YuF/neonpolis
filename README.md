@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0084 (81 patch files;
+- The series runs to patch 0085 (82 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0085). MVP fixes are patches
+  the next free number is 0086). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
