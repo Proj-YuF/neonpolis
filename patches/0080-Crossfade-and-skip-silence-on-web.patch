@@ -1,7 +1,7 @@
-From 4396b6894a1e7405d9bd1dd57f9d256438215895 Mon Sep 17 00:00:00 2001
+From b9f74a44ae1e6d4edc2377f0d131d491313a5c74 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:41:57 +0000
-Subject: [PATCH 6/6] Crossfade and skip silence on web
+Subject: [PATCH 83/99] Crossfade and skip silence on web
 
 Crossfade (with duration and gapless-album exemption)
 and skip-silence persisted on web but nothing acted on
@@ -31,11 +31,11 @@ Assisted-By: Meta
  1 file changed, 198 insertions(+), 2 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 4902703..d78559d 100644
+index 73125d248..4a0014c2f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -15,7 +15,10 @@ import com.metrolist.shared.model.SongItem
- import com.metrolist.shared.playback.PauseOnMuteController
+@@ -18,7 +18,10 @@ import com.metrolist.shared.playback.PauseOnMuteController
+ import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
  import com.metrolist.shared.playback.SleepTimerController
  import com.metrolist.shared.playback.SleepTimerPlayer
 +import com.metrolist.shared.playback.playbackCrossfadeDurationMs
@@ -45,7 +45,7 @@ index 4902703..d78559d 100644
  import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
  import com.metrolist.shared.settings.ResumeOnOpenMode
  import com.metrolist.shared.settings.Settings
-@@ -118,6 +121,39 @@ private external fun audioSetPreservesPitch(a: JsAny, preserve: Boolean)
+@@ -121,6 +124,39 @@ private external fun audioSetPreservesPitch(a: JsAny, preserve: Boolean)
  @JsFun("(a) => !!a.muted")
  private external fun audioMuted(a: JsAny): Boolean
  
@@ -85,7 +85,7 @@ index 4902703..d78559d 100644
  @JsFun(
      """(title, artist, album, artwork) => {
          if (!('mediaSession' in navigator)) return;
-@@ -187,7 +223,15 @@ class WebPlaybackController(
+@@ -190,7 +226,15 @@ class WebPlaybackController(
      private val database: MusicDatabase,
  ) : PlaybackController {
      private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -102,7 +102,7 @@ index 4902703..d78559d 100644
      // No audio-processing graph on web: the equalizer and
      // pitch controls render their unavailable notice instead
      // of accepting input that does nothing.
-@@ -306,7 +350,8 @@ class WebPlaybackController(
+@@ -325,7 +369,8 @@ class WebPlaybackController(
              )
          audioSetVolume(
              audio,
@@ -112,7 +112,7 @@ index 4902703..d78559d 100644
          )
      }
  
-@@ -359,6 +404,8 @@ class WebPlaybackController(
+@@ -378,6 +423,8 @@ class WebPlaybackController(
          applyVolume()
          maybeAutoLoadMore()
          checkpointQueue()
@@ -121,7 +121,7 @@ index 4902703..d78559d 100644
          mutableState.value = current.copy(
              isPlaying = !audioPaused(audio),
              positionMs = positionMs,
-@@ -491,6 +538,153 @@ class WebPlaybackController(
+@@ -510,6 +557,153 @@ class WebPlaybackController(
          }
      }
  
@@ -275,7 +275,7 @@ index 4902703..d78559d 100644
      private suspend fun resolveStream(song: SongItem): String? {
          val service = GlobalYouTubeRepository.instance as? ProxyMusicService
          val resource = service?.let { runCatching { it.resolveWebPlayback(song.id) }.getOrNull() }
-@@ -701,6 +895,7 @@ class WebPlaybackController(
+@@ -720,6 +914,7 @@ class WebPlaybackController(
                  current.currentSong?.id?.let { it != song.id } == true &&
                  audioPaused(audio) &&
                  !current.isLoading
@@ -283,7 +283,7 @@ index 4902703..d78559d 100644
          if (historySongId != song.id) flushHistory()
          historySongId = song.id
          historyPlayedMs = 0L
-@@ -806,6 +1001,7 @@ class WebPlaybackController(
+@@ -828,6 +1023,7 @@ class WebPlaybackController(
      // so the mini player leaves with the sheet. Repeat,
      // shuffle, and speed are listener preferences and stay.
      private fun stop() {
