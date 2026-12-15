@@ -32,6 +32,20 @@ function wasmFiles(dir) {
   });
 }
 
+// Wait for Cloudflare Pages edge propagation: /version.txt must
+// serve the new build hash before checking hashed .wasm assets.
+const localVersion = readFileSync(join(dist, "version.txt"), "utf8").trim();
+let versionRes;
+let liveVersion = "";
+const deadline = Date.now() + 60_000;
+while (true) {
+  versionRes = await fetch(`${root}/version.txt`, { cache: "no-store" });
+  liveVersion = (await versionRes.text()).trim();
+  if (versionRes.status === 200 && liveVersion === localVersion) break;
+  if (Date.now() >= deadline) break;
+  await new Promise((r) => setTimeout(r, 2000));
+}
+
 const files = wasmFiles(dist);
 if (files.length === 0) fail(`no .wasm files under ${dist}`);
 for (const file of files) {
@@ -55,9 +69,6 @@ else console.log("ok missing .wasm returns 404");
 
 // Update check contract: /version.txt serves the build hash
 // baked into index.html and sw.js, past every cache.
-const localVersion = readFileSync(join(dist, "version.txt"), "utf8").trim();
-const versionRes = await fetch(`${root}/version.txt`, { cache: "no-store" });
-const liveVersion = (await versionRes.text()).trim();
 if (versionRes.status !== 200) fail(`version.txt live status ${versionRes.status}`);
 if (!/^[0-9a-f]{16}$/.test(liveVersion)) fail(`version.txt ${JSON.stringify(liveVersion)} is not a build hash`);
 if (liveVersion !== localVersion)
