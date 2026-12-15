@@ -25,6 +25,11 @@ The target is a scratch tree: an existing checkout must be
 clean, and composing resets it to the pinned commit before
 re-applying the patches. Do not keep work only in the target.
 
+Composing is deterministic: the pin is fetched by hash when
+a clone does not carry it, and the applied commits carry a
+fixed committer identity with each patch's author date, so
+the composed HEAD is the same on every machine and run.
+
 Options:
   --verify   After applying, run the compile/test gate:
                desktop compile, wasmJs compile, proxy
@@ -157,14 +162,23 @@ if [ -d "$target/.git" ]; then
         exit 1
     fi
     git -C "$target" fetch origin
-    if ! git -C "$target" cat-file -e "$PIN^{commit}" 2>/dev/null; then
-        git -C "$target" fetch origin "$PIN"
-    fi
 elif [ -e "$target" ] && [ -n "$(ls -A "$target")" ]; then
     echo "error: $target exists and is not a git checkout" >&2
     exit 1
 else
     git clone "$REMOTE" "$target"
+fi
+
+# A fresh clone only carries the remote's advertised
+# branches. When the pin is not on one of them -- a local
+# mirror whose checked-out branch predates the pin, or an
+# upstream that rewrote main -- the clone succeeds and the
+# checkout below fails. Fetch the pin by hash whenever it
+# is missing, on both the fresh and existing paths, so
+# composing depends on the pin alone, not on where the
+# remote's branches happen to point.
+if ! git -C "$target" cat-file -e "$PIN^{commit}" 2>/dev/null; then
+    git -C "$target" fetch origin "$PIN"
 fi
 
 git -C "$target" checkout --detach "$PIN"
@@ -202,14 +216,17 @@ if [ "$(git -C "$target" ls-tree "$PIN" metroproto |
     fi
 fi
 
-# git am needs a committer identity; fall back to a neutral
-# local one only when the user has none configured.
-if ! git -C "$target" config user.email >/dev/null; then
-    git -C "$target" config user.name "Metrolist Web"
-    git -C "$target" config user.email "metrolist-web@example.invalid"
-fi
-
-git -C "$target" am "${patches[@]}"
+# git am needs a committer identity. Fix the identity and
+# take the committer date from each patch's author date,
+# instead of inheriting the caller's git config and clock:
+# the composed commits are then identical on every machine
+# and every run, and a caller config that signs commits or
+# installs hooks can neither fail nor alter the compose.
+GIT_COMMITTER_NAME="Metrolist Web" \
+GIT_COMMITTER_EMAIL="metrolist-web@example.invalid" \
+    git -c commit.gpgsign=false -c core.hooksPath=/dev/null \
+        -C "$target" am --committer-date-is-author-date \
+        "${patches[@]}"
 
 echo "Composed $target at $PIN plus ${#patches[@]} patches:"
 git -C "$target" log --oneline "$PIN..HEAD"
