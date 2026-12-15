@@ -29,6 +29,11 @@ export async function proxyToOrigin(context) {
   const init = { method: context.request.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(context.request.method)) init.body = context.request.body;
   const response = await fetch(target, init);
+  // WebSocket upgrade (the Listen Together relay): the 101
+  // response carries the socket pair and must pass through
+  // untouched; rebuilding it as a plain Response would
+  // drop the socket.
+  if (response.status === 101) return response;
   const out = new Headers(response.headers);
   out.set('Cross-Origin-Resource-Policy', 'same-origin');
   return new Response(response.body, { status: response.status, headers: out });
