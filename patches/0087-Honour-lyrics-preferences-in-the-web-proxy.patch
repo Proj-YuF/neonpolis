@@ -1,7 +1,7 @@
-From 33cfda8577b56ece761a0d1658d495e63463bdaa Mon Sep 17 00:00:00 2001
+From 3736b59c6052979beffa3d22f513cde42c89e5e4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:33:01 +0000
-Subject: [PATCH] Honour lyrics preferences in the web proxy
+Subject: [PATCH 90/99] Honour lyrics preferences in the web proxy
 
 The prefer-word-synced setting persisted on web but the
 lyrics request never sent it, so the proxy always used
@@ -39,10 +39,10 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 90d4caf..267586c 100644
+index 9d6e72c2d..ae8a457b8 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -681,15 +681,40 @@ private suspend fun dispatchMusic(
+@@ -689,15 +689,40 @@ private suspend fun dispatchMusic(
      }
  }
  
@@ -87,7 +87,7 @@ index 90d4caf..267586c 100644
  private suspend fun fetchLyrics(
      session: ClientSession,
      request: LyricsRequest,
-@@ -698,15 +723,17 @@ private suspend fun fetchLyrics(
+@@ -706,15 +731,17 @@ private suspend fun fetchLyrics(
      val artist = song.artists.joinToString(", ") { it.name }
      val durationMs = song.duration?.times(1000)
      if (request.provider != LyricsProvider.AUTO) {
@@ -114,7 +114,7 @@ index 90d4caf..267586c 100644
      }
      // AUTO honors the request's provider order and preferences
      // instead of the server's global settings.
-@@ -748,15 +775,17 @@ private suspend fun fetchLyricsResults(
+@@ -756,15 +783,17 @@ private suspend fun fetchLyricsResults(
      val artist = song.artists.joinToString(", ") { it.name }
      val durationMs = song.duration?.times(1000)
      if (request.provider != LyricsProvider.AUTO) {
@@ -143,7 +143,7 @@ index 90d4caf..267586c 100644
      for (provider in lyricsProviders(request)) {
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
 new file mode 100644
-index 0000000..65d7292
+index 000000000..65d7292db
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
 @@ -0,0 +1,103 @@
@@ -251,7 +251,7 @@ index 0000000..65d7292
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
-index 3ab12d6..497bce0 100644
+index 3ab12d6f1..497bce0f4 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
 @@ -64,6 +64,7 @@ class ProxyLyricsFetcher : LyricsFetcher {
