@@ -1,7 +1,7 @@
-From 1e73ceed3ca846c1002e6fac22075fdb1e91e5b0 Mon Sep 17 00:00:00 2001
+From 442c0cc4b5f501f23d84713da8c877d048772b9c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:14:41 +0000
-Subject: [PATCH] Match shell skeleton to home placeholder
+Subject: [PATCH 23/99] Match shell skeleton to home placeholder
 
 Rebuild the HTML shell with the exact HomeLoadingPlaceholder
 geometry: chip widths, speed-dial layout formulas, carousel
@@ -16,7 +16,7 @@ Assisted-By: Meta
  1 file changed, 141 insertions(+), 120 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index d86968b..7ed87ad 100644
+index d86968b85..7ed87ad9a 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -14,148 +14,169 @@
