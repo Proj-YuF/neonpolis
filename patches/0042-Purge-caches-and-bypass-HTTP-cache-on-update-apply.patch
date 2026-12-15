@@ -1,7 +1,7 @@
-From a1f4f67f53cc70973de9de07f672acbf86119016 Mon Sep 17 00:00:00 2001
+From 58d8ccc616b457ff610f20480a2f12a442964b5d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:37:58 +0000
-Subject: [PATCH] Purge caches and bypass HTTP cache on update apply
+Subject: [PATCH 44/99] Purge caches and bypass HTTP cache on update apply
 
 Applying an update posts SKIP_WAITING and reloads plainly,
 so the new build pairs with HTTP-cached composeResources
@@ -23,10 +23,10 @@ Assisted-By: Meta
  3 files changed, 101 insertions(+), 13 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 3773d95..5fe8fa8 100644
+index e55b37768..a7c2bb40d 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -114,9 +114,13 @@ private external fun removeShell()
+@@ -113,9 +113,13 @@ private external fun removeShell()
          }).catch(() => {});
          let reloading = false;
          navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -41,7 +41,7 @@ index 3773d95..5fe8fa8 100644
          });
      }""",
  )
-@@ -127,8 +131,12 @@ private external fun serviceWorkerUpdateReady(): Boolean
+@@ -126,8 +130,12 @@ private external fun serviceWorkerUpdateReady(): Boolean
  
  @JsFun(
      """() => {
@@ -57,7 +57,7 @@ index 3773d95..5fe8fa8 100644
      }""",
  )
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 6c7c772..5c49aaa 100644
+index 6c7c77262..5c49aaaf7 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -251,16 +251,59 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
@@ -135,7 +135,7 @@ index 6c7c772..5c49aaa 100644
      navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
      function purgeAndReload(){
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 8576b16..9a988dc 100644
+index 8576b16f1..9a988dcec 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -50,7 +50,12 @@ self.addEventListener("install", (event) => {
