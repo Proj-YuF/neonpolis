@@ -1,7 +1,7 @@
-From 754968dcfa66dbe3114c9eec2cdf712f28377e5a Mon Sep 17 00:00:00 2001
+From 186a55d7271af71356ab69d80f3d319d97080de6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:52:05 +0000
-Subject: [PATCH] Place form factor under Display density
+Subject: [PATCH 32/99] Place form factor under Display density
 
 
 Assisted-By: Meta
@@ -10,7 +10,7 @@ Assisted-By: Meta
  1 file changed, 16 insertions(+), 16 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 774096f..dea1091 100644
+index cc2e272f3..a678f9bbc 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -188,22 +188,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
@@ -36,7 +36,7 @@ index 774096f..dea1091 100644
              switch(
                  id = "multilineSongTitles",
                  title = stringResource(Res.string.multiline_song_titles),
-@@ -256,6 +240,22 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -277,6 +261,22 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      selectedChoiceId = selectedDensity.name,
                      description = stringResource(Res.string.settings_interface_density_summary),
                  ) { settings.densityScaleFactor = DensityScale.valueOf(it).value }
