@@ -1,7 +1,7 @@
-From 95f58ead597226c1efb26dd29eebf7880b3b81f6 Mon Sep 17 00:00:00 2001
+From c7d51344fb1c59fc253c5472a581bb0dd3e49371 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:30:06 +0000
-Subject: [PATCH 1/4] Expire idle proxy sessions without new requests
+Subject: [PATCH 84/99] Expire idle proxy sessions without new requests
 
 Session eviction only ran when a new request created or
 looked up a session, so in a quiet period idle sessions
@@ -34,10 +34,10 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index e191365..9279402 100644
+index b98260e2d..9d6e72c2d 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -84,8 +84,15 @@ private class RequestContext(
+@@ -85,8 +85,15 @@ private class RequestContext(
      val clientKey: String,
      val address: String,
      val cookie: String?,
@@ -55,7 +55,7 @@ index e191365..9279402 100644
  
  fun main() {
      val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
-@@ -103,6 +110,7 @@ fun main() {
+@@ -104,6 +111,7 @@ fun main() {
      fun context(
          call: ApplicationCall,
          rateClass: RateClass,
@@ -63,7 +63,7 @@ index e191365..9279402 100644
      ): RequestContext {
          val rawClient =
              call.request.headers[CLIENT_HEADER]?.takeIf { it.isNotBlank() }
-@@ -123,7 +131,7 @@ fun main() {
+@@ -124,7 +132,7 @@ fun main() {
              clientKey = clientKey,
              address = address,
              cookie = call.request.headers[COOKIE_HEADER]?.takeIf { it.isNotBlank() },
@@ -72,7 +72,7 @@ index e191365..9279402 100644
          )
      }
  
-@@ -131,12 +139,13 @@ fun main() {
+@@ -132,12 +140,13 @@ fun main() {
          call: ApplicationCall,
          method: String,
          rateClass: RateClass,
@@ -87,7 +87,7 @@ index e191365..9279402 100644
              ctx = context
              if (rateClass == RateClass.PLAYER) {
                  limiter.acquirePlayer(context.address)
-@@ -156,6 +165,10 @@ fun main() {
+@@ -157,6 +166,10 @@ fun main() {
              }
          } finally {
              if (playerSlot) ctx?.let { limiter.releasePlayer(it.address) }
@@ -98,7 +98,7 @@ index e191365..9279402 100644
          }
      }
  
-@@ -201,8 +214,8 @@ fun main() {
+@@ -202,8 +215,8 @@ fun main() {
                          "getLyrics" -> {
                              call.respond(
                                  ValueResponse(
@@ -109,7 +109,7 @@ index e191365..9279402 100644
                                      },
                                  ),
                              )
-@@ -210,8 +223,8 @@ fun main() {
+@@ -211,8 +224,8 @@ fun main() {
  
                          "getLyricsResults" -> {
                              call.respond(
@@ -120,7 +120,7 @@ index e191365..9279402 100644
                                  },
                              )
                          }
-@@ -232,7 +245,7 @@ fun main() {
+@@ -233,7 +246,7 @@ fun main() {
                      // status 1. Exhausting the attempts fails
                      // clearly; there is no progressive fallback.
                      val attested =
@@ -129,7 +129,7 @@ index e191365..9279402 100644
                              resolvePlayer(identity, request)
                          }
                      val resource = attested.resource
-@@ -259,12 +272,12 @@ fun main() {
+@@ -260,12 +273,12 @@ fun main() {
                  }
              }
              get("/media/{token}") {
@@ -144,7 +144,7 @@ index e191365..9279402 100644
                      media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
                  }
              }
-@@ -305,7 +318,7 @@ private suspend fun dispatchMusic(
+@@ -306,7 +319,7 @@ private suspend fun dispatchMusic(
      method: String,
      handles: HandleStore,
  ) {
@@ -154,7 +154,7 @@ index e191365..9279402 100644
  
      suspend fun <T> withCookie(block: suspend () -> T): T = session.withCookie(ctx.cookie, block)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 65e2c71..ad7e9a9 100644
+index 65e2c7197..ad7e9a9e9 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
@@ -357,7 +357,7 @@ index 65e2c71..ad7e9a9 100644
          handle: String,
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 new file mode 100644
-index 0000000..f168db2
+index 000000000..f168db215
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 @@ -0,0 +1,79 @@
