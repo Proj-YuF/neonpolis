@@ -923,6 +923,43 @@ one the last patch in each chain leaves.
   proxy compile in one run with the development
   distribution.
 
+- `0081-Expire-idle-proxy-sessions-without-new-requests.patch`
+  Proxy session eviction only ran on new requests, so
+  idle sessions held browsers open indefinitely in quiet
+  periods, LRU eviction could close a session mid-
+  resolve, media range requests created full sessions
+  for rotating identities, and continuation handles
+  had no total cap. A background sweep expires idle
+  sessions, busy sessions are never evicted, media
+  requests take no session, and handles are capped in
+  total with least-recently-used eviction.
+- `0082-Expire-media-entries-and-fix-cache-accounting.patch`
+  Failed or abandoned media collections held their
+  segments and cache budget forever, and the expired-
+  token path removed entries without cancelling the
+  collector or returning bytes. One removal path now
+  does both exactly once; entries sweep at token
+  expiry and after failed collection, and budget
+  eviction prefers failed, completed, then abandoned
+  entries. Readers are never evicted.
+- `0083-Bound-attestation-identity-health-and-browser-teardown.patch`
+  Accepted attestation identities were reused until
+  SABR rejected them mid-track, and infrastructure
+  failures retried the same broken identity forever.
+  Identities now retire on age (twelve hours by
+  default) or repeated infrastructure failures, a dead
+  browser is replaced in-call, and teardown closes the
+  bridge pipe first so Chrome is reaped by its parent;
+  the bridge kills Chrome when its stdin ends, so a
+  dead proxy leaves no orphaned browser.
+- `0084-Re-resolve-the-web-stream-once-on-audio-error.patch`
+  An expired media token after a long pause, an
+  evicted cache entry, or a proxy restart turned
+  resume or seek into a dead player. The web player
+  re-resolves once and resumes at the same position
+  before auto-skip or unavailable. Attested SABR
+  only; no progressive fallback.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -942,8 +979,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0075. After it
-lands, the next free number is 0076, and so on; the
+next patch takes the next free number: 0085. After it
+lands, the next free number is 0086, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1079,7 +1116,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0075 at the time of
+the export to the next free number (0085 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
