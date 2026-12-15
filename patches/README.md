@@ -1214,6 +1214,51 @@ one the last patch in each chain leaves.
   Together proto import already recorded under 0089,
   which also blocks the proxy and test compiles.
 
+- `0093-List-a-picker-created-playlist-before-its-flow-emits.patch`
+  Creating a playlist from the add-to-playlist picker
+  auto-adds the song and closes the sheet, but on web
+  the add transaction takes seconds and the
+  editable-playlists flow requery queues behind it on
+  the single database worker. Until the sheet closed,
+  the picker listed no new playlist -- with no other
+  playlists it looked empty -- and Add stayed disabled
+  with no visible selection, even though the song was
+  being added; a library and playlists CRUD pass
+  against the live deployment recorded the empty
+  picker, and a repeat pass showed the created
+  playlist missing for the whole busy period before
+  the added snackbar. The picker now also lists
+  selected playlists the flow has not emitted yet, so
+  the created playlist shows checked while the add
+  runs, and stays listed with Add enabled for a retry
+  if the add fails. Verified: compose.sh applies the
+  series through this patch cleanly, and shared and
+  webApp wasmJs compile on the build host. Desktop
+  compile in the same run failed on the unresolved
+  Listen Together proto import recorded under 0089.
+
+- `0094-Keep-tile-taps-alive-while-home-sections-load.patch`
+  Playlist tile taps were occasionally swallowed while
+  home sections were still loading, and a retry opened
+  the playlist. Two identities changed under the finger
+  on every loading publish. The secondary-click
+  detector on tiles was keyed by the caller's lambda,
+  recreated on most recompositions, so loading
+  recompositions restarted it repeatedly and cancelled
+  taps in flight; it now reads the latest callback
+  through rememberUpdatedState and is keyed once. A
+  home shelf's AnimatedContent was keyed by its item
+  ids, so a section publish with new items swapped the
+  whole shelf content, crossfading and scaling tiles
+  mid-tap; shelf identity is now the shelf key, item
+  changes update in place, and only a different shelf
+  in the same slot crossfades. Verified: compose.sh
+  applies the series through this patch cleanly, and
+  shared and webApp wasmJs compile on the build host.
+  Desktop compile in the same run failed on the
+  unresolved Listen Together proto import recorded
+  under 0089.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1233,8 +1278,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0093. After it
-lands, the next free number is 0094, and so on; the
+next patch takes the next free number: 0095. After it
+lands, the next free number is 0096, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1371,7 +1416,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0093 at the time of
+the export to the next free number (0095 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

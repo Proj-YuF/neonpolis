@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0092 (95 patch files;
+- The series runs to patch 0094 (97 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0093). MVP fixes are patches
+  the next free number is 0095). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -69,7 +69,14 @@ downstream permanently.
   gated off on web with a not-available notice: the
   gateway is plain wss JSON a browser could open, but
   Discord login redirects to a custom scheme no tab
-  can receive, so presence cannot sign in there.
+  can receive, so presence cannot sign in there, and
+  the add-to-playlist picker listing a playlist created
+  from it before its flow emits, instead of looking
+  empty with Add disabled until the sheet closes, and
+  tile taps staying alive while home sections load:
+  the secondary-click detector no longer restarts on
+  every recomposition, and a home shelf keeps its
+  identity when a section publish changes its items.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 
