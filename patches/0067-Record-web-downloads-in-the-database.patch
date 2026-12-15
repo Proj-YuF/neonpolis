@@ -1,0 +1,441 @@
+From df22e24362d572d7691b689b625caf62ba6370bd Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 23:47:23 +0000
+Subject: [PATCH] Record web downloads in the database
+
+A web download wrote an OPFS file and a localStorage
+index entry and nothing else. The UI reads downloaded
+state from the database, so the badge and menu never
+showed a song as downloaded, the library downloaded
+list stayed empty, offline gating treated downloaded
+songs as unavailable, and removing a download from
+the menu was unreachable.
+
+A completed download now writes the same record the
+iOS download manager writes: the song and its artists
+when absent, a KIND_DOWNLOAD cached_audio row with
+the OPFS-relative path, size, and media type, and the
+song marked downloaded. Removal and clear-all delete
+the row and unmark the song alongside the file and
+index entry, and removal counts a song whose file is
+already gone so the record cannot outlive the copy.
+
+Startup reconciliation brings file, index, and row
+back into agreement. A row whose file is missing or
+the wrong size was evicted or torn, so the record
+goes. An index entry with no row predates recording
+and its completeness is unverifiable, since downloads
+from that era kept only the first media range, so the
+file goes and the song can download again. Orphan
+files go too, and a valid row whose index entry was
+lost gets it restored.
+
+Assisted-By: Meta
+---
+ webApp/build.gradle.kts                       |   1 +
+ .../kotlin/com/metrolist/web/Main.kt          |  13 +-
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 252 +++++++++++++++++-
+ .../com/metrolist/web/WebSettingsPages.kt     |   8 +-
+ 4 files changed, 256 insertions(+), 18 deletions(-)
+
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 17b248e..ebb490a 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -50,6 +50,7 @@ kotlin {
+                 implementation(libs.room.runtime)
+                 implementation(libs.navigation3.browser)
+                 implementation(libs.kotlinx.coroutines.core)
++                implementation(libs.kotlinx.datetime)
+                 implementation(libs.kotlinx.serialization.json)
+                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}")
+                 implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 2b344e0..1b58c00 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -323,6 +323,9 @@ private fun WebApp() {
+     LaunchedEffect(database) {
+         SongLikeState.recoverDatabaseLikes(database)
+         SongMetadataState.bind(database, scope)
++        // File, index, and database row can disagree after
++        // eviction or a download from before records existed.
++        runCatching { reconcileDownloads(database) }
+         // The database opened, so a restore rollback copy from
+         // the previous load is no longer needed.
+         runCatching { discardWebRestoreRollback() }
+@@ -411,15 +414,15 @@ private fun WebApp() {
+         appLanguageChoices = languageChoices,
+         storageTotalBytes = storage?.first,
+         storageFreeBytes = storage?.second,
+-        onRemoveDownloads = { ids -> removeDownloads(ids) },
+-        onDownloadSongs = { songs -> downloadSongs(songs) },
++        onRemoveDownloads = { ids -> removeDownloads(database, ids) },
++        onDownloadSongs = { songs -> downloadSongs(database, songs) },
+         onDownloadPlaylist = { playlistId ->
+             val songs = runCatching {
+                 GlobalYouTubeRepository.instance.getPlaylist(playlistId).values.flatten().filterIsInstance<SongItem>()
+             }.getOrDefault(emptyList())
+-            downloadSongs(songs)
++            downloadSongs(database, songs)
+         },
+-        onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },
++        onRemovePlaylistDownloads = { _, ids -> removeDownloads(database, ids) },
+         oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
+         onRouteFragmentChanged = { fragment ->
+             routeFragment.value = fragment
+@@ -427,7 +430,7 @@ private fun WebApp() {
+         },
+         iosSettingsPageContent = { page, onDownloads ->
+             when (page) {
+-                SettingsPageId.STORAGE -> WebStorageSettingsPage(onDownloads)
++                SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
+                 SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage()
+                 else -> {}
+             }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index 088804f..54fa84e 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -2,12 +2,27 @@
+ 
+ package com.metrolist.web
+ 
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.entities.ArtistEntity
++import com.metrolist.shared.db.entities.CachedAudioEntity
++import com.metrolist.shared.db.entities.KIND_DOWNLOAD
++import com.metrolist.shared.db.entities.SongArtistMap
++import com.metrolist.shared.db.entities.SongEntity
++import com.metrolist.shared.db.withDatabaseTransaction
+ import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.model.artworkExplicitness
++import com.metrolist.shared.model.isPodcast
++import com.metrolist.shared.model.isVideoSong
+ import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.web.clearWebDownloads
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.first
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import kotlin.js.JsString
++import kotlin.time.Clock
+ import kotlin.js.toJsString
+ 
+ // Downloads live as OPFS files under downloads/<id>.<ext>;
+@@ -16,6 +31,12 @@ import kotlin.js.toJsString
+ // type because the worker cannot query the app database.
+ // A localStorage index maps song id to file name so playback
+ // can prefer the downloaded copy and removal can find it.
++// The database is the record the UI reads: a completed
++// download writes a KIND_DOWNLOAD cached_audio row and
++// marks the song downloaded, exactly as iOS does, so the
++// badge, menu state, library list, and offline gating see
++// it. Startup reconciliation keeps file, index, and row in
++// agreement after eviction or an interrupted write.
+ //
+ // The proxy media endpoint answers every request with a
+ // bounded 206 range (one mebibyte at the time of writing),
+@@ -216,6 +237,41 @@ private external fun startRemoveJs(
+ )
+ private external fun startEstimateJs(token: JsString)
+ 
++@JsFun(
++    """(token) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const lines = [];
++                try {
++                    const root = await navigator.storage.getDirectory();
++                    const dir = await root.getDirectoryHandle('downloads');
++                    for await (const entry of dir.values()) {
++                        if (entry.kind === 'file') {
++                            lines.push('F\t' + entry.name + '\t' + (await entry.getFile()).size);
++                        }
++                    }
++                } catch (e) {
++                    if (!e || e.name !== 'NotFoundError') throw e;
++                }
++                try {
++                    for (let i = 0; i < window.localStorage.length; i++) {
++                        const key = window.localStorage.key(i);
++                        if (key && key.startsWith('metrolist.download.')) {
++                            lines.push('I\t' + key.slice('metrolist.download.'.length) +
++                                '\t' + window.localStorage.getItem(key));
++                        }
++                    }
++                } catch (e) {}
++                window.__metrolistDl[token] = 'ok\n' + lines.join('\n');
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startListJs(token: JsString)
++
+ @JsFun(
+     """(token) => {
+         const map = window.__metrolistDl || {};
+@@ -267,7 +323,10 @@ class DownloadedFile(
+ // same OPFS file and the index entry for a song.
+ private val downloadMutex = Mutex()
+ 
+-suspend fun downloadSongs(songs: List<SongItem>): Int =
++suspend fun downloadSongs(
++    database: MusicDatabase,
++    songs: List<SongItem>,
++): Int =
+     downloadMutex.withLock {
+         var downloaded = 0
+         for (song in songs) {
+@@ -275,11 +334,105 @@ suspend fun downloadSongs(songs: List<SongItem>): Int =
+                 downloaded++
+                 continue
+             }
+-            if (downloadSong(song) != null) downloaded++
++            val file = downloadSong(song) ?: continue
++            runCatching { recordDownload(database, song, file) }
++                .onFailure {
++                    consoleWarn("download ${song.id} record failed: $it".toJsString())
++                }
++            downloaded++
+         }
+         downloaded
+     }
+ 
++/**
++ * Write the database record the UI reads for a download,
++ * mirroring the iOS download manager: insert the song and
++ * its artists when absent, upsert the KIND_DOWNLOAD row,
++ * and mark the song downloaded. The OPFS path is relative
++ * because the origin, not a filesystem, is its root.
++ */
++private suspend fun recordDownload(
++    database: MusicDatabase,
++    song: SongItem,
++    file: DownloadedFile,
++) {
++    val now = Clock.System.now()
++    database.withDatabaseTransaction {
++        val dao = database.dao()
++        if (dao.getSongById(song.id) == null) {
++            dao.upsert(
++                SongEntity(
++                    id = song.id,
++                    title = song.canonicalTitle ?: song.title,
++                    customTitle = song.customTitle,
++                    customArtist = song.customArtist,
++                    duration = song.duration?.takeIf { it > 0 }?.toInt() ?: -1,
++                    thumbnailUrl = song.thumbnail,
++                    albumId = song.album?.id,
++                    albumName = song.album?.name,
++                    explicit = song.isExplicit,
++                    explicitness = song.artworkExplicitness,
++                    year = song.year,
++                    libraryAddToken = song.libraryAddToken,
++                    libraryRemoveToken = song.libraryRemoveToken,
++                    isLocal = song.isLocal,
++                    isUploaded = song.isUploaded,
++                    isVideo = song.isVideoSong,
++                    isEpisode = song.isPodcast,
++                    uploadEntityId = song.uploadEntityId,
++                ),
++            )
++            (song.canonicalArtists ?: song.artists).forEachIndexed { index, artist ->
++                val artistId = artist.id ?: ArtistEntity.generateArtistId()
++                dao.upsert(
++                    dao.getArtistById(artistId)?.copy(
++                        name = artist.name,
++                        thumbnailUrl = artist.thumbnail ?: dao.getArtistById(artistId)?.thumbnailUrl,
++                    ) ?: ArtistEntity(
++                        id = artistId,
++                        name = artist.name,
++                        thumbnailUrl = artist.thumbnail,
++                        isLocal = artist.id == null,
++                    ),
++                )
++                dao.upsert(SongArtistMap(song.id, artistId, index))
++            }
++        }
++        dao.upsert(
++            CachedAudioEntity(
++                songId = song.id,
++                title = song.title,
++                artist =
++                    (song.canonicalArtists ?: song.artists)
++                        .joinToString(", ") { it.name }
++                        .ifBlank { song.customArtist.orEmpty() },
++                album = song.album?.name,
++                thumbnailUrl = song.thumbnail,
++                filePath = "downloads/${file.fileName}",
++                mimeType = file.mimeType,
++                fileSize = file.sizeBytes,
++                cachedAt = now.toEpochMilliseconds(),
++                lastAccessedAt = now.toEpochMilliseconds(),
++                cacheLocation = "WEB_OPFS",
++                kind = KIND_DOWNLOAD,
++            ),
++        )
++        dao.updateDownloadedInfo(song.id, true, now.toLocalDateTime(TimeZone.UTC))
++        dao.updateCachedInfo(song.id, false)
++    }
++}
++
++private suspend fun forgetDownload(
++    database: MusicDatabase,
++    songId: String,
++) {
++    database.withDatabaseTransaction {
++        val dao = database.dao()
++        dao.deleteCachedAudio(songId)
++        dao.updateDownloadedInfo(songId, false, null)
++    }
++}
++
+ /**
+  * Download one song completely, or return null. The media
+  * token can expire while a long track collects; one retry
+@@ -323,16 +476,95 @@ private suspend fun removeDownloadFile(fileName: String): Boolean {
+     return awaitToken(token) == "ok"
+ }
+ 
+-suspend fun removeDownloads(songIds: List<String>): Int {
+-    var removed = 0
+-    for (songId in songIds) {
+-        val fileName = downloadedFileName(songId) ?: continue
+-        if (removeDownloadFile(fileName)) {
+-            localRemove(indexKey(songId).toJsString())
+-            removed++
++suspend fun removeDownloads(
++    database: MusicDatabase,
++    songIds: List<String>,
++): Int =
++    downloadMutex.withLock {
++        var removed = 0
++        for (songId in songIds) {
++            val fileName = downloadedFileName(songId)
++            // A missing file still counts: the point is that
++            // no copy remains, and the record must not claim
++            // one does.
++            if (fileName == null || removeDownloadFile(fileName)) {
++                localRemove(indexKey(songId).toJsString())
++                runCatching { forgetDownload(database, songId) }
++                removed++
++            }
++        }
++        removed
++    }
++
++/** Remove every download file, index entry, and record. */
++suspend fun clearDownloads(database: MusicDatabase): Int =
++    downloadMutex.withLock {
++        val rows = database.dao().cachedAudioByKind(KIND_DOWNLOAD).first()
++        val removed = clearWebDownloads()
++        for (row in rows) {
++            runCatching { forgetDownload(database, row.songId) }
++        }
++        removed
++    }
++
++/**
++ * Bring OPFS files, the localStorage index, and database
++ * rows back into agreement at startup. A row whose file
++ * is missing or the wrong size was evicted or torn, so
++ * the record goes. An index entry with no row predates
++ * database recording and its completeness is unverifiable
++ * (downloads from that era kept only the first media
++ * range), so the file goes and the song can download
++ * again. Orphan files with neither go too. A valid row
++ * whose index entry was lost gets it restored.
++ */
++suspend fun reconcileDownloads(database: MusicDatabase) {
++    downloadMutex.withLock {
++        val token = "list${tokenCounter++}"
++        startListJs(token.toJsString())
++        val result = awaitToken(token)
++        if (!result.startsWith("ok")) return@withLock
++        val files = mutableMapOf<String, Long>()
++        val index = mutableMapOf<String, String>()
++        for (line in result.lineSequence().drop(1)) {
++            val parts = line.split("\t")
++            when {
++                parts.size == 3 && parts[0] == "F" ->
++                    files[parts[1]] = parts[2].toLongOrNull() ?: 0L
++                parts.size == 3 && parts[0] == "I" -> index[parts[1]] = parts[2]
++            }
++        }
++        val rows = database.dao().cachedAudioByKind(KIND_DOWNLOAD).first()
++        val keptFiles = mutableSetOf<String>()
++        var dropped = 0
++        for (row in rows) {
++            val fileName = row.filePath.substringAfterLast('/')
++            val size = files[fileName]
++            if (size != null && size > 0 && size == row.fileSize) {
++                keptFiles += fileName
++                if (index[row.songId] != fileName) {
++                    localSet(indexKey(row.songId).toJsString(), fileName.toJsString())
++                }
++            } else {
++                runCatching { forgetDownload(database, row.songId) }
++                localRemove(indexKey(row.songId).toJsString())
++                dropped++
++            }
++        }
++        val rowIds = rows.mapTo(mutableSetOf()) { it.songId }
++        for ((songId, fileName) in index) {
++            if (songId !in rowIds) {
++                localRemove(indexKey(songId).toJsString())
++                dropped++
++            }
++        }
++        for (fileName in files.keys) {
++            if (fileName !in keptFiles) removeDownloadFile(fileName)
++        }
++        if (dropped > 0) {
++            consoleWarn("downloads reconciled: dropped $dropped unverified".toJsString())
+         }
+     }
+-    return removed
+ }
+ 
+ /** Pair of used and free bytes, or null when unknown. */
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+index 7cf0ed1..efed183 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+@@ -64,7 +64,6 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
+ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+ import com.metrolist.shared.web.WebFileTooLargeException
+ import com.metrolist.shared.web.WebStorageUsage
+-import com.metrolist.shared.web.clearWebDownloads
+ import com.metrolist.shared.web.deleteWebOpfsFile
+ import com.metrolist.shared.web.discardPendingWebRestore
+ import com.metrolist.shared.web.downloadWebFile
+@@ -226,7 +225,10 @@ fun rememberWebMetroEqProfilePicker(onPicked: (fileName: String, content: String
+ }
+ 
+ @Composable
+-fun WebStorageSettingsPage(onDownloads: () -> Unit) {
++fun WebStorageSettingsPage(
++    database: MusicDatabase,
++    onDownloads: () -> Unit,
++) {
+     val formatFileSize = rememberFileSizeFormatter()
+     val scope = rememberCoroutineScope()
+     var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
+@@ -306,7 +308,7 @@ fun WebStorageSettingsPage(onDownloads: () -> Unit) {
+                         busy = true
+                         scope.launch {
+                             try {
+-                                clearWebDownloads()
++                                clearDownloads(database)
+                                 refresh()
+                             } catch (error: CancellationException) {
+                                 throw error
+-- 
+2.43.0
+
