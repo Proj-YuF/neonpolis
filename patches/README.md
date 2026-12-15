@@ -1304,6 +1304,48 @@ one the last patch in each chain leaves.
   already downloaded in the background, and apply
   purging only v1 and serving v2 offline.
 
+
+- `0096-Handle-Media-Session-seekto-on-web.patch`
+  A keyboard and accessibility parity audit against
+  the original app: tab order on the live deployment
+  runs navigation, top-bar actions, chips, banner,
+  section headers, then tiles row by row, with the
+  page scrolling to follow focus; focus is visible
+  throughout, as an outline on chips and tiles and a
+  state layer on navigation and top-bar controls; the
+  semantics tree carries the shared labels and roles;
+  and the original shortcut set -- Tab traversal,
+  Enter and Space activation of the focused element,
+  Menu and Shift+F10 context menus, Ctrl/Cmd+Z in the
+  lyrics editor, Escape clearing lyrics selection,
+  and F toggling fullscreen lyrics -- is present with
+  no new shortcuts added, per the accessibility
+  ruling. The one complete loss was media keys: the
+  web Media Session registered play, pause, stop,
+  next, previous, and seek backward and forward, and
+  published position state, but no seekto handler, so
+  scrubbing in the system media controls did nothing,
+  where the Android media session accepts a seek
+  within the current item. Seekto is now registered
+  with the other handlers; its target rides with the
+  action name and the poll loop applies the latest
+  one through the player's seekTo, so a scrub stream
+  coalesces to its final position. A missing or
+  non-finite target is ignored, and a seek with no
+  current song does not move the position state.
+  Verified: compose.sh applies the series through
+  this patch cleanly; shared and webApp wasmJs
+  compile and the development distribution builds on
+  the build host, desktop, desktop app, and proxy
+  compile in the same tree once metroproto is
+  initialized, and headless Chromium against that
+  distribution records all eight handlers, writes and
+  coalesces seekto targets, ignores a missing or NaN
+  target, and consumes the action in the poll loop.
+  An audible seek against the live proxy is
+  unverified: the deep-link stream did not start in
+  that run.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1323,8 +1365,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0095. After it
-lands, the next free number is 0096, and so on; the
+next patch takes the next free number: 0097. After it
+lands, the next free number is 0098, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1470,7 +1512,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0096 at the time of
+the export to the next free number (0097 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
