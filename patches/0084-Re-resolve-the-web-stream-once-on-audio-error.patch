@@ -1,7 +1,7 @@
-From 0ebf40b4cb4439082016f0d2635b45ee523c81c8 Mon Sep 17 00:00:00 2001
+From a5f378e4bce63fb7432525e4091471620d6a45a1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:33:31 +0000
-Subject: [PATCH 4/4] Re-resolve the web stream once on audio error
+Subject: [PATCH 87/99] Re-resolve the web stream once on audio error
 
 Proxy media tokens expire, cache entries are evicted
 under budget pressure, and a proxy restart invalidates
@@ -28,10 +28,10 @@ Assisted-By: Meta
  1 file changed, 40 insertions(+), 2 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 3cb88fa..e576c85 100644
+index 4a0014c2f..f6f62c7d3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -254,6 +254,10 @@ class WebPlaybackController(
+@@ -257,6 +257,10 @@ class WebPlaybackController(
      // whether this track already fell back to the stream.
      private var sourceIsDownload = false
      private var downloadFallbackTried = false
@@ -42,7 +42,7 @@ index 3cb88fa..e576c85 100644
      private var sleepTimerGain = 1f
      // Unshuffled queue order, so toggling shuffle off can
      // restore it; the displayed queue is state.queue.
-@@ -764,8 +768,13 @@ class WebPlaybackController(
+@@ -783,8 +787,13 @@ class WebPlaybackController(
      // its index entry (eviction between reconciliations, a
      // torn write). Drop the index entry so the next play
      // does not repeat the failure, and fall back to the
@@ -58,7 +58,7 @@ index 3cb88fa..e576c85 100644
      private fun onAudioError(song: SongItem) {
          val playGeneration = generation
          if (sourceIsDownload && !downloadFallbackTried) {
-@@ -794,6 +803,34 @@ class WebPlaybackController(
+@@ -813,6 +822,34 @@ class WebPlaybackController(
              }
              return
          }
@@ -93,7 +93,7 @@ index 3cb88fa..e576c85 100644
          // Auto-skip-next-on-error: move on instead of parking
          // on the unavailable song, when a next song exists.
          val current = mutableState.value
-@@ -919,6 +956,7 @@ class WebPlaybackController(
+@@ -937,6 +974,7 @@ class WebPlaybackController(
          )
          sourceIsDownload = false
          downloadFallbackTried = false
