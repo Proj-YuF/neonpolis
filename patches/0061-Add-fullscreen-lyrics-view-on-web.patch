@@ -1,7 +1,7 @@
-From 86cc7d99b26a5b5ddd1cd4d61194fe9d673a9907 Mon Sep 17 00:00:00 2001
+From 80dd2fadc6e2e35f1b899599ceb9eb5431e2e1d6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:52:03 +0000
-Subject: [PATCH] Add fullscreen lyrics view on web
+Subject: [PATCH 64/99] Add fullscreen lyrics view on web
 
 Expanded lyrics were fullscreen only inside the app: the
 browser chrome stayed, wide windows had no landscape
@@ -42,10 +42,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index b9d3b87..9a01aab 100644
+index 7fb17ae6c..8bdec0b05 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2322,6 +2322,11 @@ fun MobileApp(
+@@ -2329,6 +2329,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -59,7 +59,7 @@ index b9d3b87..9a01aab 100644
                                  onOpenLyricsSettings = {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt
 new file mode 100644
-index 0000000..73dda96
+index 000000000..73dda9624
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt
 @@ -0,0 +1,24 @@
@@ -88,10 +88,10 @@ index 0000000..73dda96
 +    onExit: () -> Unit,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index c63604f..4347a97 100644
+index 15b625cdf..b27f8d156 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1358,6 +1358,16 @@ fun PlayerScreen(
+@@ -1353,6 +1353,16 @@ fun PlayerScreen(
                      viewModel.setLyricsExpanded(false)
                  }
              }
@@ -110,7 +110,7 @@ index c63604f..4347a97 100644
              val queueFocusRequester = remember { FocusRequester() }
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.nonWeb.kt
 new file mode 100644
-index 0000000..92921ae
+index 000000000..92921ae08
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.nonWeb.kt
 @@ -0,0 +1,14 @@
@@ -130,7 +130,7 @@ index 0000000..92921ae
 +) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 new file mode 100644
-index 0000000..ddbb6e0
+index 000000000..ddbb6e092
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 @@ -0,0 +1,29 @@
@@ -164,7 +164,7 @@ index 0000000..ddbb6e0
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 16885f7..93c94b9 100644
+index 16885f7a0..93c94b94f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -271,3 +271,102 @@ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
@@ -271,7 +271,7 @@ index 16885f7..93c94b9 100644
 +@JsFun("(unsubscribe) => unsubscribe()")
 +internal external fun jsStopLyricsFullscreenSync(unsubscribe: JsAny)
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index da149b0..de7fbd0 100644
+index da149b0a6..de7fbd067 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -44,6 +44,12 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
