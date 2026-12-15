@@ -1,7 +1,7 @@
-From 0d8f86c4a4b04a4f59e0a4743931803a4576ed0b Mon Sep 17 00:00:00 2001
+From 51b5dd0d1ac4a4942c038f43ff13023d57f9ee4c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH 4/4] Move direct implementation to nonWebMain
+Subject: [PATCH 04/99] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -37,11 +37,12 @@ behind stubs or the service surface in later patches.
 
 Assisted-By: Meta
 ---
- shared/build.gradle.kts                       | 23 +++++++++++++++----
- .../shared/db/PlaylistMembershipRepairTest.kt |  8 ++++++-
+ shared/build.gradle.kts                       | 23 +++++++--
+ .../shared/db/PlaylistMembershipRepairTest.kt |  8 ++-
  .../shared/api/BrowseContinuationPager.kt     |  0
  .../com/metrolist/shared/api/SongVotes.kt     |  0
  .../shared/api/YouTubeAccountParser.kt        |  0
+ .../shared/api/YouTubeAiLabelFetch.kt         | 49 +++++++++++++++++++
  .../shared/api/YouTubeAlbumParser.kt          |  0
  .../shared/api/YouTubeArtistParser.kt         |  0
  .../shared/api/YouTubeBrowseOperations.kt     |  0
@@ -58,7 +59,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt |  0
+ .../metrolist/shared/api/YouTubeRepository.kt |  7 +++
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -84,10 +85,11 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 47 files changed, 27 insertions(+), 6 deletions(-)
+ 48 files changed, 83 insertions(+), 6 deletions(-)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt (100%)
+ create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeArtistParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeBrowseOperations.kt (100%)
@@ -104,7 +106,7 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubePodcastEpisodeParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubePodcastParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt (100%)
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRepository.kt (100%)
+ rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRepository.kt (99%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeSearchOperations.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeSearchParser.kt (100%)
@@ -132,7 +134,7 @@ Assisted-By: Meta
  rename shared/src/{commonTest => nonWebTest}/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt (100%)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index bca581e..4cab194 100644
+index bca581e7c..4cab1944e 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -362,7 +362,6 @@ kotlin {
@@ -191,7 +193,7 @@ index bca581e..4cab194 100644
          getByName("desktopMain") {
              dependsOn(jvmSharedMain)
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
-index 22d350a..fca20b0 100644
+index 22d350ad3..fca20b04b 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
 @@ -1,7 +1,9 @@
@@ -229,6 +231,61 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccoun
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
+new file mode 100644
+index 000000000..ef0d5e671
+--- /dev/null
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
+@@ -0,0 +1,49 @@
++package com.metrolist.shared.api
++
++import com.metrolist.shared.network.readTextLimited
++import com.metrolist.shared.state.GlobalYouTube
++import io.ktor.client.plugins.timeout
++import io.ktor.client.request.parameter
++import io.ktor.client.request.preparePost
++import io.ktor.client.request.setBody
++import io.ktor.http.ContentType
++import io.ktor.http.contentType
++import io.ktor.http.isSuccess
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.put
++import kotlinx.serialization.json.putJsonObject
++
++// Search and get_queue omit this player badge. Request only the current ID and the badge's disclosure link.
++private const val LABEL_FIELDS =
++    "currentVideoEndpoint/watchEndpoint/videoId,playerOverlays/playerOverlayRenderer/subtitleBadges/" +
++        "musicInlineBadgeRenderer/onTap/elementsCommand/showActionSheetCommand/listOption/type/componentType/model/" +
++        "musicInfoPanelDetailsModel/infoPanelDetailsViewModel/bodyText/commandRuns/onTap/innertubeCommand/urlEndpoint/url"
++
++internal suspend fun fetchYouTubeAiLabel(
++    videoId: String,
++    locale: MusicLocale,
++): Boolean? {
++    val response =
++        GlobalYouTube.client
++            .preparePost("https://music.youtube.com/youtubei/v1/next") {
++                parameter("fields", LABEL_FIELDS)
++                parameter("prettyPrint", false)
++                timeout { requestTimeoutMillis = 5_000 }
++                contentType(ContentType.Application.Json)
++                setBody(
++                    buildJsonObject {
++                        put("videoId", videoId)
++                        putJsonObject("context") {
++                            putJsonObject("client") {
++                                put("clientName", "ANDROID_MUSIC")
++                                put("clientVersion", "9.49.51")
++                                if (locale.hl.isNotBlank()) put("hl", locale.hl)
++                                if (locale.gl.isNotBlank()) put("gl", locale.gl)
++                            }
++                        }
++                    },
++                )
++            }.readTextLimited(16 * 1024)
++    if (!response.status.isSuccess()) return null
++    return response.body?.let { decodeYouTubeJson(it).aiMusicLabel(videoId) }
++}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
@@ -294,9 +351,40 @@ similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-similarity index 100%
+similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+index f097c1c25..383b7824e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+@@ -99,6 +99,7 @@ import com.metrolist.shared.state.youTubeLanguage
+ import com.metrolist.shared.utils.Logger
+ import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
+ import com.metrolist.shared.youtube.logging.YtLogger
++import com.metrolist.shared.youtube.playback.ExtractionCooldown
+ import com.metrolist.shared.youtube.playback.PlaybackEventKind
+ import com.metrolist.shared.youtube.playback.PlaybackEventLog
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+@@ -186,6 +187,7 @@ class YouTubeRepository(
+     }
+ 
+     private val playlistMembership = YouTubePlaylistMembership(nowMs)
++    private val aiLabelCooldown = ExtractionCooldown()
+     private val playlistEdits =
+         YouTubePlaylistEdits(
+             innerTube,
+@@ -2728,6 +2730,11 @@ class YouTubeRepository(
+ 
+     override suspend fun getSongMetadata(videoId: String): SongItem? = getSongsMetadata(listOf(videoId)).firstOrNull()
+ 
++    override suspend fun fetchAiLabel(videoId: String): Boolean? =
++        aiLabelCooldown.run {
++            fetchYouTubeAiLabel(videoId, MusicLocale(gl = innerTube.locale.gl, hl = innerTube.locale.hl))
++        }
++
+     override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> {
+         if (!PlaybackNetworkStateStore.current.connected) return offlineSongMetadata(videoIds)
+         val session = innerTube.sessionSnapshot()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
@@ -377,7 +465,7 @@ diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsi
 similarity index 99%
 rename from shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 rename to shared/src/nonWebTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
-index 4cf373a..a483fca 100644
+index 33b328c66..de5213849 100644
 --- a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 +++ b/shared/src/nonWebTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 @@ -215,7 +215,7 @@ class HomePageParsingTest {
