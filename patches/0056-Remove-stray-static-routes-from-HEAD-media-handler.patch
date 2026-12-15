@@ -1,7 +1,7 @@
-From 1f0a7f10d5d3856c3cb050ae18dd2951134b22c2 Mon Sep 17 00:00:00 2001
+From c07484cc057039307243445611f05e482bfecc9b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:21:03 +0000
-Subject: [PATCH] Remove stray static routes from HEAD media handler
+Subject: [PATCH 59/99] Remove stray static routes from HEAD media handler
 
 Patch 0014 registered the web static files at the
 routing level, but two extra webStaticFiles calls
@@ -27,10 +27,10 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+), 4 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 5b5491e..9dcca7e 100644
+index 936ebb419..03beb609e 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -295,10 +295,8 @@ fun main() {
+@@ -262,10 +262,8 @@ fun main() {
              head("/media/{token}") {
                  guarded(call, "media", RateClass.MEDIA) { ctx ->
                      media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
