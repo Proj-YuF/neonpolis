@@ -1,0 +1,46 @@
+From 66e8537861459e4ec491b64d24179dd2eb10d22a Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:54:05 +0000
+Subject: [PATCH] Keep Chrome temp dirs inside the identity profile
+
+Headless Chrome creates a com.google.Chrome.* temp
+directory in TMPDIR on every launch and does not
+remove it when the browser is killed, which is how
+attestation identity churn tears browsers down. Over
+a long run those directories accumulate in the
+container /tmp, one per identity race attempt.
+
+The Node bridge now spawns Chrome with TMPDIR set to
+the identity's profile directory, so deleting the
+profile on identity close takes Chrome's temp dirs
+with it. Nothing else about the launch changes.
+
+Assisted-By: Meta
+---
+ .../com/metrolist/proxy/ChromiumPoTokenRuntime.kt      | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+index 39478ae..fb8ebe1 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+@@ -545,7 +545,15 @@ const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default
+   '--disable-blink-features=AutomationControlled', '--remote-debugging-pipe',
+   '--user-data-dir=' + process.argv[2], '--user-agent=' + process.argv[3]];
+ if (process.argv[4] === 'no-sandbox') args.push('--no-sandbox', '--disable-dev-shm-usage');
+-const child = spawn(process.argv[1], args, {stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe']});
++// Chrome drops com.google.Chrome.* temp dirs in TMPDIR
++// per launch and does not clean them up when killed;
++// point TMPDIR at the identity profile so profile
++// deletion takes them with it instead of leaking a
++// directory per browser over a long run.
++const child = spawn(process.argv[1], args, {
++  stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
++  env: {...process.env, TMPDIR: process.argv[2]},
++});
+ process.on('exit', () => child.kill('SIGKILL'));
+ child.on('exit', () => process.exit(1));
+ // If the proxy dies or closes the pipe, do not leave an
+-- 
+2.43.0
+
