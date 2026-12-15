@@ -1,7 +1,7 @@
-From e0ac8363d215837b7cb2052e963c41362676cc21 Mon Sep 17 00:00:00 2001
+From 4e00ecae526641499234917b4642d5a1dbaefb5f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 7/9] Add wasmJs target and webMain skeleton
+Subject: [PATCH 07/99] Add wasmJs target and webMain skeleton
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -76,7 +76,6 @@ Assisted-By: Meta
  .../shared/ui/haptics/HapticFeedback.web.kt   |  20 +
  .../shared/ui/mobile/MobileVideo.web.kt       |  32 +
  .../shared/ui/settings/IosSettingsHost.web.kt |  42 +
- .../shared/ui/sound/MetroHonk.web.kt          |   4 +
  .../ui/statistics/StatisticsFormatter.web.kt  |  40 +
  .../com/metrolist/shared/ui/theme/WebTheme.kt |  43 +
  .../shared/ui/utils/AppDiagnostics.web.kt     |  14 +
@@ -95,7 +94,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   4 +
  .../playback/PlaybackLogPlatform.web.kt       |  13 +
  .../playback/SabrBootstrapHandle.web.kt       |  20 +
- 51 files changed, 2688 insertions(+), 7 deletions(-)
+ 50 files changed, 2684 insertions(+), 7 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
@@ -121,7 +120,6 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
- create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/sound/MetroHonk.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt
@@ -142,7 +140,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index abcd085..28fafc3 100644
+index abcd08571..28fafc3d8 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
@@ -154,7 +152,7 @@ index abcd085..28fafc3 100644
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 65b69d0..311e73b 100644
+index 65b69d053..311e73b5d 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -331,6 +331,10 @@ kotlin {
@@ -245,7 +243,7 @@ index 65b69d0..311e73b 100644
  
  class RoomSchemaArgProvider(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index 76d538c..1552023 100644
+index 76d538cf4..15520232d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
@@ -274,7 +272,7 @@ index 76d538c..1552023 100644
      val subscriberCount: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
 new file mode 100644
-index 0000000..a78e7e7
+index 000000000..a78e7e7fd
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
 @@ -0,0 +1,13 @@
@@ -292,7 +290,7 @@ index 0000000..a78e7e7
 +    message: String,
 +) : Exception(message)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
-index 9cf2585..d3aba27 100644
+index 9cf2585e5..d3aba27f1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
 @@ -48,6 +48,7 @@ data class CounterpartPositionMap(
@@ -305,7 +303,7 @@ index 9cf2585..d3aba27 100644
      val targetVideoId: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 new file mode 100644
-index 0000000..c997677
+index 000000000..c99767783
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -0,0 +1,356 @@
@@ -666,7 +664,7 @@ index 0000000..c997677
 +    val albumId: String,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
-index 1ba01a8..3307a88 100644
+index 1ba01a83c..3307a88ce 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
 @@ -1,6 +1,9 @@
@@ -680,10 +678,10 @@ index 1ba01a8..3307a88 100644
      val items: List<T>,
      val continuation: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index ebe0edf..a23621a 100644
+index c9cbc6b61..e9eff9fa2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -301,6 +301,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+@@ -315,6 +315,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
                  (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
          }
  
@@ -692,7 +690,7 @@ index ebe0edf..a23621a 100644
      val sections: Map<String, List<YTItem>>,
      val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
-index 83e39f9..648d65f 100644
+index 83e39f918..648d65f36 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
 @@ -1,13 +1,16 @@
@@ -714,7 +712,7 @@ index 83e39f9..648d65f 100644
      val title: String,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 new file mode 100644
-index 0000000..18c5381
+index 000000000..18c53813c
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 @@ -0,0 +1,26 @@
@@ -746,7 +744,7 @@ index 0000000..18c5381
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 0000000..6a41cb8
+index 000000000..6a41cb8cf
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -0,0 +1,924 @@
@@ -1676,7 +1674,7 @@ index 0000000..6a41cb8
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
 new file mode 100644
-index 0000000..cd4c0e8
+index 000000000..cd4c0e882
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
 @@ -0,0 +1,12 @@
@@ -1694,7 +1692,7 @@ index 0000000..cd4c0e8
 +internal actual fun removeLegacyJapaneseDictionary() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
 new file mode 100644
-index 0000000..bf51029
+index 000000000..bf51029ee
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
 @@ -0,0 +1,28 @@
@@ -1728,7 +1726,7 @@ index 0000000..bf51029
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
 new file mode 100644
-index 0000000..9bdc416
+index 000000000..9bdc416de
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
 @@ -0,0 +1,21 @@
@@ -1755,7 +1753,7 @@ index 0000000..9bdc416
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
 new file mode 100644
-index 0000000..f2a63f3
+index 000000000..f2a63f340
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
 @@ -0,0 +1,16 @@
@@ -1777,7 +1775,7 @@ index 0000000..f2a63f3
 +    throw UnsupportedFeatureException("Cast is not available on the web yet.")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
 new file mode 100644
-index 0000000..c7c41ae
+index 000000000..c7c41ae71
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
 @@ -0,0 +1,12 @@
@@ -1795,7 +1793,7 @@ index 0000000..c7c41ae
 +): RemoteHistoryDate? = null
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 new file mode 100644
-index 0000000..d86439d
+index 000000000..d86439de5
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 @@ -0,0 +1,19 @@
@@ -1820,7 +1818,7 @@ index 0000000..d86439d
 +        .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 new file mode 100644
-index 0000000..345c2bd
+index 000000000..345c2bd73
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 @@ -0,0 +1,104 @@
@@ -1930,7 +1928,7 @@ index 0000000..345c2bd
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
 new file mode 100644
-index 0000000..2268350
+index 000000000..2268350e8
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
 @@ -0,0 +1,27 @@
@@ -1963,7 +1961,7 @@ index 0000000..2268350
 +) = openUrl(url)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
 new file mode 100644
-index 0000000..f12bc30
+index 000000000..f12bc3092
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
 @@ -0,0 +1,34 @@
@@ -2003,7 +2001,7 @@ index 0000000..f12bc30
 +    UnsupportedListenTogetherMessageCodec()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt
 new file mode 100644
-index 0000000..b5a4497
+index 000000000..b5a449736
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt
 @@ -0,0 +1,35 @@
@@ -2044,7 +2042,7 @@ index 0000000..b5a4497
 +    }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
 new file mode 100644
-index 0000000..5423408
+index 000000000..54234088f
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
 @@ -0,0 +1,30 @@
@@ -2080,7 +2078,7 @@ index 0000000..5423408
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
 new file mode 100644
-index 0000000..c88c1e3
+index 000000000..c88c1e3e0
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
 @@ -0,0 +1,28 @@
@@ -2114,7 +2112,7 @@ index 0000000..c88c1e3
 +    )
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playback/VideoPlayer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/playback/VideoPlayer.web.kt
 new file mode 100644
-index 0000000..d7c3783
+index 000000000..d7c37836b
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/playback/VideoPlayer.web.kt
 @@ -0,0 +1,52 @@
@@ -2172,7 +2170,7 @@ index 0000000..d7c3783
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
 new file mode 100644
-index 0000000..658ff64
+index 000000000..658ff6422
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
 @@ -0,0 +1,120 @@
@@ -2298,7 +2296,7 @@ index 0000000..658ff64
 +internal actual fun isDesktopMac(): Boolean = false
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
 new file mode 100644
-index 0000000..cb19ac9
+index 000000000..cb19ac9b9
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
 @@ -0,0 +1,21 @@
@@ -2325,7 +2323,7 @@ index 0000000..cb19ac9
 +    if (tag.isBlank()) tag else jsCanonicalLocale(tag.toJs()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt
 new file mode 100644
-index 0000000..18504a1
+index 000000000..18504a1f4
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt
 @@ -0,0 +1,37 @@
@@ -2368,7 +2366,7 @@ index 0000000..18504a1
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/TrackMarquee.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/TrackMarquee.web.kt
 new file mode 100644
-index 0000000..7aed161
+index 000000000..7aed16104
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/TrackMarquee.web.kt
 @@ -0,0 +1,18 @@
@@ -2392,7 +2390,7 @@ index 0000000..7aed161
 +) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshots.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshots.web.kt
 new file mode 100644
-index 0000000..670533d
+index 000000000..670533d14
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshots.web.kt
 @@ -0,0 +1,7 @@
@@ -2405,7 +2403,7 @@ index 0000000..670533d
 +internal actual fun ObserveCrashScreenshots(onScreenshot: () -> Unit) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
 new file mode 100644
-index 0000000..85ecf81
+index 000000000..85ecf81eb
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
 @@ -0,0 +1,20 @@
@@ -2431,7 +2429,7 @@ index 0000000..85ecf81
 +    }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt
 new file mode 100644
-index 0000000..01ba3ee
+index 000000000..01ba3ee5e
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt
 @@ -0,0 +1,32 @@
@@ -2469,7 +2467,7 @@ index 0000000..01ba3ee
 +) = Box(modifier)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 new file mode 100644
-index 0000000..1eb610e
+index 000000000..1eb610e1b
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 @@ -0,0 +1,42 @@
@@ -2515,19 +2513,9 @@ index 0000000..1eb610e
 +
 +@Suppress("UNUSED_PARAMETER")
 +actual fun applyIosAppLanguage(language: String) = Unit
-diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/sound/MetroHonk.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/sound/MetroHonk.web.kt
-new file mode 100644
-index 0000000..f4928db
---- /dev/null
-+++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/sound/MetroHonk.web.kt
-@@ -0,0 +1,4 @@
-+package com.metrolist.shared.ui.sound
-+
-+/** No bundled honk on web. */
-+internal actual fun playMetroHonk() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
 new file mode 100644
-index 0000000..9473e5f
+index 000000000..9473e5fd0
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
 @@ -0,0 +1,40 @@
@@ -2573,7 +2561,7 @@ index 0000000..9473e5f
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 new file mode 100644
-index 0000000..5943384
+index 000000000..5943384e2
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -0,0 +1,43 @@
@@ -2622,7 +2610,7 @@ index 0000000..5943384
 +    FontFamily.Default
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt
 new file mode 100644
-index 0000000..a064f76
+index 000000000..a064f767b
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt
 @@ -0,0 +1,14 @@
@@ -2642,7 +2630,7 @@ index 0000000..a064f76
 +    )
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
 new file mode 100644
-index 0000000..8048d36
+index 000000000..8048d3634
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
 @@ -0,0 +1,45 @@
@@ -2693,7 +2681,7 @@ index 0000000..8048d36
 +): Modifier = this
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/Clipboard.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/Clipboard.web.kt
 new file mode 100644
-index 0000000..721da85
+index 000000000..721da8571
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/Clipboard.web.kt
 @@ -0,0 +1,8 @@
@@ -2707,7 +2695,7 @@ index 0000000..721da85
 +    ClipEntry.withPlainText(text)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedAudio.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedAudio.web.kt
 new file mode 100644
-index 0000000..3045b9a
+index 000000000..3045b9ace
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedAudio.web.kt
 @@ -0,0 +1,39 @@
@@ -2752,7 +2740,7 @@ index 0000000..3045b9a
 +): WrappedAudioPlayer = UnsupportedWrappedAudioPlayer()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/BlockScreenshots.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/BlockScreenshots.web.kt
 new file mode 100644
-index 0000000..ca10d8d
+index 000000000..ca10d8d0e
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/BlockScreenshots.web.kt
 @@ -0,0 +1,7 @@
@@ -2765,7 +2753,7 @@ index 0000000..ca10d8d
 +actual fun BlockScreenshots() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
 new file mode 100644
-index 0000000..47078c3
+index 000000000..47078c3ae
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
 @@ -0,0 +1,7 @@
@@ -2778,7 +2766,7 @@ index 0000000..47078c3
 +    jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 new file mode 100644
-index 0000000..0985de9
+index 000000000..0985de924
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 @@ -0,0 +1,34 @@
@@ -2818,7 +2806,7 @@ index 0000000..0985de9
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt
 new file mode 100644
-index 0000000..2836c0c
+index 000000000..2836c0ccf
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt
 @@ -0,0 +1,99 @@
@@ -2923,7 +2911,7 @@ index 0000000..2836c0c
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
 new file mode 100644
-index 0000000..2a93d3f
+index 000000000..2a93d3f93
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
 @@ -0,0 +1,45 @@
@@ -2974,7 +2962,7 @@ index 0000000..2a93d3f
 +    jsNavigatorPlatform().toString().ifBlank { "web" }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
 new file mode 100644
-index 0000000..8546b19
+index 000000000..8546b19c0
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
 @@ -0,0 +1,10 @@
@@ -2990,7 +2978,7 @@ index 0000000..8546b19
 +    jsNormalize(text.toJs(), "NFC".toJs()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt
 new file mode 100644
-index 0000000..b881ad0
+index 000000000..b881ad004
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt
 @@ -0,0 +1,13 @@
@@ -3009,7 +2997,7 @@ index 0000000..b881ad0
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/WebCookieUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/WebCookieUtils.web.kt
 new file mode 100644
-index 0000000..eea462e
+index 000000000..eea462e7c
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/WebCookieUtils.web.kt
 @@ -0,0 +1,8 @@
@@ -3023,7 +3011,7 @@ index 0000000..eea462e
 +actual suspend fun clearWebCookies() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 new file mode 100644
-index 0000000..3870037
+index 000000000..38700378f
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -0,0 +1,153 @@
@@ -3182,7 +3170,7 @@ index 0000000..3870037
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/youtube/extraction/models/ProgressiveAudio.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/extraction/models/ProgressiveAudio.web.kt
 new file mode 100644
-index 0000000..af47b85
+index 000000000..af47b85ea
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/extraction/models/ProgressiveAudio.web.kt
 @@ -0,0 +1,4 @@
@@ -3192,7 +3180,7 @@ index 0000000..af47b85
 +internal actual val playbackPlaysProgressiveAudio: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
 new file mode 100644
-index 0000000..8c661e9
+index 000000000..8c661e938
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
 @@ -0,0 +1,13 @@
@@ -3211,7 +3199,7 @@ index 0000000..8c661e9
 +    )
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
 new file mode 100644
-index 0000000..79643c8
+index 000000000..79643c8a7
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
 @@ -0,0 +1,20 @@
