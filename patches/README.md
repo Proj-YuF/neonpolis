@@ -1761,6 +1761,31 @@ one the last patch in each chain leaves.
   difference is the Android host's live position
   reader, native blur, and non-compact layout.
 
+- `0116-Add-quick-font-downloads-to-the-web-Fonts-page.patch`
+  The web Fonts page was a stub next to the Android host:
+  only the bundled Google Sans Flex and the system family,
+  no Google Sans or other quick fonts, a reset action
+  disabled unless a custom font was imported, and a
+  bundled load that latched its first failure, so one
+  failed fetch left the session in the system family while
+  the page claimed Google Sans Flex was active. The page
+  now offers the Android quick fonts (Google Sans, Lato,
+  Roboto, Comic Neue, Atkinson Hyperlegible Next): the
+  same regular and bold TTFs from fonts.gstatic.com,
+  fetched only on explicit tap, validated with Skia
+  before caching in OPFS, and loaded from there on later
+  visits; only a family that actually loaded becomes the
+  persisted choice. Google Sans Flex stays the default,
+  reset returns to it, and the bundled load retries after
+  a failure and rejects non-font bytes. The deploy gate
+  asserts all four bundled weights serve live as TTFs.
+  Verified on the build host: the development
+  distribution builds, and headless Chromium against it
+  shows Google Sans Flex active by default, Google Sans
+  downloading and activating, persisting across reload
+  from the OPFS cache with no second download, and reset
+  restoring Google Sans Flex active.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
