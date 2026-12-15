@@ -1,7 +1,7 @@
-From c462e983ac5d4a795e4f0c5568774aac9538c05e Mon Sep 17 00:00:00 2001
+From a759fdaa4a236a78a724096b699d3c0f329f78b4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:38:51 +0000
-Subject: [PATCH] Evict poisoned service worker cache entries
+Subject: [PATCH 28/99] Evict poisoned service worker cache entries
 
 A cached HTML body under a .wasm URL breaks streaming
 compile with a MIME error on every later load. Check the
@@ -16,7 +16,7 @@ Assisted-By: Meta
  1 file changed, 21 insertions(+), 4 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index f7e5798..89d3637 100644
+index f7e5798d7..89d36379d 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -19,7 +19,7 @@
@@ -60,3 +60,6 @@ index f7e5798..89d3637 100644
      const cache = await caches.open(RUNTIME);
      cache.put(request, response.clone());
    }
+-- 
+2.43.0
+
