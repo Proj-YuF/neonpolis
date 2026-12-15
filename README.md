@@ -106,7 +106,7 @@ downstream permanently.
 
 These are recorded, not vendored. Clone them separately.
 
-- Metrolist: 1206383aabd3aa85821f129055bd53357512efb3
+- Metrolist: bb608008fb0d60cf3a844bfc470af6a67feeedfc
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex
