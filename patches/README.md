@@ -1786,6 +1786,39 @@ one the last patch in each chain leaves.
   from the OPFS cache with no second download, and reset
   restoring Google Sans Flex active.
 
+- `0117-Show-web-download-status-in-the-top-app-bar.patch`
+  Web downloads were queue-and-pray: the OPFS range loop
+  reported nothing, failures only reached the console,
+  and a database record failure still counted as
+  downloaded. Upstream shows this state on both other
+  hosts -- Android adds a downloads button to the
+  Library top app bar while a download is runnable,
+  opening its downloads list, and desktop shows a
+  progress pill in the top bar opening a per-download
+  list with retry and dismiss -- but neither lives in
+  shared code, so the web host never got it. Every web
+  download is now tracked from queueing through byte
+  progress to completion or failure, with the Android
+  failure codes, and the desktop-style pill sits in the
+  shared top app bar through a host-supplied actions
+  slot other hosts leave empty. The pill opens the
+  per-download list: queued, percentage and progress
+  bar, completed, and failed with its error, detail,
+  retry, and dismiss. A record failure now fails the
+  download and drops the index so retry really retries.
+  Verified on the build host: shared desktop and
+  wasmJs and webApp wasmJs compile, the development
+  distribution builds, the series composes cleanly
+  through 0117, and headless Chromium against the live
+  API with a mocked player/media range endpoint shows
+  the pill at 0/1 while downloading, the menu at 66%
+  with its progress bar, completion indexed in OPFS, a
+  forced media 500 as a failed entry with error,
+  detail, retry, and dismiss, and retry completing
+  the download. A real resolve failure (proxy 502)
+  also surfaced as a failed entry instead of silence.
+  Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
