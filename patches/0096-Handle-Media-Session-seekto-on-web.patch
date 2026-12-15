@@ -1,7 +1,7 @@
-From 1f958d511c4f712a9bf389dd8075743863327512 Mon Sep 17 00:00:00 2001
+From 3eb5a0dfcff119fb77f1d5b73f732e54920d1e63 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 04:46:15 +0000
-Subject: [PATCH] Handle Media Session seekto on web
+Subject: [PATCH 98/99] Handle Media Session seekto on web
 
 The web player registered Media Session handlers for
 play, pause, stop, next, previous, and seek backward
@@ -24,10 +24,10 @@ Assisted-By: Meta
  1 file changed, 26 insertions(+), 1 deletion(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 9a43bef..4021de1 100644
+index 75135c0ed..c6733c26e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -58,7 +58,10 @@ import kotlin.random.Random
+@@ -61,7 +61,10 @@ import kotlin.random.Random
  // registered on it, position is polled into UI state, and
  // queue advancement happens on the ended flag. Handlers write
  // an action name the poll loop consumes, which keeps the JS
@@ -39,7 +39,7 @@ index 9a43bef..4021de1 100644
  
  @JsFun(
      """() => {
-@@ -68,6 +71,7 @@ import kotlin.random.Random
+@@ -71,6 +74,7 @@ import kotlin.random.Random
              try { navigator.audioSession.type = 'playback'; } catch (e) {}
              window.__metrolistAudio = a;
              window.__metrolistAction = '';
@@ -47,7 +47,7 @@ index 9a43bef..4021de1 100644
              if ('mediaSession' in navigator) {
                  const set = (name, action) => {
                      try { navigator.mediaSession.setActionHandler(name, () => { window.__metrolistAction = action; }); } catch (e) {}
-@@ -75,6 +79,15 @@ import kotlin.random.Random
+@@ -78,6 +82,15 @@ import kotlin.random.Random
                  set('play', 'play'); set('pause', 'pause'); set('stop', 'stop');
                  set('nexttrack', 'next'); set('previoustrack', 'previous');
                  set('seekbackward', 'seekback'); set('seekforward', 'seekforward');
@@ -63,7 +63,7 @@ index 9a43bef..4021de1 100644
              }
          }
          return window.__metrolistAudio;
-@@ -212,6 +225,12 @@ private external fun mediaSessionClear()
+@@ -215,6 +228,12 @@ private external fun mediaSessionClear()
  @JsFun("() => { const a = window.__metrolistAction || ''; window.__metrolistAction = ''; return a; }")
  private external fun takeMediaAction(): JsString
  
@@ -76,7 +76,7 @@ index 9a43bef..4021de1 100644
  @Serializable
  private data class WebQueueCheckpoint(
      val queue: List<SongItem>,
-@@ -411,6 +430,12 @@ class WebPlaybackController(
+@@ -430,6 +449,12 @@ class WebPlaybackController(
              "previous" -> skipToPrevious()
              "seekback" -> seekTo(currentPositionMs() - Settings.shared.seekDurationSeconds * 1_000L)
              "seekforward" -> seekTo(currentPositionMs() + Settings.shared.seekDurationSeconds * 1_000L)
