@@ -1658,6 +1658,30 @@ one the last patch in each chain leaves.
   shell styled from the external sheet before boot.
   Not deployed yet.
 
+- `0111-Route-googleusercontent-artwork-via-the-proxy.patch`
+  Fresh-boot home artwork on yt3.googleusercontent.com
+  was blocked by a CORS preflight: Coil probes artwork
+  with a `cache-control: only-if-cached` request (its
+  network-cache-disabled read), googleusercontent and
+  ggpht send `Access-Control-Allow-Origin` but no
+  `Access-Control-Allow-Headers`, and `cache-control`
+  is not an allowed request header there, so the probe
+  failed while the plain fetch succeeded. The service
+  worker now routes googleusercontent and ggpht
+  subdomains through the same-origin `/artwork` proxy
+  like the no-CORS hosts (0038, 0046); the proxy
+  already allowlisted exactly those suffixes, and the
+  artwork gains the bounded worker artwork cache. The
+  deploy gate asserts the worker routing in dist and
+  live `sw.js` and that the proxy serves a yt3
+  thumbnail same-origin, on top of the fresh-profile
+  boot console check that caught this. Verified on the
+  build host: production distribution builds, deploy
+  through `deploy.sh` under its lock shipped build
+  `bdb1c5b814278f94`, the gate passed including the
+  fresh-profile boot, and a repeat fresh-profile probe
+  showed no CORS errors.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
