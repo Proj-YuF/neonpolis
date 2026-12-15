@@ -731,6 +731,26 @@ one the last patch in each chain leaves.
   101 pass-through and a browser session end to end, so
   the 0058 gate stays until those are checked.
 
+- `0065-Load-the-web-bundle-under-a-build-versioned-URL.patch`
+  The shell loaded metrolist.js at its plain stable URL,
+  which shared edge caches served stale and immutable
+  across builds: a current shell paired with a previous
+  build's bundle, which compiled a Wasm file the current
+  deploy no longer contained and never booted, or garbled
+  string resources when it did. Found by an exhaustive
+  headless route pass against the live site, where fresh
+  profiles alternately booted, garbled, and stuck on the
+  loading card depending on which cache generation their
+  location was served; blocking the service worker and
+  forcing the versioned bundle URL booted clean in
+  seconds with no garbled text on any route. The bundle
+  URL now carries a __v placeholder stamped with the
+  build hash at deploy, and precache fetches go out under
+  the versioned query, stored under the original URL.
+  Assembly refuses to ship without the placeholder, and
+  the deploy gate asserts the live shell loads the
+  versioned URL.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -750,8 +770,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0064. After it
-lands, the next free number is 0065, and so on; the
+next patch takes the next free number: 0066. After it
+lands, the next free number is 0067, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -887,7 +907,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0064 at the time of
+the export to the next free number (0066 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
