@@ -67,9 +67,13 @@ row in a 412x915 viewport, if the menu layout moves).
 
 Exit code is the gate: 0 pass, 1 a check failed, 2 usage.
 Every check prints PASS/FAIL/SKIP with its evidence; failures
-also save `fail-<check>.png` in the out directory. Keep the
-out directory on a real disk, not a small tmpfs: a browser
-profile plus an OPFS download does not fit everywhere.
+also save `fail-<check>.png` in the out directory. Browser
+profiles live in the out directory (`profile/`, `profile-tv/`,
+wiped at launch so every run is a fresh profile), so keep the
+out directory on a real disk, not a small tmpfs: a profile
+plus an OPFS download does not fit everywhere, and a full
+tmpfs fails the Wasm cache write (`ERR_CACHE_WRITE_FAILURE`)
+so the app never boots.
 
 Suggested cadence: smoke after every deploy and before
 pushing a patch-series change; full before a rebase onto a

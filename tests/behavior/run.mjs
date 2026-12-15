@@ -402,7 +402,7 @@ const httpChecks = [
 // network, OPFS/localStorage, the service worker, and whether
 // screenshots actually change -- not from DOM text.
 // ------------------------------------------------------------------
-let browser = null, page = null, context = null;
+let page = null, context = null, launchProfile = null;
 const VIEW = { width: 412, height: 915 };
 const tap = (fx, fy) => page.mouse.click(VIEW.width * fx, VIEW.height * fy);
 
@@ -560,8 +560,9 @@ const browserChecks = [
     // Seeding the stored preference is setup; the assertion is
     // the rendered form factor differing from touch and taking
     // arrow-key focus without errors.
-    const tv = await browser.newContext({ viewport: VIEW });
-    const tvPage = await tv.newPage();
+    const tv = await launchProfile("profile-tv", { viewport: VIEW });
+    ctx.failPage = tv.pages()[0] || await tv.newPage();
+    const tvPage = ctx.failPage;
     const errors = [];
     tvPage.on("pageerror", (e) => errors.push(String(e)));
     await tvPage.addInitScript(() => {
@@ -581,6 +582,7 @@ const browserChecks = [
     await tvPage.keyboard.press("ArrowRight");
     await sleep(800);
     assert(errors.length === 0, `TV page errors: ${errors[0]}`);
+    ctx.failPage = null;
     await tv.close();
     return "TV override renders rail form factor, arrows safe";
   }],
@@ -591,21 +593,41 @@ const browserChecks = [
       ctx.songId = ctx.capturedIds[0] || "";
     }
     assert(ctx.songId, "no song id captured from home (pass --song ID)");
+    const apiBefore = ctx.apiLog.length;
     await page.goto(`${ctx.base}/#song=${ctx.songId}`,
       { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
-    const playing = await waitPlaying();
-    assert(playing, `song ${ctx.songId} never started playing`);
+    // Stream resolution mints attestation server-side and can
+    // take most of a minute; it also intermittently answers
+    // 502, after which the player sits paused with no source
+    // and never retries on its own. One reload is what a user
+    // does then, so allow exactly that and say so in the
+    // evidence; a second failure is a real failure.
+    let playing = await waitPlaying(120000);
+    let retried = false;
+    if (!playing) {
+      retried = true;
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+      playing = await waitPlaying(120000);
+    }
+    assert(playing, `song ${ctx.songId} never started playing; ` +
+      `audio=${JSON.stringify(await audioState())} playerApi=` +
+      ctx.apiLog.slice(apiBefore).filter((r) => r.includes("/api/player")).join(", "));
     assert(playing.src.startsWith("/media/"),
       `audio src ${playing.src.slice(0, 40)}, want same-origin /media/`);
     assert(playing.title, "media session metadata has no title");
     const t0 = playing.t;
-    await sleep(4000);
-    const later = await audioState();
-    assert(later.t > t0 + 2, `currentTime stuck at ${later.t}`);
+    let later = playing;
+    for (let i = 0; i < 20 && later.t <= t0 + 2; i++) {
+      await sleep(1500);
+      later = await audioState();
+    }
+    assert(later.t > t0 + 2,
+      `currentTime stuck at ${later.t} (paused=${later.paused} err=${later.err})`);
     ctx.playing = true;
     await shot("playback-playing");
-    return `"${playing.title}" ${Math.round(playing.dur)}s, t ${t0.toFixed(1)}->${later.t.toFixed(1)}`;
+    return `"${playing.title}" ${Math.round(playing.dur)}s, t ${t0.toFixed(1)}->${later.t.toFixed(1)}` +
+      (retried ? " (after one reload retry)" : "");
   }],
   ["playback.media-ranges", "full", async () => {
     if (opt.mockProxy) skip("mock proxy cannot resolve a real stream");
@@ -725,14 +747,23 @@ const browserChecks = [
       await page.waitForFunction(() => !document.getElementById("shell"),
         null, { timeout: 90000 });
       await sleep(6000);
-      await tap(343 / VIEW.width, 876 / VIEW.height); // Library tab
+      // Offline boot can sit on the skeleton well past a fixed
+      // sleep; tap Library until the fragment proves it landed.
+      let inLibrary = false;
+      for (let i = 0; i < 15 && !inLibrary; i++) {
+        await tap(343 / VIEW.width, 876 / VIEW.height); // Library tab
+        inLibrary = await waitHash("#library", 3000);
+      }
+      assert(inLibrary, `offline Library tab never landed (hash ${await hashNow()})`);
       await sleep(4000);
+      await shot("downloads-offline-library");
       await tap(0.5, 300 / VIEW.height); // Downloaded tile
       await sleep(4000);
+      await shot("downloads-offline-list");
       await tap(0.5, 740 / VIEW.height); // downloaded song row
       const offline = await waitPlaying(60000);
       assert(offline && offline.src.startsWith("/downloads/"),
-        `offline playback src ${offline?.src?.slice(0, 40)}`);
+        `offline playback ${JSON.stringify(await audioState())}`);
       await shot("downloads-offline");
     } finally {
       await context.setOffline(false);
@@ -762,8 +793,10 @@ async function runCheck(id, tier, fn, isBrowser = false) {
     } else {
       results.push({ id, status: "FAIL", detail: e.message, ms: Date.now() - t0 });
       console.log(`FAIL ${id} ${e.message}`);
-      if (page) await page.screenshot(
+      const failPage = ctx.failPage || page;
+      if (failPage) await failPage.screenshot(
         { path: path.join(opt.out, "fail-" + id + ".png") }).catch(() => {});
+      ctx.failPage = null;
     }
   }
 }
@@ -791,10 +824,20 @@ if (!opt.browser) {
       results.push({ id, status: "SKIP", detail: "PLAYWRIGHT_CORE unset", ms: 0 });
 } else {
   const { chromium } = createRequire(import.meta.url)(pwPath);
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXE || undefined,
-    args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
-  context = await browser.newContext({
+  // Profiles live under --out, wiped first so every run is
+  // still a fresh profile. Playwright's default profile sits
+  // in the system temp dir; on a host whose tmpfs is small or
+  // full, the Wasm cache write fails with
+  // ERR_CACHE_WRITE_FAILURE and the app never boots.
+  launchProfile = async (name, extra = {}) => {
+    const dir = path.join(opt.out, name);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return chromium.launchPersistentContext(dir, {
+      executablePath: process.env.CHROMIUM_EXE || undefined,
+      args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
+      ...extra });
+  };
+  context = await launchProfile("profile", {
     viewport: VIEW, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
     userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
       "(KHTML, like Gecko) Chrome/160.0.0.0 Mobile Safari/537.36" });
@@ -816,7 +859,7 @@ if (!opt.browser) {
     });
     return p;
   };
-  page = wirePage(await context.newPage());
+  page = wirePage(context.pages()[0] || await context.newPage());
   // A renderer crash (memory pressure on a shared build host)
   // must fail one check, not cascade through the rest of the
   // tier. Before each browser check, probe the page and
@@ -827,13 +870,18 @@ if (!opt.browser) {
     console.log("WARN page crashed; opening a fresh page in the same context");
     try { page = wirePage(await context.newPage()); }
     catch {
-      context = await browser.newContext({
-        viewport: VIEW, isMobile: true, hasTouch: true });
-      page = wirePage(await context.newPage());
+      // Context itself is gone; relaunch on the same profile
+      // directory without wiping it (OPFS/caches must survive).
+      context = await chromium.launchPersistentContext(
+        path.join(opt.out, "profile"), {
+          executablePath: process.env.CHROMIUM_EXE || undefined,
+          args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
+          viewport: VIEW, isMobile: true, hasTouch: true });
+      page = wirePage(context.pages()[0] || await context.newPage());
     }
   };
   for (const [id, tier, fn] of browserChecks) await runCheck(id, tier, fn, true);
-  await browser.close();
+  await context.close();
 }
 distServer?.close();
 
