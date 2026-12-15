@@ -1,0 +1,161 @@
+# Behavior regression gate
+
+End-to-end checks of what Metrolist Web *does*, written so
+patch code can be deleted, shrunk, or rebased underneath them
+and only behavior changes turn the gate red. Nothing here
+asserts how code is written: no source greps, no class or
+file names. Compose renders to canvas, so behavior is read
+from the URL fragment, the audio element, the network, OPFS
+and localStorage, the service worker, HTTP headers, and
+whether screenshots actually change between screens.
+
+This complements, and does not replace,
+`deploy/cloudflare-pages/verify.mjs`: that gate owns deploy
+propagation and dist/live identity; this one owns user-visible
+behavior and runs standalone against any base URL or dist.
+
+## Run it
+
+Requirements: Node 20+ (global `fetch`), and for browser
+checks a `playwright-core` install plus its Chromium.
+No `package.json`, no install step in this repo: point
+`PLAYWRIGHT_CORE` at an existing install, the same contract
+`verify.mjs` uses. Without it, browser checks SKIP loudly
+and the HTTP checks still gate.
+
+Against the deployed site (default), smoke tier:
+
+```sh
+PLAYWRIGHT_CORE=/path/to/playwright-core \
+  node tests/behavior/run.mjs
+```
+
+Against a local production dist, proxying `/api`, `/media`,
+and `/artwork` to the live site (real playback/search):
+
+```sh
+PLAYWRIGHT_CORE=/path/to/playwright-core \
+  node tests/behavior/run.mjs --dist /path/to/dist
+```
+
+Hermetic, no network beyond localhost: the canned mock proxy
+answers session/artwork/media-ranges and 501s content APIs,
+so boot/navigation/headers/manifest/strings still gate and
+search/playback/lyrics/downloads SKIP with the reason named:
+
+```sh
+PLAYWRIGHT_CORE=/path/to/playwright-core \
+  node tests/behavior/run.mjs --dist /path/to/dist --mock-proxy
+```
+
+Full tier (adds stream playback, media ranges, seek, lyrics,
+OPFS download + offline playback; several minutes, downloads
+a real track):
+
+```sh
+PLAYWRIGHT_CORE=/path/to/playwright-core \
+  node tests/behavior/run.mjs --tier full
+```
+
+Options: `--base URL`, `--only SUBSTR` (run matching checks,
+e.g. `--only nav.`), `--out DIR` (screenshots + `report.json`;
+default `tests/behavior/out/`, gitignored), `--song ID`
+(pin the playback track instead of capturing one from home),
+`--proxy-base URL`, `--no-browser`. Environment:
+`CHROMIUM_EXE`, `SONG_ID`, `DOWNLOAD_Y` (player-menu Download
+row in a 412x915 viewport, if the menu layout moves).
+
+Exit code is the gate: 0 pass, 1 a check failed, 2 usage.
+Every check prints PASS/FAIL/SKIP with its evidence; failures
+also save `fail-<check>.png` in the out directory. Keep the
+out directory on a real disk, not a small tmpfs: a browser
+profile plus an OPFS download does not fit everywhere.
+
+Suggested cadence: smoke after every deploy and before
+pushing a patch-series change; full before a rebase onto a
+new upstream pin, after playback/download/lyrics patches,
+and on a schedule. It is deliberately not wired into CI
+here; any runner that can execute the commands above can
+gate on the exit code.
+
+## What is covered
+
+Smoke tier (about a minute against live):
+
+- `version.update-contract` — `version.txt` is a build hash,
+  `no-store`, and the same hash is baked into `shell-head.js`
+  and `sw.js`, so the update check can see a new build.
+- `headers.csp-and-isolation` — exact `script-src`/`style-src`
+  (no `unsafe-inline`/`unsafe-eval`), COOP/COEP, nosniff,
+  no-referrer, Permissions-Policy, HSTS on live, no inline
+  shell script, build-versioned bundle URL.
+- `manifest.installable` — id/start/scope, display, home/
+  search/library shortcuts, every icon reachable as an image.
+- `assets.no-spa-fallback-and-wasm-mime` — missing `.wasm`
+  404s (never SPA-fallback HTML), precache list non-empty
+  with the versioned bundle, Wasm served as `application/wasm`.
+- `strings.single-build-consistency` — Library sentinel
+  strings exact in the `.cvr`, and the app Wasm knows every
+  sentinel key (the mixed-build garbling canary).
+- `api.session-and-artwork-allowlist` — `sessionHello`
+  reaches a proxy, artwork proxy serves allowlisted hosts
+  and refuses others with an inert 403.
+- `boot.fresh-profile` — fresh profile boots to `#home`,
+  shell removed, cross-origin isolated, no CompileError /
+  MIME / CSP console errors, non-blank first screen.
+  Tolerated: Cloudflare's injected JavaScript-Detections
+  inline script, which `script-src` blocks.
+- `update.service-worker-precache` — active worker, and the
+  current build's bundle is in Cache Storage (background
+  update download works).
+- `nav.cold-deep-link-library` — cold `#library` seeds the
+  library tab instead of booting home and rewriting the URL.
+- `nav.tabs-and-fragments` — tapping Search/Library/Home
+  writes `#search`/`#library`/`#home`.
+- `nav.hash-edit-settings-about-back` — editing the fragment
+  to `#settings` then `#about` navigates after boot, the
+  screens differ, and Back returns to `#settings`.
+- `search.typing-queries-proxy` — typing in search issues a
+  successful search API call and changes the screen.
+- `formfactor.tv-override` — the stored TV form-factor
+  preference renders the rail form factor (screen differs
+  from touch) and arrow keys are safe.
+
+Full tier adds:
+
+- `playback.stream-plays` — a `#song=` deep link plays via
+  same-origin `/media/`, media-session title set, time
+  advances.
+- `playback.media-ranges` — head and suffix ranges answer
+  206 with exact lengths and `Content-Range`; unsatisfiable
+  answers 416.
+- `playback.seek` — seeking +30s lands and keeps playing.
+- `lyrics.fetch-and-render` — the lyrics button fetches
+  lyrics (at least one 200) and renders a different screen.
+- `downloads.opfs-and-offline` — Download lands a complete
+  file in OPFS with its index entry, `/downloads/` ranges
+  (open/suffix/unsatisfiable) behave, and after an offline
+  reload the downloaded track plays from `/downloads/`.
+
+## Known limits and flake sources
+
+- Tap coordinates assume the 412x915 touch layout (bottom
+  nav thirds, player buttons). A layout redesign moves them;
+  the check names say which tap failed, and screenshots in
+  the out directory show where it landed. This is the price
+  of canvas UI with no DOM semantics; prefer fragment,
+  network, and element-state assertions when adding checks.
+- Live checks depend on the real proxy and YouTube: lyrics
+  providers intermittently 500/502 before a 200, and home
+  content rotates. Checks assert shapes (a 200 among
+  attempts, time advancing), never specific content, except
+  the pinned artwork thumbnail and string sentinels.
+- `--dist` mode applies `deploy/cloudflare-pages/static/
+  _headers` itself, so header checks test the shipped rules
+  against a local build; HSTS and canonical-host behavior
+  are live-only. A dist must be the assembled deploy dist
+  (stamped version/shell/worker), not a raw Gradle output.
+- Safari/WebKit and installed-PWA behavior are not covered;
+  Chromium only, matching the deploy gate.
+- Listen Together is capability-gated off and intentionally
+  not covered; add a check here before enabling it.

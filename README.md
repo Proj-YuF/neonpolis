@@ -140,8 +140,12 @@ These are recorded, not vendored. Clone them separately.
   assembly, same-origin proxy functions, and the locked
   deploy script. See deploy/cloudflare-pages/README.md.
 - docs/. Tracked post-MVP gaps that are known, not bugs,
-  and the patch series re-review plan
-  (docs/patch-series-rereview.md).
+  the patch series re-review plan
+  (docs/patch-series-rereview.md), and the patch-code
+  reduction audit (docs/patch-reduction-audit.md).
+- tests/behavior/. End-to-end behavior regression gate:
+  boot, navigation, search, playback, lyrics, downloads,
+  form factor, updates, headers. See its README.md.
 - spikes/. Throwaway verification test builds, one folder each.
   - 01-dependency-wasm-audit. Which libraries publish a Wasm variant.
   - 02-wasm-compile. How far the shared code compiles for web.
