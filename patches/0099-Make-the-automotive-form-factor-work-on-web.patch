@@ -1,0 +1,352 @@
+From d1686d51c3d0ce22027df7c4f19eab7d550395d9 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 07:00:01 +0000
+Subject: [PATCH] Make the automotive form factor work on web
+
+The Appearance override and user-agent inference could
+select the automotive layout on web, and the adaptive
+layout already gave it an expanded rail, or a bottom
+bar on short, wide screens. Nothing else followed:
+Android navigates automotive directionally, like TV
+but without the TV branches, while the web host had
+no initial focus, no arrow-key focus movement, and
+browser focus on the body at boot, so car controls
+could not move at all. The floating navigation bar
+could also apply, and landscape lyrics expansion and
+overlay controls stayed on, where Android disables
+both for directional form factors.
+
+MobileApp now derives usesDirectionalNavigation from
+the resolved form factor, as the Android host does,
+and the TV focus wiring from the previous patch
+applies to automotive through it: selected navigation
+item initial focus, focus outline with explicit
+directional targets (along the bar on short screens,
+along the rail otherwise), content focus group
+exiting back to the selected item, detail-route
+initial focus, mini-player focus, and expanded-player
+play/pause focus. LocalIsTv stays television-only, so
+the shared TV branches stay off in a car, as on
+Android. The web host focuses the Compose canvas for
+both directional form factors and refocuses it when
+focus leaves the app.
+
+Verified on the build host: shared and webApp wasmJs,
+shared desktop, desktop app, and proxy compile, and
+the development distribution builds. Headless
+Chromium with the automotive override at 1280x800
+boots with Home focused on the expanded rail, arrows
+move Home to Search to Library and back, and Enter
+opens Search; at 1280x400 the bottom bar takes
+initial focus, right and left move along it, Enter
+opens Search, and up enters the search field. The
+Desktop override keeps body focus and no rail
+outline. A real car browser and controls, and
+mini-player and expanded-player focus with a song
+playing, are unverified.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/ui/mobile/MobileApp.kt   | 116 +++++++++++-------
+ .../com/metrolist/shared/ui/tv/TvFocus.kt     |   6 +-
+ .../kotlin/com/metrolist/web/Main.kt          |  37 +++---
+ 3 files changed, 101 insertions(+), 58 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index fdf7df70e..b42c10dad 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -896,9 +896,14 @@ fun MobileApp(
+ 
+     val formFactor = Settings.shared.formFactorOverride.resolve()
+     val isTv = formFactor == AdaptiveFormFactor.TELEVISION
+-    // Directional-focus anchors for the TV form factor, as
+-    // the Android host wires them: the selected rail item,
+-    // the route content group, and the mini player.
++    // Android navigates the automotive form factor
++    // directionally too, without the TV branches:
++    // LocalIsTv stays television-only, as on Android.
++    val usesDirectionalNavigation =
++        isTv || formFactor == AdaptiveFormFactor.AUTOMOTIVE
++    // Directional-focus anchors, as the Android host wires
++    // them: the selected navigation item, the route
++    // content group, and the mini player.
+     val selectedRailFocusRequester = remember { FocusRequester() }
+     val contentFocusRequester = remember { FocusRequester() }
+     val miniPlayerFocusRequester = remember { FocusRequester() }
+@@ -940,7 +945,9 @@ fun MobileApp(
+         remember(navigationItems.map { it.key }) { navigationItems.map { FocusRequester() } }
+     var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
+     var floatingNavBarHeight by remember { mutableStateOf(0.dp) }
+-    val useFloatingNavBar = Settings.shared.floatingNavBar && adaptiveLayout.navigationSuiteType.isNavigationBar
++    val useFloatingNavBar =
++        Settings.shared.floatingNavBar && !usesDirectionalNavigation &&
++            adaptiveLayout.navigationSuiteType.isNavigationBar
+     val floatingContentInset = if (useFloatingNavBar && routeStack.isEmpty()) floatingNavBarHeight else 0.dp
+     val miniPlayerHeight =
+         when (Settings.shared.miniPlayerType) {
+@@ -982,15 +989,16 @@ fun MobileApp(
+             LocalPlaybackController provides playbackController,
+             LocalContentObscured provides
+                 (playerState.currentSong != null && playerSheetSettled),
+-            modifier = Modifier.tvDirectionalFocus(isTv),
++            modifier = Modifier.tvDirectionalFocus(usesDirectionalNavigation),
+         ) {
+-            // A TV remote has no Tab or pointer to enter the
+-            // focus system with, so the selected rail item
+-            // takes focus on a top-level route, as on
+-            // Android TV. Detail routes request content
+-            // focus through TvRouteFocus instead.
+-            LaunchedEffect(isTv, selectedTab, routeStack.isEmpty(), showPlayer) {
+-                if (isTv && routeStack.isEmpty() && !showPlayer) {
++            // A TV remote or car control has no Tab or
++            // pointer to enter the focus system with, so
++            // the selected navigation item takes focus on
++            // a top-level route, as on Android. Detail
++            // routes request content focus through
++            // TvRouteFocus instead.
++            LaunchedEffect(usesDirectionalNavigation, selectedTab, routeStack.isEmpty(), showPlayer) {
++                if (usesDirectionalNavigation && routeStack.isEmpty() && !showPlayer) {
+                     withFrameNanos { }
+                     val _ = runCatching { selectedRailFocusRequester.requestFocus() }
+                 }
+@@ -1016,7 +1024,7 @@ fun MobileApp(
+                 navigationItemVerticalArrangement = Arrangement.Center,
+                 containerColor = MaterialTheme.colorScheme.surface,
+                 itemModifier = { route ->
+-                    if (!isTv) {
++                    if (!usesDirectionalNavigation) {
+                         Modifier
+                     } else {
+                         val index = navigationItems.indexOfFirst { it.key == route }
+@@ -1028,26 +1036,47 @@ fun MobileApp(
+                                 bringIntoView = false,
+                             ).focusRequester(navigationItemFocusRequesters[index])
+                             .focusProperties {
+-                                up = navigationItemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
+-                                down =
+-                                    navigationItemFocusRequesters.getOrNull(index + 1)
+-                                        ?: if (playbackState.currentSong != null) {
++                                if (adaptiveLayout.navigationSuiteType.isNavigationBar) {
++                                    // Short, wide car screens put
++                                    // the navigation along the
++                                    // bottom instead of a rail.
++                                    val previous =
++                                        navigationItemFocusRequesters.getOrNull(index - 1)
++                                            ?: FocusRequester.Cancel
++                                    val next =
++                                        navigationItemFocusRequesters.getOrNull(index + 1)
++                                            ?: FocusRequester.Cancel
++                                    left = if (layoutDirection == LayoutDirection.Ltr) previous else next
++                                    right = if (layoutDirection == LayoutDirection.Ltr) next else previous
++                                    up =
++                                        if (playbackState.currentSong != null) {
+                                             miniPlayerFocusRequester
+                                         } else {
++                                            contentFocusRequester
++                                        }
++                                    down = FocusRequester.Cancel
++                                } else {
++                                    up = navigationItemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
++                                    down =
++                                        navigationItemFocusRequesters.getOrNull(index + 1)
++                                            ?: if (playbackState.currentSong != null) {
++                                                miniPlayerFocusRequester
++                                            } else {
++                                                FocusRequester.Cancel
++                                            }
++                                    left =
++                                        if (layoutDirection == LayoutDirection.Ltr) {
+                                             FocusRequester.Cancel
++                                        } else {
++                                            contentFocusRequester
+                                         }
+-                                left =
+-                                    if (layoutDirection == LayoutDirection.Ltr) {
+-                                        FocusRequester.Cancel
+-                                    } else {
+-                                        contentFocusRequester
+-                                    }
+-                                right =
+-                                    if (layoutDirection == LayoutDirection.Ltr) {
+-                                        contentFocusRequester
+-                                    } else {
+-                                        FocusRequester.Cancel
+-                                    }
++                                    right =
++                                        if (layoutDirection == LayoutDirection.Ltr) {
++                                            contentFocusRequester
++                                        } else {
++                                            FocusRequester.Cancel
++                                        }
++                                }
+                             }.then(
+                                 if (selectedTab == route) {
+                                     Modifier.focusRequester(selectedRailFocusRequester)
+@@ -2071,21 +2100,23 @@ fun MobileApp(
+                         enabled = routeStack.isNotEmpty(),
+                         onBack = ::back,
+                         modifier =
+-                            if (!isTv) {
++                            if (!usesDirectionalNavigation) {
+                                 Modifier
+                             } else {
+-                                val directionToNavigationRail =
+-                                    if (LocalLayoutDirection.current == LayoutDirection.Ltr) {
+-                                        FocusDirection.Left
+-                                    } else {
+-                                        FocusDirection.Right
++                                val directionToNavigation =
++                                    when {
++                                        adaptiveLayout.navigationSuiteType.isNavigationBar ->
++                                            FocusDirection.Down
++                                        LocalLayoutDirection.current == LayoutDirection.Ltr ->
++                                            FocusDirection.Left
++                                        else -> FocusDirection.Right
+                                     }
+                                 Modifier
+                                     .focusRequester(contentFocusRequester)
+                                     .focusRestorer()
+                                     .focusProperties {
+                                         onExit = {
+-                                            if (requestedFocusDirection == directionToNavigationRail &&
++                                            if (requestedFocusDirection == directionToNavigation &&
+                                                 routeStack.isEmpty()
+                                             ) {
+                                                 selectedRailFocusRequester.requestFocus()
+@@ -2109,6 +2140,7 @@ fun MobileApp(
+                                     val stateKey = entry?.saveableStateKey(route) ?: "tab:$route"
+                                     routeStateHolder.SaveableStateProvider(stateKey) {
+                                         TvRouteFocus(
++                                            enabled = usesDirectionalNavigation,
+                                             requestInitialFocus =
+                                                 entry != null && entry == routeStack.lastOrNull() && !showPlayer,
+                                         ) {
+@@ -2419,7 +2451,7 @@ fun MobileApp(
+                                             left = collapsedLeft,
+                                             right = collapsedRight,
+                                         ).then(
+-                                            if (!isTv) {
++                                            if (!usesDirectionalNavigation) {
+                                                 Modifier
+                                             } else {
+                                                 Modifier
+@@ -2502,12 +2534,14 @@ fun MobileApp(
+                             PlayerScreen(
+                                 viewModel = playerViewModel,
+                                 bottomSheetState = sheetState,
+-                                requestPlayPauseFocus = isTv,
++                                requestPlayPauseFocus = usesDirectionalNavigation,
+                                 // Landscape lyrics expansion, as on Android
+                                 // phones: without it wide windows have no
+-                                // fullscreen lyrics view at all.
+-                                supportsLandscapeLyricsExpansion = true,
+-                                supportsLandscapeOverlayControls = true,
++                                // fullscreen lyrics view at all. Android
++                                // disables it for directional form
++                                // factors, and so does this host.
++                                supportsLandscapeLyricsExpansion = !usesDirectionalNavigation,
++                                supportsLandscapeOverlayControls = !usesDirectionalNavigation,
+                                 useTwoPanesOnLargePortrait = true,
+                                 onClose = { setPlayerVisible(false) },
+                                 onOpenLyricsSettings = {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+index 0d99fd237..46712cdb4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+@@ -92,13 +92,17 @@ fun RequestTvFocus(
+  * the content loads, so arrow keys have somewhere to go
+  * without a pointer or Tab. Top-level routes pass false;
+  * the navigation rail takes initial focus there instead.
++ * The automotive form factor passes enabled explicitly:
++ * Android rescues its detail routes with system focus
++ * search, which the web host does not have.
+  */
+ @Composable
+ fun TvRouteFocus(
+     requestInitialFocus: Boolean,
++    enabled: Boolean = LocalIsTv.current,
+     content: @Composable () -> Unit,
+ ) {
+-    if (!LocalIsTv.current) {
++    if (!enabled) {
+         content()
+         return
+     }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index b830de5b6..f71ea83bc 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -99,9 +99,10 @@ import kotlin.time.TimeSource
+ @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
+ private external fun removeShell()
+ 
+-// A TV remote sends arrow keys to the focused DOM element.
+-// At boot that is the body, and Compose never sees them, so
+-// TV mode focuses the canvas itself and refocuses it when
++// A TV remote or car control sends arrow keys to the
++// focused DOM element. At boot that is the body, and
++// Compose never sees them, so directional form factors
++// focus the canvas itself and refocus it when
+ // the window regains focus with nothing inside the app
+ // focused. Returns whether focus is inside the app root.
+ @JsFun(
+@@ -131,15 +132,16 @@ private external fun focusComposeCanvas(): Boolean
+ 
+ @JsFun(
+     """(enabled) => {
+-        if (window.__metrolistTvRefocus) {
+-            window.removeEventListener('focus', window.__metrolistTvRefocus);
+-            window.removeEventListener('focusout', window.__metrolistTvRefocus);
+-            window.__metrolistTvRefocus = null;
++        if (window.__metrolistDirectionalRefocus) {
++            window.removeEventListener('focus', window.__metrolistDirectionalRefocus);
++            window.removeEventListener('focusout', window.__metrolistDirectionalRefocus);
++            window.__metrolistDirectionalRefocus = null;
+         }
+         if (!enabled) return;
+-        window.__metrolistTvRefocus = () => {
++        window.__metrolistDirectionalRefocus = () => {
+             // Focus leaving the app for the body (the boot
+-            // focus sync does this) would strand a remote:
++            // focus sync does this) would strand a remote
++            // or car control:
+             // arrow keys then go to the body, not Compose.
+             setTimeout(() => {
+                 const root = document.getElementById('root');
+@@ -159,11 +161,11 @@ private external fun focusComposeCanvas(): Boolean
+                 if (canvas) canvas.focus();
+             }, 0);
+         };
+-        window.addEventListener('focus', window.__metrolistTvRefocus);
+-        window.addEventListener('focusout', window.__metrolistTvRefocus);
++        window.addEventListener('focus', window.__metrolistDirectionalRefocus);
++        window.addEventListener('focusout', window.__metrolistDirectionalRefocus);
+     }""",
+ )
+-private external fun setTvCanvasRefocus(enabled: Boolean)
++private external fun setDirectionalCanvasRefocus(enabled: Boolean)
+ 
+ @JsFun(
+     """() => {
+@@ -454,10 +456,13 @@ private fun WebApp() {
+         removeShell()
+         registerServiceWorker()
+     }
+-    val isTv = Settings.shared.formFactorOverride.resolve() == AdaptiveFormFactor.TELEVISION
+-    LaunchedEffect(isTv) {
+-        setTvCanvasRefocus(isTv)
+-        if (isTv) {
++    val resolvedFormFactor = Settings.shared.formFactorOverride.resolve()
++    val usesDirectionalNavigation =
++        resolvedFormFactor == AdaptiveFormFactor.TELEVISION ||
++            resolvedFormFactor == AdaptiveFormFactor.AUTOMOTIVE
++    LaunchedEffect(usesDirectionalNavigation) {
++        setDirectionalCanvasRefocus(usesDirectionalNavigation)
++        if (usesDirectionalNavigation) {
+             // The canvas exists from the first frame, but
+             // the boot focus sync can blur it back to the
+             // body after the first focus lands, so keep
+-- 
+2.43.0
+
