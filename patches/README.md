@@ -1832,6 +1832,12 @@ section with what actually ran.
 
 ## Rebase onto a new pin
 
+Before any large restructuring of the series, read
+docs/patch-series-rereview.md: it inventories the
+series, names the fold and split candidates, and stages
+folding, renumbering, and rebasing as separate steps
+with their own gates.
+
 1. Compose the current series, then rebase the composed
    tree onto the new upstream commit:
 

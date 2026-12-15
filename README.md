@@ -139,7 +139,9 @@ These are recorded, not vendored. Clone them separately.
 - deploy/. The Cloudflare Pages deployment: static
   assembly, same-origin proxy functions, and the locked
   deploy script. See deploy/cloudflare-pages/README.md.
-- docs/. Tracked post-MVP gaps that are known, not bugs.
+- docs/. Tracked post-MVP gaps that are known, not bugs,
+  and the patch series re-review plan
+  (docs/patch-series-rereview.md).
 - spikes/. Throwaway verification test builds, one folder each.
   - 01-dependency-wasm-audit. Which libraries publish a Wasm variant.
   - 02-wasm-compile. How far the shared code compiles for web.
