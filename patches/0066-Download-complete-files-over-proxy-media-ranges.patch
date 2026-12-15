@@ -1,0 +1,358 @@
+From d1b47442b0efc47d940aba2629332bc4c37642ca Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 23:45:01 +0000
+Subject: [PATCH] Download complete files over proxy media ranges
+
+The proxy media endpoint answers every request with a
+bounded 206 range, including a request with no Range
+header, so the previous single fetch stored only the
+first range and indexed a truncated file: a 213 second
+track resolved to 3,449,447 bytes and the download kept
+1,048,576 of them, which plays until the stored prefix
+runs out. Verified against the live proxy.
+
+The download is now a range loop. It requests
+bytes=<offset>- until the Content-Range total is
+reached, verifies each chunk's start and length, and
+indexes the file only after the stored OPFS size
+matches the total. Transient failures retry from the
+same offset; an expired media token retries once with
+a freshly resolved URL. A failed download removes its
+partial file instead of holding quota unindexed.
+
+The extension comes from the response content type
+rather than assuming AAC, so an Opus or WebM resolution
+is named for the container the service worker must
+report. Persistence is requested before writing, and
+the known total is checked against the storage quota
+before the file is created; quota failures surface as
+a failed download with the partial removed. Batches
+serialize on a mutex so overlapping downloads cannot
+race one OPFS file.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 246 +++++++++++++++---
+ 1 file changed, 214 insertions(+), 32 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index d695b7b..088804f 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -5,6 +5,8 @@ package com.metrolist.web
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
+ import kotlin.js.JsString
+ import kotlin.js.toJsString
+ 
+@@ -15,32 +17,164 @@ import kotlin.js.toJsString
+ // A localStorage index maps song id to file name so playback
+ // can prefer the downloaded copy and removal can find it.
+ //
++// The proxy media endpoint answers every request with a
++// bounded 206 range (one mebibyte at the time of writing),
++// including a request with no Range header, so a download
++// is a range loop: request bytes=<offset>- until the
++// Content-Range total is reached, verifying each chunk's
++// start and length. A plain fetch would silently store
++// only the first range and index a truncated file. The
++// file is indexed only after its stored size matches the
++// total; a failed download removes its partial file so it
++// neither plays nor holds quota.
++//
+ // Async JS work reports through a token map the Kotlin side
+ // polls, keeping the interop surface free of callback types.
+ 
+ @JsFun(
+-    """(token, fileName, url) => {
++    """(token, songId, url) => {
+         window.__metrolistDl = window.__metrolistDl || {};
++        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++        const extensions = {
++            'audio/mp4': 'm4a',
++            'audio/x-m4a': 'm4a',
++            'audio/webm': 'webm',
++            'audio/ogg': 'ogg',
++            'audio/opus': 'opus',
++            'audio/mpeg': 'mp3',
++            'audio/wav': 'wav',
++            'audio/x-wav': 'wav',
++        };
+         (async () => {
++            let dir = null;
++            let fileName = null;
++            let writable = null;
+             try {
+-                const response = await fetch(url);
+-                if (!response.ok) throw new Error('http ' + response.status);
++                // Ask for persistence before writing, while the
++                // download is the user's evident intent; the
++                // grant is heuristic and best-effort either way.
++                let persisted = false;
++                try { persisted = await navigator.storage.persist(); } catch (e) {}
+                 const root = await navigator.storage.getDirectory();
+-                const dir = await root.getDirectoryHandle('downloads', { create: true });
+-                const handle = await dir.getFileHandle(fileName, { create: true });
+-                const writable = await handle.createWritable();
+-                await response.body.pipeTo(writable);
+-                try { await navigator.storage.persist(); } catch (e) {}
+-                window.__metrolistDl[token] = 'ok';
++                dir = await root.getDirectoryHandle('downloads', { create: true });
++                const safeId = songId.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '') || 'audio';
++                let offset = 0;
++                let total = null;
++                let mimeType = null;
++                let failures = 0;
++                while (total === null || offset < total) {
++                    let response;
++                    try {
++                        response = await fetch(url, {
++                            headers: { Range: 'bytes=' + offset + '-' },
++                            cache: 'no-store',
++                            referrerPolicy: 'no-referrer',
++                        });
++                    } catch (e) {
++                        if (++failures > 5) throw e;
++                        await sleep(Math.min(500 * 2 ** failures, 8000));
++                        continue;
++                    }
++                    if (response.status === 416 && offset > 0 && total === null) break;
++                    if ([408, 429, 500, 502, 503, 504].includes(response.status)) {
++                        try { await response.body.cancel(); } catch (e) {}
++                        if (++failures > 5) throw new Error('http ' + response.status);
++                        await sleep(Math.min(500 * 2 ** failures, 8000));
++                        continue;
++                    }
++                    if (!response.ok) {
++                        const expired = response.status === 401 || response.status === 410;
++                        try { await response.body.cancel(); } catch (e) {}
++                        throw new Error((expired ? 'expired:' : 'http:') + response.status);
++                    }
++                    failures = 0;
++                    if (mimeType === null) {
++                        mimeType = (response.headers.get('content-type') || '')
++                            .split(';')[0].trim().toLowerCase();
++                        const extension = extensions[mimeType];
++                        if (!extension) {
++                            try { await response.body.cancel(); } catch (e) {}
++                            throw new Error('unsupported:' + (mimeType || 'unknown'));
++                        }
++                        fileName = safeId + '.' + extension;
++                    }
++                    let chunkEnd = null;
++                    const contentRange = response.headers.get('content-range');
++                    if (response.status === 206 && contentRange) {
++                        const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(contentRange.trim());
++                        if (!match || Number(match[1]) !== offset) {
++                            try { await response.body.cancel(); } catch (e) {}
++                            throw new Error('range:' + contentRange);
++                        }
++                        chunkEnd = Number(match[2]);
++                        if (match[3] !== '*') total = Number(match[3]);
++                    } else if (response.status === 200 && offset === 0) {
++                        // A server without range support sends the
++                        // whole file; its length is the total.
++                        const length = Number(response.headers.get('content-length'));
++                        if (length > 0) total = length;
++                    } else {
++                        try { await response.body.cancel(); } catch (e) {}
++                        throw new Error('range:status ' + response.status + ' at ' + offset);
++                    }
++                    if (writable === null) {
++                        if (total !== null) {
++                            const estimate = await navigator.storage.estimate();
++                            let existing = 0;
++                            try {
++                                existing = (await (await dir.getFileHandle(fileName)).getFile()).size;
++                            } catch (e) {}
++                            const usage = estimate.usage || 0;
++                            const quota = estimate.quota || 0;
++                            if (quota > 0 && usage - existing + total > quota) {
++                                try { await response.body.cancel(); } catch (e) {}
++                                throw new Error('quota:' + total + ' over ' + quota);
++                            }
++                        }
++                        const handle = await dir.getFileHandle(fileName, { create: true });
++                        writable = await handle.createWritable();
++                    }
++                    const reader = response.body.getReader();
++                    let chunkBytes = 0;
++                    while (true) {
++                        const { done, value } = await reader.read();
++                        if (done) break;
++                        await writable.write(value);
++                        chunkBytes += value.byteLength;
++                    }
++                    if (chunkEnd !== null && chunkBytes !== chunkEnd - offset + 1) {
++                        throw new Error('short:' + chunkBytes + ' of ' + (chunkEnd - offset + 1));
++                    }
++                    if (chunkBytes === 0) throw new Error('short:empty chunk at ' + offset);
++                    offset += chunkBytes;
++                    if (response.status === 200) break;
++                }
++                if (writable === null) throw new Error('short:no bytes');
++                await writable.close();
++                writable = null;
++                const stored = (await (await dir.getFileHandle(fileName)).getFile()).size;
++                if (stored !== offset || (total !== null && stored !== total)) {
++                    throw new Error('short:stored ' + stored + ' of ' + total);
++                }
++                window.__metrolistDl[token] =
++                    'ok:' + fileName + ':' + stored + ':' + mimeType + ':' + (persisted ? '1' : '0');
+             } catch (e) {
+-                window.__metrolistDl[token] = 'err:' + (e && e.message ? e.message : String(e));
++                // Never leave a partial file behind: unindexed
++                // bytes only hold quota, and a later retry
++                // starts from a clean truncate anyway.
++                try { if (writable) await writable.abort(); } catch (ignored) {}
++                try { if (dir && fileName) await dir.removeEntry(fileName); } catch (ignored) {}
++                const name = e && e.name ? e.name : '';
++                const message = e && e.message ? e.message : String(e);
++                window.__metrolistDl[token] =
++                    'err:' + (name === 'QuotaExceededError' ? 'quota:' : '') + message;
+             }
+         })();
+     }""",
+ )
+ private external fun startDownloadJs(
+     token: JsString,
+-    fileName: JsString,
++    songId: JsString,
+     url: JsString,
+ )
+ 
+@@ -70,7 +204,10 @@ private external fun startRemoveJs(
+         (async () => {
+             try {
+                 const estimate = await navigator.storage.estimate();
+-                window.__metrolistDl[token] = 'ok:' + (estimate.quota || 0) + ':' + (estimate.usage || 0);
++                const persisted = navigator.storage.persisted
++                    ? await navigator.storage.persisted() : false;
++                window.__metrolistDl[token] = 'ok:' + (estimate.quota || 0) + ':' +
++                    (estimate.usage || 0) + ':' + (persisted ? '1' : '0');
+             } catch (e) {
+                 window.__metrolistDl[token] = 'err:' + String(e);
+             }
+@@ -101,6 +238,9 @@ private external fun localSet(
+ @JsFun("(key) => { try { window.localStorage.removeItem(key); } catch (e) {} }")
+ private external fun localRemove(key: JsString)
+ 
++@JsFun("(message) => { try { console.warn(message); } catch (e) {} }")
++private external fun consoleWarn(message: JsString)
++
+ private var tokenCounter = 0
+ 
+ private suspend fun awaitToken(token: String): String {
+@@ -116,36 +256,78 @@ private fun indexKey(songId: String): String = "metrolist.download.$songId"
+ fun downloadedFileName(songId: String): String? =
+     localGet(indexKey(songId).toJsString())?.toString()?.takeIf(String::isNotBlank)
+ 
+-suspend fun downloadSongs(songs: List<SongItem>): Int {
+-    var downloaded = 0
+-    for (song in songs) {
+-        if (downloadedFileName(song.id) != null) {
+-            downloaded++
+-            continue
++/** A completed download: the OPFS file and what it holds. */
++class DownloadedFile(
++    val fileName: String,
++    val sizeBytes: Long,
++    val mimeType: String,
++)
++
++// One batch at a time: overlapping batches would race the
++// same OPFS file and the index entry for a song.
++private val downloadMutex = Mutex()
++
++suspend fun downloadSongs(songs: List<SongItem>): Int =
++    downloadMutex.withLock {
++        var downloaded = 0
++        for (song in songs) {
++            if (downloadedFileName(song.id) != null) {
++                downloaded++
++                continue
++            }
++            if (downloadSong(song) != null) downloaded++
+         }
++        downloaded
++    }
++
++/**
++ * Download one song completely, or return null. The media
++ * token can expire while a long track collects; one retry
++ * with a freshly resolved URL covers that. The index entry
++ * is written only for a verified complete file, and a
++ * previous file under a different extension is removed.
++ */
++suspend fun downloadSong(song: SongItem): DownloadedFile? {
++    val previousFileName = downloadedFileName(song.id)
++    repeat(2) { attempt ->
+         val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
+-            ?: continue
+-        // The proxy resolves AAC for web playback; the signed
+-        // media URL carries no extension, so the writer names
+-        // the file for the container the worker must report.
+-        val fileName = "${song.id}.m4a"
++            ?: return null
+         val token = "dl${tokenCounter++}"
+-        startDownloadJs(token.toJsString(), fileName.toJsString(), url.toJsString())
+-        if (awaitToken(token) == "ok") {
+-            localSet(indexKey(song.id).toJsString(), fileName.toJsString())
+-            downloaded++
++        startDownloadJs(token.toJsString(), song.id.toJsString(), url.toJsString())
++        val result = awaitToken(token)
++        if (result.startsWith("ok:")) {
++            val parts = result.removePrefix("ok:").split(":")
++            val file =
++                DownloadedFile(
++                    fileName = parts.getOrElse(0) { "" },
++                    sizeBytes = parts.getOrNull(1)?.toLongOrNull() ?: 0L,
++                    mimeType = parts.getOrElse(2) { "" },
++                )
++            if (file.fileName.isBlank() || file.sizeBytes <= 0) return null
++            localSet(indexKey(song.id).toJsString(), file.fileName.toJsString())
++            if (previousFileName != null && previousFileName != file.fileName) {
++                removeDownloadFile(previousFileName)
++            }
++            return file
+         }
++        consoleWarn("download ${song.id} failed: $result".toJsString())
++        if (attempt == 0 && result.startsWith("err:expired:")) return@repeat
++        return null
+     }
+-    return downloaded
++    return null
++}
++
++private suspend fun removeDownloadFile(fileName: String): Boolean {
++    val token = "rm${tokenCounter++}"
++    startRemoveJs(token.toJsString(), fileName.toJsString())
++    return awaitToken(token) == "ok"
+ }
+ 
+ suspend fun removeDownloads(songIds: List<String>): Int {
+     var removed = 0
+     for (songId in songIds) {
+         val fileName = downloadedFileName(songId) ?: continue
+-        val token = "rm${tokenCounter++}"
+-        startRemoveJs(token.toJsString(), fileName.toJsString())
+-        if (awaitToken(token) == "ok") {
++        if (removeDownloadFile(fileName)) {
+             localRemove(indexKey(songId).toJsString())
+             removed++
+         }
+@@ -153,7 +335,7 @@ suspend fun removeDownloads(songIds: List<String>): Int {
+     return removed
+ }
+ 
+-/** Pair of total quota and free bytes, or null when unknown. */
++/** Pair of used and free bytes, or null when unknown. */
+ suspend fun storageEstimate(): Pair<Long, Long>? {
+     val token = "est${tokenCounter++}"
+     startEstimateJs(token.toJsString())
+-- 
+2.43.0
+
