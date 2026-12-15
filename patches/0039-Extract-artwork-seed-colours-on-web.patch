@@ -1,7 +1,7 @@
-From 0e571bca7f8ccddc45379871a32743ba5a2b9345 Mon Sep 17 00:00:00 2001
+From a9a38e858a1cc26c63b0a12bc8ddc4d945bc8d8c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:25:38 +0000
-Subject: [PATCH] Extract artwork seed colours on web
+Subject: [PATCH 41/99] Extract artwork seed colours on web
 
 The web ThemeColorExtractor returned the default theme colour
 and the player platform service returned no artwork colours,
@@ -22,7 +22,7 @@ Assisted-By: Meta
  2 files changed, 79 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index a6a02e0..fa26e53 100644
+index a6a02e0a5..fa26e53fa 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -3,23 +3,78 @@ package com.metrolist.shared.ui.theme
@@ -109,7 +109,7 @@ index a6a02e0..fa26e53 100644
  
  @Composable
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b3cecee..e55b377 100644
+index b3cecee3b..e55b37768 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -20,12 +20,15 @@ import androidx.compose.ui.unit.dp
