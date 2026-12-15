@@ -1598,6 +1598,38 @@ one the last patch in each chain leaves.
   compileKotlinWasmJs pass on the build host.
   Not deployed yet.
 
+- `0109-Externalize-the-web-shell-scripts.patch`
+  CSP tightening: the shell's five inline scripts
+  forced `'unsafe-inline'` in `script-src`. The build
+  hash, load totals, install-prompt capture, and
+  update check move to `shell-head.js`, loaded
+  synchronously from the head before the style sheet;
+  the skeleton builder and load card move to
+  `shell.js`, synchronous at the end of the body
+  after their markup and before the bundle, preloaded
+  from the head. Both load under build-versioned URLs
+  deploy stamps, and the service worker precaches
+  those exact URLs with the bundle and Wasm. Deploy
+  stamps hash and totals into `shell-head.js` instead
+  of injecting inline scripts, fails assembly if an
+  inline script returns, drops `'unsafe-inline'`
+  from `script-src`, and the deploy gate asserts the
+  exact directive, no inline script or handler, and
+  the versioned, stamped, precached shell scripts.
+  `'unsafe-eval'` stays for the deployed development
+  bundle, a webpack eval-devtool bundle that does not
+  boot without it; the production bundle boots home
+  and library with no eval allowance, so it can go
+  when the production deploy path is proven.
+  Verified on the build host: development and
+  production distributions build, deploy assembly
+  dry-runs stamp and precache both shell scripts,
+  and headless Chromium boots the assembled
+  development build under the tightened policy and
+  the production build with `'unsafe-eval'` also
+  removed, service worker activated with the shell
+  scripts precached. Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
