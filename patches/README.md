@@ -1137,6 +1137,30 @@ one the last patch in each chain leaves.
   an unresolved Listen Together proto import in the
   composed tree.
 
+- `0090-Preload-the-web-bundle-and-Wasm-on-cold-start.patch`
+  The shell preloaded only the regular font. The bundle
+  script sat at the end of the body and the two Wasm
+  modules were discovered only once it ran, so the
+  largest cold-start downloads started last, in series
+  behind the HTML, the script, and its parse. Live
+  measurement (build 30267b30ac866d6a): shell 27,323
+  bytes, metrolist.js 968,965 bytes (163,637 brotli),
+  Wasm modules 5,960,139 and 3,013,626 bytes on the
+  wire, initial-load estimate 41 files and 35,539,468
+  bytes. The head now preloads the versioned bundle and
+  leaves a placeholder deploy stamps with one fetch
+  preload per hashed Wasm module in dist, largest
+  first; the preloads carry no crossorigin attribute
+  because both instantiateStreaming fetches use
+  same-origin credentials and an anonymous preload
+  would download each module a second time. Deploy
+  fails assembly without the placeholder and the
+  verify gate asserts every preload, live and in dist.
+  Verified by composing the full series cleanly and a
+  dry-run deploy assembly stamping both preloads; the
+  live cold-start gain is unmeasured until this build
+  deploys.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1156,8 +1180,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0089. After it
-lands, the next free number is 0090, and so on; the
+next patch takes the next free number: 0090. After it
+lands, the next free number is 0091, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1293,7 +1317,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0090 at the time of
+the export to the next free number (0091 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
