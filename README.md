@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0090 (93 patch files;
+- The series runs to patch 0091 (94 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0091). MVP fixes are patches
+  the next free number is 0092). MVP fixes are patches
   17-23; patches 24-74 cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -62,7 +62,10 @@ downstream permanently.
   last page instead of continuing a complete page
   forever, and cold-start preloads so the bundle and
   both Wasm modules start downloading with the shell
-  parse instead of after the end-of-body script runs.
+  parse instead of after the end-of-body script runs,
+  and a cold tab deep link such as #library seeding
+  the first composition instead of booting home and
+  switching after a delay.
   Known
   post-MVP gaps are tracked in docs/tracked-issues.md.
 

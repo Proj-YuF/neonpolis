@@ -1161,6 +1161,27 @@ one the last patch in each chain leaves.
   live cold-start gain is unmeasured until this build
   deploys.
 
+- `0091-Seed-the-initial-tab-from-the-URL-fragment-on-web.patch`
+  A cold #library deep link booted the home tab, which
+  notified its fragment and rewrote the URL to #home,
+  and only applied the library link after a 500 ms
+  delay. A reload in that window -- an update apply is
+  the observed case, from a library and playlists CRUD
+  pass against the live deployment -- landed on home
+  and lost the deep link, and the library became active,
+  and started publishing local content, only after the
+  switch, so the cold library sat on its spinner behind
+  home. The web host now reads a tab fragment from the
+  URL before first composition and seeds the initial
+  tab and route fragment with it; a tab is the root
+  destination, so the history binding's root entry keeps
+  the same fragment, pushed routes still apply after
+  the bind, and an exact tab fragment is not re-applied,
+  which would run the same-tab refresh. Verified on the
+  build host: shared and webApp wasmJs compile in one
+  run, and compose.sh applies the series through this
+  patch cleanly.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1180,8 +1201,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0090. After it
-lands, the next free number is 0091, and so on; the
+next patch takes the next free number: 0092. After it
+lands, the next free number is 0093, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1317,7 +1338,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0091 at the time of
+the export to the next free number (0092 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.
