@@ -1,7 +1,7 @@
-From c0c70213eb72ea8ceff56f4d6432c3c69f5e8b41 Mon Sep 17 00:00:00 2001
+From 5d251d44cd3f5a4a766936f368a66abd21ecf422 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 8/9] Add proxy server module
+Subject: [PATCH 08/99] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -73,7 +73,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 5f844cd..4c39002 100644
+index 5f844cdd3..4c3900234 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -4,6 +4,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
@@ -85,7 +85,7 @@ index 5f844cd..4c39002 100644
      alias(libs.plugins.kotlin.serialization) apply false
      alias(libs.plugins.android.application) apply false
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 28fafc3..8cef46f 100644
+index 28fafc3d8..8cef46fdc 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
@@ -107,7 +107,7 @@ index 28fafc3..8cef46f 100644
  compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 diff --git a/proxy/README.md b/proxy/README.md
 new file mode 100644
-index 0000000..4759f85
+index 000000000..4759f8594
 --- /dev/null
 +++ b/proxy/README.md
 @@ -0,0 +1,109 @@
@@ -222,7 +222,7 @@ index 0000000..4759f85
 +  `unsupported`.
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
 new file mode 100644
-index 0000000..d1cf5be
+index 000000000..d1cf5beea
 --- /dev/null
 +++ b/proxy/build.gradle.kts
 @@ -0,0 +1,71 @@
@@ -299,7 +299,7 @@ index 0000000..d1cf5be
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 new file mode 100644
-index 0000000..50a178e
+index 000000000..50a178e6f
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 @@ -0,0 +1,202 @@
@@ -507,7 +507,7 @@ index 0000000..50a178e
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 new file mode 100644
-index 0000000..c2bc90e
+index 000000000..c2bc90e46
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -0,0 +1,773 @@
@@ -1286,7 +1286,7 @@ index 0000000..c2bc90e
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 new file mode 100644
-index 0000000..59c4c62
+index 000000000..59c4c6208
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -0,0 +1,584 @@
@@ -1876,7 +1876,7 @@ index 0000000..59c4c62
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 new file mode 100644
-index 0000000..10ae463
+index 000000000..10ae463ed
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -0,0 +1,332 @@
@@ -2213,7 +2213,7 @@ index 0000000..10ae463
 +/** Map a client locale onto the language tags upstream accepts. */
 +private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index 6e2196b..c2387b8 100644
+index 6e2196bb1..c2387b884 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {
@@ -2225,7 +2225,7 @@ index 6e2196b..c2387b8 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index 1552023..9297969 100644
+index 15520232d..9297969f0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -21,17 +21,20 @@ class PlaylistRemovalFailedException : Exception()
@@ -2279,7 +2279,7 @@ index 1552023..9297969 100644
      val items: List<YTItem>,
      val complete: Boolean,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index c997677..5bf0102 100644
+index c99767783..5bf01026c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -2,31 +2,47 @@ package com.metrolist.shared.api.proxy
@@ -2600,7 +2600,7 @@ index c997677..5bf0102 100644
 +typealias GetLyricsResponse = ValueResponse<LyricsWithProvider>
 +typealias GetLyricsResultsResponse = List<LyricsWithProvider>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
-index e7b1b0f..0bcc834 100644
+index e7b1b0f09..0bcc83488 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 @@ -104,6 +104,7 @@ data class MlxSongPart(
@@ -2635,10 +2635,10 @@ index e7b1b0f..0bcc834 100644
      val provider: LyricsProvider,
      val providerName: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index a23621a..8206562 100644
+index e9eff9fa2..accd8a672 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -511,6 +511,7 @@ val YTItem.isPodcast: Boolean
+@@ -528,6 +528,7 @@ val YTItem.isPodcast: Boolean
  
  fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
  
@@ -2647,7 +2647,7 @@ index a23621a..8206562 100644
      AUTO,
      USER,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index dfd32f4..475507c 100644
+index dfd32f4c7..475507c80 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -37,7 +37,8 @@ private fun isContentLanguage(tag: String): Boolean {
@@ -2661,7 +2661,7 @@ index dfd32f4..475507c 100644
      return listOf(parts.joinToString("-"), parts.take(2).joinToString("-"), parts.first())
          .firstOrNull { it in youTubeLanguageTags }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
-index 5229a9b..b1493e4 100644
+index 5229a9bc5..b1493e40b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 @@ -3,28 +3,32 @@ package com.metrolist.shared.youtube.playback
@@ -2731,7 +2731,7 @@ index 5229a9b..b1493e4 100644
      override fun toString(): String =
          "WebVideoResource(mediaUrl=<redacted>, width=$width, height=$height, mimeType=$mimeType, " +
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
-index d4a01e0..af6ab75 100644
+index d4a01e0f3..af6ab758b 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 @@ -5,7 +5,7 @@ fun PlaybackResource.toWebPlaybackResource(): WebPlaybackResource =
@@ -2744,7 +2744,7 @@ index d4a01e0..af6ab75 100644
          codecs = codecs,
          bitrate = bitrate,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 6a41cb8..e6a0d78 100644
+index 6a41cb8cf..e6a0d7828 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -17,6 +17,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
