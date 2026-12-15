@@ -1,7 +1,7 @@
-From 616bdbb01902f2e664294dfa03fb343f7ddb10fb Mon Sep 17 00:00:00 2001
+From 8491f585bbbf0220ea881bb5d22c54bb3339ec47 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:07:02 +0000
-Subject: [PATCH] Disable tap highlight in the web shell
+Subject: [PATCH 37/99] Disable tap highlight in the web shell
 
 Mobile browsers flash a translucent highlight over tapped
 elements. The app draws its own pressed states, so the
@@ -14,7 +14,7 @@ Assisted-By: Meta
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index a1570b2..9f0da9f 100644
+index a1570b282..9f0da9f64 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -37,7 +37,7 @@
