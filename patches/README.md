@@ -1366,6 +1366,40 @@ one the last patch in each chain leaves.
   after the commit; and a wrong .mjs MIME type now
   fails open immediately with no writer timeouts.
 
+- `0098-Make-the-TV-form-factor-work-on-web.patch`
+  The Appearance override could select the television
+  layout on web, but MobileApp never provided
+  LocalIsTv, so every shared TV branch stayed off: no
+  focus highlight, no initial focus requests, and the
+  search, queue, lyrics, and player TV key handlers
+  inert. Arrow keys also had nowhere to go, because
+  Android moves focus for D-pad keys itself and its
+  host wires rail, content, and mini-player focus,
+  while the web host did none of that and browser
+  focus sat on the body at boot. MobileApp now
+  provides LocalIsTv from the resolved form factor
+  and, in TV mode, mirrors the Android host: selected
+  rail item initial focus, TV highlight with explicit
+  directional targets, content focus group exiting to
+  the rail, detail-route initial focus, mini-player
+  focus below the rail, and expanded-player
+  play/pause focus. A root bubble-phase handler moves
+  focus for arrows no item handler consumed. The web
+  host focuses the Compose canvas in TV mode and
+  refocuses it when focus leaves the app. Verified:
+  compose.sh applies the series through this patch
+  cleanly; shared and webApp wasmJs, shared desktop,
+  desktop app, and proxy compile and the development
+  distribution builds on the build host; headless
+  Chromium with the TV override boots with Home
+  focused, arrows move the rail, Enter opens Search,
+  typing and down reach the suggestion, left returns
+  to the rail, and Settings arrows move through its
+  rows; the Desktop override is unchanged. A real TV
+  browser and remote, and mini-player and
+  expanded-player focus with a song playing, are
+  unverified.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1385,8 +1419,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0098. After it
-lands, the next free number is 0099, and so on; the
+next patch takes the next free number: 0099. After it
+lands, the next free number is 0100, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -1558,7 +1592,7 @@ section with what actually ran.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0098 at the time of
+the export to the next free number (0099 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

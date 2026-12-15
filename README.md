@@ -21,10 +21,10 @@ downstream permanently.
   Spindle workflow builds the production distribution
   on push to main but has no recorded successful run
   yet. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0097 (99 patch files;
+- The series runs to patch 0098 (100 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0098). Number 0094 is a gap:
+  the next free number is 0099). Number 0094 is a gap:
   upstream absorbed that patch, so the rebase onto
   bb608008 dropped it. The pin moved 616 commits, with
   the database at version 72. MVP fixes are patches
@@ -93,7 +93,10 @@ downstream permanently.
   so a failed module load answers with its error
   instead of hanging home behind writer timeouts, and
   a write transaction in another tab no longer blocks
-  this tab's database queue for the 10 s default.
+  this tab's database queue for the 10 s default, and
+  the TV form factor working on web: LocalIsTv is
+  provided, arrow keys move focus, and the canvas
+  takes browser focus so a remote reaches Compose.
   Known post-MVP gaps are
   tracked in docs/tracked-issues.md.
 
