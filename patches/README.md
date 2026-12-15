@@ -1630,6 +1630,34 @@ one the last patch in each chain leaves.
   removed, service worker activated with the shell
   scripts precached. Not deployed yet.
 
+- `0110-Externalize-the-web-shell-style-sheet.patch`
+  CSP tightening, style half: the shell's inline style
+  sheet forced `'unsafe-inline'` in `style-src`. It
+  moves to `shell.css`, linked from the head where the
+  inline sheet sat, under a build-versioned URL deploy
+  stamps, precached by the service worker with the
+  shell scripts, bundle, and Wasm. Deploy fails
+  assembly if inline style returns, drops
+  `'unsafe-inline'` (and the unused
+  `fonts.googleapis.com` source) from `style-src`, and
+  the deploy gate asserts the exact directive, no
+  inline style element or attribute, and the versioned,
+  precached `shell.css`. Compose assessment: it
+  injects one shadow-root style element (host
+  user-select, canvas sizing, backing text field),
+  fixed by the pinned Compose version and allowed by
+  its sha256 hash in the policy; its style attributes
+  and the shell scripts' element styles are CSSOM-set,
+  which CSP does not govern, so no `style-src-attr`
+  allowance is needed. Verified on the build host:
+  development distribution builds with `shell.css`,
+  deploy assembly dry-runs stamp and precache it, and
+  headless Chromium boots the assembled build home,
+  search (including a typed query), and library under
+  the tightened policy with zero style violations, the
+  shell styled from the external sheet before boot.
+  Not deployed yet.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
