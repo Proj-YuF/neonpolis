@@ -1,7 +1,7 @@
-From 0a560853d754eb29a1fcae9f716850ab985fc5ad Mon Sep 17 00:00:00 2001
+From 8299aa3431cda55911a8e0d386e259d5c4ce769a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:08:52 +0000
-Subject: [PATCH] Checkpoint qualified history while a song plays on web
+Subject: [PATCH 92/99] Checkpoint qualified history while a song plays on web
 
 Local listen history was recorded only when playback
 advanced to another song or stopped. Closing the tab
@@ -27,10 +27,10 @@ Assisted-By: Meta
  2 files changed, 83 insertions(+), 37 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
-index 4d8e0b1..a69a968 100644
+index c738a27ed..f88443e7e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
-@@ -158,6 +158,12 @@ interface HistoryDao {
+@@ -177,6 +177,12 @@ interface HistoryDao {
      @Insert(onConflict = OnConflictStrategy.IGNORE)
      suspend fun insert(event: Event): Long
  
@@ -44,10 +44,10 @@ index 4d8e0b1..a69a968 100644
      suspend fun insert(snapshot: HistorySnapshot)
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 68c65f9..9a43bef 100644
+index afde257f9..75135c0ed 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -225,6 +225,10 @@ private data class WebQueueCheckpoint(
+@@ -228,6 +228,10 @@ private data class WebQueueCheckpoint(
  
  private val checkpointJson = Json { ignoreUnknownKeys = true }
  
@@ -58,7 +58,7 @@ index 68c65f9..9a43bef 100644
  class WebPlaybackController(
      private val database: MusicDatabase,
  ) : PlaybackController {
-@@ -272,8 +276,19 @@ class WebPlaybackController(
+@@ -275,8 +279,19 @@ class WebPlaybackController(
      private var loudnessDb: Double? = null
      private var perceptualLoudnessDb: Double? = null
      // Local listen-history accumulation for the current song.
@@ -80,7 +80,7 @@ index 68c65f9..9a43bef 100644
      // Radio recommendations behind the queue, as on iOS:
      // a lone song bootstraps them, a finite queue defers
      // them until auto-load-more can extend it, and the
-@@ -413,7 +428,15 @@ class WebPlaybackController(
+@@ -432,7 +447,15 @@ class WebPlaybackController(
          mutablePosition.value = positionMs
          sleepTimerProgress.value = positionMs to durationMs
          if (!audioPaused(audio) && !Settings.shared.pauseListenHistory) {
@@ -97,7 +97,7 @@ index 68c65f9..9a43bef 100644
          }
          pauseOnMute.onVolumeChanged(
              muted = audioMuted(audio),
-@@ -505,7 +528,7 @@ class WebPlaybackController(
+@@ -524,7 +547,7 @@ class WebPlaybackController(
          val rememberModes = settings.rememberShuffleAndRepeat
          val song = checkpoint.queue[checkpoint.currentIndex]
          originalQueue = checkpoint.queue
@@ -106,7 +106,7 @@ index 68c65f9..9a43bef 100644
          mutableState.value = mutableState.value.copy(
              currentSong = song,
              queue = checkpoint.queue,
-@@ -663,8 +686,7 @@ class WebPlaybackController(
+@@ -682,8 +705,7 @@ class WebPlaybackController(
          crossfadeGain = 1f
          loudnessDb = incomingLoudnessDb
          perceptualLoudnessDb = incomingPerceptualLoudnessDb
@@ -116,7 +116,7 @@ index 68c65f9..9a43bef 100644
          generation++
          mutableState.value = current.copy(
              currentSong = next,
-@@ -722,43 +744,60 @@ class WebPlaybackController(
+@@ -741,43 +763,60 @@ class WebPlaybackController(
          return runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
      }
  
@@ -204,7 +204,7 @@ index 68c65f9..9a43bef 100644
      private val SongItem.startsRadio: Boolean
          get() = !isPodcast && !isLocal && !id.startsWith("local_")
  
-@@ -1067,7 +1106,7 @@ class WebPlaybackController(
+@@ -1086,7 +1125,7 @@ class WebPlaybackController(
          when {
              current.repeatMode == RepeatMode.ONE -> {
                  flushHistory()
@@ -213,7 +213,7 @@ index 68c65f9..9a43bef 100644
                  audioSeek(audio, 0.0)
                  audioPlay(audio)
              }
-@@ -1205,9 +1244,10 @@ class WebPlaybackController(
+@@ -1224,9 +1263,10 @@ class WebPlaybackController(
                  audioPaused(audio) &&
                  !current.isLoading
          cancelCrossfade()
