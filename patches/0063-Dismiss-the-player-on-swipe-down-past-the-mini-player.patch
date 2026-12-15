@@ -1,7 +1,7 @@
-From 5d796a039c7bb0d368c172e2dcc82235e7817661 Mon Sep 17 00:00:00 2001
+From 307690e7f3c580af15564e57fc004b0d856e1cbf Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
-Subject: [PATCH] Dismiss the player on swipe down past the mini player
+Subject: [PATCH 66/99] Dismiss the player on swipe down past the mini player
 
 Android already dismisses the player sheet when it is
 swiped down past the mini player: the sheet follows the
@@ -35,27 +35,12 @@ player swipes still skip tracks.
 
 Assisted-By: Meta
 ---
- .../shared/ui/components/BottomSheet.kt       |  2 +-
- .../metrolist/shared/ui/mobile/MobileApp.kt   | 35 +++++++++++--
- .../shared/ui/playback/PlaybackController.kt  | 10 ++++
- .../metrolist/web/WebPlaybackController.kt    | 50 ++++++++++++++++++-
- 4 files changed, 91 insertions(+), 6 deletions(-)
+ .../metrolist/shared/ui/mobile/MobileApp.kt   | 37 +++++++++++--
+ .../metrolist/web/WebPlaybackController.kt    | 53 ++++++++++++++++++-
+ 2 files changed, 84 insertions(+), 6 deletions(-)
 
-diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-index 0c6e606..1fe9f86 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-+++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-@@ -196,7 +196,7 @@ fun BottomSheet(
-     modifier: Modifier = Modifier,
-     collapsedHeaderHeight: Dp = state.collapsedBound,
-     background: @Composable (BoxScope.() -> Unit) = { },
--    prepareDismissal: (() -> (() -> Unit))? = null,
-+    prepareDismissal: (() -> (() -> Unit)?)? = null,
-     collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
-     contentAlpha: (Float) -> Float = { progress -> ((progress - 0.15f) * 4).coerceIn(0f, 1f) },
-     isCollapsedContentClickable: Boolean = true,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index b9d3b87..7ce046d 100644
+index 8bdec0b05..f25dbf3cb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -104,6 +104,9 @@ import androidx.compose.ui.platform.LocalDensity
@@ -68,7 +53,7 @@ index b9d3b87..7ce046d 100644
  import androidx.compose.ui.text.style.TextAlign
  import androidx.compose.ui.unit.dp
  import androidx.compose.ui.zIndex
-@@ -156,6 +159,7 @@ import com.metrolist.shared.generated.resources.liked_songs
+@@ -155,6 +158,7 @@ import com.metrolist.shared.generated.resources.liked_songs
  import com.metrolist.shared.generated.resources.listen_together
  import com.metrolist.shared.generated.resources.loading
  import com.metrolist.shared.generated.resources.logo
@@ -76,20 +61,27 @@ index b9d3b87..7ce046d 100644
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
  import com.metrolist.shared.generated.resources.offline_mode
-@@ -2252,6 +2256,12 @@ fun MobileApp(
-                                     }
+@@ -2248,7 +2252,10 @@ fun MobileApp(
                                  },
                              collapsedHeaderHeight = miniPlayerHeight,
-+                            prepareDismissal =
+                             prepareDismissal = {
+-                                playbackController.prepareDismissal()?.let { stopDismissedPlayback ->
 +                                if (isListenTogetherGuest) {
 +                                    null
 +                                } else {
-+                                    { playbackController.prepareDismissal() }
-+                                },
++                                    playbackController.prepareDismissal()?.let { stopDismissedPlayback ->
+                                     {
+                                         // A track change during the swipe makes the stop stale; bring the new track's mini player back.
+                                         if (stopDismissedPlayback()) {
+@@ -2257,6 +2264,7 @@ fun MobileApp(
+                                             sheetState.collapseSoft()
+                                         }
+                                     }
++                                    }
+                                 }
+                             },
                              isCollapsedContentClickable = false,
-                             preserveContentWhenCollapsed = true,
-                             morphCollapsedContainer = true,
-@@ -2266,11 +2276,28 @@ fun MobileApp(
+@@ -2273,11 +2281,30 @@ fun MobileApp(
                                  val isArtistSubscribed = rememberArtistSubscription(database, artistId)
                                  val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
                                  val subscriptionError = stringResource(Res.string.error_occurred)
@@ -110,7 +102,9 @@ index b9d3b87..7ce046d 100644
 +                                                        CustomAccessibilityAction(stopPlaybackLabel) {
 +                                                            val onDismiss = playbackController.prepareDismissal()
 +                                                            if (onDismiss != null) {
-+                                                                sheetState.dismiss(onDismiss)
++                                                                sheetState.dismiss {
++                                                                    if (!onDismiss()) sheetState.collapseSoft()
++                                                                }
 +                                                                true
 +                                                            } else {
 +                                                                false
@@ -122,29 +116,8 @@ index b9d3b87..7ce046d 100644
                                  ) {
                                      MiniPlayer(
                                          isActive = miniPlayerActive,
-diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/PlaybackController.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/PlaybackController.kt
-index 53d11c9..7b2076a 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/PlaybackController.kt
-+++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/PlaybackController.kt
-@@ -150,6 +150,16 @@ interface PlaybackController {
- 
-     fun togglePlayPause()
- 
-+    /**
-+     * Prepares stopping playback when the player sheet is
-+     * swiped down past the mini player, as on Android. The
-+     * returned action runs only if the dismissal completes,
-+     * and must not stop a track started after preparation.
-+     * Null means swipe-down dismissal is unsupported and the
-+     * sheet springs back to the mini player instead.
-+     */
-+    fun prepareDismissal(): (() -> Unit)? = null
-+
-     fun seekTo(positionMs: Long)
- 
-     fun seekTo(
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 11175f2..7a62ecd 100644
+index 11175f2e8..8adb152b3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -41,7 +41,7 @@ import kotlin.random.Random
@@ -192,11 +165,11 @@ index 11175f2..7a62ecd 100644
              "next" -> skipToNext()
              "previous" -> skipToPrevious()
              "seekback" -> seekTo(currentPositionMs() - 10_000)
-@@ -326,6 +341,39 @@ class WebPlaybackController : PlaybackController {
+@@ -326,6 +341,42 @@ class WebPlaybackController : PlaybackController {
          mutableState.value = mutableState.value.copy(isPlaying = !audioPaused(audio))
      }
  
-+    override fun prepareDismissal(): () -> Unit {
++    override fun prepareDismissal(): () -> Boolean {
 +        val expectedGeneration = generation
 +        val expectedSongId = mutableState.value.currentSong?.id
 +        return {
@@ -204,6 +177,9 @@ index 11175f2..7a62ecd 100644
 +                mutableState.value.currentSong?.id == expectedSongId
 +            ) {
 +                stop()
++                true
++            } else {
++                false
 +            }
 +        }
 +    }
