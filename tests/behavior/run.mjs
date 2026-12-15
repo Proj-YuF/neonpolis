@@ -462,7 +462,9 @@ const browserChecks = [
     assert(shape.compose, "no compose-component after boot");
     assert(shape.isolated, "page is not cross-origin isolated");
     const buf = await shot("boot-home");
-    assert(buf.length > 15000, `home screenshot only ${buf.length} bytes (blank?)`);
+    // At device scale 1 a rendered home screen is ~13 KB;
+    // a blank canvas compresses to a few hundred bytes.
+    assert(buf.length > 6000, `home screenshot only ${buf.length} bytes (blank?)`);
     const bad = ctx.consoleBad.filter((e) =>
       /CompileError|MIME|WebAssembly|textContent|Cache.*match/i.test(e) ||
       (/Content Security Policy|Refused to/i.test(e) &&
@@ -516,6 +518,11 @@ const browserChecks = [
     return "home/search/library tabs write their fragments";
   }],
   ["nav.hash-edit-settings-about-back", "smoke", async () => {
+    // After a renderer-crash recovery the page may be blank;
+    // this check is about hash edits in a booted app.
+    const booted = await page.evaluate(() =>
+      !!document.querySelector("compose-component")).catch(() => false);
+    if (!booted) await boot("#home", 4000);
     await page.evaluate(() => { location.hash = "#settings"; });
     assert(await waitHash("#settings"), `hash edit -> ${await hashNow()}`);
     await sleep(3500); await shot("nav-settings");
