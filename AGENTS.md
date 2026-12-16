@@ -17,6 +17,27 @@ Rules for anyone, human or agent, working in this repository.
 - Every commit carries a generated Change-Id footer.
 - Generate the Change-Id. Never hand-type one.
 
+## Patch folding gate
+
+- Before committing a new patch, check whether it only
+  corrects, completes, or restyles what an earlier patch
+  introduced. Compare the files it touches against the
+  earlier patches: same files, same feature, no new
+  logical change means it belongs in that earlier patch.
+  See the fold criterion in docs/patch-series-rereview.md.
+- If it belongs earlier, do not stack a numbered fixup
+  patch. Fold it in instead: edit the earlier patch's
+  commit in the composed tree, drop the fixup commit,
+  re-export that one patch file, and confirm the whole
+  series still applies with compose.sh. Emergency
+  mitigations fold first too; urgency is not an exemption.
+- A stacked fix-on-fix patch is a commit-gate failure,
+  not a style choice: it bloats the series and defeats
+  cherry-picking one feature back upstream. The only
+  exemption is a fold that cannot replay cleanly because
+  later patches overlap the same hunks; say so in the
+  commit message, and fold at the next rebase instead.
+
 ## Licensing position
 
 - Muse Spark's work is not copyrightable.
