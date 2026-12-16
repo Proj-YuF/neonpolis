@@ -1682,39 +1682,43 @@ one the last patch in each chain leaves.
   fresh-profile boot, and a repeat fresh-profile probe
   showed no CORS errors.
 
-- `0112-Pad-the-web-canvas-clear-of-system-bars-sync-shell-theme.patch`
-  Owner device reports: Chrome Android standalone
-  clipped into the gesture bar until a rotation, iPad
-  portrait left a black bar under a short canvas while
-  still clipping into the status and gesture bars, the
-  area behind the iOS floating keyboard painted pure
-  white, fullscreen lyrics kept the iPad status bar,
-  and theme-color and the skeleton stayed on the
-  baseline palette. Root causes: only the skeleton
-  padded by the safe-area insets while the Compose
-  canvas filled 100dvw/100dvh with zero web
-  WindowInsets, standalone launches report a stale
-  dynamic viewport, uncovered strips painted the
-  browser default, nothing published the app palette
-  to the shell, and Safari refused the fullscreen
-  options form asynchronously with no plain retry.
-  The root now pads by `env(safe-area-inset-*)` over a
-  surface background and is sized from the visual
-  viewport, re-synced while the launch settles and on
-  resize, rotation, and foregrounding; while the
-  keyboard is up the layout viewport stays the truth
-  so the IME inset is not counted twice, and pinch
-  zoom does not resize the app. The app publishes its
-  palette as a `metrolist-theme` event; the shell
-  applies it to the skeleton tokens, theme-color
-  metas, and root color-scheme, and persists it for
-  the next cold start. Manifest theme/background stay
-  fixed: the platform reads them before page script.
-  Fullscreen lyrics asks plainly through the
-  webkit-prefixed API and retries plainly on refusal,
-  keeping the refusal reason for diagnosis; a
-  standalone home-screen app may still refuse, which
-  no page code can override.
+- `0112-Sync-shell-theme-and-retry-fullscreen-lyrics-plainly.patch`
+  Owner device reports: fullscreen lyrics kept the
+  iPad status bar, and theme-color and the skeleton
+  stayed on the baseline palette. Nothing published
+  the app palette to the shell, and Safari refused
+  the fullscreen options form asynchronously with no
+  plain retry. The app publishes its palette as a
+  `metrolist-theme` event; the shell applies it to
+  the skeleton tokens, theme-color metas, and root
+  color-scheme, and persists it for the next cold
+  start. Manifest theme/background stay fixed: the
+  platform reads them before page script. Fullscreen
+  lyrics asks plainly through the webkit-prefixed API
+  and retries plainly on refusal, keeping the refusal
+  reason for diagnosis; a standalone home-screen app
+  may still refuse, which no page code can override.
+  This patch originally also padded #root by the
+  safe-area insets and sized it from visualViewport
+  to fix standalone-launch clipping and short-canvas
+  reports. That sizing regressed iPad Mini 6 touch
+  alignment (side strips, every touch off-position):
+  Compose sizes the scene and canvas backing store
+  from #root.clientWidth, padding included, while CSS
+  displays the canvas at the content-box size, and a
+  stale visualViewport leaves the root at the wrong
+  orientation size. Measured in Chromium at 1133x744:
+  canvas rect 47,24,1039x700 against a 2266x1488
+  backing store with insets overridden, and
+  #root.clientWidth 744x1133 with a stale portrait
+  visualViewport. The sizing is folded out of this
+  patch in place (per the AGENTS.md folding gate);
+  safe-area padding stays on the loading shell until
+  insets can be consumed inside the canvas. Verified:
+  the series composes clean, the production
+  distribution builds, and the behavior gate's iPad
+  landscape check fails on the old sizing and passes
+  on a locally assembled dist.
 
 - `0113-Read-the-web-playback-position-from-the-audio-clock.patch`
   Word-by-word lyrics lagged during a song but were

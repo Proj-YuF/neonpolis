@@ -24,10 +24,10 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0099 (101 patch files;
+- The series runs to patch 0118 (120 patch files;
   numbers 0031, 0038, and 0045 are duplicated legacy
   collisions, applied in bytewise filename order, and
-  the next free number is 0100). Number 0094 is a gap:
+  the next free number is 0119). Number 0094 is a gap:
   upstream absorbed that patch, so the rebase onto
   bb608008 dropped it. The pin moved 616 commits, with
   the database at version 72. MVP fixes are patches
@@ -99,7 +99,13 @@ downstream permanently.
   this tab's database queue for the 10 s default, and
   the TV form factor working on web: LocalIsTv is
   provided, arrow keys move focus, and the canvas
-  takes browser focus so a remote reaches Compose.
+  takes browser focus so a remote reaches Compose, and
+  the canvas root staying at the layout viewport: patch
+  0112's original safe-area/visualViewport root sizing
+  squeezed the displayed canvas and offset every touch
+  on iPad, so that sizing was folded out of 0112 in
+  place, leaving its shell theme sync (guarded by the
+  behavior gate's iPad landscape check).
   Known post-MVP gaps are
   tracked in docs/tracked-issues.md.
 
