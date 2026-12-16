@@ -526,6 +526,138 @@ const browserChecks = [
     await tv.close();
     return "TV override renders rail form factor, arrows safe";
   }],
+  ["viewport.ipad-landscape-canvas", "smoke", async () => {
+    // iPad Mini 6 landscape in Chromium: 1133x744 CSS px at
+    // deviceScaleFactor 2. Two iOS behaviors are simulated
+    // because Chromium reports neither: safe-area insets
+    // (CDP override, 47/24/20/47 px) and a stale portrait
+    // visualViewport at launch (the iPad Safari standalone
+    // quirk). The original patch 0112 padded #root by the
+    // insets and sized it from visualViewport; Compose
+    // sizes its scene from #root.clientWidth (padding
+    // included) while CSS displays the canvas at the
+    // content-box size, so the canvas squeezed and every
+    // touch scaled off-position, and a stale visualViewport
+    // left whole screen edges uncovered. That sizing was
+    // folded out of 0112; this check is the regression
+    // guard. The assertion is the invariant a user feels:
+    // the canvas fills the layout viewport exactly, at 0,0,
+    // and taps at the far right edge land on what is drawn
+    // there. Coordinates are the account button in the top
+    // bar (1104,32) and the Settings row of the dialog it
+    // opens (566,530); if the layout moves, this check
+    // names the tap.
+    const VIEW_IPAD = { width: 1133, height: 744 };
+    const ipad = await launchProfile("profile-ipad", {
+      viewport: VIEW_IPAD, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 2,
+      userAgent: "Mozilla/5.0 (iPad; CPU OS 27_3 like Mac OS X) " +
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 " +
+        "Mobile/15E148 Safari/604.1" });
+    const ipadPage = ipad.pages()[0] || await ipad.newPage();
+    const errors = [];
+    ipadPage.on("pageerror", (e) => errors.push(String(e)));
+    let insetsApplied = "unavailable";
+    try {
+      const cdp = await ipad.newCDPSession(ipadPage);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride",
+        { insets: { top: 24, right: 47, bottom: 20, left: 47 } });
+      insetsApplied = "47/24/20/47";
+    } catch (e) { insetsApplied = `override refused (${String(e).slice(0, 80)})`; }
+    await ipadPage.addInitScript(() => {
+      try {
+        Object.defineProperty(window, "visualViewport", {
+          configurable: true,
+          value: { width: 744, height: 1133, scale: 1,
+            offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0,
+            addEventListener() {}, removeEventListener() {} } });
+      } catch {}
+    });
+    try {
+      await ipadPage.goto(ctx.base + "/#home",
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      await ipadPage.waitForFunction(() => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      await sleep(4000); // past any launch-settle re-syncs
+      const geo = await ipadPage.evaluate(() => {
+        const root = document.getElementById("root");
+        let canvas = null;
+        const find = (el) => {
+          if (canvas) return;
+          if (el.tagName === "CANVAS") { canvas = el; return; }
+          if (el.shadowRoot) for (const c of el.shadowRoot.children) find(c);
+          for (const c of el.children) find(c);
+        };
+        if (root) find(root);
+        const r = canvas?.getBoundingClientRect();
+        const cs = root ? getComputedStyle(root) : null;
+        const probe = document.createElement("div");
+        probe.style.cssText =
+          "padding:env(safe-area-inset-top,0px) " +
+          "env(safe-area-inset-right,0px) " +
+          "env(safe-area-inset-bottom,0px) " +
+          "env(safe-area-inset-left,0px)";
+        document.body.appendChild(probe);
+        const pc = getComputedStyle(probe);
+        const envPad = [pc.paddingTop, pc.paddingRight,
+          pc.paddingBottom, pc.paddingLeft];
+        probe.remove();
+        return { inner: [window.innerWidth, window.innerHeight],
+          vv: window.visualViewport
+            ? [window.visualViewport.width, window.visualViewport.height]
+            : null,
+          rootClient: root ? [root.clientWidth, root.clientHeight] : null,
+          rootPad: cs ? [cs.paddingTop, cs.paddingRight,
+            cs.paddingBottom, cs.paddingLeft] : null,
+          canvasRect: r ? [r.left, r.top, r.width, r.height] : null,
+          canvasAttr: canvas ? [canvas.width, canvas.height] : null,
+          envPad };
+      });
+      const fmt = (a) => (a || []).join("x");
+      assert(geo.vv && geo.vv[0] === 744 && geo.vv[1] === 1133,
+        `stale-visualViewport simulation did not stick: vv=${fmt(geo.vv)}`);
+      assert(geo.rootClient &&
+        Math.abs(geo.rootClient[0] - geo.inner[0]) <= 1 &&
+        Math.abs(geo.rootClient[1] - geo.inner[1]) <= 1,
+        `#root client ${fmt(geo.rootClient)} != layout viewport ` +
+        `${fmt(geo.inner)} (vv ${fmt(geo.vv)}, env insets ` +
+        `${(geo.envPad || []).join("/")}, override ${insetsApplied})`);
+      assert(geo.canvasRect,
+        "no canvas found in the compose shadow DOM after boot");
+      const [cl, ct, cw, ch] = geo.canvasRect;
+      assert(Math.abs(cl) <= 1 && Math.abs(ct) <= 1 &&
+        Math.abs(cw - geo.inner[0]) <= 2 &&
+        Math.abs(ch - geo.inner[1]) <= 2,
+        `canvas rect ${cl},${ct} ${cw}x${ch} != viewport ` +
+        `${fmt(geo.inner)} at 0,0 (root pad ` +
+        `${(geo.rootPad || []).join("/")}px, env insets ` +
+        `${(geo.envPad || []).join("/")}, backing ` +
+        `${fmt(geo.canvasAttr)})`);
+      ctx.shots["viewport-ipad-home"] = await ipadPage.screenshot(
+        { path: path.join(opt.out, "viewport-ipad-home.png") });
+      await ipadPage.mouse.click(1104, 32);
+      await sleep(3000);
+      ctx.shots["viewport-ipad-dialog"] = await ipadPage.screenshot(
+        { path: path.join(opt.out, "viewport-ipad-dialog.png") });
+      await ipadPage.mouse.click(566, 530);
+      let hash = "";
+      for (let i = 0; i < 38 && hash !== "#settings"; i++) {
+        hash = await ipadPage.evaluate(() => location.hash).catch(() => "");
+        if (hash !== "#settings") await sleep(400);
+      }
+      assert(hash === "#settings",
+        `far-edge taps landed at hash ${hash || "(none)"}, want ` +
+        `#settings via the account dialog Settings row`);
+      assert(errors.length === 0, `iPad page errors: ${errors[0]}`);
+      return `canvas ${cw}x${ch}@{${cl},${ct}} fills ` +
+        `${fmt(geo.inner)}, root pad ${(geo.rootPad || []).join("/")}px, ` +
+        `env insets ${(geo.envPad || []).join("/")} ` +
+        `(override ${insetsApplied}), stale vv 744x1133 ignored, ` +
+        `far-edge taps reached #settings`;
+    } finally {
+      await ipad.close().catch(() => {});
+    }
+  }],
   ["playback.stream-plays", "full", async () => {
     if (opt.mockProxy) skip("mock proxy cannot resolve a real stream");
     if (!ctx.songId) {

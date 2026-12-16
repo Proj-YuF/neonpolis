@@ -129,6 +129,20 @@ Smoke tier (about a minute against live):
 - `formfactor.tv-override` — the stored TV form-factor
   preference renders the rail form factor (screen differs
   from touch) and arrow keys are safe.
+- `viewport.ipad-landscape-canvas` — iPad Mini 6 landscape
+  geometry (1133x744 CSS px at scale 2) with iOS behaviors
+  simulated in Chromium: safe-area insets overridden via
+  CDP (47/24/20/47 px) and a stale portrait
+  `visualViewport` stubbed in before page scripts run.
+  Asserts `#root` and the canvas fill the layout viewport
+  exactly at 0,0 (no padding squeeze, no stale-orientation
+  root), then taps the far-right account button and the
+  Settings row of its dialog and expects `#settings`.
+  Regression source: the original patch 0112 sizing
+  (safe-area padding plus visualViewport root sizing,
+  since folded out of 0112) squeezed the displayed canvas
+  while Compose kept mapping touches against the unpadded
+  size — side strips, every touch off-position on iPad.
 
 Full tier adds:
 
@@ -164,7 +178,12 @@ Full tier adds:
   against a local build; HSTS and canonical-host behavior
   are live-only. A dist must be the assembled deploy dist
   (stamped version/shell/worker), not a raw Gradle output.
-- Safari/WebKit and installed-PWA behavior are not covered;
-  Chromium only, matching the deploy gate.
+- Safari/WebKit and installed-PWA behavior are not covered
+  with a real WebKit engine; Chromium only, matching the
+  deploy gate. The iPad landscape check simulates the two
+  iOS viewport behaviors that matter there (safe-area
+  insets, stale standalone-launch visualViewport) instead
+  of emulating the device, so a WebKit-only quirk beyond
+  those two can still slip through.
 - Listen Together is capability-gated off and intentionally
   not covered; add a check here before enabling it.
