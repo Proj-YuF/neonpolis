@@ -1,52 +1,50 @@
-From 3cf2db96283004926a34f80461332ffce21b7863 Mon Sep 17 00:00:00 2001
+From 1b7b0dde65715f5a0ad1c62bceb089c116991afa Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:02:51 +0000
-Subject: [PATCH] Pad the web canvas clear of system bars, sync shell theme
+Subject: [PATCH] Sync shell theme and retry fullscreen lyrics plainly
 
-viewport-fit=cover draws edge to edge, but only the
-loading skeleton padded by the safe-area insets; the
-Compose canvas filled 100dvw/100dvh and Compose
-WindowInsets are zero on web, so controls sat under the
-status bar and home indicator. Standalone launches also
-report a stale dynamic viewport: Chrome Android clipped
-into the gesture bar until a rotation, and iPad Safari
-left a black bar under a short portrait canvas.
+The web shell (loading skeleton, browser chrome) followed
+the fixed baseline palette while the app uses a generated
+or artwork seed colour. The app now publishes its palette
+as a metrolist-theme event; the shell applies it to the
+skeleton tokens, the theme-color metas, and the root
+color-scheme, and persists it so the next cold start
+matches. Manifest colours stay fixed: the platform reads
+them before any page script runs.
 
-The root now pads by env(safe-area-inset-*) over a
-surface background, and shell-head.js sizes it from the
-visual viewport, re-syncing while the launch settles and
-on resize, rotation, and foregrounding. While the
-keyboard is up the layout viewport stays the truth, so
-the IME inset is not counted twice; pinch zoom does not
-resize the app. Any strip the viewport does not cover
-paints the app surface instead of white or black, which
-also covers the area behind the iOS floating keyboard.
+Fullscreen lyrics asked Safari for the navigationUI-hide
+options form, which the webkit-prefixed API refuses
+asynchronously; the old code treated that as a final
+refusal and left the iPad status bar up. Ask plainly
+through the prefixed API and retry plainly once when the
+options form is refused, keeping the refusal reason.
 
-The app publishes its palette as a metrolist-theme event;
-the shell applies it to the skeleton tokens, theme-color
-metas, and root color-scheme, and persists it so the
-next cold start matches. Manifest colours stay fixed:
-the platform reads them before any page script runs.
-
-Fullscreen lyrics retries a plain request when the
-navigationUI form is refused, and asks plainly through
-the webkit-prefixed API, whose options form Safari
-refused asynchronously and left the status bar up.
+The canvas root stays at the layout viewport (100dvw and
+100dvh, no safe-area padding, no script sizing from
+visualViewport). Compose Web sizes the scene and canvas
+backing store from #root.clientWidth, which includes
+padding, while CSS displays the canvas at the content-box
+size, so root padding or a stale visualViewport size
+squeezes the displayed canvas and offsets every touch; an
+earlier form of this patch did exactly that and regressed
+iPad touch, so the sizing is folded out here. Safe-area
+padding remains on the loading shell, plain DOM, until
+insets can be consumed inside the canvas.
 
 Assisted-By: Meta
 ---
- .../metrolist/shared/ui/theme/CommonTheme.kt  |  18 +++
- .../shared/ui/theme/ShellTheme.nonWeb.kt      |  12 ++
- .../com/metrolist/shared/ui/theme/WebTheme.kt |  36 ++++++
- .../com/metrolist/shared/web/WebInterop.kt    |  45 +++++++-
- webApp/src/wasmJsMain/resources/index.html    |   1 +
- webApp/src/wasmJsMain/resources/shell-head.js | 105 ++++++++++++++++++
- webApp/src/wasmJsMain/resources/shell.css     |  39 ++++---
- 7 files changed, 237 insertions(+), 19 deletions(-)
+ .../metrolist/shared/ui/theme/CommonTheme.kt  | 18 +++++
+ .../shared/ui/theme/ShellTheme.nonWeb.kt      | 12 ++++
+ .../com/metrolist/shared/ui/theme/WebTheme.kt | 36 ++++++++++
+ .../com/metrolist/shared/web/WebInterop.kt    | 45 +++++++++++--
+ webApp/src/wasmJsMain/resources/index.html    |  1 +
+ webApp/src/wasmJsMain/resources/shell-head.js | 66 +++++++++++++++++++
+ webApp/src/wasmJsMain/resources/shell.css     | 27 ++++++--
+ 7 files changed, 193 insertions(+), 12 deletions(-)
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-index 7cc199a..7013e04 100644
+index 7cc199a8d..7013e04a8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 @@ -110,6 +110,12 @@ fun MetrolistTheme(
@@ -80,7 +78,7 @@ index 7cc199a..7013e04 100644
 +)
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 new file mode 100644
-index 0000000..106ab8d
+index 000000000..106ab8dbb
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 @@ -0,0 +1,12 @@
@@ -97,7 +95,7 @@ index 0000000..106ab8d
 +) {
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 879a2bf..f6405a2 100644
+index 879a2bffc..f6405a201 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -1,9 +1,11 @@
@@ -159,7 +157,7 @@ index 879a2bf..f6405a2 100644
 +        "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
 +        "}"
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 9d29f55..529ca63 100644
+index 9d29f5583..529ca6308 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -234,6 +234,22 @@ internal external fun jsObserveImeHeight(cb: (Double) -> Unit): JsAny
@@ -225,7 +223,7 @@ index 9d29f55..529ca63 100644
          }
        } else if ((!enabled || !expanded) && fsElement() && state.entered) {
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 7922a0d..cd5d31a 100644
+index 7922a0df3..cd5d31a60 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -30,6 +30,7 @@
@@ -237,61 +235,22 @@ index 7922a0d..cd5d31a 100644
  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
  <!-- Synchronous and early, before the style sheet: the
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 1cc0ad2..2ddd354 100644
+index 1cc0ad29c..c6a319b43 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
-@@ -194,3 +194,108 @@ window.addEventListener('appinstalled',function(){
+@@ -194,3 +194,69 @@ window.addEventListener('appinstalled',function(){
      if(document.visibilityState==='visible')check();
    });
  })();
-+// Viewport size sync. Standalone launches report a stale
-+// dynamic viewport on Chrome Android (canvas clipped into
-+// the gesture bar until a rotation) and on iPad Safari (a
-+// black bar under a short canvas in portrait), so the shell
-+// sizes the root from the visual viewport instead of dvw/dvh
-+// and re-syncs while the launch settles and on every resize,
-+// rotation, and return to the foreground. While the keyboard
-+// is up the layout viewport is the truth: the app pads by
-+// the IME inset itself, so shrinking the root to the visual
-+// viewport would count the keyboard twice. Pinch zoom also
-+// shrinks the visual viewport and must not resize the app.
-+(function(){
-+  var root=document.documentElement;
-+  function keyboardUp(){
-+    var vk=navigator.virtualKeyboard;
-+    if(vk&&vk.boundingRect&&vk.boundingRect.height>0)return true;
-+    var a=document.activeElement;
-+    return !!(a&&(a.isContentEditable||a.tagName==='INPUT'||
-+      a.tagName==='TEXTAREA'||a.tagName==='SELECT'));
-+  }
-+  function sync(){
-+    var vv=window.visualViewport;
-+    var w=window.innerWidth,h=window.innerHeight;
-+    if(vv&&!(vv.scale>1.01)&&!keyboardUp()){
-+      w=vv.width;h=vv.height;
-+    }
-+    if(w>0)root.style.setProperty('--app-width',w+'px');
-+    if(h>0)root.style.setProperty('--app-height',h+'px');
-+  }
-+  function settle(){
-+    sync();
-+    if(window.requestAnimationFrame)requestAnimationFrame(sync);
-+    [50,150,300,600,1000,2000].forEach(function(ms){
-+      setTimeout(sync,ms);
-+    });
-+  }
-+  window.__metrolistSyncViewport=sync;
-+  window.addEventListener('resize',sync);
-+  window.addEventListener('orientationchange',settle);
-+  window.addEventListener('pageshow',settle);
-+  document.addEventListener('visibilitychange',function(){
-+    if(document.visibilityState==='visible')settle();
-+  });
-+  if(window.visualViewport){
-+    window.visualViewport.addEventListener('resize',sync);
-+  }
-+  settle();
-+})();
++// No viewport-size sync here, by design: the canvas root is
++// sized by CSS alone (100dvw/100dvh on #root in shell.css).
++// Script sizing it from visualViewport would make the canvas
++// disagree with the layout viewport whenever that value lags
++// (iPad Safari standalone launch and rotation), and Compose
++// derives the canvas backing size from the root's clientWidth
++// while CSS displays it at the content-box size, so any
++// root padding or script size skews where touches land
++// relative to what is drawn. See shell.css.
 +// Shell theme sync. The app publishes its current palette
 +// (seed, artwork, dark, pure black) as a metrolist-theme
 +// event; the shell applies it to the skeleton tokens, the
@@ -350,63 +309,48 @@ index 1cc0ad2..2ddd354 100644
 +  }catch(e){}
 +})();
 diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
-index 30fca7c..af3f131 100644
+index 30fca7c77..2e22b2af2 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
-@@ -28,19 +28,32 @@
+@@ -28,17 +28,32 @@
    --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
  }
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
--html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
--#root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
--/* ComposeViewport sizes its host element at 100%; pin it to the dynamic
--   viewport so the canvas never extends under the system bars. */
--#root>compose-component{width:100dvw;height:100dvh}
++/* The canvas behind the app is the app surface, never the
++   browser default: any strip the layout viewport does not
++   cover (standalone launch, keyboard up, rotation settling)
++   paints surface instead of white or black. */
+ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
++/* #root must stay exactly the layout viewport, unpadded and
++   unsized by script. Compose Web derives the scene and canvas
++   backing size from #root.clientWidth, which includes padding,
++   but CSS displays the canvas at the content-box size (the
++   100% chain stops at the padding), so safe-area padding on
++   #root squeezes the displayed canvas while touch coordinates
++   keep mapping against the unpadded size: every tap lands
++   scaled toward the top-left, worse toward the far edges.
++   Sizing from visualViewport is the same class of bug: on
++   iPad Safari standalone launches and rotations it can lag
++   the layout viewport, leaving the root a stale-orientation
++   sized box with uncovered strips at the sides. Safe-area
++   padding therefore belongs to the loading shell below (plain
++   DOM, removed at boot), not to the canvas root, until the
++   insets can be consumed inside the canvas instead. */
+ #root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
+ /* ComposeViewport sizes its host element at 100%; pin it to the dynamic
+    viewport so the canvas never extends under the system bars. */
+ #root>compose-component{width:100dvw;height:100dvh}
 -/* Fullscreen lyrics: the app root is the fullscreen element, so
 -   pad it by the safe-area insets (notch, home indicator) and let
 -   the Compose host fill the padded box instead of the raw
 -   dynamic viewport. */
 -#root:fullscreen,#root:-webkit-full-screen{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--md-sys-color-surface)}
 -#root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
-+/* The canvas behind the app is the app surface, never the
-+   browser default: any strip the layout viewport does not
-+   cover (standalone launch, keyboard up, rotation settling)
-+   paints surface instead of white or black. Height is the
-+   percentage chain, not dvh: standalone Chrome and Safari
-+   both report a stale dynamic viewport at launch that only
-+   a rotation corrected. shell-head.js publishes the visual
-+   viewport size as --app-width/--app-height and re-syncs it
-+   as the launch settles; dvh is only the pre-script fallback. */
-+html,body{margin:0;width:100%;height:100%;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden}
-+/* viewport-fit=cover draws edge to edge, under the status bar
-+   and home indicator, and Compose WindowInsets are zero on
-+   web, so the root pads the canvas clear of the safe area
-+   itself. The padded strip keeps the surface background, so
-+   the app still reads edge to edge while no control sits
-+   under a system bar. */
-+#root{position:fixed;top:0;left:0;width:var(--app-width,100dvw);height:var(--app-height,100dvh);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--md-sys-color-surface);overscroll-behavior:none}
-+/* ComposeViewport sizes its host element at 100%; that is the
-+   padded box now, not the raw viewport. */
-+#root>compose-component{display:block;width:100%;height:100%}
-+/* Fullscreen lyrics: the fullscreen box is the screen, so it
-+   overrides the visual-viewport size vars; the safe-area
-+   padding above still applies. */
++/* Fullscreen lyrics: the fullscreen box is the screen. */
 +#root:fullscreen,#root:-webkit-full-screen{width:100%;height:100%}
  /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
--#shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
-+#shell{position:fixed;top:0;left:0;width:var(--app-width,100dvw);height:var(--app-height,100dvh);z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
+ #shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
  #shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}
- #shell .rail .menu{width:48px;height:48px;margin:4px 0;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
- #shell .rail .items{display:flex;flex-direction:column;gap:12px;margin-top:8px}
-@@ -79,7 +92,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
- #shell .nav .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
- #shell svg{width:24px;height:24px;fill:currentColor}
- 
--#load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;transition:opacity .3s ease}
-+#load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(var(--app-width,100dvw) - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;transition:opacity .3s ease}
- #load-card.fade{opacity:0;pointer-events:none}
- #load-card .t{font-size:16px;line-height:24px;font-weight:500}
- #load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
 -- 
-2.43.0
+2.47.3
 
