@@ -27,6 +27,21 @@ echo "Deploy lock acquired (pid $$)." >&2
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
 cp static/_headers static/_routes.json static/404.html dist/
+# The bundle URL is branded neonpolis.js (outputFileName
+# in webApp/build.gradle.kts). A stale Gradle cache can
+# still emit the pre-rebrand metrolist.js name; rename
+# at assembly so no Metrolist bundle URL ever ships and
+# the shell's neonpolis.js reference always resolves.
+if [ ! -f dist/neonpolis.js ] && [ -f dist/metrolist.js ]; then
+  mv dist/metrolist.js dist/neonpolis.js
+  for suffix in .map .LICENSE.txt; do
+    if [ -f "dist/metrolist.js$suffix" ]; then
+      mv "dist/metrolist.js$suffix" "dist/neonpolis.js$suffix"
+    fi
+  done
+  sed -i 's/metrolist\.js\.map/neonpolis.js.map/g' \
+    dist/neonpolis.js
+fi
 # Production bundle only: script-src carries no
 # 'unsafe-eval', and the development distribution is a
 # webpack eval-devtool bundle that does not boot without
