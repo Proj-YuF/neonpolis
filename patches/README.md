@@ -2097,5 +2097,13 @@ catalogue above in the same change or the next one.
   in parallel waves, bounded at sixteen attempts, and
   resolution can still fail with a typed attestation
   error. There is no progressive fallback by design.
+  Patch 0085 tries device-minted tokens first (sandboxed
+  mint iframe on its own origin, deploy/mint in this
+  repository; the app CSP gains only a frame-src for
+  that origin) and falls back to the server race on
+  rejection. The spike proved device-egress tokens
+  attest server SABR, but minting inside a real browser
+  iframe on hardware is unconfirmed, so server Chrome
+  minting is not deleted yet.
 - Existing platforms keep the direct implementation;
   the proxy and web client are additive.

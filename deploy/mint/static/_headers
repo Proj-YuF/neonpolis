@@ -1,0 +1,19 @@
+# Mint origin headers. This is the only origin allowed a
+# relaxed script CSP: BotGuard's interpreter needs
+# unsafe-eval and fetches to the Google attestation hosts.
+# The app origin keeps its strict CSP and gains only a
+# frame-src for this origin. frame-ancestors pins embedding
+# to the app origin, matching APP_ORIGIN in
+# src/mint-entry.js. COEP plus CORP same-site let the app
+# (COEP require-corp) embed this cross-origin document.
+# Everything is no-store: the bundle must never be a stale
+# cached minter, and nothing here is cacheable content.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' https://www.gstatic.com; connect-src https://jnn-pa.googleapis.com https://www.youtube.com https://www.gstatic.com; frame-ancestors https://neonpolis.yuri.foundation; base-uri 'none'; form-action 'none'
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-site
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: accelerometer=(), bluetooth=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()
+  Cache-Control: no-store

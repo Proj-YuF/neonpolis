@@ -71,11 +71,16 @@ export const STYLE_SRC = "style-src 'self' " +
 // The rest of the CSP, as directives that must be present
 // verbatim. font-src must keep allowing fonts.gstatic.com
 // or dynamic glyph fallback (Noto subsets) is tofu.
+// frame-src names exactly the device-mint origin: the
+// sandboxed PO token minter iframe lives there under its
+// own relaxed CSP, and no other frame may load.
+export const MINT_ORIGIN = "https://neonpolis-po.yuri.foundation";
 export const CSP_DIRECTIVES = [
   "default-src 'none'", "worker-src 'self'",
   "frame-ancestors 'none'", "object-src 'none'",
+  `frame-src ${MINT_ORIGIN}`,
   "base-uri 'none'", "connect-src 'self' https: wss:",
-  "img-src https: data: blob:", "media-src https: data: blob:",
+  "img-src 'self' https: data: blob:", "media-src https: data: blob:",
   "font-src 'self' data: https://fonts.gstatic.com",
 ];
 

@@ -24,10 +24,14 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0084 (84 patch files,
+- The series runs to patch 0085 (85 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix; the next free number is
-  0085). Listen Together and Discord presence were
+  0086). Patch 0085 mints PO tokens on the client device
+  in a sandboxed iframe on its own origin
+  (deploy/mint), supplied to the proxy ahead of the
+  server-minted identity race, which stays as fallback
+  until a real-device iframe mint is confirmed. Listen Together and Discord presence were
   removed outright: both were implemented but gated
   off and unavailable under web restrictions, so the
   codec, proxy relay, playback adapter, and presence
