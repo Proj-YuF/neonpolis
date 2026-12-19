@@ -1,8 +1,10 @@
-# Metrolist Web
+# neonpolis
 
-A downstream patchset that makes Metrolist run on the web as a progressive
-web app. Metrolist upstream does not want a web client, so this lives
-downstream permanently.
+A downstream patchset that makes the upstream Metrolist client run on
+the web as a progressive web app, under the neonpolis name. Metrolist
+upstream does not want a web client, so this lives downstream
+permanently; the Metrolist name remains only in upstream attribution,
+package names, and other internal identifiers.
 
 ## Status
 
@@ -24,14 +26,27 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0085 (85 patch files,
+- The series runs to patch 0091 (91 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix; the next free number is
-  0086). Patch 0085 mints PO tokens on the client device
-  in a sandboxed iframe on its own origin
-  (deploy/mint), supplied to the proxy ahead of the
-  server-minted identity race, which stays as fallback
-  until a real-device iframe mint is confirmed. Listen Together and Discord presence were
+  0092), on the e30e8da upstream pin. The newest
+  patches precache every asset for offline boot, show
+  the load card only on cold start and update, add
+  the Updates and Downloads pages, keep downloads
+  that error in playback, mint PO tokens on the
+  client device in a sandboxed iframe on its own
+  origin (deploy/mint), supplied to the proxy ahead
+  of the server-minted identity race, which stays as
+  fallback until a real-device iframe mint is
+  confirmed, and rebrand the client to neonpolis
+  with the same logos. Canonical origin
+  neonpolis.yuri.foundation, mint origin
+  neonpolis-po.yuri.foundation, API origin
+  neonpolis-api.yuri.foundation, with the
+  pre-rebrand hostnames redirecting to canonical;
+  those hosts are owner setup and the rebrand is
+  not deployed until they exist. Listen Together
+  and Discord presence were
   removed outright: both were implemented but gated
   off and unavailable under web restrictions, so the
   codec, proxy relay, playback adapter, and presence

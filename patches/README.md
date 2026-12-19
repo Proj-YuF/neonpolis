@@ -1850,6 +1850,79 @@ one the last patch in each chain leaves.
   tier passes 18/0/0 against the live site, including
   the OPFS download playing offline from /downloads/.
 
+- `0085-Precache-every-asset-in-the-service-worker.patch`
+  (numbered in the renumbered series; catalogue entries
+  above keep their pre-fold numbers.) Install precaches
+  every deployed asset atomically, composeResources and
+  the sqlite worker included, so one online visit boots
+  offline and an update downloads whole in the
+  background. Deploy stamps the exact asset list and
+  the gates assert it.
+
+- `0086-Show-the-load-card-only-on-cold-start-and-update.patch`
+  The initial-load card paints only on the first cold
+  start and on an update reload; a repeat load from the
+  precache shows the skeleton only. The decision is
+  made in shell-head.js before first paint.
+
+- `0087-Badge-pending-updates-and-add-the-Updates-page.patch`
+  A still-running previous build could fetch lazy
+  string, font, and worker resources from the next
+  build and garble text before any update prompt. On
+  top of the atomic precache, the service worker
+  refuses next-build bytes to a superseded build, the
+  shell
+  flags a pending update as soon as the deployed
+  version disagrees, and the pending update badges the
+  profile picture with the Android exclamation and
+  opens a dedicated Updates page ported from Android,
+  nightly target included, replacing the filled corner
+  button.
+
+- `0088-Add-the-Downloads-page-and-queue-controls-on-web.patch`
+  The download status popup is replaced by the Android
+  Downloads page: empty state, queue rows, and the
+  downloaded-collection queue panel with See all. The
+  indicator pill, the panel, and a #downloads deep link
+  open it. Downloads gain pause, resume, cancel, retry,
+  and pause-all, resume-all, and cancel-all; a paused
+  download holds its OPFS writable and resumes by range
+  from the written offset.
+
+- `0089-Keep-a-download-that-errors-in-playback.patch`
+  Playing a downloaded song that errored in the audio
+  element deleted its index and record, so it vanished
+  from the Downloaded folder. Playback now falls back
+  to the stream for that play only and keeps the
+  download; startup reconciliation stays the authority
+  that drops missing or wrong-size files. Downloaded
+  copies also play from an OPFS object URL instead of
+  depending on service-worker media interception. Not
+  folded into the earlier download patch: replaying the
+  overlapping playback patches to fold a small fix
+  would churn the series for no behavioural gain.
+
+- `0090-Mint-PO-tokens-on-the-client-device-for-web-playback.patch`
+  PO tokens mint on the client device in a sandboxed
+  iframe on the neonpolis-po origin (deploy/mint) and
+  are supplied to the proxy ahead of the server-minted
+  identity race, which stays as fallback until a
+  real-device iframe mint is confirmed. Server Chrome
+  minting is not deleted yet.
+
+- `0091-Rebrand-the-web-client-to-neonpolis.patch`
+  The downstream client cannot carry the Metrolist name
+  in its branding or URLs. The app name, every locale
+  string that names the app, the shell title and loading
+  text, the PWA manifest, and the bundle file name
+  (now neonpolis.js) say neonpolis; the logos are
+  unchanged. Package names, storage keys, and other
+  internal identifiers keep their names so existing
+  installs keep their data, and upstream attribution
+  links stay. Deploy-side, the canonical domain,
+  Pages project, and API hostname move to neonpolis
+  names, with the old hostnames redirecting.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -2097,7 +2170,7 @@ catalogue above in the same change or the next one.
   in parallel waves, bounded at sixteen attempts, and
   resolution can still fail with a typed attestation
   error. There is no progressive fallback by design.
-  Patch 0085 tries device-minted tokens first (sandboxed
+  Patch 0090 tries device-minted tokens first (sandboxed
   mint iframe on its own origin, deploy/mint in this
   repository; the app CSP gains only a frame-src for
   that origin) and falls back to the server race on
