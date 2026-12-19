@@ -1,7 +1,7 @@
-From 376d909c57ec29d22179bf69d46cb6778aef39fd Mon Sep 17 00:00:00 2001
+From 47019f9b2bb9106b5272d46a296abd2e3309fec5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
-Subject: [PATCH 1/4] Badge pending updates and add the Updates page
+Subject: [PATCH] Badge pending updates and add the Updates page
 
 A deploy left the running build able to fetch lazy
 composeResources and font files from the next build at
@@ -13,9 +13,9 @@ next build finished precaching. The shell check also
 lost its pending flag when the bundle registered the
 service worker and reset it.
 
-Precache the whole runtime surface atomically, refuse
-a stable resource whose deployed build has moved on
-instead of serving skewed bytes, and flag a pending
+On top of the atomic precache, refuse a stable
+resource whose deployed build has moved on instead of
+serving skewed bytes, and flag a pending
 nightly update the moment version.txt disagrees. The
 pending update badges the profile picture with the
 upstream exclamation and names itself beside Home, as
@@ -24,10 +24,8 @@ the Android UpdatesScreen carries the status, the
 automatically-check switch, the nightly target, the
 build hashes, the check action, and the install offer.
 
-Upstream nightly is one commit past the pin: e30e8da
-adds Palestine app icon styles. The pending-build row
-shows the deployed nightly hash; rebasing the series
-onto e30e8da is separate work from this page.
+The pending-build row shows the deployed nightly
+hash.
 
 Assisted-By: Meta
 ---
@@ -36,15 +34,15 @@ Assisted-By: Meta
  .../kotlin/com/metrolist/web/Main.kt          | 107 ++---
  .../com/metrolist/web/WebUpdatesPage.kt       | 386 ++++++++++++++++++
  webApp/src/wasmJsMain/resources/shell-head.js |  98 +++--
- webApp/src/wasmJsMain/resources/sw.js         |  79 +++-
- 6 files changed, 715 insertions(+), 127 deletions(-)
+ webApp/src/wasmJsMain/resources/sw.js         |  50 ++-
+ 6 files changed, 693 insertions(+), 120 deletions(-)
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index e1bf829..64271c3 100644
+index 40421a5..9695ff5 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5438,6 +5438,14 @@
+@@ -5444,6 +5444,14 @@
      <string name="web_storage_database">Database</string>
      <string name="web_storage_playlist_covers">Playlist covers</string>
      <string name="web_storage_imported_font">Imported font</string>
@@ -865,10 +863,10 @@ index 0000000..7aa3936
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index c6a319b..9af79b2 100644
+index 4467ac6..75fad78 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
-@@ -26,9 +26,15 @@ window.addEventListener('appinstalled',function(){
+@@ -96,9 +96,15 @@ window.addEventListener('appinstalled',function(){
    try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
  });
  // Update check: /version.txt carries the deployed build hash
@@ -887,7 +885,7 @@ index c6a319b..9af79b2 100644
  (function(){
    // Strip the update cache-bust parameter apply() reloads
    // with, so it never lingers in the visible URL.
-@@ -85,8 +91,25 @@ window.addEventListener('appinstalled',function(){
+@@ -155,8 +161,25 @@ window.addEventListener('appinstalled',function(){
      });
    };
    if(!current||current==='dev')return;
@@ -914,7 +912,7 @@ index c6a319b..9af79b2 100644
      // No waiting worker: applying the prompt reloads. The
      // prompt's apply path posts SKIP_WAITING to this object.
      window.__metrolistSwReloadStub={
-@@ -94,17 +117,18 @@ window.addEventListener('appinstalled',function(){
+@@ -164,17 +187,18 @@ window.addEventListener('appinstalled',function(){
      };
      window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
    }
@@ -939,7 +937,7 @@ index c6a319b..9af79b2 100644
        });
      });
    }
-@@ -163,31 +187,57 @@ window.addEventListener('appinstalled',function(){
+@@ -233,31 +257,57 @@ window.addEventListener('appinstalled',function(){
      }).catch(purgeAndReload);
      return true;
    }
@@ -1012,50 +1010,14 @@ index c6a319b..9af79b2 100644
    setInterval(check,15*60*1000);
    document.addEventListener('visibilitychange',function(){
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 328c098..37fa460 100644
+index 1c06140..e72de35 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -52,13 +52,25 @@ const PRECACHE_URLS = [
-   "/fonts/GoogleSansFlex-Bold.ttf",
- ];
- const ARTWORK_LIMIT = 300;
--// Deploy stamps one entry per shell/bundle/Wasm file in
--// dist: the shell scripts, the shell style sheet, and
--// the bundle under their build-versioned URLs (the exact
--// URLs the shell loads, so the precache match is exact)
--// and each Wasm module under its plain hashed path.
--// Empty in a dev build, where the runtime cache is the
--// only bundle cache, as before.
-+// Deploy stamps one entry per runtime file in dist: the
-+// shell scripts, the shell style sheet, and the bundle
-+// under their build-versioned URLs (the exact URLs the
-+// shell loads, so the precache match is exact), each Wasm
-+// module under its plain hashed path, and every
-+// composeResources file (string .cvr files for every
-+// locale, drawables, fonts) plus the sqlite worker under
-+// their stable paths. Precaching only the bundle left
-+// lazy resources to the runtime cache: after a deploy, a
-+// still-running previous build that had not fetched a
-+// string or font file yet fetched the next build's copy
-+// at the same stable URL -- the versioned query cannot
-+// pin content on a static host -- and sliced it by the
-+// old build's offsets into garbled text. A build is
-+// atomic or it is not a build: the whole runtime surface
-+// precaches at install, so a waiting update has the next
-+// build entire and the running build never reaches the
-+// network for its own resources. Empty in a dev build,
-+// where the runtime cache is the only bundle cache.
- const BUNDLE_URLS = [
-   // Deploy stamps shell/bundle/Wasm precache URLs here.
- ];
-@@ -273,11 +285,28 @@ self.addEventListener("fetch", (event) => {
- function typeMatches(url, response) {
-   const type = response.headers.get("content-type") || "";
+@@ -277,11 +277,25 @@ function typeMatches(url, response) {
    if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
--  if (url.pathname.endsWith(".js")) return type.includes("javascript");
-+  if (url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs")) {
-+    return type.includes("javascript");
-+  }
+   if (url.pathname.endsWith(".js") ||
+       url.pathname.endsWith(".mjs")) return type.includes("javascript");
+-  if (url.pathname.endsWith(".css")) return type.includes("text/css");
    // Compose string resources are sliced by byte offset from the
    // Wasm; an HTML body cached under a .cvr URL garbles every
    // string it feeds.
@@ -1078,7 +1040,7 @@ index 328c098..37fa460 100644
    return true;
  }
  
-@@ -298,6 +327,19 @@ async function networkFirst(request) {
+@@ -302,6 +316,19 @@ async function networkFirst(request) {
    }
  }
  
@@ -1098,7 +1060,7 @@ index 328c098..37fa460 100644
  async function cacheFirst(request) {
    const url = new URL(request.url);
    // Match only this build's caches. caches.match() searches every
-@@ -328,10 +370,31 @@ async function cacheFirst(request) {
+@@ -332,10 +359,31 @@ async function cacheFirst(request) {
    // key stays the original request.
    const stable =
      url.pathname.startsWith("/composeResources/") ||
