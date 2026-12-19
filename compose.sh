@@ -3,7 +3,7 @@
 # commit plus patches/*.patch, applied in order with git am.
 set -euo pipefail
 
-PIN="9a4b4f62ca6ab39475df975af5fe4d6bbed9f89a"
+PIN="e30e8da765715f746dbe9710d81bbb345a2ee782"
 REMOTE="${METROLIST_REMOTE:-https://github.com/MetrolistGroup/Metrolist.git}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PATCH_DIR="$SCRIPT_DIR/patches"

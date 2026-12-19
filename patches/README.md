@@ -5,7 +5,7 @@ Upstream Metrolist is pinned, not vendored: the patches apply
 on top of the pinned commit recorded in the top-level
 README.md, currently:
 
-- Metrolist: 9a4b4f62ca6ab39475df975af5fe4d6bbed9f89a
+- Metrolist: e30e8da765715f746dbe9710d81bbb345a2ee782
   https://github.com/MetrolistGroup/Metrolist
 
 Patches apply in filename order. Each patch is one logical
