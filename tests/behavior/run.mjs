@@ -518,6 +518,87 @@ const browserChecks = [
       await fresh.close();
     }
   }],
+  ["shell.load-card-first-cold-and-update-only", "smoke",
+  async () => {
+    // The load card is for loads that download the build:
+    // the first cold start and an update reload. A repeat
+    // load from the precache shows the skeleton only. An
+    // init-script sampler records what actually painted,
+    // since the card is gone by the time boot settles.
+    const fresh = await launchProfile("profile-loadcard", {
+      viewport: VIEW, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 1 });
+    try {
+      const p = fresh.pages()[0] || await fresh.newPage();
+      await p.addInitScript(() => {
+        window.__shellSeen = false;
+        window.__cardSeen = false;
+        setInterval(() => {
+          if (document.getElementById("shell"))
+            window.__shellSeen = true;
+          const card = document.getElementById("load-card");
+          if (card) {
+            const r = card.getBoundingClientRect();
+            const style = getComputedStyle(card);
+            // position fixed proves shell.css has applied;
+            // before that the render-blocking sheet keeps
+            // the card unpainted whatever the DOM says.
+            if (r.width > 0 && r.height > 0 &&
+                style.position === "fixed" &&
+                style.display !== "none")
+              window.__cardSeen = true;
+          }
+        }, 5);
+      });
+      const seen = () => p.evaluate(() => ({
+        shell: window.__shellSeen, card: window.__cardSeen }));
+      const bootFresh = async (url) => {
+        await p.goto(url,
+          { waitUntil: "domcontentloaded", timeout: 90000 });
+        await p.waitForFunction(
+          () => !document.getElementById("shell"),
+          null, { timeout: 90000 });
+      };
+      await bootFresh(ctx.base + "/#home");
+      const first = await seen();
+      assert(first.shell && first.card,
+        `first cold start: shell=${first.shell} ` +
+        `card=${first.card}, want both`);
+      // Wait until this build is recorded cached and the
+      // precache is complete, then reload: skeleton only.
+      let ready = false;
+      for (let i = 0; i < 60 && !ready; i++) {
+        ready = await p.evaluate(async (version) => {
+          if (localStorage.getItem("metrolist-cached-build") !==
+              version) return false;
+          return caches.has(`metrolist-precache-${version}`);
+        }, ctx.version);
+        if (!ready) await sleep(2000);
+      }
+      assert(ready,
+        "build never recorded as cached after first boot");
+      // reload, not goto: the same URL and hash is a
+      // same-document navigation, which would keep the
+      // first load's sampler state and prove nothing.
+      await p.reload(
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      await p.waitForFunction(
+        () => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      const repeat = await seen();
+      assert(repeat.shell && !repeat.card,
+        `repeat precache load: shell=${repeat.shell} ` +
+        `card=${repeat.card}, want skeleton only`);
+      await bootFresh(ctx.base + "/?_update=behaviour#home");
+      const update = await seen();
+      assert(update.shell && update.card,
+        `update reload: shell=${update.shell} ` +
+        `card=${update.card}, want both`);
+      return "card on first cold + update, skeleton on repeat";
+    } finally {
+      await fresh.close();
+    }
+  }],
   ["nav.cold-deep-link-library", "smoke", async () => {
     await boot("#library");
     assert(await waitHash("#library"),

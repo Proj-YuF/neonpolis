@@ -1,0 +1,176 @@
+From ea799d20e47c551fc8e483bca5c47f49436e3f9c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 19:48:03 +0000
+Subject: [PATCH 86/86] Show the load card only on cold start and update
+
+The initial-load card painted on every load, including
+repeat loads served from the service worker precache,
+where nothing downloads and the skeleton already says
+the app is starting.
+
+shell-head.js now decides before first paint: the card
+shows on the first cold start, when nothing is cached
+yet, and on an update apply or heal reload, and stays
+hidden on a repeat load whose controlling worker and
+recorded cached build match the shell. The flag is
+recorded only once the controlling worker answers as
+this build and its precache exists, so a waiting
+update cannot claim it while the old worker controls.
+shell.css hides the card under the decision class and
+shell.js drops the markup and tracking work with it.
+
+This stacks as a new patch rather than folding into
+the earlier shell patches because they overlap the
+same hunks; fold at the next rebase.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/shell-head.js | 70 +++++++++++++++++++
+ webApp/src/wasmJsMain/resources/shell.css     |  1 +
+ webApp/src/wasmJsMain/resources/shell.js      | 12 +++-
+ webApp/src/wasmJsMain/resources/sw.js         |  9 +++
+ 4 files changed, 91 insertions(+), 1 deletion(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+index e81613c..4467ac6 100644
+--- a/webApp/src/wasmJsMain/resources/shell-head.js
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -10,6 +10,76 @@
+ // precaches that exact URL (see sw.js ASSET_URLS).
+ window.__BUILD_HASH__="dev";
+ window.__LOAD_TOTALS__=null;
++// Load-card decision, made here in the head so the card
++// never paints on a load it should not appear on. The
++// card is for loads that download the build: the first
++// cold start, when nothing is cached yet, and an update
++// apply or heal reload (the _update parameter), when a
++// new build takes over. A repeat load served by the
++// service worker from its precache shows the skeleton
++// only. The synchronous signals are the controlling
++// worker and the cached-build flag recorded below once
++// this build's precache is confirmed complete; a load
++// with no controller (first visit, hard reload past the
++// worker, no worker support) is downloading, so it
++// shows the card, as does a shell whose build differs
++// from the cached one.
++window.__metrolistLoadCard=(function(){
++  var current=window.__BUILD_HASH__;
++  var updating=false;
++  try{
++    updating=new URL(window.location.href)
++      .searchParams.has('_update');
++  }catch(e){}
++  var cachedBuild=null;
++  try{
++    cachedBuild=localStorage.getItem('metrolist-cached-build');
++  }catch(e){}
++  var controlled=!!(navigator.serviceWorker&&
++    navigator.serviceWorker.controller);
++  var show=updating||!current||current==='dev'||
++    !controlled||cachedBuild!==current;
++  if(!show)
++    document.documentElement.classList.add('load-card-off');
++  // Record this build as cached only once the controlling
++  // worker is this build and its precache exists: install
++  // precaches atomically, so a controlling worker of this
++  // build means the whole asset list is in Cache Storage.
++  // A waiting update's precache alone does not count, or
++  // the flag would claim the new build while the old
++  // worker still controls and the shell downloads.
++  function record(){
++    if(!current||current==='dev')return;
++    var controller=navigator.serviceWorker&&
++      navigator.serviceWorker.controller;
++    if(!controller||!window.caches||!window.MessageChannel)
++      return;
++    var channel=new MessageChannel();
++    channel.port1.onmessage=function(e){
++      if(!e.data||e.data.build!==current)return;
++      caches.has('metrolist-precache-'+current)
++        .then(function(has){
++          if(has)try{
++            localStorage.setItem(
++              'metrolist-cached-build',current);
++          }catch(err){}
++        }).catch(function(){});
++    };
++    try{
++      controller.postMessage({type:'GET_BUILD'},
++        [channel.port2]);
++    }catch(e){}
++  }
++  if('serviceWorker' in navigator){
++    record();
++    // First install claims this page after precaching;
++    // an accepted update claims the reload. Either way
++    // the new controller is the moment to record.
++    navigator.serviceWorker
++      .addEventListener('controllerchange',record);
++  }
++  return show;
++})();
+ // Capture the install prompt before the bundle boots:
+ // beforeinstallprompt can fire while Wasm still loads,
+ // and an unhandled event is gone for the session. The
+diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
+index 2e22b2a..589c356 100644
+--- a/webApp/src/wasmJsMain/resources/shell.css
++++ b/webApp/src/wasmJsMain/resources/shell.css
+@@ -96,6 +96,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+ 
+ #load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;transition:opacity .3s ease}
+ #load-card.fade{opacity:0;pointer-events:none}
++html.load-card-off #load-card{display:none}
+ #load-card .t{font-size:16px;line-height:24px;font-weight:500}
+ #load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
+ #load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
+diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
+index 1c7db9e..7beec7d 100644
+--- a/webApp/src/wasmJsMain/resources/shell.js
++++ b/webApp/src/wasmJsMain/resources/shell.js
+@@ -68,11 +68,21 @@
+   build();
+   var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
+ })();
+-// Initial-load card: PerformanceObserver resource tracking.
++// Initial-load card, first cold start and updates only
++// (see shell-head.js): PerformanceObserver tracking.
+ // shell-head.js carries window.__LOAD_TOTALS__ {files,bytes}
+ // for the assembled distribution, stamped by deploy;
+ // without it totals track what has been observed so far.
+ (function(){
++  // Repeat loads from the precache show the skeleton
++  // only: shell-head.js decided before paint and hid the
++  // card; drop the markup and skip the tracking work.
++  if(window.__metrolistLoadCard===false){
++    var hidden=document.getElementById('load-card');
++    if(hidden)hidden.remove();
++    window.__loadCardDone=function(){};
++    return;
++  }
+   var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
+   var totals=window.__LOAD_TOTALS__||null;
+   var el=function(id){return document.getElementById(id);};
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 4fc04a3..1c06140 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -203,6 +203,15 @@ self.addEventListener("activate", (event) => {
+ });
+ 
+ self.addEventListener("message", (event) => {
++  if (event.data && event.data.type === "GET_BUILD") {
++    // The shell records this build as cached only when
++    // the controlling worker is this build, so a waiting
++    // update's precache cannot claim the flag early.
++    if (event.ports && event.ports[0]) {
++      event.ports[0].postMessage({ build: BUILD_HASH });
++    }
++    return;
++  }
+   if (event.data && event.data.type === "SKIP_WAITING") {
+     // Accepted update: purge every other build's caches
+     // before activating, so the reload cannot pair this
+-- 
+2.43.0
+
