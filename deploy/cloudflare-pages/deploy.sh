@@ -273,7 +273,7 @@ print('Build hash:',build)
 PYEOF
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
-npx --yes wrangler@4 pages deploy dist --project-name neonpolis --branch main
+npx --yes wrangler@4 pages deploy dist --project-name metrolist-web --branch main
 # Anti-regression gate: Wasm MIME, module validity, missing
 # asset 404, fresh-profile boot. A failed gate fails the deploy.
 node verify.mjs "${VERIFY_BASE:-https://neonpolis.yuri.foundation}" dist

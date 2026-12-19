@@ -44,8 +44,9 @@ package names, and other internal identifiers.
   neonpolis-po.yuri.foundation, API origin
   neonpolis-api.yuri.foundation, with the
   pre-rebrand hostnames redirecting to canonical;
-  those hosts are owner setup and the rebrand is
-  not deployed until they exist. Listen Together
+  The canonical and API hosts exist; the mint host
+  is still owner setup, and minting falls back to
+  the server race until it does. Listen Together
   and Discord presence were
   removed outright: both were implemented but gated
   off and unavailable under web restrictions, so the
