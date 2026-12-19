@@ -1,7 +1,7 @@
-From 161559b9cfb6b4d77a4e5036db8001d7cdaec508 Mon Sep 17 00:00:00 2001
+From a6a53d0f2fdfdf1c87266c5b3b311a2d2d751fa7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:03:35 +0000
-Subject: [PATCH 4/4] Rebrand the web client to neonpolis
+Subject: [PATCH] Rebrand the web client to neonpolis
 
 The downstream client cannot carry the Metrolist name
 in its branding or URLs. It is neonpolis now: the app
@@ -86,9 +86,9 @@ Assisted-By: Meta
  .../composeResources/values/strings.xml       | 178 +++++++++---------
  .../api/lyrics/LimusicLyricsProvider.kt       |   2 +-
  webApp/build.gradle.kts                       |   2 +-
- webApp/src/wasmJsMain/resources/index.html    |  18 +-
+ webApp/src/wasmJsMain/resources/index.html    |  24 +--
  .../wasmJsMain/resources/manifest.webmanifest |   6 +-
- 62 files changed, 1984 insertions(+), 1984 deletions(-)
+ 62 files changed, 1987 insertions(+), 1987 deletions(-)
 
 diff --git a/shared/src/commonMain/composeResources/values-ar/strings.xml b/shared/src/commonMain/composeResources/values-ar/strings.xml
 index 5f286b7..4d56546 100644
@@ -13868,7 +13868,7 @@ index 8103f41..affbb0f 100644
      <string name="appearance_mini_player_type">迷你播放器類型</string>
      <string name="appearance_player_style">播放器樣式</string>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 64271c3..3527c7e 100644
+index 9695ff5..8816d5f 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
 @@ -8,9 +8,9 @@
@@ -13970,7 +13970,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Heading for devtools in the settings and app-wide dialogs. -->
      <string name="devtools_title" translatable="false">Devtools</string>
      <!-- Translators: Label for devtools enabled in the About screen. -->
-@@ -1102,7 +1102,7 @@
+@@ -1108,7 +1108,7 @@
      <!-- Translators: Imperative action label for choose in the font settings. -->
      <string name="app_font_choose">Choose font file</string>
      <!-- Translators: Supporting text beneath the picker option; retained for translation compatibility but not currently referenced by app code. -->
@@ -13979,7 +13979,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Font option that uses the Android system font. -->
      <string name="app_font_system">System default</string>
  
-@@ -1456,7 +1456,7 @@
+@@ -1462,7 +1462,7 @@
      <!-- Translators: Imperative action label for sign in again in the Spotify playlist import. -->
      <string name="spotify_sign_in_again">Sign in again</string>
      <!-- Translators: Imperative action label for choose playlists supporting in the Spotify playlist import. -->
@@ -13988,7 +13988,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Pluralized count or status for selected playlist count in the Spotify playlist import. %1$d is the playlist count. -->
      <plurals name="spotify_selected_playlist_count">
          <item quantity="one">%1$d playlist selected</item>
-@@ -1517,7 +1517,7 @@
+@@ -1523,7 +1523,7 @@
      <!-- Translators: Supporting text beneath the share backup option in the Backup & Restore. -->
      <string name="backup_share_desc">Create a backup and send it straight to another app</string>
      <!-- Translators: Supporting text beneath the restore import option in the Backup & Restore. -->
@@ -13997,7 +13997,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Progress or status message for restore busy in the Backup & Restore. -->
      <string name="backup_restore_busy">Working…</string>
      <string name="automatic_backup">Automatic backup</string>
-@@ -1526,7 +1526,7 @@
+@@ -1532,7 +1532,7 @@
      <string name="automatic_backup_daily">Daily</string>
      <string name="automatic_backup_weekly">Weekly</string>
      <string name="automatic_backup_monthly">Monthly</string>
@@ -14006,7 +14006,7 @@ index 64271c3..3527c7e 100644
      <string name="automatic_backup_restore">Restore an automatic backup</string>
      <string name="automatic_backup_restore_empty">No automatic backups are available.</string>
      <string name="automatic_backup_restore_desc">Choose a saved automatic backup to restore.</string>
-@@ -1551,7 +1551,7 @@
+@@ -1557,7 +1557,7 @@
      <!-- Translators: Dialog or notice body text for sensitive in the Backup & Restore. -->
      <string name="backup_sensitive_message">Backups contain your API keys, account credentials, authentication cookies, session tokens, and other sensitive information. Anyone with this file can access your accounts. Store it securely. Never share it.</string>
      <!-- Translators: Progress or status message for in progress in the Backup & Restore. -->
@@ -14015,7 +14015,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Section heading for scrobbling account and behavior settings. -->
      <!-- Translators: Option or section label for not connected; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Option or section label for signed in as; retained for translation compatibility but not currently referenced by app code. %1$s is the account name. -->
-@@ -1681,7 +1681,7 @@
+@@ -1687,7 +1687,7 @@
      <!-- Translators: Error in the teal.fm connect dialog. -->
      <string name="teal_invalid_credentials">Check your handle and app password</string>
      <!-- Translators: Message explaining database incompatible in the Backup & Restore. %1$d is the backup database version; %2$d is the newest supported database version. -->
@@ -14024,7 +14024,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about failed detail in the Backup & Restore. %1$s is the restore stage; %2$s is the failure reason. -->
      <string name="restore_failed_detail">Could not restore the backup while %1$s.\n\nReason: %2$s</string>
      <!-- Translators: Error message about unknown in the Backup & Restore. -->
-@@ -1740,7 +1740,7 @@
+@@ -1746,7 +1746,7 @@
      <!-- Translators: Supporting text beneath the minimum song duration option in the settings. %1$d is the minimum duration in seconds. -->
      <string name="minimum_song_duration_desc">Hide songs shorter than %1$d seconds</string>
      <string name="skip_soundproof_artists">Skip AI music with SoundProof</string>
@@ -14033,7 +14033,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for block AI slop artists in the settings. -->
      <string name="block_ai_slop_artists">Hide AI-generated music</string>
      <!-- Translators: Supporting text beneath the block AI slop artists option in the settings. -->
-@@ -1906,11 +1906,11 @@
+@@ -1912,11 +1912,11 @@
      <!-- Translators: Progress or status message for checking in the update settings. -->
      <string name="updates_checking">Checking for updates…</string>
      <!-- Translators: Option or section label for no updates in the update settings. -->
@@ -14047,7 +14047,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Option or section label for auto check in the update settings. -->
      <string name="updates_auto_check">Automatically check for updates</string>
      <!-- Translators: Imperative action label for notifications in the update settings. -->
-@@ -1933,11 +1933,11 @@
+@@ -1939,11 +1939,11 @@
      <string name="updates_pending_title">Pending update</string>
      <string name="updates_installing_title">Installing the update</string>
      <string name="updates_installing_description">Downloading and installing the update</string>
@@ -14061,7 +14061,7 @@ index 64271c3..3527c7e 100644
      <string name="updates_install_failed_notification_text">Tap to view update details and try again</string>
      <string name="updates_install_status_blocked">Installation was blocked by the system or device security settings.</string>
      <string name="updates_install_status_conflict">The downloaded package conflicts with the currently installed app.</string>
-@@ -1946,7 +1946,7 @@
+@@ -1952,7 +1952,7 @@
      <string name="updates_install_status_storage">Not enough storage space to install the update.</string>
      <!-- Translators: Progress or status message for download progress in the update settings. %1$d is the percentage; %2$s is the percent symbol. -->
      <!-- Translators: Option or section label for version in the update settings. -->
@@ -14070,7 +14070,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for size in the update settings. -->
      <string name="updates_size">Update size</string>
      <!-- Translators: Option or section label for date in the update settings. -->
-@@ -1962,7 +1962,7 @@
+@@ -1968,7 +1968,7 @@
      <!-- Translators: Button that installs a downloaded update without checking its checksum or signature first. -->
      <string name="updates_force_install">Install anyway</string>
      <!-- Translators: Heading for available in the update settings. %1$s is the available app version. -->
@@ -14079,7 +14079,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Dialog or notice body text for available in the update settings. -->
      <string name="updates_available_message">Tap Update to download the update and continue to Android\u0027s installer.</string>
      <!-- Translators: Option or section label for changelog preview in the update settings. -->
-@@ -1974,13 +1974,13 @@
+@@ -1980,13 +1980,13 @@
      <!-- Translators: Imperative action label for updates in the update settings. -->
      <string name="updates_action">Update</string>
      <!-- Translators: Heading for notification in the update settings. %1$s is the downloaded app version. -->
@@ -14095,7 +14095,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about download in the update settings. -->
      <string name="updates_download_failed">The update could not be downloaded.</string>
      <!-- Translators: Error message about digest in the update settings. -->
-@@ -1990,7 +1990,7 @@
+@@ -1996,7 +1996,7 @@
      <!-- Translators: Error message about release unavailable in the update settings. -->
      <string name="updates_release_unavailable">This release does not include a compatible APK.</string>
      <!-- Translators: Heading for release notes in the update settings. %1$s is the app version. -->
@@ -14104,7 +14104,7 @@ index 64271c3..3527c7e 100644
  
      <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
      <!-- Translators: Heading for device connect in the Device Connect. -->
-@@ -2068,7 +2068,7 @@
+@@ -2074,7 +2074,7 @@
  
      <!-- Side Menu -->
      <!-- Translators: Label for welcome; retained for translation compatibility but not currently referenced by app code. -->
@@ -14113,7 +14113,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for sign in prompt; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Imperative action label for view token; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Confirmation prompt for view token; retained for translation compatibility but not currently referenced by app code. -->
-@@ -3160,7 +3160,7 @@
+@@ -3166,7 +3166,7 @@
      <!-- Translators: Warning beneath the sensitive-data message in advanced YouTube sign-in. -->
      <string name="token_login_sensitive_warning_generic">DO NOT share the token.</string>
      <!-- Translators: The labels are the signed-in token menu item, Show token, Save changes and Sign in. -->
@@ -14122,7 +14122,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about missing auth cookie in the advanced YouTube sign-in. -->
      <string name="token_login_error_missing_auth_cookie">Include a nonempty SAPISID, __Secure-1PAPISID or __Secure-3PAPISID cookie.</string>
      <!-- Translators: Heading for picker in the account menu. -->
-@@ -3304,8 +3304,8 @@
+@@ -3310,8 +3310,8 @@
      <!-- Translators: Label for disconnect cast in the Cast device dialog. -->
      <string name="disconnect_cast">Disconnect</string>
      <string name="cast_add_device_url">Add device by URL</string>
@@ -14133,7 +14133,7 @@ index 64271c3..3527c7e 100644
      <string name="cast_listen_together_active">Leave Listen Together before casting.</string>
      <string name="cast_device_description_url">Device description URL</string>
      <string name="cast_device_description_url_hint">Use the renderer's HTTP device description URL with its private IPv4 address. Hostnames are not supported.</string>
-@@ -3392,7 +3392,7 @@
+@@ -3398,7 +3398,7 @@
      <!-- Translators: Label for not playing in the multiple app screens. -->
      <string name="not_playing">No song playing</string>
      <!-- Translators: Label for tap to play in the Android home-screen widget. -->
@@ -14142,7 +14142,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Supporting text beneath the widget option in the Android home-screen widget. -->
      <string name="widget_description">Music player widget with playback controls</string>
      <!-- Translators: Supporting text beneath the turntable widget option in the Android home-screen widget. -->
-@@ -3548,7 +3548,7 @@
+@@ -3554,7 +3554,7 @@
      <!-- Translators: Heading for share in the crash reporting. -->
      <string name="crash_share_title" translatable="false">Share crash report</string>
      <!-- Translators: Label for report subject in the crash reporting. -->
@@ -14151,7 +14151,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Label for no log in the crash reporting. -->
      <string name="crash_no_log" translatable="false">No crash log available</string>
  
-@@ -3623,13 +3623,13 @@
+@@ -3629,13 +3629,13 @@
      <!-- Translators: Heading for migration in the onboarding. -->
      <string name="onboarding_migration_title">Your v13 library is here</string>
      <!-- Translators: Supporting text beneath the migration option in the onboarding. -->
@@ -14168,7 +14168,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Supporting text beneath the crash reports option in the onboarding. -->
      <string name="onboarding_crash_reports_description">Share optional diagnostics through Sentry to help us find and fix problems. You can change this anytime in Settings.</string>
      <!-- Translators: Heading for notifications in the onboarding. -->
-@@ -3666,7 +3666,7 @@
+@@ -3672,7 +3672,7 @@
      <!-- Translators: Imperative action label for restore backup in the onboarding. -->
      <string name="onboarding_restore_backup">Restore from backup</string>
      <!-- Translators: Input hint for onboarding settings in the onboarding. -->
@@ -14177,7 +14177,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Confirmation message about no saved accounts in the onboarding. -->
      <string name="onboarding_no_saved_accounts">No linked accounts were found.</string>
      <!-- Translators: Label for google in the onboarding. -->
-@@ -3740,7 +3740,7 @@
+@@ -3746,7 +3746,7 @@
      <!-- Translators: Label for user icon in the account menu. -->
      <string name="account_user_icon">User</string>
      <!-- Translators: Heading for menu in the account menu. %1$s is the app version. -->
@@ -14186,7 +14186,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Label for not signed in in the account menu. -->
      <!-- Translators: Progress or status message for logging out; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Confirmation prompt for logging out in the account menu and integration settings (Discord, Last.fm, and ListenBrainz). -->
-@@ -3749,8 +3749,8 @@
+@@ -3755,8 +3755,8 @@
      <string name="account_logout_message">You will be signed out of your YouTube Music account on this device. Downloaded and local content will remain available.</string>
      <!-- Translators: Imperative action label for sign in in the account menu. -->
      <string name="account_sign_in">Sign in</string>
@@ -14197,7 +14197,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about logout WebView in the account menu. -->
      <string name="account_logout_webview_failed">Signed out, but the WebView login profile could not be removed.</string>
      <!-- Translators: Error message about WebView remove in the account menu. -->
-@@ -3785,7 +3785,7 @@
+@@ -3791,7 +3791,7 @@
      <!-- Translators: Message explaining WebView not writable in the Spotify playlist import. -->
      <string name="spotify_webview_not_writable">Spotify sign-in cannot start because its WebView profile is not writable.</string>
      <!-- Translators: Error message shown when the Windows embedded browser (Microsoft Edge WebView2) cannot start. Keep the product name "Microsoft Edge WebView2 Runtime" untranslated. -->
@@ -14206,7 +14206,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about session read in the Spotify playlist import. -->
      <string name="spotify_session_read_failed">Could not read the Spotify session.</string>
      <!-- Translators: Imperative action label for session sign in in the Spotify playlist import. -->
-@@ -4045,7 +4045,7 @@
+@@ -4051,7 +4051,7 @@
      <!-- Translators: Progress or status message for report issue in the desktop application menu. -->
      <string name="menu_report_issue">Report an issue…</string>
      <!-- Translators: Label for about metrolist in the desktop application menu. -->
@@ -14215,7 +14215,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Label for song in the desktop application menu. -->
      <string name="menu_song">Song</string>
      <!-- Translators: Imperative action label for stop in the desktop application menu. -->
-@@ -4230,7 +4230,7 @@
+@@ -4236,7 +4236,7 @@
      <!-- Translators: Imperative action label for backup in the Backup & Restore. -->
      <string name="restore_backup">Restore backup</string>
      <!-- Translators: Supporting text beneath the backup option in the Backup & Restore. -->
@@ -14224,7 +14224,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for from spotify; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Supporting text beneath the from spotify option; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Label for sensitive backup in the Backup & Restore. -->
-@@ -4240,7 +4240,7 @@
+@@ -4246,7 +4246,7 @@
      <!-- Translators: Imperative action label for restore in the Library and Backup & Restore. -->
      <string name="restore">Restore</string>
      <!-- Translators: Message explaining restoring backup in the Backup & Restore. -->
@@ -14233,7 +14233,7 @@ index 64271c3..3527c7e 100644
  
      <!-- Desktop: history -->
      <!-- Translators: Imperative action label for cannot undone; retained for translation compatibility but not currently referenced by app code. -->
-@@ -4285,7 +4285,7 @@
+@@ -4291,7 +4291,7 @@
      <!-- Translators: Imperative action label for from backup in the Backup & Restore. -->
      <string name="restore_from_backup">Restore from backup</string>
      <!-- Translators: Heading for backup picker in the onboarding. -->
@@ -14242,7 +14242,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about backup picker in the onboarding. %1$s is the error details. -->
      <string name="onboarding_backup_picker_error">Could not open the backup picker: %1$s</string>
      <!-- Translators: Error message about backup restart in the onboarding. %1$s is the error details. -->
-@@ -4540,9 +4540,9 @@
+@@ -4546,9 +4546,9 @@
      <!-- Translators: Label for app data in the Backup & Restore. -->
      <string name="app_data">App data</string>
      <!-- Translators: Heading for picker in the Backup & Restore. -->
@@ -14254,7 +14254,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Label for created in the Backup & Restore. -->
      <string name="backup_created">Backup created</string>
      <!-- Translators: Error message about backup in the Backup & Restore. %1$s is the error details. -->
-@@ -4550,7 +4550,7 @@
+@@ -4556,7 +4556,7 @@
      <!-- Translators: Error message about could not open file picker in the Backup & Restore. %1$s is the error details. -->
      <string name="could_not_open_file_picker">Could not open file picker: %1$s</string>
      <!-- Translators: Message explaining replaces data in the Backup & Restore. -->
@@ -14263,7 +14263,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for sign in before spotify import; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Error message about unknown; retained for translation compatibility but not currently referenced by app code. -->
      <!-- Translators: Label for filename in the Backup & Restore. -->
-@@ -4798,10 +4798,10 @@
+@@ -4804,10 +4804,10 @@
      <!-- Translators: Imperative action label for show window in the desktop system tray. -->
      <string name="tray_show_window">Show window</string>
      <string name="desktop_minimize_to_tray">Minimize to tray</string>
@@ -14277,7 +14277,7 @@ index 64271c3..3527c7e 100644
      <string name="desktop_show_taskbar_progress">Show playback progress on taskbar</string>
      <string name="desktop_show_taskbar_progress_desc">Display the current track progress on the taskbar icon</string>
      <!-- Translators: Imperative action label for show miniplayer in the desktop system tray. -->
-@@ -4811,12 +4811,12 @@
+@@ -4817,12 +4817,12 @@
      <!-- Translators: Label for tray settings in the desktop system tray. -->
      <string name="tray_settings">Settings</string>
      <!-- Translators: Label for quit metrolist in the desktop system tray. -->
@@ -14292,7 +14292,7 @@ index 64271c3..3527c7e 100644
      <string name="discord_open_browser_again">Open again</string>
      <string name="discord_browser_open_failed">The browser could not be opened. Try opening it again.</string>
      <!-- Translators: Error message about sign in unavailable in the Discord integration. -->
-@@ -5145,7 +5145,7 @@
+@@ -5151,7 +5151,7 @@
      <!-- Translators: Label for source YouTube music; retained for translation compatibility but not currently referenced by app code. -->
      <string name="import_source_youtube_music">YouTube Music</string>
      <!-- Translators: Heading for startup error; retained for translation compatibility but not currently referenced by app code. -->
@@ -14301,7 +14301,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Error message about startup error; retained for translation compatibility but not currently referenced by app code. %1$s is the temporary-storage location; %2$s is the initialization error details. -->
  
      <!-- Player control button labels -->
-@@ -5312,7 +5312,7 @@
+@@ -5318,7 +5318,7 @@
      <string name="no_device_connected">No device connected</string>
      <string name="no_other_devices_nearby">No other devices nearby</string>
      <string name="no_device_found">No device found</string>
@@ -14310,7 +14310,7 @@ index 64271c3..3527c7e 100644
      <string name="playlist_order_original">Playlist order</string>
      <string name="album_order_original">Album order</string>
      <string name="show_player_cast_button">Cast button</string>
-@@ -5352,7 +5352,7 @@
+@@ -5358,7 +5358,7 @@
      <!-- Translators: Imperative action label for try again in the music recognition. -->
      <string name="try_again">Try again</string>
      <!-- Translators: Imperative action label for play on app in the music recognition. -->
@@ -14319,7 +14319,7 @@ index 64271c3..3527c7e 100644
      <!-- Translators: Imperative action label for re-listen in the music recognition. -->
      <string name="re_listen">Re-listen</string>
  
-@@ -5386,7 +5386,7 @@
+@@ -5392,7 +5392,7 @@
      <string name="recognition_match_found">Match found</string>
      <string name="recognition_resolving_youtube">Finding on YouTube Music…</string>
      <string name="recognition_not_on_youtube">No match found on YouTube Music</string>
@@ -14328,7 +14328,7 @@ index 64271c3..3527c7e 100644
      <string name="recognition_listening_hint">Hold your phone near the music</string>
      <string name="recognition_listening_internal_hint">Listening to device audio</string>
      <string name="no_recognized_songs_hint">Songs you identify will show up here.</string>
-@@ -5459,7 +5459,7 @@
+@@ -5465,7 +5465,7 @@
      <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
      <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
  <string name="audio_boost">Preamp</string>
@@ -14337,7 +14337,7 @@ index 64271c3..3527c7e 100644
  <string name="playlist_cover_updated">Playlist cover updated</string>
  <string name="playlist_cover_removed">Custom cover removed</string>
  <string name="login">Login</string>
-@@ -5546,7 +5546,7 @@
+@@ -5552,7 +5552,7 @@
      <string name="onboarding_continue_without_migration">Continue with an empty library</string>
      <string name="onboarding_migration_recovery_description">You can try again or continue with an empty library. A recovery copy of your original database will stay on this device. You can restore a backup after setup.</string>
      <string name="onboarding_migration_failed">Could not prepare your library. Your original data has been preserved.</string>
@@ -14346,7 +14346,7 @@ index 64271c3..3527c7e 100644
      <string name="onboarding_notifications_denied">Notifications are disabled. You can enable them later in Android app settings, or choose No to continue.</string>
      <string name="mini_player_video_prerequisite">Enable Play music videos in Playback settings first</string>
      <string name="download_folder_access_failed">Access to this folder could not be saved. Choose a folder with read and write access.</string>
-@@ -5572,11 +5572,11 @@
+@@ -5578,11 +5578,11 @@
      <string name="updates_notification_settings">Android notification settings</string>
      <string name="widget_recognizer_open_result">Open identified song</string>
      <string name="statistics_load_failed">Could not refresh statistics. Try again.</string>
@@ -14361,7 +14361,7 @@ index 64271c3..3527c7e 100644
      <string name="webkit_install_hint">Embedded sign-in requires WebKitGTK 4.1 (%1$s). Install it using your system package manager.</string>
      <string name="webkit_install_command">Install it with:\n%1$s</string>
      <string name="webkit_appimage_hint">AppImage builds also use the system WebKitGTK libraries for sign-in.</string>
-@@ -5589,7 +5589,7 @@
+@@ -5595,7 +5595,7 @@
      <string name="video_stats_latency_value">%1$s ms</string>
      <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
      <string name="video_stats_position_volume_value">%1$s | Vol: %2$s</string>
@@ -14370,7 +14370,7 @@ index 64271c3..3527c7e 100644
      <string name="window_maximize">Maximize</string>
      <string name="window_restore">Restore window</string>
      <string name="equalizer_stream_unavailable">Equalizer and preamp are unavailable for this stream. Changes apply when a supported track plays.</string>
-@@ -5605,7 +5605,7 @@
+@@ -5611,7 +5611,7 @@
      <string name="youtube_request_failed">Could not load content from YouTube Music. Try again.</string>
      <string name="youtube_request_failed_http">YouTube Music could not complete the request (HTTP %1$d). Try again later.</string>
      <string name="search_load_more_failed">Could not load more results.</string>
@@ -14379,7 +14379,7 @@ index 64271c3..3527c7e 100644
      <string name="discord_preview_buttons_adjusted">Discord shortens long button labels and omits buttons whose links are too long. This preview shows the buttons that will be sent.</string>
      <string name="discord_presence_status_warning">When enabled, rich presence sends Online status to Discord. It may override Invisible or Do Not Disturb, including when playback stops.</string>
      <string name="discord_refresh_queued">Presence refresh queued.</string>
-@@ -5640,8 +5640,8 @@
+@@ -5646,8 +5646,8 @@
      <string name="theme_color_rose">Rose</string>
      <string name="theme_color_red">Red</string>
      <string name="theme_color_gold">Gold</string>
@@ -14390,7 +14390,7 @@ index 64271c3..3527c7e 100644
      <string name="backup_too_large">The backup exceeds a supported size or entry limit.</string>
      <string name="backup_invalid_data">The backup could not be read or validated. It may be damaged or contain unsupported data.</string>
      <string name="search_history_removal_failed">Could not clear account search history. Please try again when connected.</string>
-@@ -5656,8 +5656,8 @@
+@@ -5662,8 +5662,8 @@
      <string name="lastfm_service_error">Last.fm sign-in is unavailable. Please try again later.</string>
      <string name="crash_logs" translatable="false">Crash logs</string>
      <string name="crash_restart" translatable="false">Restart app</string>
@@ -14401,7 +14401,7 @@ index 64271c3..3527c7e 100644
      <string name="crash_imminent_message" translatable="false">What would you like to do?</string>
      <string name="crash_let_it_crash" translatable="false">Let it crash</string>
      <string name="chip_content_description">%1$s, chip</string>
-@@ -5736,7 +5736,7 @@
+@@ -5742,7 +5742,7 @@
      <string name="keep_paused_on_song_change">Keep paused when changing songs</string>
      <string name="keep_paused_on_song_change_description">Stay paused when skipping or selecting another song on this device</string>
      <string name="play_alongside_other_apps">Play alongside other apps</string>
@@ -14410,7 +14410,7 @@ index 64271c3..3527c7e 100644
      <string name="crash_action_download" translatable="false">Download</string>
      <string name="crash_back" translatable="false">Back</string>
      <string name="crash_cancel" translatable="false">Cancel</string>
-@@ -5755,7 +5755,7 @@
+@@ -5761,7 +5761,7 @@
      <string name="crash_retry" translatable="false">Retry</string>
      <string name="crash_updates_action" translatable="false">Update</string>
      <string name="crash_updates_prompt_title" translatable="false">A newer build is available</string>
@@ -14419,7 +14419,7 @@ index 64271c3..3527c7e 100644
      <string name="crash_updates_prompt_later" translatable="false">Not now</string>
      <string name="crash_updates_changelog" translatable="false">Changelog</string>
      <string name="crash_updates_check" translatable="false">Check for updates</string>
-@@ -5766,7 +5766,7 @@
+@@ -5772,7 +5772,7 @@
      <string name="crash_updates_error" translatable="false">Couldn\u0027t check for updates</string>
      <string name="crash_updates_install" translatable="false">Install</string>
      <string name="crash_updates_install_failed_title" translatable="false">Couldn\u0027t install the update</string>
@@ -14428,7 +14428,7 @@ index 64271c3..3527c7e 100644
      <string name="crash_updates_install_failed_notification_text" translatable="false">Tap to view update details and try again</string>
      <string name="crash_updates_install_prompt_notification_title" translatable="false">Update ready to install</string>
      <string name="crash_updates_install_prompt_notification_text" translatable="false">Tap to confirm the Android update prompt</string>
-@@ -5777,16 +5777,16 @@
+@@ -5783,16 +5783,16 @@
      <string name="crash_updates_install_status_storage" translatable="false">Not enough storage space to install the update.</string>
      <string name="crash_updates_installer_failed" translatable="false">Android\u0027s package installer is unavailable or app installation is restricted on this device.</string>
      <string name="crash_updates_installing_description" translatable="false">Downloading and installing the update</string>
@@ -14448,7 +14448,7 @@ index 64271c3..3527c7e 100644
      <string name="crash_upload" translatable="false">Upload</string>
      <string name="error_audio_output_unavailable">The audio output is unavailable. Check your system audio settings, then try playing again.</string>
      <string name="playlist_removed_from_youtube">This playlist is no longer available on YouTube Music and was removed from your library. Downloaded songs are still available.</string>
-@@ -5822,7 +5822,7 @@
+@@ -5828,7 +5828,7 @@
      <string name="settings_appearance_overview">Theme, fonts and player appearance</string>
      <string name="settings_android_auto_overview">Driving playlists and quick-add destination</string>
      <string name="settings_about_overview">Contributors, community links and licenses</string>
@@ -14457,7 +14457,7 @@ index 64271c3..3527c7e 100644
      <string name="settings_equalizer_overview">Sound presets, frequency bands and profiles</string>
      <string name="settings_fonts_overview">Font selection and font imports</string>
      <string name="settings_artwork_overview">Animated covers, artwork sources and video quality</string>
-@@ -5838,7 +5838,7 @@
+@@ -5844,7 +5844,7 @@
      <string name="settings_listen_together_overview">Server, join requests and song suggestions</string>
      <string name="settings_device_connect_overview">Nearby devices, pairing and remote playback</string>
      <string name="settings_release_overview">Release notes and installation options</string>
@@ -14466,7 +14466,7 @@ index 64271c3..3527c7e 100644
      <string name="settings_crash_reports_summary">Read and share saved crash reports</string>
      <string name="settings_content_language_summary">Language used for YouTube Music search and recommendations</string>
      <string name="settings_content_country_summary">Region used for YouTube Music charts and recommendations</string>
-@@ -5858,7 +5858,7 @@
+@@ -5864,7 +5864,7 @@
      <string name="settings_mini_player_progress_summary">Show playback progress around the mini player's artwork</string>
      <string name="settings_normalization_summary">Balance volume between songs to avoid large changes</string>
      <string name="settings_loudness_target_summary">Set the target loudness when audio normalization is on</string>
@@ -14475,7 +14475,7 @@ index 64271c3..3527c7e 100644
      <string name="settings_screen_awake_summary">Choose whether the player or lyrics keep the display awake</string>
      <string name="settings_translation_mode_summary">Translate words or transcribe pronunciation into the target script</string>
      <string name="settings_translation_provider_summary">Choose the service that translates lyrics</string>
-@@ -5877,7 +5877,7 @@
+@@ -5883,7 +5883,7 @@
      <string name="settings_reset_download_folder_summary">Use the default folder for downloaded songs</string>
      <string name="settings_diagnostic_logs_summary">Read and copy the app's diagnostic log</string>
      <string name="settings_log_directory_summary">Browse saved log files in your file manager</string>
@@ -14484,7 +14484,7 @@ index 64271c3..3527c7e 100644
      <string name="settings_share_apk_summary">Share the installed app package as a file</string>
      <string name="settings_system_font_summary">Use the font supplied by your operating system</string>
      <string name="settings_thumbnail_shape_summary">Choose the shape of artwork in the expanded player</string>
-@@ -5906,7 +5906,7 @@
+@@ -5912,7 +5912,7 @@
      <string name="ai_setup_description">Create an OpenRouter account, sign in and choose a free model.</string>
      <string name="ai_setup_step">Step %1$d of %2$d</string>
      <string name="ai_setup_account">Create an OpenRouter account</string>
@@ -14493,7 +14493,7 @@ index 64271c3..3527c7e 100644
      <string name="ai_setup_limits">Free models allow up to %1$d requests per minute and %2$d per day, or %4$d per day after purchasing at least %3$d credits.</string>
      <string name="ai_setup_create_account">Create account</string>
      <string name="ai_setup_view_limits">Check current limits</string>
-@@ -5947,7 +5947,7 @@
+@@ -5953,7 +5953,7 @@
      <string name="discord_example_song_title" translatable="false">Never Gonna Give You Up</string>
      <string name="discord_example_artist_name" translatable="false">Rick Astley</string>
      <string name="discord_example_album_name" translatable="false">Whenever You Need Somebody</string>
@@ -14502,7 +14502,7 @@ index 64271c3..3527c7e 100644
      <string name="wrapped_short">Wrapped</string>
      <string name="wrapped_cover_heading">You pressed play.</string>
      <string name="wrapped_time_heading">Time well spent</string>
-@@ -5989,8 +5989,8 @@
+@@ -5995,8 +5995,8 @@
      <string name="car_lights_enable">Enable car lights</string>
      <string name="car_lights_enable_description">Send theme colors to your car lights over Bluetooth</string>
      <string name="car_lights_auto_connect">Auto-connect</string>
@@ -14513,7 +14513,7 @@ index 64271c3..3527c7e 100644
      <string name="car_lights_zone_all">Light color</string>
      <string name="car_lights_status">Status</string>
      <string name="car_lights_status_off">Not connected</string>
-@@ -6026,7 +6026,7 @@
+@@ -6032,7 +6032,7 @@
      <string name="car_lights_send_now">Send colors now</string>
      <string name="car_lights_send_now_description">Send the current theme colors again</string>
      <!-- Support diagnostics stay in English so reports are readable across locales. -->
@@ -14522,7 +14522,7 @@ index 64271c3..3527c7e 100644
      <string name="diagnostics_logged_in" translatable="false">Logged in</string>
      <string name="diagnostics_logged_out" translatable="false">Logged out</string>
      <string name="diagnostics_signed_in" translatable="false">signed in</string>
-@@ -6038,13 +6038,13 @@
+@@ -6044,13 +6044,13 @@
      <string name="diagnostics_override" translatable="false">%1$s override</string>
      <string name="diagnostics_unavailable" translatable="false">unavailable</string>
      <string name="diagnostics_android" translatable="false">Android</string>
@@ -14538,7 +14538,7 @@ index 64271c3..3527c7e 100644
      <string name="remote_api_failed">The remote API could not start</string>
      <!-- Translators: MCP is the Model Context Protocol; keep the abbreviation untranslated. -->
      <string name="remote_api_mcp">MCP adapter</string>
-@@ -6069,7 +6069,7 @@
+@@ -6075,7 +6075,7 @@
      <!-- Translators: %1$s is the date and time a client last used the API. -->
      <string name="remote_api_client_last_used">Last used %1$s</string>
      <string name="remote_api_client_never_used">Never used</string>
@@ -14574,26 +14574,30 @@ index ebb490a..9a970a9 100644
          }
          binaries.executable()
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index cd5d31a..33e5b96 100644
+index cd5d31a..483ea24 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -4,12 +4,12 @@
+@@ -4,13 +4,13 @@
  <meta charset="utf-8">
  <meta name="referrer" content="no-referrer">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 -<title>Metrolist</title>
 -<meta name="description" content="Metrolist web player">
-+<title>neonpolis</title>
-+<meta name="description" content="neonpolis web player">
- <link rel="canonical" href="https://metrolist-web.yuri.foundation/">
- <meta property="og:url" content="https://metrolist-web.yuri.foundation/">
+-<link rel="canonical" href="https://metrolist-web.yuri.foundation/">
+-<meta property="og:url" content="https://metrolist-web.yuri.foundation/">
 -<meta property="og:title" content="Metrolist">
 -<meta property="og:description" content="Metrolist web player">
+-<meta property="og:image" content="https://metrolist-web.yuri.foundation/icons/icon-512.png">
++<title>neonpolis</title>
++<meta name="description" content="neonpolis web player">
++<link rel="canonical" href="https://neonpolis.yuri.foundation/">
++<meta property="og:url" content="https://neonpolis.yuri.foundation/">
 +<meta property="og:title" content="neonpolis">
 +<meta property="og:description" content="neonpolis web player">
- <meta property="og:image" content="https://metrolist-web.yuri.foundation/icons/icon-512.png">
++<meta property="og:image" content="https://neonpolis.yuri.foundation/icons/icon-512.png">
  <link rel="manifest" href="manifest.webmanifest">
  <!-- Cold start: the bundle script sits at the end of the
+      body and the Wasm modules are only discovered once it
 @@ -21,7 +21,7 @@
       preloads: both instantiateStreaming fetches use
       same-origin credentials, and an anonymous preload
