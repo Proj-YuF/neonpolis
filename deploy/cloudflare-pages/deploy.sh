@@ -34,8 +34,8 @@ cp static/_headers static/_routes.json static/404.html dist/
 # instead of letting the post-deploy gate find a dead
 # shell live. Build :webApp:wasmJsBrowserDistribution,
 # not the development executable.
-if grep -q 'eval-source-map' dist/metrolist.js; then
-  echo "metrolist.js is a webpack eval-devtool" \
+if grep -q 'eval-source-map' dist/neonpolis.js; then
+  echo "neonpolis.js is a webpack eval-devtool" \
     "development bundle; deploy the production" \
     "distribution (script-src has no unsafe-eval)" >&2
   exit 1
@@ -78,16 +78,18 @@ done
 #
 # Locale payload: composeResources ships one .cvr per
 # locale (61 files, about 6.0 MB raw in the 2026-12-14
-# audit), but Compose fetches only the active locale's
-# file plus the base values fallback, and the service
-# worker precaches no locale files. The other locales
-# must stay in dist: the in-app language picker offers
-# every bundled tag, and a missing .cvr is a 404, not a
-# fallback. So subsetting dist would break languages;
-# what was wrong was the load card counting every locale,
-# screenshot, and license file as initial load. Totals
-# below count the initial-load estimate instead: shell,
-# bundle, sqlite, drawables, and base + en strings.
+# audit), and Compose fetches only the active locale's
+# file plus the base values fallback at runtime. The
+# service worker still precaches every locale file: a
+# build is atomic, and a previous build left running
+# after a deploy must never fetch a lazy string or font
+# file from the next build at the same stable URL, which
+# garbled text before the update prompt appeared. The
+# other locales must stay in dist either way: the in-app
+# language picker offers every bundled tag, and a missing
+# .cvr is a 404, not a fallback. The load card totals
+# below still count the initial-load estimate instead:
+# shell, bundle, sqlite, drawables, and base + en strings.
 python3 - <<'PYEOF'
 import hashlib,pathlib,re,sys
 dist=pathlib.Path('dist')
@@ -122,7 +124,7 @@ if '<style' in s or re.search(r'\sstyle\s*=', s):
 # hash (patch 0065, extended to the shell scripts in
 # patch 0109 and the shell style sheet in patch 0110).
 # The plain
-# metrolist.js URL has been served stale and immutable
+# neonpolis.js URL has been served stale and immutable
 # from shared edge caches across builds, which pairs this
 # shell with a previous build's bundle and its deleted
 # Wasm; a stale shell-head.js likewise pairs it with a
@@ -131,7 +133,7 @@ if '<style' in s or re.search(r'\sstyle\s*=', s):
 # Fail assembly if
 # a placeholder is gone: shipping a plain stable URL
 # reopens that trap silently.
-s,n=re.subn(r'(src|href)="(shell-head|shell|metrolist)'
+s,n=re.subn(r'(src|href)="(shell-head|shell|neonpolis)'
             r'\.js\?__v=[^"]*"',
             r'\1="\2.js?__v=%s"'%build,s)
 if n!=5:
@@ -184,7 +186,7 @@ print('Initial-load estimate: %d of %d files, %d of %d '
       'bytes'%(len(initial),len(files),total,
       sum(p.stat().st_size for p in files)))
 if 'rel="canonical"' not in s:
-    s=s.replace('</head>','<link rel="canonical" href="https://metrolist-web.yuri.foundation/">\n<meta property="og:url" content="https://metrolist-web.yuri.foundation/">\n</head>',1)
+    s=s.replace('</head>','<link rel="canonical" href="https://neonpolis.yuri.foundation/">\n<meta property="og:url" content="https://neonpolis.yuri.foundation/">\n</head>',1)
 idx.write_text(s)
 # Stamp the build hash and load totals into shell-head.js,
 # the synchronous head script that replaced the inline
@@ -230,13 +232,13 @@ if n!=1:
 # shipping a partial list silently reopens the offline
 # stall.
 for script in ('shell-head.js','shell.js','shell.css',
-               'metrolist.js','sqlite-worker.js',
+               'neonpolis.js','sqlite-worker.js',
                'index.html','manifest.webmanifest'):
     if not (dist/script).is_file():
         sys.exit('dist has no %s to precache'%script)
 from urllib.parse import quote
 versioned={'shell-head.js','shell.js','shell.css',
-           'metrolist.js'}
+           'neonpolis.js'}
 excluded={'_headers','_routes.json','version.txt','sw.js'}
 assets=[]
 for p in files:
@@ -271,7 +273,7 @@ print('Build hash:',build)
 PYEOF
 echo "Assembled dist/: $(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
 if [ "${1:-}" = "--dry-run" ]; then echo "Dry run: not deploying."; exit 0; fi
-npx --yes wrangler@4 pages deploy dist --project-name metrolist-web --branch main
+npx --yes wrangler@4 pages deploy dist --project-name neonpolis --branch main
 # Anti-regression gate: Wasm MIME, module validity, missing
 # asset 404, fresh-profile boot. A failed gate fails the deploy.
-node verify.mjs "${VERIFY_BASE:-https://metrolist-web.yuri.foundation}" dist
+node verify.mjs "${VERIFY_BASE:-https://neonpolis.yuri.foundation}" dist

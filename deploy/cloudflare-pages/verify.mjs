@@ -83,7 +83,7 @@ while (true) {
     liveHead = await headRes.text();
     if (versionRes.status === 200 &&
         liveVersion === localVersion &&
-        homeHtml.includes(`src="metrolist.js?__v=${localVersion}"`) &&
+        homeHtml.includes(`src="neonpolis.js?__v=${localVersion}"`) &&
         liveSw.includes(`const BUILD_HASH = "${localVersion}"`) &&
         liveHead.includes(`window.__BUILD_HASH__="${localVersion}"`))
       break;
@@ -145,9 +145,9 @@ const failuresBeforeHeaders = failures;
 const csp = checkShellHeaders(homeRes.headers, assert, { hsts: true });
 if (failures === failuresBeforeHeaders)
   console.log("ok CSP script-src/style-src exact, no unsafe-inline/eval");
-if (readFileSync(join(dist, "metrolist.js"), "utf8")
+if (readFileSync(join(dist, "neonpolis.js"), "utf8")
     .includes("eval-source-map"))
-  fail("dist metrolist.js is a webpack eval-devtool development bundle; deploy the production distribution (script-src has no unsafe-eval)");
+  fail("dist neonpolis.js is a webpack eval-devtool development bundle; deploy the production distribution (script-src has no unsafe-eval)");
 else console.log("ok dist bundle is not an eval-devtool development bundle");
 // The artwork proxy refusal half of the allowlist contract
 // is shared; the allowlisted-host checks stay below with
@@ -163,19 +163,19 @@ if (!homeHtml.includes(`rel="canonical" href="${CANONICAL}"`))
 if (!homeHtml.includes(`property="og:url" content="${CANONICAL}"`))
   fail("index.html og:url is not the canonical base URL");
 // The shell must load the bundle under its build-versioned
-// URL (patch 0065). The plain metrolist.js URL has been
+// URL (patch 0065). The plain neonpolis.js URL has been
 // served stale and immutable from shared edge caches across
 // builds, pairing a current shell with a previous build's
 // bundle and its deleted Wasm: the app never boots, or its
 // strings garble. A fresh-profile boot from one location
 // cannot catch a stale entry at another, so assert the
 // versioned URL itself, live and in dist.
-if (!homeHtml.includes(`src="metrolist.js?__v=${liveVersion}"`))
-  fail(`live index.html does not load metrolist.js?__v=${liveVersion} (plain stable URL can be edge-cached stale)`);
+if (!homeHtml.includes(`src="neonpolis.js?__v=${liveVersion}"`))
+  fail(`live index.html does not load neonpolis.js?__v=${liveVersion} (plain stable URL can be edge-cached stale)`);
 else console.log("ok shell loads build-versioned bundle URL");
 if (!readFileSync(join(dist, "index.html"), "utf8")
-    .includes(`src="metrolist.js?__v=${localVersion}"`))
-  fail(`dist index.html does not load metrolist.js?__v=${localVersion}`);
+    .includes(`src="neonpolis.js?__v=${localVersion}"`))
+  fail(`dist index.html does not load neonpolis.js?__v=${localVersion}`);
 // Cold-start preloads (patch 0090): the bundle and every
 // top-level Wasm module must be preloaded from the head, or
 // the modules are discovered only once the bundle script at
@@ -189,7 +189,7 @@ for (const [label, html, version] of [
     ["live", homeHtml, liveVersion],
     ["dist", distHtml, localVersion]]) {
   if (!html.includes(
-      `<link rel="preload" href="metrolist.js?__v=${version}" as="script"`))
+      `<link rel="preload" href="neonpolis.js?__v=${version}" as="script"`))
     fail(`${label} index.html does not preload the versioned bundle`);
   for (const file of files) {
     const rel = relative(dist, file);
@@ -298,7 +298,7 @@ function allFiles(dir) {
   });
 }
 const VERSIONED = new Set(["shell-head.js", "shell.js",
-  "shell.css", "metrolist.js"]);
+  "shell.css", "neonpolis.js"]);
 const NOT_ASSETS = new Set(["_headers", "_routes.json",
   "version.txt", "sw.js"]);
 const expectedPrecache = allFiles(dist).map((f) => {
@@ -414,17 +414,17 @@ if (!cvrCache.includes("no-store"))
   fail(`strings .cvr Cache-Control ${JSON.stringify(cvrCache)}, want no-store`);
 else console.log("ok strings .cvr octet-stream, no-store");
 // Stable-URL scripts must never be HTTP-cached across builds:
-// immutable metrolist.js paired a new shell with the previous
+// immutable neonpolis.js paired a new shell with the previous
 // build's bundle/resources until a manual shift-refresh.
 // Check the build-versioned URL the service worker fetches:
 // the unversioned URL may still sit in edge/browser caches
 // under the old immutable header, which versioning bypasses.
-const jsRes = await fetchLive(`${root}/metrolist.js?__v=${liveVersion}`, { method: "HEAD" });
+const jsRes = await fetchLive(`${root}/neonpolis.js?__v=${liveVersion}`, { method: "HEAD" });
 const jsCache = jsRes.headers.get("cache-control") || "";
-if (jsRes.status !== 200) fail(`metrolist.js live status ${jsRes.status}`);
+if (jsRes.status !== 200) fail(`neonpolis.js live status ${jsRes.status}`);
 if (!jsCache.includes("no-store") || jsCache.includes("immutable"))
-  fail(`metrolist.js Cache-Control ${JSON.stringify(jsCache)}, want no-store`);
-else console.log("ok metrolist.js no-store");
+  fail(`neonpolis.js Cache-Control ${JSON.stringify(jsCache)}, want no-store`);
+else console.log("ok neonpolis.js no-store");
 // Single-build string consistency (contracts.mjs): the
 // .cvr sentinels exact, every sentinel key known to the
 // app Wasm, and -- deploy-gate only, it has the dist --
