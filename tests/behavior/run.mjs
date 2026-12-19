@@ -146,8 +146,17 @@ async function startDistServer(dist) {
           { method: req.method, headers: fwd, body, redirect: "manual" });
         const buf = Buffer.from(await upstream.arrayBuffer());
         const out = applyHeaders({ "content-length": buf.length });
-        for (const k of ["content-type", "content-range", "accept-ranges"])
-          if (upstream.headers.get(k)) out[k] = upstream.headers.get(k);
+        // Forward the function's own CSP and nosniff too:
+        // artwork refusals are inert documents under a
+        // sandbox CSP, which the shell _headers CSP would
+        // otherwise mask in this harness only.
+        for (const k of ["content-type", "content-range", "accept-ranges",
+            "content-security-policy", "x-content-type-options"])
+          if (upstream.headers.get(k)) {
+            for (const existing of Object.keys(out))
+              if (existing.toLowerCase() === k) delete out[existing];
+            out[k] = upstream.headers.get(k);
+          }
         res.writeHead(upstream.status, out);
         res.end(req.method === "HEAD" ? undefined : buf);
       } catch (e) {
