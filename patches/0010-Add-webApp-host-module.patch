@@ -1,7 +1,7 @@
-From ba6c9a1bcd3463d69a6bb302b3b677bd2313db3b Mon Sep 17 00:00:00 2001
+From fa72227855e963967d8c9238efc9de4610292707 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 10/86] Add webApp host module
+Subject: [PATCH 10/84] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -30,7 +30,7 @@ Assisted-By: Meta
  .../shared/api/lyrics/ProxyLyricsFetcher.kt   |  69 ++++
  webApp/build.gradle.kts                       |  47 +++
  .../kotlin/com/metrolist/web/Main.kt          | 266 +++++++++++++
- .../web/WebListenTogetherPlayback.kt          |  87 ++++
+ .../web/WebListenTogetherPlayback.kt          |  57 +++
  .../metrolist/web/WebPlaybackController.kt    | 370 ++++++++++++++++++
  .../resources/icons/apple-touch-icon.png      | Bin 0 -> 3100 bytes
  .../wasmJsMain/resources/icons/icon-192.png   | Bin 0 -> 3454 bytes
@@ -43,7 +43,7 @@ Assisted-By: Meta
  .../resources/screenshots/wide-home.webp      | Bin 0 -> 200474 bytes
  .../resources/screenshots/wide-library.webp   | Bin 0 -> 35770 bytes
  .../resources/screenshots/wide-player.webp    | Bin 0 -> 104288 bytes
- 19 files changed, 1042 insertions(+), 1 deletion(-)
+ 19 files changed, 1012 insertions(+), 1 deletion(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
  create mode 100644 webApp/build.gradle.kts
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
@@ -265,7 +265,7 @@ index 0000000000000000000000000000000000000000..67adfca8ea445d6079647642ffdda99d
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..c3deac1d1325c27b0c71baf0b7f7d9aa48a4669d
+index 0000000000000000000000000000000000000000..91af18359e8d05198b8aa2494a82e9e98a0a5d10
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -0,0 +1,266 @@
@@ -469,7 +469,7 @@ index 0000000000000000000000000000000000000000..c3deac1d1325c27b0c71baf0b7f7d9aa
 +        ListenTogetherManager(
 +            callerScope = scope,
 +            httpClient = createHttpClient(),
-+            playback = WebListenTogetherPlayback(playbackController),
++            playback = WebListenTogetherPlayback(),
 +            resolver = ListenTogetherTrackResolver { track ->
 +                runCatching { GlobalYouTubeRepository.instance.getSongMetadata(track.id) }.getOrNull()
 +            },
@@ -537,12 +537,10 @@ index 0000000000000000000000000000000000000000..c3deac1d1325c27b0c71baf0b7f7d9aa
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..8220ac07237fce71d717b8b7a8deb06e4f797cc4
+index 0000000000000000000000000000000000000000..4dedc67a6467e3b629d7a27565c2cd9fc5d31075
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
-@@ -0,0 +1,87 @@
-+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
-+
+@@ -0,0 +1,57 @@
 +package com.metrolist.web
 +
 +import com.metrolist.shared.listentogether.ListenTogetherPlayback
@@ -550,83 +548,55 @@ index 0000000000000000000000000000000000000000..8220ac07237fce71d717b8b7a8deb06e
 +import com.metrolist.shared.model.SongItem
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
-+import kotlinx.coroutines.flow.map
-+import kotlinx.coroutines.flow.stateIn
-+import kotlinx.coroutines.CoroutineScope
-+import kotlinx.coroutines.Dispatchers
-+import kotlinx.coroutines.SupervisorJob
-+import kotlinx.coroutines.flow.SharingStarted
 +
-+// Listen Together is post-MVP on web: the manager is present
-+// so settings surfaces render, and this adapter mirrors the
-+// web playback controller state into its port. Remote
-+// commands drive the same controller local playback uses.
-+class WebListenTogetherPlayback(
-+    private val controller: WebPlaybackController,
-+) : ListenTogetherPlayback {
-+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-+
-+    override val connected: StateFlow<Boolean> = MutableStateFlow(true)
-+    override val currentSong: StateFlow<SongItem?> =
-+        controller.state.map { it.currentSong }.stateIn(scope, SharingStarted.Eagerly, null)
-+    override val playing: StateFlow<Boolean> =
-+        controller.state.map { it.isPlaying }.stateIn(scope, SharingStarted.Eagerly, false)
-+    override val positionMs: StateFlow<Long> = controller.positionFlow
-+    override val durationMs: StateFlow<Long> =
-+        controller.state.map { it.durationMs }.stateIn(scope, SharingStarted.Eagerly, 0)
-+    override val volume: StateFlow<Float> = controller.playbackVolume
-+    override val queue: StateFlow<List<SongItem>> =
-+        controller.state.map { it.queue }.stateIn(scope, SharingStarted.Eagerly, emptyList())
++// Listen Together is unavailable on web: the capability is
++// false, the entry point is hidden, and the manager refuses
++// to connect. MobileApp still requires a manager, so its
++// playback port is this no-op stub.
++class WebListenTogetherPlayback : ListenTogetherPlayback {
++    override val connected: StateFlow<Boolean> = MutableStateFlow(false)
++    override val currentSong: StateFlow<SongItem?> = MutableStateFlow(null)
++    override val playing: StateFlow<Boolean> = MutableStateFlow(false)
++    override val positionMs: StateFlow<Long> = MutableStateFlow(0)
++    override val durationMs: StateFlow<Long> = MutableStateFlow(0)
++    override val volume: StateFlow<Float> = MutableStateFlow(0f)
++    override val queue: StateFlow<List<SongItem>> = MutableStateFlow(emptyList())
 +    override val readiness: StateFlow<PlaybackReadiness> =
-+        controller.state.map {
-+            when {
-+                it.error != null -> PlaybackReadiness.FAILED
-+                it.isLoading -> PlaybackReadiness.BUFFERING
-+                it.currentSong != null -> PlaybackReadiness.READY
-+                else -> PlaybackReadiness.IDLE
-+            }
-+        }.stateIn(scope, SharingStarted.Eagerly, PlaybackReadiness.IDLE)
++        MutableStateFlow(PlaybackReadiness.IDLE)
 +
-+    override fun currentQueueTitle(): String? = controller.state.value.queueTitle
++    override fun currentQueueTitle(): String? = null
 +
-+    override fun currentQueueIndex(): Int? =
-+        controller.state.value.currentQueueIndex.takeIf { it >= 0 }
++    override fun currentQueueIndex(): Int? = null
 +
-+    override fun playbackSpeed(): Float = controller.state.value.playbackSpeed
++    override fun playbackSpeed(): Float = 1f
++
++    override val playbackSelectionGeneration: Long? = null
 +
 +    override suspend fun playQueueFromRemote(
 +        songs: List<SongItem>,
 +        startIndex: Int,
 +        title: String?,
-+    ): String? {
-+        if (songs.isEmpty()) return null
-+        controller.playQueue(songs, startIndex, title)
-+        return songs.getOrNull(startIndex)?.id
-+    }
++        expectedSelection: Long?,
++        onSelection: (Long) -> Unit,
++    ): String? = null
 +
 +    override fun setQueueTitleFromRemote(title: String?) = Unit
 +
-+    override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
-+        controller.addToQueue(songs)
-+    }
++    override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) = Unit
 +
-+    override suspend fun addToQueueFromRemote(song: SongItem) {
-+        controller.addToQueue(listOf(song))
-+    }
++    override suspend fun addToQueueFromRemote(song: SongItem) = Unit
 +
-+    override suspend fun skipToNextFromRemote() = controller.skipToNext()
++    override suspend fun skipToNextFromRemote() = Unit
 +
-+    override suspend fun skipToPreviousFromRemote() = controller.skipToPrevious()
++    override suspend fun skipToPreviousFromRemote() = Unit
 +
-+    override suspend fun setPlayingFromRemote(playing: Boolean) {
-+        if (playing != controller.state.value.isPlaying) controller.togglePlayPause()
-+    }
++    override suspend fun setPlayingFromRemote(playing: Boolean) = Unit
 +
-+    override suspend fun seekToFromRemote(positionMs: Long) = controller.seekTo(positionMs)
++    override suspend fun seekToFromRemote(positionMs: Long) = Unit
 +
-+    override suspend fun setPlaybackSpeedFromRemote(speed: Float) = controller.setPlaybackSpeed(speed)
++    override suspend fun setPlaybackSpeedFromRemote(speed: Float) = Unit
 +
-+    override suspend fun setVolumeFromRemote(volume: Float) = controller.setPlaybackVolume(volume)
++    override suspend fun setVolumeFromRemote(volume: Float) = Unit
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 new file mode 100644
@@ -18858,5 +18828,5 @@ literal 0
 HcmV?d00001
 
 -- 
-2.47.3
+2.43.0
 

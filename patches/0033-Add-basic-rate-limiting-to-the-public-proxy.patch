@@ -1,7 +1,7 @@
-From eaebf3721bf42c7db70a35972f27dfd7f9f17958 Mon Sep 17 00:00:00 2001
+From 3ebf50a08789a194741f2c119e29dd36ea77b980 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:12:19 +0000
-Subject: [PATCH 33/86] Add basic rate limiting to the public proxy
+Subject: [PATCH 33/84] Add basic rate limiting to the public proxy
 
 The site is public with no access gateway, so basic
 rate limiting in the proxy is the whole access story.
@@ -1116,5 +1116,5 @@ index 2c50f3aa44c8197d2927f68deec43456d7315d48..75668d6f37fdb9e26e6029869f329a8a
          const val HELLO_BACKOFF_MAX_MS = 60_000L
      }
 -- 
-2.47.3
+2.43.0
 

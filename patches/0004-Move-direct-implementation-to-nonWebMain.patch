@@ -1,7 +1,7 @@
-From 925eb47922c0d234bef29b25e78b7b50f95c99ab Mon Sep 17 00:00:00 2001
+From 6c82179aa87414f9224d63fbd6a5941ea53eb939 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH 04/86] Move direct implementation to nonWebMain
+Subject: [PATCH 04/84] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -498,5 +498,5 @@ similarity index 100%
 rename from shared/src/commonTest/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt
 rename to shared/src/nonWebTest/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt
 -- 
-2.47.3
+2.43.0
 

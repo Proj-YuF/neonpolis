@@ -1,0 +1,66 @@
+From 23ffa688351e16d4c726662937e921ec2fb9b81b Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 07:00:59 +0000
+Subject: [PATCH 70/84] Stop AI-label checks against an older proxy on web
+
+The live proxy predates the fetchAiLabel operation and
+answers it with unsupported. The caller retries a failed
+check every minute for every visible song, so one home
+load produced 27 identical 501 responses and console
+errors, repeating for as long as the page stayed open.
+
+One unsupported answer now disables the check for the
+session and returns null, the same unknown the caller
+already handles on any failure. A proxy that implements
+the operation is unaffected. Redeploying the proxy from
+the current series restores the labels themselves.
+
+Verified: :shared:compileKotlinWasmJs succeeds on the
+build host. Live verification of the deployed client
+against the older proxy is what found the spam; the
+fixed client is not deployed yet.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/api/ProxyMusicService.kt | 25 +++++++++++++++----
+ 1 file changed, 20 insertions(+), 5 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 926555b59c21fd7e544b5b6df1aeb0666be7a9f4..508222b2aef0e33a04c7036f33b016ebd5e6ba87 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -687,11 +687,26 @@ class ProxyMusicService(
+             GetSongMetadataRequest(videoId),
+         ).value
+ 
+-    override suspend fun fetchAiLabel(videoId: String): Boolean? =
+-        post<ValueResponse<Boolean?>, FetchAiLabelRequest>(
+-            "fetchAiLabel",
+-            FetchAiLabelRequest(videoId),
+-        ).value
++    // A proxy older than this client answers fetchAiLabel
++    // with unsupported. The caller retries a failed check
++    // every minute for every visible song, so one such
++    // answer disables the check for the session instead of
++    // spamming the proxy and the console. The label is
++    // advisory; null means unknown, as on any failure.
++    private var aiLabelUnsupported = false
++
++    override suspend fun fetchAiLabel(videoId: String): Boolean? {
++        if (aiLabelUnsupported) return null
++        return try {
++            post<ValueResponse<Boolean?>, FetchAiLabelRequest>(
++                "fetchAiLabel",
++                FetchAiLabelRequest(videoId),
++            ).value
++        } catch (_: UnsupportedFeatureException) {
++            aiLabelUnsupported = true
++            null
++        }
++    }
+ 
+     override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
+         post<List<SongItem>, GetSongsMetadataRequest>(
+-- 
+2.43.0
+

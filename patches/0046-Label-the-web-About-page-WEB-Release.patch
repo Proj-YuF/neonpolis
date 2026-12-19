@@ -1,0 +1,66 @@
+From 433e11be8edd8c698970c98b755c69ca4a5f22a8 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:51:21 +0000
+Subject: [PATCH 46/84] Label the web About page WEB Release
+
+The About badges read the visitor's machine and the
+build type. On web the architecture actual returned
+navigator.platform, so the deployed PWA called itself
+"LINUX X86_64" on a Linux desktop, and the release-task
+check that stamps BuildConfig.DEBUG did not recognize
+wasmJsBrowserDistribution, so the production bundle
+also called itself "Debug".
+
+The web architecture is now "web", like the blank
+fallback it replaces, and BrowserDistribution counts as
+a release task. Development executables still stamp
+DEBUG=true.
+
+Assisted-By: Meta
+---
+ shared/build.gradle.kts                                    | 6 +++++-
+ .../kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt | 7 +++++--
+ 2 files changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 029b2e9493d568c0966322602c8d4ff5417fe226..24e027746ec334145fb550122b08f4538ba0d223 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -735,7 +735,11 @@ val generateBuildConfig =
+                     name.contains("Release", ignoreCase = true) ||
+                     name.contains("Benchmark", ignoreCase = true) ||
+                     (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
+-                    name.contains("Distributable", ignoreCase = true)
++                    name.contains("Distributable", ignoreCase = true) ||
++                    // The web production bundle. Without this
++                    // the deployed PWA stamped DEBUG=true and
++                    // its About page read "Debug".
++                    name.contains("BrowserDistribution", ignoreCase = true)
+             }
+         val metrolistDebugProp =
+             providers
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
+index e007b47d11c172c77f6a5078031528dbb7ef70b6..9ed6aae414b6b0690f8e4183dfb0986885cd3932 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
+@@ -2,7 +2,6 @@ package com.metrolist.shared.utils
+ 
+ import com.metrolist.shared.web.jsDevicePixelRatio
+ import com.metrolist.shared.web.jsNavigatorLanguage
+-import com.metrolist.shared.web.jsNavigatorPlatform
+ import com.metrolist.shared.web.jsReload
+ import com.metrolist.shared.web.jsScreenHeight
+ import com.metrolist.shared.web.jsUrlHost
+@@ -38,4 +37,8 @@ actual fun tryOpenUrl(
+ 
+ actual fun getSystemLanguage(): String = jsNavigatorLanguage().toString().substringBefore('-').ifBlank { "en" }
+ 
+-actual fun getAppArchitecture(): String = jsNavigatorPlatform().toString().ifBlank { "web" }
++// The About badge names the app architecture. On web
++// that is the web build itself, not the visitor's
++// machine: navigator.platform reported values like
++// "Linux x86_64", which read as a native Linux build.
++actual fun getAppArchitecture(): String = "web"
+-- 
+2.43.0
+

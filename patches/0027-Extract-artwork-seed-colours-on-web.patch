@@ -1,7 +1,7 @@
-From b36e7fe4a2972d5613e40c9720d78b906b249e2c Mon Sep 17 00:00:00 2001
+From b4b2c50b16f069782a593be61df960413ae75975 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:25:38 +0000
-Subject: [PATCH 27/86] Extract artwork seed colours on web
+Subject: [PATCH 27/84] Extract artwork seed colours on web
 
 The web ThemeColorExtractor returned the default theme colour
 and the player platform service returned no artwork colours,
@@ -109,7 +109,7 @@ index a6a02e0a5cf7f7bca72611edbf9834c2d66d228c..fa26e53fa4550fccce0b36a2208bf372
  
  @Composable
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e4d8a6278b61539e388a5c6f37c2ca7b7582593b..14f38b79429087e3df1a4207646834d2cf98af16 100644
+index 8e9b656fdf1a5898a504aa70491c2d1c41ccc83e..b6cf9ddd6fac97ebbfdc654db498628ad7232d8f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -20,12 +20,15 @@ import androidx.compose.ui.unit.dp
@@ -171,5 +171,5 @@ index e4d8a6278b61539e388a5c6f37c2ca7b7582593b..14f38b79429087e3df1a4207646834d2
      override fun shareText(text: String) = shareTextJs(text.toJsString())
  
 -- 
-2.47.3
+2.43.0
 

@@ -1,7 +1,7 @@
-From 93d827f378511c8121dfbb21ec54c29101699855 Mon Sep 17 00:00:00 2001
+From c57f4a36ae64332c21c3057d4d8bcaae4393d8b2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:54:29 +0000
-Subject: [PATCH 30/86] Keep bottom navigation clear of system bars
+Subject: [PATCH 30/84] Keep bottom navigation clear of system bars
 
 The slim navigation bar applied window-inset padding
 inside its fixed 56dp height, so on edge-to-edge
@@ -53,5 +53,5 @@ index 7d526ce361442579ac88802681dadbe96f43cdae..2e2f5e9c52e9f851b35dc511262ae50b
  #shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:Roboto,system-ui,sans-serif}
  #shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}
 -- 
-2.47.3
+2.43.0
 

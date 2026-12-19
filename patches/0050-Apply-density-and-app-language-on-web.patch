@@ -1,0 +1,258 @@
+From 64dc08d988ae0721030e9e93485ff2a06fdee202 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:36:35 +0000
+Subject: [PATCH 50/84] Apply density and app language on web
+
+The Appearance display-density choice and the Content app
+language choice persisted (the language did not: the web
+apply actual was a no-op and nothing wrote the setting),
+but neither took effect on web. The web appearance provider
+was a pass-through, so no density scaling or resource
+locale was ever applied.
+
+The provider now mirrors the iOS host: LocalDensity scales
+by the persisted factor with window info and minimum touch
+target adjusted, the Compose resource environment carries
+the selected language with layout direction from
+Intl.Locale, and applying a language writes the setting.
+Home-section visibility switches, which the shared host
+never supplied, are wired from the home state so the
+Content group renders and toggles persist. The
+mobile-data animated-artwork switch is gated with the
+animated-covers capability it belongs to.
+
+Verified on the build host: see the series gate note in
+patches/README.md.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |   3 +
+ .../AppearanceSettingsRegistration.kt         |  12 +-
+ .../shared/ui/settings/IosSettingsHost.web.kt | 117 +++++++++++++++++-
+ .../com/metrolist/shared/web/WebInterop.kt    |   5 +
+ 4 files changed, 130 insertions(+), 7 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index e989be552d8beae660d94e21bfb0c9e8d904ccca..de8702def4d4919f2145b5caa4de7c29e7d68b8f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -296,6 +296,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
+ import com.metrolist.shared.ui.settings.SharedSettingsHost
+ import com.metrolist.shared.ui.settings.SharedSettingsScreen
+ import com.metrolist.shared.ui.settings.applyIosAppLanguage
++import com.metrolist.shared.ui.settings.settingsHomeSections
+ import com.metrolist.shared.ui.settings.rememberIosAppIconActions
+ import com.metrolist.shared.ui.settings.rememberIosFontActions
+ import com.metrolist.shared.ui.settings.rememberIosLogExportAction
+@@ -1556,6 +1557,8 @@ fun MobileApp(
+                                         onOpenArtist = { open(MobileRoute.Artist(it, "")) },
+                                         onSeedColorSelected = { appRevision++ },
+                                         onClearSearchHistory = searchViewModel::clearSearchHistory,
++                                        homeSections = settingsHomeSections(homeState),
++                                        onHomeSectionVisibilityChanged = Settings.shared::toggleHomeSectionVisibility,
+                                         availablePages =
+                                             buildSet {
+                                                 addAll(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
+index 3db2c4bc25e7106702907dee2f0a7d9e0dcdbcce..b1dffd6664adbf410907d126199aecb405228020 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
+@@ -904,8 +904,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+                     switch(
+                         id = "disableAnimatedArtworkOnMobileData",
+                         title = stringResource(Res.string.disable_animated_artwork_on_mobile_data),
+-                        description = stringResource(Res.string.disable_animated_artwork_on_mobile_data_desc),
+-                        checked = settings.disableAnimatedArtworkOnMobileData,
++                        description =
++                            stringResource(
++                                if (PlatformCapabilities.animatedCovers) {
++                                    Res.string.disable_animated_artwork_on_mobile_data_desc
++                                } else {
++                                    Res.string.feature_unsupported_on_platform
++                                },
++                            ),
++                        checked = settings.disableAnimatedArtworkOnMobileData && PlatformCapabilities.animatedCovers,
++                        enabled = PlatformCapabilities.animatedCovers,
+                     ) { settings.disableAnimatedArtworkOnMobileData = it }
+                 }
+                 choice(
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+index 9a7209b913d4d3fa384715b09e6b9ed8e5bf1baf..6b85ad874109c7998667f73a35e7981890bdfc90 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+@@ -1,29 +1,63 @@
++@file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
++
+ package com.metrolist.shared.ui.settings
+ 
++import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalLayoutDirection
++import androidx.compose.ui.platform.LocalLocaleList
++import androidx.compose.ui.platform.LocalViewConfiguration
++import androidx.compose.ui.platform.LocalWindowInfo
++import androidx.compose.ui.platform.ViewConfiguration
++import androidx.compose.ui.platform.WindowInfo
++import androidx.compose.ui.text.intl.Locale
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.unit.DpSize
++import androidx.compose.ui.unit.LayoutDirection
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.app_font_active
+ import com.metrolist.shared.generated.resources.app_font_bundled
+ import com.metrolist.shared.generated.resources.app_font_google_sans_flex
+ import com.metrolist.shared.generated.resources.app_font_system
+ import com.metrolist.shared.generated.resources.app_font_tap_to_use
++import com.metrolist.shared.settings.DensityScale
+ import com.metrolist.shared.settings.MAX_FONT_IMPORT_BYTES
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.settings.WebFontChoice
++import com.metrolist.shared.settings.localeRegionQualifier
++import com.metrolist.shared.settings.resolveAppLanguageTag
++import com.metrolist.shared.ui.theme.LocalPlatformDensity
+ import com.metrolist.shared.ui.theme.WebFontManager
+ import com.metrolist.shared.web.WebDiagnosticsLog
+ import com.metrolist.shared.web.downloadWebText
++import com.metrolist.shared.web.jsLocaleIsRtl
+ import com.metrolist.shared.web.jsSetScreenWakeLock
+ import com.metrolist.shared.web.pickWebFile
++import com.metrolist.shared.web.toJs
+ import com.metrolist.shared.youtube.playback.PlaybackEventLog
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.launch
++import org.jetbrains.compose.resources.ComposeEnvironment
++import org.jetbrains.compose.resources.DefaultComposeEnvironment
++import org.jetbrains.compose.resources.ExperimentalResourceApi
++import org.jetbrains.compose.resources.InternalResourceApi
++import org.jetbrains.compose.resources.LanguageQualifier
++import org.jetbrains.compose.resources.LocalComposeEnvironment
++import org.jetbrains.compose.resources.RegionQualifier
++import org.jetbrains.compose.resources.ResourceEnvironment
++import org.jetbrains.compose.resources.ScriptQualifier
+ import org.jetbrains.compose.resources.stringResource
+ 
+-// iOS settings host surface on web. App icons and language
+-// application stay no-ops; the font page offers the bundled
++// iOS settings host surface on web. App icons stay a no-op
++// (the choice list is empty, so the row never renders); the
++// appearance provider applies the display-density scale and
++// the app language, mirroring the iOS host. The font page
++// offers the bundled
+ // Google Sans Flex (the default) and the system family
+ // alongside custom font import, log export runs through the
+ // web file picker and anchor download, and the player
+@@ -32,8 +66,80 @@ import org.jetbrains.compose.resources.stringResource
+ @Composable
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+ 
++@OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
+ @Composable
+-actual fun IosAppearanceProvider(content: @Composable () -> Unit) = content()
++actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
++    val settings = Settings.shared
++    // Display density: scale LocalDensity by the persisted
++    // factor, as the iOS and desktop providers do. The window
++    // info and minimum touch target adjust with it so layout
++    // breakpoints and targets keep their physical size.
++    val systemDensity = LocalDensity.current
++    val userScale = DensityScale.fromValue(settings.densityScaleFactor).value
++    val density = Density(systemDensity.density * userScale, systemDensity.fontScale)
++    val windowInfo = LocalWindowInfo.current
++    val scaledWindowInfo =
++        remember(windowInfo, density) {
++            object : WindowInfo by windowInfo {
++                override val containerDpSize: DpSize
++                    get() = with(density) { DpSize(windowInfo.containerSize.width.toDp(), windowInfo.containerSize.height.toDp()) }
++            }
++        }
++    val systemViewConfiguration = LocalViewConfiguration.current
++    val touchTargetScale = (1f / userScale).coerceAtLeast(1f)
++    val viewConfiguration =
++        remember(systemViewConfiguration, touchTargetScale) {
++            object : ViewConfiguration by systemViewConfiguration {
++                override val minimumTouchTargetSize = systemViewConfiguration.minimumTouchTargetSize * touchTargetScale
++            }
++        }
++    // App language: Compose Resources has no public locale
++    // provider; the resource environment controls generated
++    // resources, and the layout direction follows the tag.
++    val baseEnvironment = DefaultComposeEnvironment.rememberEnvironment()
++    val systemLanguageTags = LocalLocaleList.current.map(Locale::toLanguageTag)
++    val languageTag = resolveAppLanguageTag(settings.appLanguage, systemLanguageTags)
++    val layoutDirection =
++        when {
++            languageTag.isBlank() -> LocalLayoutDirection.current
++            jsLocaleIsRtl(languageTag.toJs()) -> LayoutDirection.Rtl
++            else -> LayoutDirection.Ltr
++        }
++    val resourceEnvironment =
++        remember(languageTag, baseEnvironment) {
++            if (languageTag.isBlank()) {
++                null
++            } else {
++                val locale = Locale(languageTag)
++                ResourceEnvironment(
++                    LanguageQualifier(locale.language),
++                    ScriptQualifier(locale.script),
++                    RegionQualifier(localeRegionQualifier(languageTag)),
++                    baseEnvironment.theme,
++                    baseEnvironment.density,
++                )
++            }
++        }
++    val composeEnvironment =
++        remember(resourceEnvironment) {
++            resourceEnvironment?.let { environment ->
++                object : ComposeEnvironment {
++                    @Composable
++                    override fun rememberEnvironment(): ResourceEnvironment = environment
++                }
++            } ?: DefaultComposeEnvironment
++        }
++    CompositionLocalProvider(
++        LocalPlatformDensity provides systemDensity,
++        LocalDensity provides density,
++        LocalWindowInfo provides scaledWindowInfo,
++        LocalViewConfiguration provides viewConfiguration,
++        LocalMinimumInteractiveComponentSize provides LocalMinimumInteractiveComponentSize.current * touchTargetScale,
++        LocalComposeEnvironment provides composeEnvironment,
++        LocalLayoutDirection provides layoutDirection,
++        content = content,
++    )
++}
+ 
+ @Composable
+ actual fun IosPlayerVisibilityEffect(
+@@ -158,5 +264,6 @@ actual fun rememberIosLogExportAction(
+         },
+     )
+ 
+-@Suppress("UNUSED_PARAMETER")
+-actual fun applyIosAppLanguage(language: String) = Unit
++actual fun applyIosAppLanguage(language: String) {
++    Settings.shared.appLanguage = language
++}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+index 93c94b94f89aaadbefef4a37f74f8fe983fc8220..f4b570a99e30eec1f65040147e632948efc8da04 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+@@ -34,6 +34,11 @@ internal external fun jsNavigatorLanguage(): JsString
+ @JsFun("() => (window.navigator.languages || []).join(',')")
+ internal external fun jsNavigatorLanguages(): JsString
+ 
++@JsFun(
++    "(tag) => { try { const info = new Intl.Locale(tag).textInfo; return !!(info && info.direction === 'rtl'); } catch { return false; } }",
++)
++internal external fun jsLocaleIsRtl(tag: JsString): Boolean
++
+ @JsFun("() => window.navigator.userAgent || ''")
+ internal external fun jsUserAgent(): JsString
+ 
+-- 
+2.43.0
+

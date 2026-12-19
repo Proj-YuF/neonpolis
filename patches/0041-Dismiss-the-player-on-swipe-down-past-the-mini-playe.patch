@@ -1,7 +1,7 @@
-From cf5ba0a6b1c1513470fd3d49cbfad54a65eca605 Mon Sep 17 00:00:00 2001
+From 6be611dd1ea4a02875fb1af1f504c3dc2d238f9f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
-Subject: [PATCH 41/86] Dismiss the player on swipe down past the mini player
+Subject: [PATCH 41/84] Dismiss the player on swipe down past the mini player
 
 Android already dismisses the player sheet when it is
 swiped down past the mini player: the sheet follows the
@@ -209,5 +209,5 @@ index 11175f2e8eba885dff93e517a1bf0c4abe197b7b..8adb152b3194dd762f82aa18e99e1c5c
          audioSeek(audio, positionMs.coerceAtLeast(0) / 1000.0)
          mutablePosition.value = positionMs.coerceAtLeast(0)
 -- 
-2.47.3
+2.43.0
 

@@ -1,7 +1,7 @@
-From 78ae6ef50dbdb22ae52636b74420cd1b6cd49a68 Mon Sep 17 00:00:00 2001
+From 8969697ab3b5911278fdce61fe53679ab92da6de Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:22:09 +0000
-Subject: [PATCH 03/86] Split client decorator out of repository
+Subject: [PATCH 03/84] Split client decorator out of repository
 
 The repository mixes remote calls with offline database
 fallback, blocked-content filtering, and settings reads. A
@@ -1248,5 +1248,5 @@ index 0000000000000000000000000000000000000000..68bdafda8f962f9edf189377ddc51ca4
 +internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
 +    YouTubeRepository(innerTube)
 -- 
-2.47.3
+2.43.0
 

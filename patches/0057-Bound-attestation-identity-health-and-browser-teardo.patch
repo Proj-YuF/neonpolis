@@ -1,0 +1,471 @@
+From 1493abdaff0c58b4e238bebaf08f82796e66db63 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:33:03 +0000
+Subject: [PATCH 57/84] Bound attestation identity health and browser teardown
+
+An accepted attestation identity was reused forever
+until SABR rejected it during a resolve. Visitor data
+and cached tokens age out upstream, so the failure
+surfaced mid-track; and when a resolve failed for
+infrastructure reasons (dead browser, broken mint
+path) the same identity was retried for every later
+track, failing playback indefinitely. Browser teardown
+force-killed Chrome's parent first-class: if the proxy
+died, the Node bridge and its Chrome were orphaned,
+and a hung close step could keep the browser and its
+profile alive behind it, leaking processes and
+profile directories under identity churn.
+
+Identities now carry health accounting: first
+acceptance time, resolved tracks, and consecutive
+infrastructure failures. An accepted identity older
+than the cap (twelve hours by default,
+PROXY_IDENTITY_MAX_AGE_HOURS) is retired before reuse
+and fresh identities race instead; three consecutive
+infrastructure failures retire it too, while a single
+unavailable video never does. A browser that died
+between mints is replaced in the same call instead of
+failing the track that discovers it. Teardown closes
+the bridge pipe first so Node kills and reaps Chrome,
+forces only what survives, and the bridge itself
+kills Chrome when its stdin ends or it is signalled,
+so a dead proxy leaves no orphaned browser. Identity
+close steps are time-bounded and profile deletion
+retries before giving up.
+
+Assisted-By: Meta
+---
+ proxy/README.md                               |  17 ++-
+ .../com/metrolist/proxy/AttestationRace.kt    |  46 +++++++-
+ .../metrolist/proxy/ChromiumPoTokenRuntime.kt |  74 ++++++++++--
+ .../com/metrolist/proxy/PlaybackIdentity.kt   | 110 +++++++++++++++++-
+ .../com/metrolist/proxy/IdentityHealthTest.kt |  46 ++++++++
+ 5 files changed, 276 insertions(+), 17 deletions(-)
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/IdentityHealthTest.kt
+
+diff --git a/proxy/README.md b/proxy/README.md
+index 9c4399f35823b1fb3792ad3fffd4f50caae5fdc2..a210629ff721a4fcf03acb532fa0e8c0a87d614a 100644
+--- a/proxy/README.md
++++ b/proxy/README.md
+@@ -44,6 +44,10 @@ Environment:
+   `4`, clamped to 1..8).
+ - `PROXY_ATTESTATION_MAX_CONCURRENT` — process-wide bound on
+   concurrent race attempts (default `8`, clamped to 1..16).
++- `PROXY_IDENTITY_MAX_AGE_HOURS` — how long an attestation
++  identity SABR accepted is reused before it is retired and
++  fresh identities race again (default `12`, clamped to
++  1..72). Repeated infrastructure failures retire it sooner.
+ 
+ ## Container image
+ 
+@@ -110,7 +114,10 @@ Each identity gets its own server-side session: HTTP client,
+ browsing transport session, repository, lyrics client, and a
+ disposable playback identity (fresh visitor, own browser
+ profile) that is kept and reused once SABR accepts it.
+-Sessions are LRU-evicted and expire when idle.
++Sessions are LRU-evicted and expire when idle; a
++background sweep expires idle sessions even when no new
++request arrives, and a session with a request in flight
++is never evicted. Media range requests take no session.
+ 
+ The account cookie is never stored. The client sends it per
+ request in the `X-Metrolist-Cookie` header; the proxy
+@@ -174,7 +181,13 @@ fails.
+ 
+ Media tokens are HMAC-SHA256 signed, bind the entry, video,
+ and expiry, and live for the lesser of a fixed cap and the
+-upstream resource expiry.
++upstream resource expiry. Cache entries are swept at token
++expiry, failed collections after a short grace period, and
++budget eviction prefers failed, completed, then abandoned
++entries; entries with active readers are never evicted.
++The web client re-resolves once on a stream error, so an
++expired token after a long pause resumes instead of
++failing.
+ 
+ ## Known gaps
+ 
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
+index 43dc16fd17645bf04aa7c696a9fb45d6e4f51700..0655fc3b133fd045ea3b6b67f2ae0a30dcd51118 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
+@@ -40,6 +40,11 @@ private val attestationPermits =
+ 
+ private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+ 
++// Failure codes that indict the identity's browser or
++// mint path rather than the requested video.
++private val INFRASTRUCTURE_FAILURE_CODES =
++    setOf("upstream_network", "sabr_attestation_unavailable", "internal")
++
+ /** An attested resolution: resource, media path, and expiry. */
+ class AttestedStream(
+     val resource: PlaybackResource,
+@@ -109,11 +114,47 @@ suspend fun resolveAttested(
+             )
+         }
+         var attemptsLeft = ATTESTATION_ATTEMPTS
++        if (current.accepted && current.health.isStale()) {
++            System.err.println(
++                "[proxy] attestation identity stale video=$videoId " +
++                    "resolvedTracks=${current.health.resolvedTracks}; " +
++                    "racing fresh identities",
++            )
++            current.accepted = false
++            session.retirePlaybackIdentity(current)
++        }
+         if (current.accepted) {
+             attemptsLeft--
+             when (val outcome = attempt(current, cookie, media, resolve, AttemptHolder())) {
+-                is AttemptOutcome.Attested -> return@withLock outcome.stream
+-                is AttemptOutcome.Failed -> throw outcome.error
++                is AttemptOutcome.Attested -> {
++                    current.health.recordSuccess()
++                    return@withLock outcome.stream
++                }
++
++                is AttemptOutcome.Failed -> {
++                    // Only infrastructure failures count
++                    // against the identity: an unavailable
++                    // video must not retire a visitor SABR
++                    // accepted. Repeated infrastructure
++                    // failures mean the browser or mint path
++                    // is broken under this identity, so
++                    // retire it and let the next resolve
++                    // race fresh instead of failing forever.
++                    val code = mapError(outcome.error).code
++                    if (code in INFRASTRUCTURE_FAILURE_CODES &&
++                        current.health.recordFailure()
++                    ) {
++                        System.err.println(
++                            "[proxy] attestation identity retired " +
++                                "video=$videoId failures=" +
++                                "${current.health.consecutiveFailures} " +
++                                "code=$code",
++                        )
++                        current.accepted = false
++                        session.retirePlaybackIdentity(current)
++                    }
++                    throw outcome.error
++                }
+                 is AttemptOutcome.Rejected -> {
+                     // The accepted identity stopped attesting.
+                     // Retire it and race fresh identities.
+@@ -147,6 +188,7 @@ suspend fun resolveAttested(
+                     "elapsedMs=${System.currentTimeMillis() - startedMs}",
+             )
+             wave.winner?.let { winner ->
++                winner.identity.health.recordSuccess()
+                 session.adoptPlaybackIdentity(winner.identity)
+                 return@withLock winner.stream
+             }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+index d899bedf4ef3ecf4f545366fe3b8ea0fc386156e..fb8ebe1140955900b067852b02b679009413bc5c 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+@@ -101,6 +101,10 @@ class ChromiumPoTokenRuntime(
+         mutex.withLock {
+             check(!closed) { "Chromium PO token runtime is closed" }
+             check(available) { "Chromium PO token runtime is unavailable" }
++            // A browser that died between evaluates (OOM
++            // kill, crash) is replaced in this call instead
++            // of failing the track that discovers it.
++            if (browser?.isAlive() == false) closeBrowser()
+             val active = browser ?: startBrowser().also { browser = it }
+             try {
+                 active.evaluate(script)
+@@ -120,11 +124,28 @@ class ChromiumPoTokenRuntime(
+         mutex.withLock {
+             closeBrowser()
+             profile?.let { dir ->
+-                val _ = runCatching {
+-                    Files.walk(dir).use { paths ->
+-                        paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
++                // Chrome can hold profile files briefly
++                // after exit; retry before giving up, since
++                // a leftover profile per identity is a slow
++                // disk leak under identity churn.
++                var deleted = false
++                repeat(3) { attempt ->
++                    if (!deleted) {
++                        if (attempt > 0) delay(200)
++                        val _ = runCatching {
++                            Files.walk(dir).use { paths ->
++                                paths.sorted(Comparator.reverseOrder())
++                                    .forEach(Files::deleteIfExists)
++                            }
++                        }
++                        deleted = !Files.exists(dir)
+                     }
+                 }
++                if (!deleted) {
++                    System.err.println(
++                        "proxy: PO token profile cleanup incomplete",
++                    )
++                }
+             }
+             profile = null
+         }
+@@ -411,22 +432,43 @@ class ChromiumPoTokenRuntime(
+             }
+         }
+ 
++        fun isAlive(): Boolean = process?.isAlive == true
++
+         fun close() {
+             pending.values.forEach {
+                 it.completeExceptionally(IllegalStateException("Browser closed"))
+             }
+             pending.clear()
+             process?.let { child ->
+-                val descendants = child.toHandle().descendants().toList()
+-                descendants.forEach { it.destroyForcibly() }
+-                child.destroyForcibly()
++                // Graceful first: closing the bridge's stdin
++                // makes Node kill Chrome and exit, so Chrome
++                // is reaped by its parent instead of being
++                // orphaned to PID 1. Force only what is
++                // still alive after a short wait, descendants
++                // before the bridge so nothing reparents and
++                // survives as a zombie.
+                 val _ = runCatching { child.outputStream.close() }
+-                child.waitFor(2, TimeUnit.SECONDS)
+-                descendants.forEach { descendant ->
+-                    if (descendant.isAlive) {
+-                        val _ = runCatching { descendant.onExit().get(2, TimeUnit.SECONDS) }
++                if (!child.waitFor(1, TimeUnit.SECONDS)) {
++                    val descendants =
++                        child.toHandle().descendants().toList()
++                    descendants.forEach { it.destroyForcibly() }
++                    child.destroyForcibly()
++                    child.waitFor(2, TimeUnit.SECONDS)
++                    descendants.forEach { descendant ->
++                        if (descendant.isAlive) {
++                            val _ = runCatching {
++                                descendant.onExit().get(2, TimeUnit.SECONDS)
++                            }
++                        }
+                     }
+                 }
++                if (child.isAlive) {
++                    System.err.println(
++                        "proxy: PO token browser did not exit",
++                    )
++                }
++                val _ = runCatching { child.inputStream.close() }
++                val _ = runCatching { child.errorStream.close() }
+             }
+             reader?.takeUnless { Thread.currentThread() == it }?.join(2_000)
+             reader = null
+@@ -514,6 +556,18 @@ const child = spawn(process.argv[1], args, {
+ });
+ process.on('exit', () => child.kill('SIGKILL'));
+ child.on('exit', () => process.exit(1));
++// If the proxy dies or closes the pipe, do not leave an
++// orphaned Chrome behind: stdin ending means the owner
++// is gone. Signals get the same treatment.
++const shutdown = () => { try { child.kill('SIGKILL'); } catch (e) {} process.exit(1); };
++process.stdin.on('end', shutdown);
++process.stdin.on('close', shutdown);
++process.stdin.on('error', shutdown);
++process.on('SIGTERM', shutdown);
++process.on('SIGINT', shutdown);
++child.stdio[3].on('error', () => {});
++child.stdio[4].on('error', shutdown);
++process.stdout.on('error', shutdown);
+ process.stdin.pipe(child.stdio[3]);
+ const payload = Buffer.alloc(1024 * 1024);
+ let size = 0;
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+index 7ef81932810e84105ef501e3d7538fbf1bccc65d..7d5ff6a570d7ce0fa354e58dd5532271b4f2f98d 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.cancel
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.withTimeoutOrNull
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import java.util.concurrent.atomic.AtomicBoolean
+@@ -106,6 +107,20 @@ class PlaybackIdentity(
+     /** SABR has answered protection status 1 under this identity. */
+     @Volatile
+     var accepted: Boolean = false
++        set(value) {
++            field = value
++            if (value) health.recordAccepted()
++        }
++
++    /**
++     * Age and failure accounting for this identity. An
++     * accepted identity is precious (mint acceptance is a
++     * per-visitor lottery), so it is retired only on
++     * evidence it stopped working: attestation rejection,
++     * repeated infrastructure failures, or old age. A
++     * single unavailable video never retires it.
++     */
++    val health = IdentityHealth()
+ 
+     /** A resolve has run under this identity. */
+     @Volatile
+@@ -147,12 +162,101 @@ class PlaybackIdentity(
+     fun close() {
+         if (!closed.compareAndSet(false, true)) return
+         closeScope.launch {
+-            val _ = runCatching { streamResolver.close() }
+-            val _ = runCatching { tokenProvider?.close() }
+-            val _ = runCatching { poTokenRuntime.close() }
++            // Each step is time-bounded so one hung close
++            // cannot keep the browser (and its profile)
++            // alive behind it; teardown always reaches the
++            // runtime that owns the Chrome process.
++            val _ = runCatching {
++                withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
++                    streamResolver.close()
++                }
++            }
++            val _ = runCatching {
++                withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
++                    tokenProvider?.close()
++                }
++            }
++            val _ = runCatching {
++                withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
++                    poTokenRuntime.close()
++                }
++            }
+             val _ = runCatching { cipherService.dispose() }
+             val _ = runCatching { innerTube.close() }
+             closeScope.cancel()
+         }
+     }
++
++    private companion object {
++        const val CLOSE_STEP_TIMEOUT_MS = 5_000L
++    }
++}
++
++/**
++ * Health accounting for one attestation identity: when
++ * SABR accepted it, how many tracks it resolved, and how
++ * many infrastructure failures it has hit in a row.
++ * Pure and clock-injected so the retirement rules are
++ * unit-testable without a browser.
++ */
++class IdentityHealth(
++    private val nowMs: () -> Long = System::currentTimeMillis,
++    private val maxAcceptedAgeMs: Long = defaultMaxAcceptedAgeMs(),
++    private val maxConsecutiveFailures: Int = 3,
++) {
++    @Volatile
++    var acceptedAtMs: Long? = null
++        private set
++
++    @Volatile
++    var resolvedTracks: Int = 0
++        private set
++
++    @Volatile
++    var consecutiveFailures: Int = 0
++        private set
++
++    fun recordAccepted() {
++        // First acceptance only: re-attesting on a later
++        // track must not slide the age cap forward.
++        if (acceptedAtMs == null) acceptedAtMs = nowMs()
++        consecutiveFailures = 0
++    }
++
++    fun recordSuccess() {
++        resolvedTracks++
++        consecutiveFailures = 0
++    }
++
++    /**
++     * Count one infrastructure failure. Returns true when
++     * the identity should be retired instead of reused.
++     */
++    fun recordFailure(): Boolean {
++        consecutiveFailures++
++        return consecutiveFailures >= maxConsecutiveFailures
++    }
++
++    /**
++     * An accepted identity older than the cap is retired
++     * before reuse: visitor data and cached tokens age
++     * out upstream, and discovering that mid-track costs
++     * a failed resolve plus a fresh race anyway. Racing
++     * fresh on a schedule bounds the blast radius to one
++     * resolve. PROXY_IDENTITY_MAX_AGE_HOURS overrides,
++     * clamped to 1..72.
++     */
++    fun isStale(): Boolean {
++        val acceptedAt = acceptedAtMs ?: return false
++        return nowMs() - acceptedAt > maxAcceptedAgeMs
++    }
++
++    companion object {
++        fun defaultMaxAcceptedAgeMs(): Long {
++            val hours =
++                (System.getenv("PROXY_IDENTITY_MAX_AGE_HOURS")
++                    ?.toLongOrNull() ?: 12L).coerceIn(1L, 72L)
++            return hours * 60 * 60 * 1000L
++        }
++    }
+ }
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/IdentityHealthTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/IdentityHealthTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f63d2b9f30e44458905a46b0909049405c2fc6b
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/IdentityHealthTest.kt
+@@ -0,0 +1,46 @@
++package com.metrolist.proxy
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class IdentityHealthTest {
++    private var now = 0L
++
++    private fun health() =
++        IdentityHealth(
++            nowMs = { now },
++            maxAcceptedAgeMs = 12 * 60 * 60 * 1000L,
++            maxConsecutiveFailures = 3,
++        )
++
++    @Test
++    fun acceptedIdentityGoesStaleOnSchedule() {
++        val health = health()
++        assertFalse(health.isStale())
++        health.recordAccepted()
++        now += 11 * 60 * 60 * 1000L
++        // Re-attesting on a later track does not slide the
++        // age cap forward.
++        health.recordAccepted()
++        assertFalse(health.isStale())
++        now += 2 * 60 * 60 * 1000L
++        assertTrue(health.isStale())
++    }
++
++    @Test
++    fun repeatedInfrastructureFailuresRetireIdentity() {
++        val health = health()
++        health.recordAccepted()
++        assertFalse(health.recordFailure())
++        assertFalse(health.recordFailure())
++        // A success clears the streak: only consecutive
++        // failures indict the identity.
++        health.recordSuccess()
++        assertEquals(1, health.resolvedTracks)
++        assertFalse(health.recordFailure())
++        assertFalse(health.recordFailure())
++        assertTrue(health.recordFailure())
++    }
++}
+-- 
+2.43.0
+

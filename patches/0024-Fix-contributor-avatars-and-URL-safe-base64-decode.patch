@@ -1,7 +1,7 @@
-From bab7f621e8dc4e248457196b23d6dea520efee10 Mon Sep 17 00:00:00 2001
+From b48360dde7b3c78d0e856ef894f618da1e4dac8b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH 24/86] Fix contributor avatars and URL-safe base64 decode
+Subject: [PATCH 24/84] Fix contributor avatars and URL-safe base64 decode
 
 Contributor avatars load from github.com/<handle>.png, whose
 redirect the browser refuses to fetch cross-origin, so the
@@ -136,7 +136,7 @@ index 0000000000000000000000000000000000000000..b8b85dca2f0b3f349bac54b50627686e
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b380181e6a428119c9b7edbdbc4c28ba9eaa8b26..e4d8a6278b61539e388a5c6f37c2ca7b7582593b 100644
+index 7f5d6892351d3a6e019034ab2d2f1eec6791386d..8e9b656fdf1a5898a504aa70491c2d1c41ccc83e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -52,6 +52,13 @@ import com.metrolist.shared.state.SongMetadataState
@@ -211,5 +211,5 @@ index 0eceb370f2754f5bb0581987ec90c95b95bacd34..41bb5c6cc28324ce08d93e1c794ac3d5
    const cache = await caches.open(ARTWORK);
    const cached = await cache.match(request);
 -- 
-2.47.3
+2.43.0
 

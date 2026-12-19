@@ -1,7 +1,7 @@
-From b0a1de4051cfc450a95db158b9272a13f0790cdd Mon Sep 17 00:00:00 2001
+From d46d39fa06b12662f51a01247ffd98927a2d8f40 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 37/86] Add web file picker and export actuals
+Subject: [PATCH 37/84] Add web file picker and export actuals
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -836,7 +836,7 @@ index 661c28cfca02da135e9943eeb4c216177a89b7bb..17b248ea7e031cb5bbd4eb6e7d71ab14
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ebc6d9bc50abab328ac41ae15901562fa23cff2c..057f0ac42be326fbaccf8447c074d54ad3400900 100644
+index 5a98b9c749ff0ade15f1f342fdc18eec0802afcf..44054076481003333cdc95d56ead0cb81a252be4 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -54,6 +54,9 @@ import com.metrolist.shared.state.SongMetadataState
@@ -1468,5 +1468,5 @@ index 705f5112534260698b29c0d625843e489e3b2c8d..bdd0c7b3873f2f8a0f0b72cab3093398
      throw error;
    }
 -- 
-2.47.3
+2.43.0
 

@@ -1,7 +1,7 @@
-From 9b99a4593ae48d0e44009c051cb5fa346bb66851 Mon Sep 17 00:00:00 2001
+From 5470b20819777c9807fd4376436e2a250366cfeb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 13/86] Add sqlite-web OPFS database driver
+Subject: [PATCH 13/84] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -1062,7 +1062,7 @@ index 784ac2757833e8d24d9c8e4ef4b433399043124f..210d09b8a662b0ac5d38e67482592098
 +    dependsOn(fetchSqliteWasm)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index c6e26159b52eea2aa1fe21336b0641adafa37856..e723cb978cacf041ece467e48c2ffb44bca05b45 100644
+index 82aaaeffac4d028bbcd255b9c9811d902649d036..af75b1e0092296e1cace1e7857c2d692d1f8072b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -105,7 +105,14 @@ private external fun removeShell()
@@ -1444,5 +1444,5 @@ index 0000000000000000000000000000000000000000..118e3e87076bd6f4b11d77ed0c6f6434
 +  enqueue(id, data, Date.now() + BUSY_RETRY_BUDGET_MS, BUSY_RETRY_MIN_MS);
 +};
 -- 
-2.47.3
+2.43.0
 

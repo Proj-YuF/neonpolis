@@ -1,7 +1,7 @@
-From 28027dd1b7b029bdbea9524842057ed1b2be5d1a Mon Sep 17 00:00:00 2001
+From 0f494802b6066fc58b9bae0ebc161a00383ef9a9 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH 21/86] Check for updates via version.txt build hash
+Subject: [PATCH 21/84] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,7 +22,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e723cb978cacf041ece467e48c2ffb44bca05b45..b380181e6a428119c9b7edbdbc4c28ba9eaa8b26 100644
+index af75b1e0092296e1cace1e7857c2d692d1f8072b..7f5d6892351d3a6e019034ab2d2f1eec6791386d 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -130,12 +130,8 @@ private external fun serviceWorkerUpdateReady(): Boolean
@@ -157,5 +157,5 @@ index 0000000000000000000000000000000000000000..38f8e886e1a6d733aa9bfa7282568f83
 @@ -0,0 +1 @@
 +dev
 -- 
-2.47.3
+2.43.0
 

@@ -1,7 +1,7 @@
-From 54e8aad366f0e67708dc53f9ac03859bbacd6d8f Mon Sep 17 00:00:00 2001
+From 183f92dd8d0c2c88a4bf6f80c660c3bb18d29a34 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:47:21 +0000
-Subject: [PATCH 36/86] Gate unsupported capabilities in the UI
+Subject: [PATCH 36/84] Gate unsupported capabilities in the UI
 
 PlatformCapabilities only covered account, client SABR,
 playback tracking, and devtools, so post-MVP surfaces
@@ -23,8 +23,10 @@ all false on web and true elsewhere. Entry points stay
 visible but disabled with the unsupported notice: Cast
 and cast-button switches, screenshot privacy, video
 and animated-cover switches, the romanization page,
-the DeviceConnect and Listen Together settings pages,
-and the Listen Together room screen. The manager also
+the DeviceConnect settings page, and the Listen
+Together room screen. The Listen Together settings
+entry is hidden outright where the capability is
+missing. The manager also
 refuses to enable, connect, create, or join without
 the capability, so a deep link cannot start a session
 the codec cannot serve. The player platform reads
@@ -60,13 +62,13 @@ Assisted-By: Meta
  .../ui/settings/LyricsSettingsRegistration.kt | 17 ++++-
  .../settings/PlaybackSettingsRegistration.kt  | 13 +++-
  .../settings/PrivacySettingsRegistration.kt   | 18 +++--
- .../ui/settings/SharedIntegrationsScreen.kt   | 11 +++-
+ .../ui/settings/SharedIntegrationsScreen.kt   | 17 +++--
  .../ui/statistics/StatisticsShareDialog.kt    |  2 +-
  .../shared/ui/wrapped/WrappedSoundtrack.kt    |  3 +-
  .../shared/platform/PlatformCapabilities.kt   |  8 +++
  .../platform/PlatformCapabilities.web.kt      | 17 ++++-
  .../metrolist/web/WebPlaybackController.kt    | 64 +++++++++++++++++-
- 15 files changed, 276 insertions(+), 45 deletions(-)
+ 15 files changed, 279 insertions(+), 48 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 index a9410a9941a5db91fca1013d1cb7f9d4496a7ca7..799c3cfd7a13641cfa927bc9eea626b49c7f69fa 100644
@@ -567,7 +569,7 @@ index 5f741fc0f83dce8021a32b6bd470292cdd512890..f73e5f8f7565a6f5ca81bfd31ff6ed53
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index d8cd700566ab1f2c07a43828b6761aa2aba04916..231ee209890d4e6a646f165af2b72ce64416e37c 100644
+index d8cd700566ab1f2c07a43828b6761aa2aba04916..e1dbf21f859251b3c91faa3d9152f41f8087d3fb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 @@ -74,6 +74,7 @@ import com.metrolist.shared.generated.resources.*
@@ -578,7 +580,23 @@ index d8cd700566ab1f2c07a43828b6761aa2aba04916..231ee209890d4e6a646f165af2b72ce6
  import com.metrolist.shared.scrobble.ScrobbleProvider
  import com.metrolist.shared.scrobble.ScrobbleSessions
  import com.metrolist.shared.settings.Settings
-@@ -792,7 +793,15 @@ private fun buildIntegrationsRegistry(
+@@ -200,7 +201,7 @@ fun SharedIntegrationsScreen(
+     }
+ 
+     var showListenTogether by remember { mutableStateOf(host.initialPage == SettingsPageId.LISTEN_TOGETHER) }
+-    if (showListenTogether && host.listenTogetherManager != null) {
++    if (showListenTogether && PlatformCapabilities.listenTogether && host.listenTogetherManager != null) {
+         NavigationBackHandler(onBack = { showListenTogether = false })
+         MobileListenTogetherScreen(
+             manager = host.listenTogetherManager,
+@@ -786,13 +787,21 @@ private fun buildIntegrationsRegistry(
+     if (remoteApiSupported) {
+         builder.remoteApiPage(host.onCopyText, host.onCopySensitiveText, host.onRequestLocalNetworkAccess, host.onMessage)
+     }
+-    if (host.listenTogetherManager != null || host.onOpenListenTogether != null) {
++    if (PlatformCapabilities.listenTogether && (host.listenTogetherManager != null || host.onOpenListenTogether != null)) {
+         builder.customPage(
+             SettingsPageId.LISTEN_TOGETHER,
              stringResource(Res.string.listen_together),
              settingsPageSubtitle(
                  stringResource(Res.string.settings_listen_together_overview),
@@ -595,6 +613,15 @@ index d8cd700566ab1f2c07a43828b6761aa2aba04916..231ee209890d4e6a646f165af2b72ce6
              ),
              MetrolistIcons.Outlined.Headphones,
              SettingsTone.BLUE,
+@@ -837,7 +846,7 @@ private fun buildIntegrationsRegistry(
+             SettingsPageId.SCROBBLING,
+             SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
+             SettingsPageId.REMOTE_API.takeIf { remoteApiSupported },
+-            SettingsPageId.LISTEN_TOGETHER.takeIf { host.listenTogetherManager != null || host.onOpenListenTogether != null },
++            SettingsPageId.LISTEN_TOGETHER.takeIf { PlatformCapabilities.listenTogether && (host.listenTogetherManager != null || host.onOpenListenTogether != null) },
+             SettingsPageId.CAR_LIGHTS.takeIf { host.carLightsSettings != null },
+         ).toTypedArray(),
+     )
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
 index 3623c4d05665ec939422ba6c15ae9b9b6da3c172..d1720f9193c9143702a2e11d830004ffbbad644a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
@@ -803,5 +830,5 @@ index 479cd7a4b4259023036fafef4053d2cdc45f50e7..11175f2e8eba885dff93e517a1bf0c4a
      }
  
 -- 
-2.47.3
+2.43.0
 

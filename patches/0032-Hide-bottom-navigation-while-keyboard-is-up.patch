@@ -1,7 +1,7 @@
-From 38e25bed14134cfb71c053726358463343c11f56 Mon Sep 17 00:00:00 2001
+From 7226361005dde004e87f808bf0870a973231482d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:07:45 +0000
-Subject: [PATCH 32/86] Hide bottom navigation while keyboard is up
+Subject: [PATCH 32/84] Hide bottom navigation while keyboard is up
 
 Android runs edge-to-edge with adjustResize: text screens pad by the IME inset and the mini player hides at compact height while the keyboard is up. The web shell now matches. A common rememberImeBottomInset reads WindowInsets.ime off-web; on web the VirtualKeyboard API overlays content and geometrychange reports its height, with a visualViewport fallback for Safari and Firefox. MobileApp hides the bottom navigation bar while the keyboard is up, collapses the mini player slot at compact height, and pads content by the inset where the keyboard overlays it.
 
@@ -198,5 +198,5 @@ index 1024d5ba8a992cbd6b41f04ea48597e9c76bdbeb..58d47f48e4af86ab0e18cdc0feb61f79
 +@JsFun("(unsubscribe) => unsubscribe()")
 +internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
 -- 
-2.47.3
+2.43.0
 

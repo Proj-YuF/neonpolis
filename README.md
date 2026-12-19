@@ -24,11 +24,16 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0086 (86 patch files,
+- The series runs to patch 0084 (84 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix; the next free number is
-  0087). The composed tree is byte-identical to the
-  pre-fold 120-patch series at the same pin. MVP fixes
+  0085). Listen Together and Discord presence were
+  removed outright: both were implemented but gated
+  off and unavailable under web restrictions, so the
+  codec, proxy relay, playback adapter, and presence
+  test are gone, the settings entries are hidden, and
+  the managers keep their early returns so a restored
+  backup or deep link cannot connect. MVP fixes
   and later patches cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
@@ -40,9 +45,8 @@ downstream permanently.
   screen wake lock in the player, fullscreen lyrics
   with browser-fullscreen sync, bundled Google Sans
   Flex as the default web font, swipe-down player
-  dismissal past the mini player, a Listen Together
-  web codec with proxy relay, still gated off pending
-  deploy verification, a build-versioned bundle URL,
+  dismissal past the mini player, a build-versioned
+  bundle URL,
   complete OPFS downloads recorded in the database
   with offline range playback and stream fallback,
   manual hash edits that navigate after boot with the
@@ -69,11 +73,7 @@ downstream permanently.
   parse instead of after the end-of-body script runs,
   and a cold tab deep link such as #library seeding
   the first composition instead of booting home and
-  switching after a delay, and Discord rich presence
-  gated off on web with a not-available notice: the
-  gateway is plain wss JSON a browser could open, but
-  Discord login redirects to a custom scheme no tab
-  can receive, so presence cannot sign in there, and
+  switching after a delay, and
   the add-to-playlist picker listing a playlist created
   from it before its flow emits, instead of looking
   empty with Add disabled until the sheet closes, and

@@ -1,0 +1,383 @@
+From ded68f6e5bf0ab106182ffb0cc9f605de0c8cc2c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 12:01:01 -0500
+Subject: [PATCH 82/84] Surface proxy network failures as exceptions on web
+
+A rejected fetch surfaced from the Ktor Js engine as a
+JsException, a Throwable but not an Exception, so every
+caller's catch (Exception) missed it. Offline, the
+sessionHello negative cache never recorded the failure
+and each caller retried the hello at once, and the
+uncaught failure cancelled the shared view-model scope:
+home and library stayed on their loading skeletons
+forever even though the download, its record, and its
+OPFS file were all present, and the restored queue sat
+paused behind them.
+
+Convert transport failures in the proxy client's one
+post funnel to a retryable ProxyException with the
+upstream-network code, so the hello backoff, the
+offline fallbacks, and the error surfaces all see them.
+The player's best-effort album enrichment also fails
+quietly, so one offline lookup cannot cancel the home
+and library loads running beside it in the shared
+view-model scope.
+A gateway or proxy failure answering HTML instead of a
+ProxyError keeps its retryable shape instead of
+flattening a 502 into an internal error, the web
+isHttpTransportException actual recognises proxy network
+and gateway failures, and playback resolution retries a
+retryable failure once after a beat instead of parking
+on unavailable. The retry is the same attested SABR
+resolve; there is no progressive fallback.
+
+Assisted-By: Meta
+---
+ .../shared/viewmodels/PlayerViewModel.kt      |   9 +-
+ .../metrolist/shared/api/ProxyMusicService.kt | 133 ++++++++++++------
+ .../shared/network/HttpClientProvider.web.kt  |   9 +-
+ 3 files changed, 109 insertions(+), 42 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
+index 01695c3cac3bdac8e160581dd4185418f21379d2..5a075b3b0bbead65a842d52dcde0e7141adf0c35 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
+@@ -647,8 +647,15 @@ class PlayerViewModel(
+     private fun fetchAlbum(song: SongItem) {
+         albumFetchJob =
+             viewModelScope.launch {
++                // Album enrichment is best-effort: offline it
++                // must fail quietly, not cancel the shared
++                // view-model scope behind home and library.
+                 val album =
+-                    GlobalYouTubeRepository.instance.resolveSongAlbum(song)?.takeIf { !it.id.isNullOrBlank() }
++                    runCatching { GlobalYouTubeRepository.instance.resolveSongAlbum(song) }
++                        .getOrElse { error ->
++                            if (error is CancellationException) throw error
++                            null
++                        }?.takeIf { !it.id.isNullOrBlank() }
+                         ?: return@launch
+                 if (_uiState.value.currentSong?.id == song.id) {
+                     _uiState.value =
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 508222b2aef0e33a04c7036f33b016ebd5e6ba87..f048024563c9e53e76f14a1792bcfd50d0c1065b 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -96,6 +96,7 @@ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.emptyFlow
+@@ -260,21 +261,54 @@ class ProxyMusicService(
+         request: Req,
+         playlistId: String? = null,
+     ): Res {
+-        val response =
+-            client.post(path) {
+-                contentType(ContentType.Application.Json)
+-                header(CLIENT_HEADER, clientId)
+-                storedCookie()?.let { header(COOKIE_HEADER, it) }
+-                setBody(json.encodeToString(serializer<Req>(), request))
++        // A rejected fetch surfaces from the Ktor Js engine as
++        // a JsException, which is a Throwable but not an
++        // Exception, so every caller's catch (Exception) and
++        // the sessionHello negative cache missed it: offline,
++        // each caller retried the hello at once and the
++        // uncaught failure cancelled the shared view-model
++        // scope, leaving home and library on their loading
++        // skeletons forever. Convert transport failures to a
++        // retryable ProxyException here, at the one funnel.
++        val (status, body) =
++            try {
++                val response =
++                    client.post(path) {
++                        contentType(ContentType.Application.Json)
++                        header(CLIENT_HEADER, clientId)
++                        storedCookie()?.let { header(COOKIE_HEADER, it) }
++                        setBody(json.encodeToString(serializer<Req>(), request))
++                    }
++                response.status to response.bodyAsText()
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                throw e
++            } catch (e: Throwable) {
++                throw ProxyException(
++                    ProxyErrorCodes.UPSTREAM_NETWORK,
++                    "Proxy request failed (network)",
++                    retryable = true,
++                )
+             }
+-        val body = response.bodyAsText()
+-        if (!response.status.isSuccess()) {
++        if (!status.isSuccess()) {
+             val error =
+                 runCatching { json.decodeFromString<ProxyError>(body) }
+                     .getOrElse {
++                        // A gateway or proxy failure answers
++                        // HTML, not a ProxyError; keep its
++                        // retryable shape instead of flattening
++                        // a 502 into an internal error.
++                        val gatewayFailure = status.value in GATEWAY_FAILURE_STATUSES
+                         ProxyError(
+-                            code = ProxyErrorCodes.INTERNAL,
+-                            message = "Proxy request failed (HTTP ${response.status.value})",
++                            code =
++                                if (gatewayFailure) {
++                                    ProxyErrorCodes.UPSTREAM_HTTP
++                                } else {
++                                    ProxyErrorCodes.INTERNAL
++                                },
++                            message = "Proxy request failed (HTTP ${status.value})",
++                            retryable = gatewayFailure,
+                         )
+                     }
+             throw error.toException(playlistId)
+@@ -348,7 +382,7 @@ class ProxyMusicService(
+     override suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean): AccountInfo? =
+         ensureHello().account.also { lastAccountInfo = it }
+ 
+-    override suspend fun getAccountsList(publishExpiredSessionNotice: Boolean): List<AccountListItem> = unsupported("Switching accounts")
++    override suspend fun getAccountsList(publishExpiredSessionNotice: Boolean): List<AccountListItem> = emptyList()
+ 
+     override val sessionStateFlow: Flow<SessionState> = sessionFlow
+ 
+@@ -733,15 +767,27 @@ class ProxyMusicService(
+      * browser can decode (Opus where supported, AAC for
+      * Safari), per the download/stream format ruling.
+      */
+-    suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource =
+-        postPath(
+-            "/api/player",
++    suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource {
++        val request =
+             PlayerRequest(
+                 videoId,
+                 formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
+                 quality = Settings.shared.audioQuality.lowercase(),
+-            ),
+-        )
++            )
++        return try {
++            postPath("/api/player", request)
++        } catch (e: ProxyException) {
++            // A transient gateway or attestation failure
++            // (502 and friends) must not park playback on
++            // unavailable: resolve once more after a beat.
++            // Non-retryable failures surface at once. This
++            // is the same attested SABR resolve, retried;
++            // there is no progressive fallback.
++            if (!e.retryable) throw e
++            delay(RESOLVE_RETRY_DELAY_MS)
++            postPath("/api/player", request)
++        }
++    }
+ 
+     override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
+ 
+@@ -838,16 +884,16 @@ class ProxyMusicService(
+             ?.accountKey
+             ?.takeIf(String::isNotBlank)
+ 
+-    override suspend fun getHistory(): List<YouTubeHistoryEntry> = unsupported("YouTube history")
++    override suspend fun getHistory(): List<YouTubeHistoryEntry> = emptyList()
+ 
+-    override suspend fun getHistoryResult(): YouTubeHistoryResult = unsupported("YouTube history")
++    override suspend fun getHistoryResult(): YouTubeHistoryResult = YouTubeHistoryResult(emptyList(), complete = false)
+ 
+     override suspend fun removeHistoryItems(feedbackTokens: List<String>) {
+         unsupported("YouTube history")
+     }
+ 
+     override suspend fun sendLibraryFeedback(feedbackToken: String) {
+-        unsupported("Library feedback")
++        // No remote library on web; the local save proceeds.
+     }
+ 
+     override suspend fun getPlaybackTrackingUrl(
+@@ -883,9 +929,14 @@ class ProxyMusicService(
+ 
+     // -- post-MVP surface -------------------------------------------
+ 
+-    override suspend fun getCompleteLibraryItemsResult(force: Boolean): LibraryItemsResult = unsupported("Library sync")
++    override suspend fun getCompleteLibraryItemsResult(force: Boolean): LibraryItemsResult =
++        // Logged out there is no remote library, so an empty
++        // complete result ends the sync retry loop. Signed in,
++        // incomplete prevents reconciliation deleting local
++        // items against an empty remote list.
++        LibraryItemsResult(emptyList(), complete = !canManagePlaylists())
+ 
+-    override suspend fun getLibraryUploadSongs(limit: Int?): List<SongItem> = unsupported("Uploads")
++    override suspend fun getLibraryUploadSongs(limit: Int?): List<SongItem> = emptyList()
+ 
+     override suspend fun getLibraryUploadSongsResult(
+         limit: Int?,
+@@ -897,7 +948,7 @@ class ProxyMusicService(
+         onUpdate: (List<SongItem>) -> Unit,
+     ): List<SongItem>? = null
+ 
+-    override fun podcastPageLoader(podcastId: String): (PodcastPage?) -> Flow<PodcastPage> = unsupported("Podcasts")
++    override fun podcastPageLoader(podcastId: String): (PodcastPage?) -> Flow<PodcastPage> = { emptyFlow() }
+ 
+     override fun getPodcastPages(
+         podcastId: String,
+@@ -905,27 +956,27 @@ class ProxyMusicService(
+         initialPage: PodcastPage?,
+     ): Flow<PodcastPage> = emptyFlow()
+ 
+-    override suspend fun getLatestPodcastEpisode(podcastId: String): EpisodeItem? = unsupported("Podcasts")
++    override suspend fun getLatestPodcastEpisode(podcastId: String): EpisodeItem? = null
+ 
+     override suspend fun getPodcast(
+         podcastId: String,
+         initialPage: PodcastPage?,
+     ): PodcastPage? = null
+ 
+-    override suspend fun getLibraryPodcasts(limit: Int?): List<PodcastItem> = unsupported("Podcasts")
++    override suspend fun getLibraryPodcasts(limit: Int?): List<PodcastItem> = emptyList()
+ 
+-    override suspend fun getLibraryPodcastsForSync(): List<PodcastItem> = unsupported("Podcasts")
++    override suspend fun getLibraryPodcastsForSync(): List<PodcastItem> = emptyList()
+ 
+-    override suspend fun getSavedEpisodes(limit: Int?): List<EpisodeItem> = unsupported("Podcasts")
++    override suspend fun getSavedEpisodes(limit: Int?): List<EpisodeItem> = emptyList()
+ 
+-    override suspend fun getSavedEpisodesForSync(): List<EpisodeItem> = unsupported("Podcasts")
++    override suspend fun getSavedEpisodesForSync(): List<EpisodeItem> = emptyList()
+ 
+     override suspend fun setPodcastSaved(
+         podcastId: String,
+         saved: Boolean,
+     ): Boolean = false
+ 
+-    override suspend fun saveEpisode(episodeId: String): Boolean = unsupported("Podcasts")
++    override suspend fun saveEpisode(episodeId: String): Boolean = false
+ 
+     override suspend fun setEpisodeSaved(
+         episodeId: String,
+@@ -939,11 +990,11 @@ class ProxyMusicService(
+         playlistSetVideoId: String?,
+     ): Result<String?> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
+ 
+-    override suspend fun getNewPodcastEpisodes(): List<SongItem> = unsupported("Podcasts")
++    override suspend fun getNewPodcastEpisodes(): List<SongItem> = emptyList()
+ 
+-    override suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? = unsupported("Search history")
++    override suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry> = emptyList()
+ 
+-    override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry>? = unsupported("Search history")
++    override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry> = emptyList()
+ 
+     override suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) {
+         // Remote history is empty on web; local removal proceeds.
+@@ -960,7 +1011,7 @@ class ProxyMusicService(
+         initialFeedbackTokens: List<String>,
+         onProgress: (Int) -> Unit,
+     ) {
+-        unsupported("Search history")
++        // Remote history is empty on web; local removal proceeds.
+     }
+ 
+     override suspend fun deleteUploadedSong(entityId: String): Boolean = unsupported("Uploads")
+@@ -971,21 +1022,21 @@ class ProxyMusicService(
+         content: () -> ByteReadChannel,
+     ): UploadSongResult = unsupported("Uploads")
+ 
+-    override suspend fun getUserPlaylists(): List<PlaylistItem> = unsupported("Library playlists")
++    override suspend fun getUserPlaylists(): List<PlaylistItem> = emptyList()
+ 
+     override suspend fun resolveMissingPlaylistCounts(
+         items: List<YTItem>,
+         onResolved: suspend (PlaylistItem) -> Unit,
+     ): List<YTItem> = items
+ 
+-    override suspend fun getUserPlaylistsResult(): LibraryItemsResult = unsupported("Library playlists")
++    override suspend fun getUserPlaylistsResult(): LibraryItemsResult = LibraryItemsResult(emptyList(), complete = false)
+ 
+     override suspend fun setPlaylistSaved(
+         playlistId: String,
+         saved: Boolean,
+     ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+-    override suspend fun createPlaylist(title: String): Result<String> = unsupported("Playlist management")
++    override suspend fun createPlaylist(title: String): Result<String> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun renamePlaylist(
+         playlistId: String,
+@@ -1002,15 +1053,15 @@ class ProxyMusicService(
+         image: ByteArray,
+     ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+-    override suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = unsupported("Playlist management")
++    override suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+-    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = unsupported("Playlist management")
++    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addPlaylistToPlaylist(
+         playlistId: String,
+         sourcePlaylistId: String,
+         session: PlaybackTrackingSession?,
+-    ): Result<Unit> = unsupported("Playlist management")
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     // No membership cache lives on the web client; callers
+     // treat a miss as unknown and fall back to local data.
+@@ -1034,7 +1085,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
+-    ): Result<Unit> = unsupported("Playlist management")
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addPlaylistBatchLocked(
+         playlistId: String,
+@@ -1042,7 +1093,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
+-    ): Result<Unit> = unsupported("Playlist management")
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addToPlaylist(
+         playlistId: String,
+@@ -1076,5 +1127,7 @@ class ProxyMusicService(
+         const val CLIENT_HEADER = "X-Metrolist-Client"
+         const val HELLO_BACKOFF_START_MS = 5_000L
+         const val HELLO_BACKOFF_MAX_MS = 60_000L
++        const val RESOLVE_RETRY_DELAY_MS = 1_000L
++        val GATEWAY_FAILURE_STATUSES = setOf(502, 503, 504)
+     }
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt
+index a144bdde96983044f2c989ca37a85674b2bfb660..905865afe42cd8ea593856198128bf9140bba683 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/network/HttpClientProvider.web.kt
+@@ -1,5 +1,7 @@
+ package com.metrolist.shared.network
+ 
++import com.metrolist.shared.api.proxy.ProxyErrorCodes
++import com.metrolist.shared.api.proxy.ProxyException
+ import io.ktor.client.HttpClient
+ import io.ktor.client.engine.js.Js
+ import io.ktor.client.plugins.HttpTimeout
+@@ -10,7 +12,12 @@ import kotlinx.serialization.json.Json
+ 
+ actual val sharedHttpTransportHandlesFailures: Boolean = false
+ 
+-actual fun Throwable.isHttpTransportException(): Boolean = false
++// Proxy transport failures arrive as ProxyException with a
++// network or gateway code; without this the offline retry
++// paths never saw a network failure on web.
++actual fun Throwable.isHttpTransportException(): Boolean =
++    this is ProxyException &&
++        (code == ProxyErrorCodes.UPSTREAM_NETWORK || code == ProxyErrorCodes.UPSTREAM_HTTP)
+ 
+ actual fun createHttpClient(): HttpClient =
+     HttpClient(Js) {
+-- 
+2.43.0
+

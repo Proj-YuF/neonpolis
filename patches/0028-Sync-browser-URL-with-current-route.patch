@@ -1,7 +1,7 @@
-From f1659020cc21479b2e2a086ba846e6e0377a96f8 Mon Sep 17 00:00:00 2001
+From 70ed67034db940247df752dcfac644f3d93fcddb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:35:24 +0000
-Subject: [PATCH 28/86] Sync browser URL with current route
+Subject: [PATCH 28/84] Sync browser URL with current route
 
 MobileApp reports its current route fragment, using the
 same paths the deep-link resolver accepts, with the
@@ -189,7 +189,7 @@ index c911bc289851c8cc7bacaf6cd175bf8515289d61..b6ee518b53d56a87ee7e10b624048404
      get() =
          when (this) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 14f38b79429087e3df1a4207646834d2cf98af16..ebc6d9bc50abab328ac41ae15901562fa23cff2c 100644
+index b6cf9ddd6fac97ebbfdc654db498628ad7232d8f..5a98b9c749ff0ade15f1f342fdc18eec0802afcf 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -301,5 +301,5 @@ index 14f38b79429087e3df1a4207646834d2cf98af16..ebc6d9bc50abab328ac41ae15901562f
          formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
          loginContent = { _, onBack, _, _ ->
 -- 
-2.47.3
+2.43.0
 

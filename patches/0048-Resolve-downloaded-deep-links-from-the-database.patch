@@ -1,0 +1,73 @@
+From 108ede6a3e53de8a230bdc1decfc961b008d0ec8 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:58:07 +0000
+Subject: [PATCH 48/84] Resolve downloaded deep links from the database
+
+A song deep link resolved metadata over the network
+first and only fell back to the database row when
+that fetch failed. With the network off the fetch
+never answers usefully, so a downloaded song, its
+database record, and its OPFS file could all be
+present and the link still never played.
+
+Resolve a downloaded song from the database first,
+and any known song while offline, where the fetch
+cannot answer. Playback already prefers the
+downloaded file, so nothing in that path needs the
+network. Online without a download, metadata stays
+the first source so it stays fresh, with the
+database row as the fallback it was.
+
+Assisted-By: Meta
+---
+ .../metrolist/web/WebPlaybackController.kt    | 26 ++++++++++++++-----
+ 1 file changed, 19 insertions(+), 7 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 1716718d759cc7806bb9b998f90d07f3895d3659..1c6a80cfb44ba5c8e25535f3788f7b7cd7620370 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -12,6 +12,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.ui.playback.PlaybackController
+ import com.metrolist.shared.ui.playback.PlaybackError
+ import com.metrolist.shared.ui.playback.PlaybackUiState
++import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+@@ -391,14 +392,25 @@ class WebPlaybackController(
+     }
+ 
+     suspend fun resolveAndPlayVideo(videoId: String): Boolean {
+-        // Offline, the metadata fetch cannot answer, but a
+-        // downloaded song is in the database with everything
+-        // playback needs; the downloaded copy then plays
+-        // without the network. The database is the fallback,
+-        // not the first source, so online metadata stays
+-        // fresh.
++        // A downloaded song is in the database with
++        // everything playback needs, and its file is local,
++        // so resolve it from there first: waiting on the
++        // metadata fetch meant a deep link never played
++        // while offline, and blocked on the network even
++        // when nothing needed it. The same holds for any
++        // known song while offline, where the fetch cannot
++        // answer. Online without a download, metadata stays
++        // the first source so it stays fresh, with the
++        // database row as fallback.
++        val local = runCatching { database.dao().getSongById(videoId)?.toSongItem() }.getOrNull()
++        if (local != null &&
++            (downloadedFileName(videoId) != null || !PlaybackNetworkStateStore.current.connected)
++        ) {
++            play(local)
++            return true
++        }
+         val song = runCatching { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }.getOrNull()
+-            ?: runCatching { database.dao().getSongById(videoId)?.toSongItem() }.getOrNull()
++            ?: local
+             ?: return false.also { consoleWarn("resolve $videoId: no metadata or database song") }
+         play(song)
+         return true
+-- 
+2.43.0
+

@@ -1,0 +1,144 @@
+From 67a4cfce20f14b9e36489185ec8de220b4f2add4 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 12:28:34 -0500
+Subject: [PATCH 84/84] Keep upstream common code off transport types
+
+Upstream common code reached for the direct repository,
+the playlist parser, and platform actuals the web target
+does not have. RemoteApi takes the MusicService seam,
+the custom-cover URL match moves into common artwork
+code, and web gains the remote-API and lyrics
+presentation-lead actuals plus the app-icon label the
+upstream host surface now requires.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/remoteapi/RemoteApi.kt   |  4 ++--
+ .../shared/utils/ArtworkSizingInterceptor.kt  |  3 +--
+ .../com/metrolist/shared/utils/ArtworkUrl.kt  |  5 +++++
+ .../shared/remoteapi/RemoteApiServer.web.kt   | 21 +++++++++++++++++++
+ .../lyrics/LyricsDisplaySync.web.kt           | 14 +++++++++++++
+ .../shared/ui/settings/IosSettingsHost.web.kt |  2 +-
+ 6 files changed, 44 insertions(+), 5 deletions(-)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
+index 8457c4626d8935f5be2f7b83ba3402deeec3e304..b432da86960d0adc111bef9d8fda978e85c591ea 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
+@@ -5,7 +5,7 @@
+ 
+ package com.metrolist.shared.remoteapi
+ 
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.MusicService
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.db.entities.PlaylistEntity
+ import com.metrolist.shared.db.entities.toSongItem
+@@ -120,7 +120,7 @@ sealed interface ApiCallResult {
+  */
+ class RemoteApi(
+     private val database: MusicDatabase,
+-    private val repository: YouTubeRepository,
++    private val repository: MusicService,
+     private val playback: PlaybackController,
+ ) {
+     private val importManager = PlaylistImportManager(database, repository)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
+index bdcd9496475cab98b812a70fad2b62d96e8eca56..04c016274846c6289ffd5ca18c872693870598aa 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
+@@ -16,7 +16,6 @@ import coil3.request.ImageResult
+ import coil3.request.SuccessResult
+ import coil3.size.Dimension
+ import coil3.size.Precision
+-import com.metrolist.shared.api.YouTubePlaylistParser
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+ import kotlinx.coroutines.CancellationException
+@@ -134,7 +133,7 @@ class ArtworkSizingInterceptor(
+         if (result is ErrorResult && connected && request.networkCachePolicy.readEnabled) {
+             val status = (result.throwable as? HttpException)?.response?.code
+             if (status == 403 || status == 404 || status == 410) {
+-                val playlistId = YouTubePlaylistParser.customCoverPlaylistId(sizedUrl)
++                val playlistId = customCoverPlaylistId(sizedUrl)
+                 if (playlistId != null) {
+                     val failure = result
+                     return sizedRequest.refreshArtwork { sizedRequest.refreshPlaylistCover(playlistId, failure) }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
+index 70d724fc6af06dd00b90dc44db5ec23be4c5fadb..af4b534857382689706d8cea651a9b9c92fccf2a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
+@@ -244,3 +244,8 @@ internal fun videoArtworkFallbackUrl(url: String): String? {
+     // hqdefault and sddefault bake letterboxing into the image; mqdefault keeps the bar-free frame.
+     return url.replaceRange(path.range, "${path.groupValues[1]}mqdefault${path.groupValues[3]}")
+ }
++
++private val customPlaylistCover = Regex("""https://i\.ytimg\.com/pl_c/(PL[\w-]+)/studio_square_thumbnail\.jpg""")
++
++internal fun customCoverPlaylistId(url: String): String? =
++    customPlaylistCover.matchEntire(url.substringBefore('?').substringBefore('#'))?.groupValues?.get(1)
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0bb12d3b6c16a444672198fe53c329a1fb18d00
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+@@ -0,0 +1,21 @@
++/*
++ * Metrolist Project (C) 2026
++ * Licensed under GPL-3.0 | See git history for contributors
++ */
++
++package com.metrolist.shared.remoteapi
++
++actual val remoteApiSupported: Boolean = false
++
++actual class RemoteApiServer {
++    actual fun start(
++        port: Int,
++        allowNetwork: Boolean,
++        onFailure: (Throwable) -> Unit,
++        handler: suspend (ApiRequest) -> ApiResponse,
++    ): Int = throw UnsupportedOperationException("The remote API is not available on the web")
++
++    actual fun stop() = Unit
++}
++
++actual fun remoteApiNetworkAddresses(): List<String> = emptyList()
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6681ab06e86b5ba53d11e43f94224330983bff59
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
+@@ -0,0 +1,14 @@
++/*
++ * Metrolist Project (C) 2026
++ * Licensed under GPL-3.0 | See git history for contributors
++ */
++
++package com.metrolist.shared.ui.components.lyrics
++
++import androidx.compose.runtime.Composable
++
++@Composable
++internal actual fun rememberLyricsPresentationLeadProvider(
++    active: Boolean,
++    continuous: Boolean,
++): LyricsPresentationLeadProvider = ZeroLyricsPresentationLeadProvider
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+index 1602191ac20af0981bde29ce73f48c65cda4b049..3d00870df80b57e79c6bab39aa24c7366dc3dfdb 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+@@ -76,7 +76,7 @@ import org.jetbrains.compose.resources.stringResource
+ // visibility effect holds a screen wake lock.
+ 
+ @Composable
+-actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
++actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
+ 
+ @OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
+ @Composable
+-- 
+2.43.0
+
