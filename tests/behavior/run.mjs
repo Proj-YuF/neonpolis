@@ -969,7 +969,18 @@ const browserChecks = [
     await tap(373 / VIEW.width, 876 / VIEW.height); // player menu
     await sleep(2500);
     await shot("downloads-menu");
-    await tap(0.5, Number(process.env.DOWNLOAD_Y || 865) / VIEW.height);
+    // The menu outgrew the sheet: View artist, View album,
+    // and Song details push Download below the fold, where
+    // the old fixed tap landed on Song details. Scroll the
+    // sheet up first; DOWNLOAD_Y still overrides the row.
+    await page.mouse.move(VIEW.width / 2, VIEW.height * 0.85);
+    await page.mouse.down();
+    await page.mouse.move(VIEW.width / 2, VIEW.height * 0.55,
+      { steps: 12 });
+    await page.mouse.up();
+    await sleep(1500);
+    await shot("downloads-menu-scrolled");
+    await tap(0.5, Number(process.env.DOWNLOAD_Y || 480) / VIEW.height);
     const opfsState = () => page.evaluate(async () => {
       const out = { files: {}, index: {} };
       try {
