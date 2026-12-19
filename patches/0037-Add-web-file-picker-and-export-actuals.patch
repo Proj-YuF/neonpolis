@@ -1,7 +1,7 @@
-From b37b0aac1621d010d23dac14ddaa1e01736f2f12 Mon Sep 17 00:00:00 2001
+From b0a1de4051cfc450a95db158b9272a13f0790cdd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 37/83] Add web file picker and export actuals
+Subject: [PATCH 37/86] Add web file picker and export actuals
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -86,10 +86,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index be0ca36277506b8964700e928737a46c41e65d9b..26b05783272aa8b3d330f3c9891256c960def663 100644
+index b21154740995e3191dd062eba05c2a45c59422ce..78c4951e265b7933a77aa2a5d50a55a4898c93c9 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5403,6 +5403,9 @@
+@@ -5423,6 +5423,9 @@
          <item quantity="other">Importing %1$s from %2$d playlists. The import will run in the background and notify you when finished.</item>
      </plurals>
      <string name="settings_storage_summary">%1$s used • %2$s free</string>
@@ -97,8 +97,8 @@ index be0ca36277506b8964700e928737a46c41e65d9b..26b05783272aa8b3d330f3c9891256c9
 +    <string name="web_storage_playlist_covers">Playlist covers</string>
 +    <string name="web_storage_imported_font">Imported font</string>
      <string name="new_badge">New</string>
-     <string name="live">LIVE</string>
-     <string name="playback_event_log_raw_description">Always-on playback diagnostics. Copy or export this raw log when playback breaks.</string>
+     <!-- Translators: Short badge on songs YouTube Music labels as AI-generated. Keep it to two or three characters. -->
+     <string name="ai_badge">AI</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
 index 92e844138def26003261213f707f7c75c1075247..6d43d21812d2349eb566b6982d6a4741650a9047 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
@@ -113,10 +113,10 @@ index 92e844138def26003261213f707f7c75c1075247..6d43d21812d2349eb566b6982d6a4741
  const val BACKUP_MANIFEST_ENTRY = "backup.json"
  const val BACKUP_DATABASE_ENTRY = "song.db"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 8460ec465b3054c9bad75a6044cd3b8d6c428094..7fb17ae6c8346d73a3c0ffbcfdaae64dd550eb9d 100644
+index f6750d5929bc6bce9251fade2ec6508530d0efc3..db06e25beaa1f1435f016dcdd9e76bcefcd8b1c9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -364,6 +364,7 @@ fun MobileApp(
+@@ -366,6 +366,7 @@ fun MobileApp(
      onDownloadPlaylist: suspend (String) -> Int,
      onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
      iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
@@ -124,7 +124,7 @@ index 8460ec465b3054c9bad75a6044cd3b8d6c428094..7fb17ae6c8346d73a3c0ffbcfdaae64d
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
-@@ -1601,6 +1602,7 @@ fun MobileApp(
+@@ -1604,6 +1605,7 @@ fun MobileApp(
                                                      description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                  ),
                                              ),

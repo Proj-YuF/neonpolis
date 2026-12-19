@@ -1,7 +1,7 @@
-From 35d11fff3a8a98583fb1bac6af3f760ec98b8a36 Mon Sep 17 00:00:00 2001
+From 925eb47922c0d234bef29b25e78b7b50f95c99ab Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH 04/83] Move direct implementation to nonWebMain
+Subject: [PATCH 04/86] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -134,7 +134,7 @@ Assisted-By: Meta
  rename shared/src/{commonTest => nonWebTest}/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt (100%)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index bca581e7c6767943da5e08381928093986ed4b11..4cab1944e6f3b1f305979915a7ec5d8e5e19c5be 100644
+index 6a9d8dfa4b2cc6d86316704bbf57715532b52967..9f33fe1736fd5a1393feaf3a305be485a1dd4712 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -362,7 +362,6 @@ kotlin {
@@ -354,10 +354,10 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index f097c1c25de1d5eb36702ad9353e59b7bf353153..383b7824ec05a0d1c47c3cd6096aa6ecca6d0d59 100644
+index 535ced11c6a2781099aefdc4d2c5dfceac24de9d..ad1bf926b16f286fdd557b01b71a176b620a093b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -99,6 +99,7 @@ import com.metrolist.shared.state.youTubeLanguage
+@@ -100,6 +100,7 @@ import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
  import com.metrolist.shared.youtube.logging.YtLogger
@@ -365,7 +365,7 @@ index f097c1c25de1d5eb36702ad9353e59b7bf353153..383b7824ec05a0d1c47c3cd6096aa6ec
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-@@ -186,6 +187,7 @@ class YouTubeRepository(
+@@ -187,6 +188,7 @@ class YouTubeRepository(
      }
  
      private val playlistMembership = YouTubePlaylistMembership(nowMs)
@@ -373,7 +373,7 @@ index f097c1c25de1d5eb36702ad9353e59b7bf353153..383b7824ec05a0d1c47c3cd6096aa6ec
      private val playlistEdits =
          YouTubePlaylistEdits(
              innerTube,
-@@ -2728,6 +2730,11 @@ class YouTubeRepository(
+@@ -2795,6 +2797,11 @@ class YouTubeRepository(
  
      override suspend fun getSongMetadata(videoId: String): SongItem? = getSongsMetadata(listOf(videoId)).firstOrNull()
  

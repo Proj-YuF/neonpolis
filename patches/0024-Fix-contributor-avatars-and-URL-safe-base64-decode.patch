@@ -1,7 +1,7 @@
-From e1fe273098160135fdf1d94404902d735a4d2ea5 Mon Sep 17 00:00:00 2001
+From bab7f621e8dc4e248457196b23d6dea520efee10 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH 24/83] Fix contributor avatars and URL-safe base64 decode
+Subject: [PATCH 24/86] Fix contributor avatars and URL-safe base64 decode
 
 Contributor avatars load from github.com/<handle>.png, whose
 redirect the browser refuses to fetch cross-origin, so the
@@ -86,10 +86,10 @@ index f60c5f3150861404d22f556eed0ccb656f987760..3187f6fe82fd02141c5659839ef12bdd
              ?.takeIf { it.size == 32 }
              ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
-index 2c244124413bcffb9fad02584d21bf7131216877..2107cfcb04b87a2a84c615dec2c6b1f6d1c60282 100644
+index d45b0984856842a60660a338c019ec6d6589424a..6df4e8a406b50cf14f9ba9bdc9fcc138ef2cbd5e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
-@@ -129,7 +129,10 @@ data class AboutContributor(
+@@ -126,7 +126,10 @@ data class AboutContributor(
  ) {
      val avatarUrl: String =
          customAvatarUrl

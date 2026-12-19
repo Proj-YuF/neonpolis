@@ -1,7 +1,7 @@
-From 78bdbdc0a397634c8ccaa6fa4b352d0517de2a40 Mon Sep 17 00:00:00 2001
+From fc4d460cd2724e811e5e971c11559d5500a9ac82 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:51:21 +0000
-Subject: [PATCH 47/83] Label the web About page WEB Release
+Subject: [PATCH 47/86] Label the web About page WEB Release
 
 The About badges read the visitor's machine and the
 build type. On web the architecture actual returned
@@ -23,10 +23,10 @@ Assisted-By: Meta
  2 files changed, 10 insertions(+), 3 deletions(-)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index aa3e6e3fd17fa6da1c13f07109f0ee95a71e9bd6..8d9475a457800f535428de637d0f5a207e36c1d5 100644
+index 029b2e9493d568c0966322602c8d4ff5417fe226..24e027746ec334145fb550122b08f4538ba0d223 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
-@@ -730,7 +730,11 @@ val generateBuildConfig =
+@@ -735,7 +735,11 @@ val generateBuildConfig =
                      name.contains("Release", ignoreCase = true) ||
                      name.contains("Benchmark", ignoreCase = true) ||
                      (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||

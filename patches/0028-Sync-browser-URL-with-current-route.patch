@@ -1,7 +1,7 @@
-From edb5c0f6cb52928f7112d8aaa5a999d0083c55f4 Mon Sep 17 00:00:00 2001
+From f1659020cc21479b2e2a086ba846e6e0377a96f8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:35:24 +0000
-Subject: [PATCH 28/83] Sync browser URL with current route
+Subject: [PATCH 28/86] Sync browser URL with current route
 
 MobileApp reports its current route fragment, using the
 same paths the deep-link resolver accepts, with the
@@ -20,10 +20,10 @@ Assisted-By: Meta
  3 files changed, 124 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f49402183f2ab34 100644
+index 2df17e59bdf8220dc2fb5b9a5497c0f6381b662f..abb2013fc4d1b4106aeec6bcdc2c88e4a9d46441 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -363,6 +363,7 @@ fun MobileApp(
+@@ -365,6 +365,7 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -31,7 +31,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      initialSettingsPage: SettingsPageId? = null,
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
-@@ -487,7 +488,11 @@ fun MobileApp(
+@@ -489,7 +490,11 @@ fun MobileApp(
              "LIBRARY" -> MobileRoute.Library
              else -> MobileRoute.Home
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
@@ -44,7 +44,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      val downloadsTitle = stringResource(Res.string.downloaded)
      val routeStack =
          remember {
-@@ -512,8 +517,24 @@ fun MobileApp(
+@@ -514,8 +519,24 @@ fun MobileApp(
      val detailStates = remember(scope, detailSession) { MobileDetailStateStore(scope) }
      DisposableEffect(detailStates) { onDispose { detailStates.close() } }
      LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
@@ -70,7 +70,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      val libraryNeeded =
          currentRoute == MobileRoute.Library ||
              (currentRoute is MobileRoute.SongCollection && currentRoute.localPlaylistId?.let(::isHistoryPlaylistId) == true)
-@@ -528,14 +549,18 @@ fun MobileApp(
+@@ -530,14 +551,18 @@ fun MobileApp(
              MobileVideoLookup(scope, { latestVideoResolver.value(it) }) {
                  if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) routeStack.removeAt(routeStack.lastIndex)
                  showPlayer = true
@@ -89,7 +89,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      }
  
      fun playVideo(videoId: String) = videoLookup.play(videoId)
-@@ -663,6 +688,7 @@ fun MobileApp(
+@@ -665,6 +690,7 @@ fun MobileApp(
          } else if (routeStack.lastOrNull()?.route != route) {
              routeStack += MobileRouteEntry(route)
          }
@@ -97,7 +97,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      }
  
      ContentUndoHintsSnackbar(snackbarHostState) { page ->
-@@ -682,6 +708,7 @@ fun MobileApp(
+@@ -684,6 +710,7 @@ fun MobileApp(
          dismissKeyboard()
          containers.pendingPopup = null
          if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
@@ -105,7 +105,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      }
  
      fun selectTab(route: MobileRoute) {
-@@ -709,6 +736,7 @@ fun MobileApp(
+@@ -711,6 +738,7 @@ fun MobileApp(
              routeStack.clear()
              selectedTab = route
          }
@@ -113,7 +113,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
      }
  
      LaunchedEffect(oauthCallbackUrls) {
-@@ -2134,6 +2162,7 @@ fun MobileApp(
+@@ -2141,6 +2169,7 @@ fun MobileApp(
                      LaunchedEffect(sheetState) {
                          snapshotFlow { sheetState.targetAnchor }.drop(1).collect { anchor ->
                              showPlayer = anchor == EXPANDED_ANCHOR
@@ -121,7 +121,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
                          }
                      }
                      val hapticManager = rememberMetrolistHaptics()
-@@ -2301,14 +2330,17 @@ fun MobileApp(
+@@ -2310,14 +2339,17 @@ fun MobileApp(
                                  },
                                  onNavigateToListenTogether = {
                                      showPlayer = false
@@ -139,7 +139,7 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
                                      open(
                                          MobileRoute.Artist(
                                              artistId,
-@@ -2321,6 +2353,7 @@ fun MobileApp(
+@@ -2330,6 +2362,7 @@ fun MobileApp(
                                  },
                                  onNavigateToAlbum = { albumId ->
                                      showPlayer = false
@@ -148,10 +148,10 @@ index 62f04ebd912fd1d3c90d1b7623fb71c40108e4ff..2fe612b595e9e148237a7fb11f494021
                                          MobileRoute.Album(
                                              albumId,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
-index b71165c4278c8588929bcfd3360bec2e9d199533..84cf49f45d477c4ff6b08b0e7494ae72e55c0beb 100644
+index c911bc289851c8cc7bacaf6cd175bf8515289d61..b6ee518b53d56a87ee7e10b6240484041f4b30ef 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
-@@ -342,6 +342,36 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
+@@ -346,6 +346,36 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
      }
  }
  

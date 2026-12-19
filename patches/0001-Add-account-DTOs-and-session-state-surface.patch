@@ -1,7 +1,7 @@
-From 9347d4255335f0991504babe0b0446821c07777d Mon Sep 17 00:00:00 2001
+From da565e289df9d63b03e27887ec3c9f8ba0da878f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:35:52 +0000
-Subject: [PATCH 01/83] Add account DTOs and session-state surface
+Subject: [PATCH 01/86] Add account DTOs and session-state surface
 
 Account types in repository and UI signatures come from the
 transport library, and view models read locale and session
@@ -334,7 +334,7 @@ index 120e7b0d4b4ccd4e23ac9b650d2ca5b7b88df1d8..f111f37ce2f776ae2a4946693526f54f
          byline = textFromRuns("accountByline"),
          channelHandle = textFromRuns("channelHandle"),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea3d2eb922 100644
+index 09a3ba1438d443396ee2b59fe5e94d4dc295dfdd..67a879c97b0870794ea6ca308e5f29f6fb785273 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -5,10 +5,8 @@ import com.metrolist.innertubex.InnerTubeHttpException
@@ -348,7 +348,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
  import com.metrolist.innertubex.models.response.PlayerResponse
-@@ -62,6 +60,8 @@ import com.metrolist.shared.generated.resources.albums
+@@ -63,6 +61,8 @@ import com.metrolist.shared.generated.resources.albums
  import com.metrolist.shared.generated.resources.artists
  import com.metrolist.shared.generated.resources.playlists
  import com.metrolist.shared.generated.resources.songs
@@ -357,7 +357,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
  import com.metrolist.shared.model.AlbumItem
  import com.metrolist.shared.model.AlbumPage
  import com.metrolist.shared.model.AlbumTiny
-@@ -115,6 +115,8 @@ import io.ktor.client.statement.bodyAsChannel
+@@ -116,6 +116,8 @@ import io.ktor.client.statement.bodyAsChannel
  import io.ktor.http.isSuccess
  import io.ktor.utils.io.ByteReadChannel
  import io.ktor.utils.io.cancel
@@ -366,7 +366,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
  import kotlinx.atomicfu.locks.SynchronizedObject
  import kotlinx.atomicfu.locks.synchronized
  import kotlinx.coroutines.CancellationException
-@@ -131,6 +133,7 @@ import kotlinx.coroutines.flow.Flow
+@@ -132,6 +134,7 @@ import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.emitAll
  import kotlinx.coroutines.flow.firstOrNull
  import kotlinx.coroutines.flow.flow
@@ -374,7 +374,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
  import kotlinx.coroutines.sync.withLock
  import kotlinx.coroutines.withContext
  import kotlinx.serialization.decodeFromString
-@@ -144,8 +147,6 @@ import kotlinx.serialization.json.jsonArray
+@@ -145,8 +148,6 @@ import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
@@ -383,7 +383,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
  
  internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
  internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
-@@ -437,7 +438,7 @@ class YouTubeRepository(
+@@ -438,7 +439,7 @@ class YouTubeRepository(
          }
      }
  
@@ -392,7 +392,7 @@ index 2acb5bc2bbfbe534437f4b64d4cee64958fa0ce2..041558b348f3d9b2081b7104c49a8fea
          var status: Int? = null
          val requestSession = innerTube.sessionSnapshot()
          return try {
-@@ -1863,22 +1864,34 @@ class YouTubeRepository(
+@@ -1890,22 +1891,34 @@ class YouTubeRepository(
  
      suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
  
@@ -534,7 +534,7 @@ index cd6868d7d380c60d15038444ffadb464404ba116..fdd6fb850fb1becfc091526cd3d00994
      val identity = sanitizeDataSyncId(dataSyncId).takeIf(String::isNotBlank) ?: return null
      val account = accounts.firstOrNull { it.selectionDataSyncId("") == identity } ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index f42dd828465baa054f5f2cc0127730306fac27b4..2e62a42b65b2e1f6bd364cdc420b5392da39cc72 100644
+index c56bb4a93d5862e2ebeee2742cffa7f19458f673..b8318b5c9cd7399a2f115d273bc06e16f3f564ed 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -1,13 +1,13 @@
@@ -573,7 +573,7 @@ index f42dd828465baa054f5f2cc0127730306fac27b4..2e62a42b65b2e1f6bd364cdc420b5392
  
  private val supportedAuthCookieNames =
      listOf(
-@@ -149,7 +149,7 @@ private fun launchDelegatedSessionResolution(waitIfRunning: Boolean) {
+@@ -168,7 +168,7 @@ private fun launchDelegatedSessionResolution(waitIfRunning: Boolean) {
  
  // The lookup is optional, so a failed request or secure-settings write must not fail login, startup or an account refresh.
  internal suspend fun resolveDelegatedSessionSafely(
@@ -582,7 +582,7 @@ index f42dd828465baa054f5f2cc0127730306fac27b4..2e62a42b65b2e1f6bd364cdc420b5392
  ): Boolean =
      try {
          AuthManager().resolveDelegatedSession(fetchAccounts)
-@@ -259,7 +259,7 @@ class AuthManager {
+@@ -278,7 +278,7 @@ class AuthManager {
          visitorData: String,
          dataSyncId: String,
          authUser: String,
@@ -591,7 +591,7 @@ index f42dd828465baa054f5f2cc0127730306fac27b4..2e62a42b65b2e1f6bd364cdc420b5392
          val accounts =
              candidateRepository(cookie, visitorData, dataSyncId, authUser)
                  .getAccountsList(publishExpiredSessionNotice = false)
-@@ -291,7 +291,7 @@ class AuthManager {
+@@ -310,7 +310,7 @@ class AuthManager {
          dataSyncId: String,
          authUser: String,
          fetchAccountInfo: suspend () -> AccountInfo?,
@@ -600,7 +600,7 @@ index f42dd828465baa054f5f2cc0127730306fac27b4..2e62a42b65b2e1f6bd364cdc420b5392
          accountLookupTimeoutMs: Long = 2_500L,
      ): Boolean {
          currentCoroutineContext().ensureActive()
-@@ -388,7 +388,7 @@ class AuthManager {
+@@ -407,7 +407,7 @@ class AuthManager {
          }
  
      // The stored dataSyncId alone cannot tell a brand page from a personal account, so the account list decides once per identity.
@@ -652,7 +652,7 @@ index 0000000000000000000000000000000000000000..06060cac37e8d9779eda9f69cb47d4e3
 +        get() = name.takeIf { it.isNotBlank() } ?: channelHandle ?: byline ?: "Account"
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index 8e4833906b9da86ab76e4a0c75f328ccdaec7833..4e08ce3a686fc6d2904c673253f9f67fa7536d5d 100644
+index e3025e7d3adb2b177848501587fe1c92567c14b4..8312b67478eacc6ed858366b191a28ef7eed7c03 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -5,7 +5,10 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -713,18 +713,18 @@ index 8e4833906b9da86ab76e4a0c75f328ccdaec7833..4e08ce3a686fc6d2904c673253f9f67f
  
      fun updateCookie(cookie: String?) {
          innerTube.cookie = cookie
-@@ -124,8 +136,8 @@ object GlobalYouTube {
+@@ -127,8 +139,8 @@ object GlobalYouTube {
              settings.lastHomePageJson = ""
          }
  
 -        resolvedContentLocale.value = YouTubeLocale(gl = resolvedGl, hl = resolvedHl)
 -        innerTube.locale = contentLocale.copy(hl = youTubeLanguage(resolvedHl))
 +        resolvedContentLocale.value = MusicLocale(gl = resolvedGl, hl = resolvedHl)
-+        innerTube.locale = YouTubeLocale(gl = contentLocale.gl, hl = youTubeLanguage(resolvedHl))
-         innerTube.regionOverrideActive = true
++        innerTube.locale = YouTubeLocale(gl = resolvedGl, hl = youTubeLanguage(resolvedHl))
+         innerTube.regionOverrideActive = false
          playbackSessionGenerationCounter.incrementAndGet()
  
-@@ -135,7 +147,7 @@ object GlobalYouTube {
+@@ -138,7 +150,7 @@ object GlobalYouTube {
                  "(contentLanguage=$contentLanguage contentCountry=$contentCountry " +
                  "systemLanguage=$systemLanguage systemCountry=$systemCountry)",
          )
@@ -786,10 +786,10 @@ index fe813db70d883f2e63095e1aff33e121b3b4e5a4..7be16a870110ef1192ccadffc64f8ef7
      onClick: () -> Unit,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 7d49d5e7cbf5752f8686434a72fc0dbb41f23c25..a6c3fb942b8da6b21d86ddaa771e7a8e9669bd9d 100644
+index fe25bdeccfcd63bb9cebf6b289313faaa79f05e0..ebdd0c9f27149b4fbd00b24b94d26df48409a372 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -307,6 +307,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -309,6 +309,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -798,7 +798,7 @@ index 7d49d5e7cbf5752f8686434a72fc0dbb41f23c25..a6c3fb942b8da6b21d86ddaa771e7a8e
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -324,8 +326,6 @@ import org.jetbrains.compose.resources.getPluralString
+@@ -326,8 +328,6 @@ import org.jetbrains.compose.resources.getPluralString
  import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -807,7 +807,7 @@ index 7d49d5e7cbf5752f8686434a72fc0dbb41f23c25..a6c3fb942b8da6b21d86ddaa771e7a8e
  
  private data class MobileMenuSelection(
      val item: YTItem,
-@@ -507,7 +507,7 @@ fun MobileApp(
+@@ -509,7 +509,7 @@ fun MobileApp(
      }
      val containers = remember { NavigationContainerState() }
      val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab
@@ -817,7 +817,7 @@ index 7d49d5e7cbf5752f8686434a72fc0dbb41f23c25..a6c3fb942b8da6b21d86ddaa771e7a8e
      DisposableEffect(detailStates) { onDispose { detailStates.close() } }
      LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c21da60aba5c2902611edc3c9a44e7d6e6..c12c908ad73aa534c7d45bc54c6be351212cd411 100644
+index e5f57e821763c24e8569c705231aaf1dd0b1345c..2fda3f257e4e838f3008aac47f0381a3f42d7f94 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,7 +1,6 @@
@@ -1144,10 +1144,10 @@ index 3d7f87c21da60aba5c2902611edc3c9a44e7d6e6..c12c908ad73aa534c7d45bc54c6be351
      copy(
          data = data?.let(filter::filterSections),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index aefecd0e9ff9b4dcc690faf7a0058d18dcc05b5b..b2d61fde7e81f8280ff7debbe11b427ca7670a86 100644
+index 4c8d0cdb172dfc3f376abd0560fbbd21307870e7..512d1db814d9bb098178e33406b96aaef25bde4a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-@@ -44,6 +44,11 @@ import com.metrolist.shared.state.SongLikeState
+@@ -46,6 +46,11 @@ import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.utils.normalizeForSearch
  import com.metrolist.shared.youtube.logging.YtLogger
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -1159,7 +1159,7 @@ index aefecd0e9ff9b4dcc690faf7a0058d18dcc05b5b..b2d61fde7e81f8280ff7debbe11b427c
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -389,7 +394,7 @@ class LibraryViewModel(
+@@ -392,7 +397,7 @@ class LibraryViewModel(
          }
          scope.launch {
              var initialSession = true
@@ -1169,7 +1169,7 @@ index aefecd0e9ff9b4dcc690faf7a0058d18dcc05b5b..b2d61fde7e81f8280ff7debbe11b427c
                  .distinctUntilChanged()
                  .collect { pageId ->
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index f6b1780e530257a0ba256268904a0f66d94f1199..108da61a229ffb7837e95d29c7ea2c4a2502eb52 100644
+index 876ec8eaee63aedcf9f8419660ef8e4753238375..9c5bccb2661f6f9ef6178b04992392efda519b35 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 @@ -2,8 +2,7 @@ package com.metrolist.shared.viewmodels
@@ -1213,7 +1213,7 @@ index f6b1780e530257a0ba256268904a0f66d94f1199..108da61a229ffb7837e95d29c7ea2c4a
              }
          scope.launch {
              BlockedContent.version.drop(1).collect {
-@@ -367,13 +366,13 @@ class SearchViewModel(
+@@ -369,13 +368,13 @@ class SearchViewModel(
      fun refreshSearchHistory() {
          resetRemoteHistoryIfSessionChanged()
          historySyncJob?.cancel()
@@ -1229,7 +1229,7 @@ index f6b1780e530257a0ba256268904a0f66d94f1199..108da61a229ffb7837e95d29c7ea2c4a
                  val visibleRemoteHistory = remoteHistory.filterNot { it.query.lowercase() in removedRemoteSearchQueries }
                  removedRemoteSearchQueries.retainAll(remoteHistory.map { it.query.lowercase() }.toSet())
                  _uiState.update { state ->
-@@ -391,10 +390,8 @@ class SearchViewModel(
+@@ -393,10 +392,8 @@ class SearchViewModel(
      }
  
      private fun resetRemoteHistoryIfSessionChanged() {
@@ -1242,7 +1242,7 @@ index f6b1780e530257a0ba256268904a0f66d94f1199..108da61a229ffb7837e95d29c7ea2c4a
              return
          }
          historySession = session
-@@ -429,12 +426,12 @@ class SearchViewModel(
+@@ -431,12 +428,12 @@ class SearchViewModel(
          // An overlapping clear would snapshot the already-hidden list, so a failed first clear could restore deleted entries.
          if (_uiState.value.isClearingSearchHistory) return
          historySyncJob?.cancel()
@@ -1258,7 +1258,7 @@ index f6b1780e530257a0ba256268904a0f66d94f1199..108da61a229ffb7837e95d29c7ea2c4a
          }
          val clearGeneration = state.searchHistoryClearGeneration
  
-@@ -507,7 +504,7 @@ class SearchViewModel(
+@@ -509,7 +506,7 @@ class SearchViewModel(
      }
  
      private fun removeRemoteSearchHistory(items: Map<String, String?>) {
@@ -1282,7 +1282,7 @@ index 6f9a8fa4c9a0837d1e1f6719f58230075a54a122..b7cf2529f4b2ba7e6004ba1e31b0f33f
  import kotlin.test.assertEquals
  import kotlin.test.assertFalse
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
-index 93d2180ffc4d5323789f5af07edf3e63ce64ace6..3c76aa2703b44d68bffa21472b899a29dfc0de98 100644
+index ee84f960ac27f53e6f5bf76f9eaede1b4480a5c9..e79a3dd0e0be17a07bfed7f1f7e1e75afaf840e5 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 @@ -1,8 +1,6 @@
@@ -1368,7 +1368,7 @@ index 93d2180ffc4d5323789f5af07edf3e63ce64ace6..3c76aa2703b44d68bffa21472b899a29
              val selectedBrand = brand.copy(isSelected = true)
              val unselectedPersonal = personal.copy(isSelected = false)
              val accountInfo = AccountInfo("Personal", "personal@example.com", "@personal", null)
-@@ -854,7 +854,7 @@ class LinuxCredentialRecoveryTest {
+@@ -945,7 +945,7 @@ class LinuxCredentialRecoveryTest {
      fun cookieOrderMigrationRecoversFromPartialAndAsyncPersistenceFailures() =
          runBlocking {
              val previous = GlobalInnerTube.instance.sessionSnapshot()

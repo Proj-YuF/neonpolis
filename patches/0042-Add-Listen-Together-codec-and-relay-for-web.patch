@@ -1,7 +1,7 @@
-From 2c63f2ffcafc0281e36e5175b6991ce74e663e53 Mon Sep 17 00:00:00 2001
+From 5ac2f58129d03f2d04fc791cd0588a79bbc974c4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:16:37 +0000
-Subject: [PATCH 42/83] Add Listen Together codec and relay for web
+Subject: [PATCH 42/86] Add Listen Together codec and relay for web
 
 Listen Together cannot work in a browser as-is, for two
 independent reasons. The web codec actual throws: the wire
@@ -503,10 +503,10 @@ index 0000000000000000000000000000000000000000..dcccffbd3b70da7adf4f7bf663c9056a
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
-index 9afc68eac90ae5a92268998086521589eb17fdde..e9f3dbe60d9fb99c7f234c290b1ab05886947ccc 100644
+index 799c3cfd7a13641cfa927bc9eea626b49c7f69fa..2b73bdec53995eb8688e9164fe194c954444523a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
-@@ -51,6 +51,7 @@ import com.metrolist.shared.listentogether.network.UserLeftPayload
+@@ -52,6 +52,7 @@ import com.metrolist.shared.listentogether.network.UserLeftPayload
  import com.metrolist.shared.listentogether.network.UserReconnectedPayload
  import com.metrolist.shared.listentogether.network.createListenTogetherMessageCodec
  import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
@@ -514,7 +514,7 @@ index 9afc68eac90ae5a92268998086521589eb17fdde..e9f3dbe60d9fb99c7f234c290b1ab058
  import com.metrolist.shared.listentogether.network.roomStateHash
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.platform.PlatformCapabilities
-@@ -469,7 +470,10 @@ class ListenTogetherManager(
+@@ -477,7 +478,10 @@ class ListenTogetherManager(
                  var transport: DefaultClientWebSocketSession? = null
                  try {
                      if (!Settings.shared.listenTogetherEnabled) return@launch

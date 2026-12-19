@@ -1,7 +1,7 @@
-From 2f4601c8b54c092dd469a40d78e6455684003b5d Mon Sep 17 00:00:00 2001
+From b530506bdd052c43466dcf3e35b39a9c1985d893 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:04:46 +0000
-Subject: [PATCH 29/83] Mint page-bound PO tokens in proxy Chromium
+Subject: [PATCH 29/86] Mint page-bound PO tokens in proxy Chromium
 
 The proxy resolved progressive streams only because SABR
 collection demands page-bound PO token attestation part-way
@@ -1075,7 +1075,7 @@ index 10ae463ed74cd65c4ec0019c5c8ca4847a116013..f855306e315111b781cba2a6319e72e4
 +    return configured
 +}
 diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
-index ab77512b0c0982ef4d86ccd3ec1e56c7367620f8..95a9ee199bae2bab9ade54f0cfbf13a33815f551 100755
+index 57775c76a4e53438d911c37d9054f9830fe28c26..4fd7dcec5174b917e901be14f30a649fd663fd3d 100755
 --- a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
 +++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
 @@ -69,6 +69,7 @@ class DesktopTokenProvider internal constructor(
@@ -1099,7 +1099,7 @@ index ab77512b0c0982ef4d86ccd3ec1e56c7367620f8..95a9ee199bae2bab9ade54f0cfbf13a3
          upcomingVideoIds = upcomingVideoIds,
      )
  
-@@ -454,7 +457,7 @@ class DesktopTokenProvider internal constructor(
+@@ -522,7 +525,7 @@ class DesktopTokenProvider internal constructor(
              ?.let { return it }
          resetPageBoundMinter()
          return DesktopPageBoundPoTokenMinter

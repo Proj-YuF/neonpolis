@@ -24,10 +24,10 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0083 (83 patch files,
+- The series runs to patch 0086 (86 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix; the next free number is
-  0084). The composed tree is byte-identical to the
+  0087). The composed tree is byte-identical to the
   pre-fold 120-patch series at the same pin. MVP fixes
   and later patches cover service-worker updates,
   the loading shell, form-factor selection, artwork,
@@ -119,7 +119,7 @@ downstream permanently.
 
 These are recorded, not vendored. Clone them separately.
 
-- Metrolist: bb608008fb0d60cf3a844bfc470af6a67feeedfc
+- Metrolist: 9a4b4f62ca6ab39475df975af5fe4d6bbed9f89a
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex

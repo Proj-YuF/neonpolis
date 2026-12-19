@@ -1,7 +1,7 @@
-From 0be2f56d2fdcd6f73f77f38a8069bcb0c969fa10 Mon Sep 17 00:00:00 2001
+From 6771f681256bafe15dcca71df4242d4a380f88a4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:32:08 +0000
-Subject: [PATCH 05/83] Clone playback stream types into common code
+Subject: [PATCH 05/86] Clone playback stream types into common code
 
 Common playback code imports the transport library for
 stream hints, quality, diagnostics, resolve failures, and
@@ -67,7 +67,7 @@ Assisted-By: Meta
  .../shared/youtube/playback/StreamResolver.kt |   2 -
  .../shared/youtube/playback/StreamTypes.kt    | 194 ++++++++++++++++++
  .../youtube/playback/WebPlaybackResource.kt   |  46 +++++
- .../metrolist/shared/playback/MusicPlayer.kt  |  11 +-
+ .../metrolist/shared/playback/MusicPlayer.kt  |   9 +-
  .../metrolist/shared/cast/CastProtocolTest.kt |   4 +-
  .../com/metrolist/shared/cast/IosCastProxy.kt |   2 +-
  .../metrolist/shared/cast/IosCastStreams.kt   |   2 +-
@@ -98,7 +98,7 @@ Assisted-By: Meta
  .../youtube/playback/StreamTypeConverters.kt  |  73 +++++++
  .../playback/WebPlaybackResourceMapping.kt    |  30 +++
  .../youtube/strategy/ClientHealthTracker.kt   |   2 +-
- 66 files changed, 780 insertions(+), 290 deletions(-)
+ 66 files changed, 780 insertions(+), 288 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/IncompleteAudioDownloadException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/SabrFailure.kt
@@ -136,7 +136,7 @@ index 1909b7b3d38b8d629e64c53c66651c9b7decb5a1..e1e12d06662f759811d5352464c1ce32
  import com.metrolist.innertubex.sabr.SabrVideoVariant
  import com.metrolist.innertubex.sabr.findSabrProtocolException
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
-index c6f991005e448bbb995b9d90ea960164d57d9438..2e4c5826c29848c115e3cbf43f9bc38c7334dda8 100644
+index 7346f6c7d92bb294ba9b15f442fceee6706106c6..55dd79bceb18fede7fb28b4b7c5425f6c3189899 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
 @@ -18,7 +18,7 @@ import com.metrolist.android.ui.player.canvasCacheIdentity
@@ -149,7 +149,7 @@ index c6f991005e448bbb995b9d90ea960164d57d9438..2e4c5826c29848c115e3cbf43f9bc38c
  import com.metrolist.shared.api.artwork.DirectCanvasProvider
  import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueTransitions.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueTransitions.kt
-index 1aa6961f03918b28024b460f20798ff20ed2b2f6..cb4cf85ed4520521817b11139e9caa80dcf4dc7f 100644
+index aacb521a5434eca4bd59bd9650bf4af89c4f6e0c..a3805bf21e5865173d225811b141a1363bbef96c 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueTransitions.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueTransitions.kt
 @@ -5,7 +5,7 @@ import androidx.compose.runtime.snapshotFlow
@@ -188,10 +188,10 @@ index dbab9cd521debfceb86e99afd899524c2c8fd8a4..06c49258dd2ede519c2a2de389c2a197
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.isPodcast
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/ExoPlaybackPlayer.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/ExoPlaybackPlayer.kt
-index cfcb3448740af0f95a3f7953f7ebf57f0dbc834b..f60579ca8ccd723833841cfabe2a9d09ffcc5595 100644
+index 9bbba75d7766f17e510b11f2d9bcbcc0ddd79fda..69f2fb1f2072b145402518a0304c921359325b7d 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/ExoPlaybackPlayer.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/ExoPlaybackPlayer.kt
-@@ -62,6 +62,7 @@ import com.metrolist.shared.equalizer.EqualizerProfiles
+@@ -63,6 +63,7 @@ import com.metrolist.shared.equalizer.EqualizerProfiles
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.isLive
  import com.metrolist.shared.model.isPodcast
@@ -199,7 +199,7 @@ index cfcb3448740af0f95a3f7953f7ebf57f0dbc834b..f60579ca8ccd723833841cfabe2a9d09
  import com.metrolist.shared.playback.MusicQueue
  import com.metrolist.shared.playback.MusicQueueSnapshot
  import com.metrolist.shared.playback.PlaybackFailure
-@@ -96,6 +97,7 @@ import com.metrolist.shared.ui.sound.MetroEasterEggState
+@@ -97,6 +98,7 @@ import com.metrolist.shared.ui.sound.MetroEasterEggState
  import com.metrolist.shared.utils.normalizePlaybackTempo
  import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
  import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
@@ -207,7 +207,7 @@ index cfcb3448740af0f95a3f7953f7ebf57f0dbc834b..f60579ca8ccd723833841cfabe2a9d09
  import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
-@@ -4805,7 +4807,7 @@ internal fun shouldCompleteStuckPlayback(
+@@ -4857,7 +4859,7 @@ internal fun shouldCompleteStuckPlayback(
          error.stuckPlayerCause()?.stuckType == StuckPlayerException.STUCK_PLAYING_NOT_ENDING
  
  internal fun Throwable.media3PlaybackFailureCategory(): PlaybackFailureCategory =
@@ -217,18 +217,18 @@ index cfcb3448740af0f95a3f7953f7ebf57f0dbc834b..f60579ca8ccd723833841cfabe2a9d09
          // Media3 wraps stuck playback in ERROR_CODE_TIMEOUT, outside its source-error range.
          ?: stuckPlayerCause()?.let {
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
-index 16e76836ba7ed9c383db5ab072923a0860dff0ef..47eabe082b0fa28cea1b228c87a482a79fc099b7 100644
+index d5f9c94819cc17a62ecb379472240439ef6c4e86..f878b55babb987f8733f42e0d984f954ba03789c 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
-@@ -154,6 +154,7 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
- import com.metrolist.shared.settings.Settings
+@@ -155,6 +155,7 @@ import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.settings.displayName
+ import com.metrolist.shared.settings.displayNames
  import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 +import com.metrolist.shared.state.GlobalInnerTube
  import com.metrolist.shared.state.GlobalYouTube
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.state.PodcastLibrary
-@@ -368,7 +369,7 @@ class MusicService :
+@@ -369,7 +370,7 @@ class MusicService :
      @Volatile private var isDestroying = false
      private val playbackBenchmark: PlaybackBenchmarkRunner by inject()
      private val youtubeResolver: StreamResolver by inject()
@@ -237,7 +237,7 @@ index 16e76836ba7ed9c383db5ab072923a0860dff0ef..47eabe082b0fa28cea1b228c87a482a7
      private val tokenProvider: TokenProvider by inject()
      private val audioCacheManager: AudioCacheManager by inject()
      private val musicVideoResolver: MusicVideoResolver by inject()
-@@ -3586,7 +3587,7 @@ class MusicService :
+@@ -3608,7 +3609,7 @@ class MusicService :
                  Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID ||
                  Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID
              ) {
@@ -284,7 +284,7 @@ index d4748b99a0592da4cb08a4df56f29f27f6049acf..ed34b66f0566063796e67af3feacc7a7
  
  class SabrPlaybackCache internal constructor(
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/SongDownloadManager.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/SongDownloadManager.kt
-index 4a9f2e69d73c6ff513fa12ad8543f189d3b687e4..46ee6d7c859fc5124e9cb7a01e79048f4a6f8819 100644
+index 488d3b74a4d7782b6e7c6e56ec2cbf7ee3a53650..b7f95de4f6d2cd4d0a0bce4f4c37b638c4fe01ce 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/SongDownloadManager.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/SongDownloadManager.kt
 @@ -19,8 +19,8 @@ import androidx.core.app.NotificationManagerCompat
@@ -315,7 +315,7 @@ index 4c060a4453cb3b885cbb940c3b46ca69a48a7fbf..cd5c3332fb4240c5b32f59f2394bbe8f
  
  internal suspend fun selectDesktopPlaybackResource(
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-index 0a148af375ab5ae4f3c77ed595e0ba21e4af079a..c87774ef96f769d91685b6b48e3a478b48490306 100644
+index 3a68976ee3d6df5a064ff1d99a8484bb3ac2c840..b27479efd21bcc8dac866550d0961cca08603bd3 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 @@ -18,8 +18,6 @@ import com.metrolist.desktop.storage.DownloadManager
@@ -353,7 +353,7 @@ index 0a148af375ab5ae4f3c77ed595e0ba21e4af079a..c87774ef96f769d91685b6b48e3a478b
                          for (songId in selection.upcomingSongIds) {
                              if (currentTrack?.id != selection.currentSongId || Settings.shared.audioQuality != selection.audioQuality) {
                                  return@launch
-@@ -3323,7 +3324,7 @@ object PlayerState {
+@@ -3322,7 +3323,7 @@ object PlayerState {
                              SongCacheManager.getSessionPreCachedResource(
                                  song.id,
                                  playbackAudioQuality(),
@@ -363,7 +363,7 @@ index 0a148af375ab5ae4f3c77ed595e0ba21e4af079a..c87774ef96f769d91685b6b48e3a478b
                          } else {
                              null
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
-index 686b6693a6ddc3ce279d5485b532ec3b1f73333f..e5f8538228b404dd9583ac7a661e81b2e07807e2 100644
+index b9d60de1ea266626bd43ff7aecee60746379a5b4..e83d42ffbca364b3b949308f9ab7379fe057dad7 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
 @@ -6,7 +6,6 @@
@@ -374,7 +374,7 @@ index 686b6693a6ddc3ce279d5485b532ec3b1f73333f..e5f8538228b404dd9583ac7a661e81b2
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.db.upsertHistorySong
  import com.metrolist.shared.db.withDatabaseTransaction
-@@ -29,6 +28,7 @@ import com.metrolist.shared.storage.DownloadedPlaylists
+@@ -31,6 +30,7 @@ import com.metrolist.shared.storage.PlaylistSubscription
  import com.metrolist.shared.utils.PortableMode
  import com.metrolist.shared.utils.XdgUtils
  import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -752,7 +752,7 @@ index 0000000000000000000000000000000000000000..e7800470e72f09b481f8f02c0ce712ba
 +
 +private const val CPN_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index ea334ec4fb2b1681175452ea3d419914eab6bf01..46511457de08378d248ea6b309a26158add5f736 100644
+index a830c72f594e1fa9a3ceebec16f8f62918bcdccf..ff54a79e099f1c2849c7b5a27455b3e918099f4b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 @@ -8,8 +8,6 @@ import coil3.annotation.ExperimentalCoilApi
@@ -764,7 +764,7 @@ index ea334ec4fb2b1681175452ea3d419914eab6bf01..46511457de08378d248ea6b309a26158
  import com.metrolist.shared.api.artwork.AnimatedArtworkService
  import com.metrolist.shared.api.artwork.CanvasArtworkState
  import com.metrolist.shared.api.artwork.CanvasContentSource
-@@ -75,6 +73,8 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
+@@ -74,6 +72,8 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.utils.ShareUrls
  import com.metrolist.shared.utils.collectLatestWhileVisible
@@ -830,7 +830,7 @@ index d6b4d1794374c65a193ff3797aca4463576a69d4..9aea9033d5aedd443e9afef74184214e
 +/** Whether [id] names a developer playback-client override on this platform. */
 +expect fun isDevtoolsPlaybackOverride(id: String): Boolean
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
-index cd97dda491148b460d203e7ef2d78bd975986399..699e4c224074dcd2e8c38db25e06a0e2873025c3 100644
+index 1c5dfcaa0f70fc95cc2aa6e7c14858659c18b5ca..0df9ab3c72693b858bd1243c9b4495a2a4007bc9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
 @@ -1,19 +1,11 @@
@@ -863,7 +863,7 @@ index cd97dda491148b460d203e7ef2d78bd975986399..699e4c224074dcd2e8c38db25e06a0e2
              .onFailure { error ->
                  put("sessionSnapshot", "unavailable: ${error::class.simpleName ?: "unknown"}")
              }
-@@ -67,29 +59,13 @@ fun Settings.toPlaybackLogDetails(): Map<String, String> =
+@@ -66,29 +58,13 @@ fun Settings.toPlaybackLogDetails(): Map<String, String> =
          put("skipSilence", skipSilence.toString())
          put("crossfadeEnabled", crossfadeEnabled.toString())
          put("crossfadeDuration", crossfadeDuration.toString())
@@ -894,7 +894,7 @@ index cd97dda491148b460d203e7ef2d78bd975986399..699e4c224074dcd2e8c38db25e06a0e2
  fun ContentHints.toPlaybackLogDetails(): Map<String, String> =
      buildMap {
          put("explicit", isExplicit?.toString() ?: "unknown")
-@@ -172,45 +148,6 @@ fun StreamDiagnostics.toPlaybackLogDetails(): Map<String, String> =
+@@ -171,45 +147,6 @@ fun StreamDiagnostics.toPlaybackLogDetails(): Map<String, String> =
          }
      }
  
@@ -940,7 +940,7 @@ index cd97dda491148b460d203e7ef2d78bd975986399..699e4c224074dcd2e8c38db25e06a0e2
  fun throwableDiagnostics(error: Throwable?): Map<String, String> {
      if (error == null) return emptyMap()
      return buildMap {
-@@ -243,8 +180,8 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
+@@ -242,8 +179,8 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
                      current.diagnostics?.let { putAll(it.toPlaybackLogDetails()) }
                  }
  
@@ -951,7 +951,7 @@ index cd97dda491148b460d203e7ef2d78bd975986399..699e4c224074dcd2e8c38db25e06a0e2
                  }
              }
          }
-@@ -320,3 +257,10 @@ fun PlaybackResource.toPlaybackLogDetails(): Map<String, String> =
+@@ -319,3 +256,10 @@ fun PlaybackResource.toPlaybackLogDetails(): Map<String, String> =
          expiresAt?.let { put("expiresAt", it.toString()) }
          streamDiagnostics?.let { putAll(it.toPlaybackLogDetails()) }
      }
@@ -1376,10 +1376,10 @@ index 0000000000000000000000000000000000000000..5229a9bc5acea9b23e0f038732c0da9f
 +            "codecs=$codecs, bitrate=$bitrate, contentLengthBytes=$contentLengthBytes)"
 +}
 diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/playback/MusicPlayer.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/playback/MusicPlayer.kt
-index 66eac176b35cf5c31be671dbbf9bccf9513a770b..18eecf0e6208af9729ce17c1b6681ea7e820da59 100644
+index 0e7a8d35c1da1860610452da0b37d526d8c8c616..63f7780d1d7bf4f78cfadba0fccb77e1777a497c 100644
 --- a/shared/src/desktopMain/kotlin/com/metrolist/shared/playback/MusicPlayer.kt
 +++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/playback/MusicPlayer.kt
-@@ -2,14 +2,11 @@ package com.metrolist.shared.playback
+@@ -2,7 +2,6 @@ package com.metrolist.shared.playback
  
  import androidx.compose.runtime.snapshotFlow
  import com.metrolist.innertubex.sabr.ExperimentalSabrApi
@@ -1387,14 +1387,7 @@ index 66eac176b35cf5c31be671dbbf9bccf9513a770b..18eecf0e6208af9729ce17c1b6681ea7
  import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
  import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
  import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
- import com.metrolist.shared.model.SongItem
- import com.metrolist.shared.model.isLive
--import com.metrolist.shared.playback.PlaybackFailureCategory
--import com.metrolist.shared.playback.PlaybackFailureClassifier
- import com.metrolist.shared.playback.ffmpeg.AudioPlayer
- import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
- import com.metrolist.shared.playback.ffmpeg.AudioRenderer
-@@ -20,7 +17,7 @@ import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
+@@ -21,7 +20,7 @@ import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
  import com.metrolist.shared.playback.ffmpeg.SabrInputStream
  import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
  import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
@@ -1403,7 +1396,7 @@ index 66eac176b35cf5c31be671dbbf9bccf9513a770b..18eecf0e6208af9729ce17c1b6681ea7
  import com.metrolist.shared.playback.sponsorblock.SponsorBlockClient
  import com.metrolist.shared.playback.sponsorblock.SponsorBlockSegment
  import com.metrolist.shared.playback.sponsorblock.canSkipPodcastSegments
-@@ -2227,7 +2224,7 @@ class MusicPlayer(
+@@ -2283,7 +2282,7 @@ class MusicPlayer(
                  playbackInstanceId = currentPlaybackInstanceId,
                  playbackPositionMs = audioPlayer.getCurrentPosition(),
                  resumePlayback = audioPlayer.wantsPlayback,
@@ -1412,7 +1405,7 @@ index 66eac176b35cf5c31be671dbbf9bccf9513a770b..18eecf0e6208af9729ce17c1b6681ea7
                  shouldExcludePlaybackProfile = true,
              )
          }
-@@ -2380,7 +2377,7 @@ class MusicPlayer(
+@@ -2456,7 +2455,7 @@ class MusicPlayer(
                                  sourceName = failedPlayer.failureSource?.name,
                                  videoId = failedPlayback.first,
                                  playbackInstanceId = failedPlayback.second,
@@ -1421,7 +1414,7 @@ index 66eac176b35cf5c31be671dbbf9bccf9513a770b..18eecf0e6208af9729ce17c1b6681ea7
                                  playbackPositionMs = failedPositionMs,
                                  resumePlayback = resumePlayback,
                                  isReportable = !error.isAudioOutputUnavailable(),
-@@ -2397,7 +2394,7 @@ class MusicPlayer(
+@@ -2473,7 +2472,7 @@ class MusicPlayer(
                                          }
  
                                          AudioPlayerFailureSource.STREAM -> {
@@ -1486,7 +1479,7 @@ index 8985fc8d8ce7e5bed2940faa90f1867028d429f9..cee9380e0dcaf789997ccbc7eeff66a7
  import com.metrolist.shared.youtube.playback.StreamResolver
  import io.ktor.client.request.headers
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
-index 80501b8e33ae3f05ee4a77c98334f04a06f066ff..e8ec10ddf64e560e5473d836e044a98adfc2131b 100644
+index fd5e3c6af1064db01d22ff2db7945743515fd547..4225ebe8bc5f7189ecf3d65c5d84df0f61f86c37 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 @@ -1,7 +1,6 @@
@@ -1684,7 +1677,7 @@ index 97c6aa5ccf41b7bfb311d125b40d7ed9384b1a75..c3be7651f2524c3285e08edd29fd2bc8
  data class PlaybackBenchmarkEnvironment(
      val httpClient: HttpClient,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 383b7824ec05a0d1c47c3cd6096aa6ecca6d0d59..94e9cb73e0c9be0418e807bb57cf295b3f2e179e 100644
+index ad1bf926b16f286fdd557b01b71a176b620a093b..b47023bb65695eda7e79982ee8e25ee13c1c4341 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,7 @@ package com.metrolist.shared.api

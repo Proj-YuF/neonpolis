@@ -1,7 +1,7 @@
-From de2166b9fdf06022c18c181d5ec6d94f4352fd19 Mon Sep 17 00:00:00 2001
+From 6e78b1120572cc971ede2f3c65553a566fabfa30 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:52:03 +0000
-Subject: [PATCH 39/83] Add fullscreen lyrics view on web
+Subject: [PATCH 39/86] Add fullscreen lyrics view on web
 
 Expanded lyrics were fullscreen only inside the app: the
 browser chrome stayed, wide windows had no landscape
@@ -42,10 +42,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 7fb17ae6c8346d73a3c0ffbcfdaae64dd550eb9d..8bdec0b05486478d0645899419bce7e4ee2eba9a 100644
+index db06e25beaa1f1435f016dcdd9e76bcefcd8b1c9..5cda4d2899940b49eb80a960e22b28efbca79327 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2329,6 +2329,11 @@ fun MobileApp(
+@@ -2338,6 +2338,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -88,10 +88,10 @@ index 0000000000000000000000000000000000000000..73dda9624b23e31991f963e30054d62a
 +    onExit: () -> Unit,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 15b625cdf37eb66a897c025f19f0f79752e25400..b27f8d15636702314c4ec28b68c217459dbc7d7c 100644
+index e655ce4e81eccfc2704c59332551bd28d1181e88..1c7173aa86ac870d55ca6f4e164837d5dae6ead8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1353,6 +1353,16 @@ fun PlayerScreen(
+@@ -1469,6 +1469,16 @@ fun PlayerScreen(
                      viewModel.setLyricsExpanded(false)
                  }
              }

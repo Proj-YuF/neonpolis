@@ -1,7 +1,7 @@
-From 0e093a26c0dda491b9925d6e44734d900d6a0b21 Mon Sep 17 00:00:00 2001
+From a58fd0fb90341c30d031b38a4d711948b3916007 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 12:01:01 -0500
-Subject: [PATCH 83/83] Surface proxy network failures as exceptions on web
+Subject: [PATCH 83/86] Surface proxy network failures as exceptions on web
 
 A rejected fetch surfaced from the Ktor Js engine as a
 JsException, a Throwable but not an Exception, so every
@@ -39,10 +39,10 @@ Assisted-By: Meta
  3 files changed, 109 insertions(+), 42 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index c7cf0f407ed77b96ce02b8a5178a9674767956ec..06f634f3504209a27c8599fd3553d6657e84384f 100644
+index 01695c3cac3bdac8e160581dd4185418f21379d2..5a075b3b0bbead65a842d52dcde0e7141adf0c35 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-@@ -651,8 +651,15 @@ class PlayerViewModel(
+@@ -647,8 +647,15 @@ class PlayerViewModel(
      private fun fetchAlbum(song: SongItem) {
          albumFetchJob =
              viewModelScope.launch {

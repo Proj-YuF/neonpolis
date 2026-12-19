@@ -1,0 +1,46 @@
+From 9620ec6c632391df9287aeed941a43038a6d83b8 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 12:28:34 -0500
+Subject: [PATCH 86/86] Track Listen Together selection generation on web
+
+Upstream pins remote queue loads to the playback
+selection generation so a newer local choice is not
+overwritten. The web adapter reserves a generation per
+remote load, reports it through onSelection, and refuses
+a load whose expected selection has moved on.
+
+Assisted-By: Meta
+---
+ .../com/metrolist/web/WebListenTogetherPlayback.kt     | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
+index 8220ac07237fce71d717b8b7a8deb06e4f797cc4..159ce625510409fda26c6b2266a0aa3d2c35479d 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
+@@ -51,12 +51,22 @@ class WebListenTogetherPlayback(
+ 
+     override fun playbackSpeed(): Float = controller.state.value.playbackSpeed
+ 
++    private var selectionGeneration = 0L
++
++    override val playbackSelectionGeneration: Long
++        get() = selectionGeneration
++
+     override suspend fun playQueueFromRemote(
+         songs: List<SongItem>,
+         startIndex: Int,
+         title: String?,
++        expectedSelection: Long?,
++        onSelection: (Long) -> Unit,
+     ): String? {
+         if (songs.isEmpty()) return null
++        if (expectedSelection != null && expectedSelection != selectionGeneration) return null
++        selectionGeneration++
++        onSelection(selectionGeneration)
+         controller.playQueue(songs, startIndex, title)
+         return songs.getOrNull(startIndex)?.id
+     }
+-- 
+2.47.3
+

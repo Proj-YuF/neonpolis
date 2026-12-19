@@ -1,7 +1,7 @@
-From 9d8adb3a03d86856721b80ef735d413f0a2ab99b Mon Sep 17 00:00:00 2001
+From 9628901a99b4d3946323da768544af891109f574 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:31:27 +0000
-Subject: [PATCH 64/83] Seed the initial tab from the URL fragment on web
+Subject: [PATCH 64/86] Seed the initial tab from the URL fragment on web
 
 A cold #library deep link booted the home tab, which
 notified its fragment and rewrote the URL to #home,
@@ -30,10 +30,10 @@ Assisted-By: Meta
  2 files changed, 43 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 897d8f9733ef594184542e2a54fba164db4ccc6d..81a8ee624df0f0c9448df8eb6c8c079bd2724fb2 100644
+index de8702def4d4919f2145b5caa4de7c29e7d68b8f..276e9fd258aadea7ba89e51cb65b5c62e4736bab 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -378,6 +378,11 @@ fun MobileApp(
+@@ -380,6 +380,11 @@ fun MobileApp(
      // history entry on the tab fragment.
      onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
      initialSettingsPage: SettingsPageId? = null,
@@ -45,7 +45,7 @@ index 897d8f9733ef594184542e2a54fba164db4ccc6d..81a8ee624df0f0c9448df8eb6c8c079b
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -496,10 +501,16 @@ fun MobileApp(
+@@ -498,10 +503,16 @@ fun MobileApp(
              if (isEmpty()) add(MobileRoute.EasterEgg)
          }
      val defaultTab =
@@ -66,7 +66,7 @@ index 897d8f9733ef594184542e2a54fba164db4ccc6d..81a8ee624df0f0c9448df8eb6c8c079b
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
      // State objects, not delegates alone: the route-fragment
      // snapshotFlow below captures them and must read live
-@@ -512,7 +523,9 @@ fun MobileApp(
+@@ -514,7 +525,9 @@ fun MobileApp(
              mutableStateListOf<MobileRouteEntry>().apply {
                  if (initialSettingsPage != null) {
                      add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))

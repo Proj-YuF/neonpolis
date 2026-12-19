@@ -1,7 +1,7 @@
-From adf08181c69229e3478555e21371e11f0527d230 Mon Sep 17 00:00:00 2001
+From 6a9c7051ae21b1c60a4857689f630771b2680c26 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:53:51 +0000
-Subject: [PATCH 15/83] Configure wasmJs browser distribution
+Subject: [PATCH 15/86] Configure wasmJs browser distribution
 
 The browser distribution could not resolve its tooling:
 the shared module's bare wasmJs target is not configured
@@ -76,7 +76,7 @@ index 22914a4324fc54269a9be6124c1c0d39073a1d21..6e3abfd2738ea980eef4c1f75157c48d
              setUrl("https://jitpack.io")
              content {
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 22788b1dc8e57d071c9e5b79af9eeb33e684f57a..aa3e6e3fd17fa6da1c13f07109f0ee95a71e9bd6 100644
+index 7d9d130a8158baf3924355cbc52778bca4093fe3..029b2e9493d568c0966322602c8d4ff5417fe226 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -331,9 +331,14 @@ kotlin {

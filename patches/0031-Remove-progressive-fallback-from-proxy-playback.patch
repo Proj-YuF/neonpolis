@@ -1,7 +1,7 @@
-From f5a414e9e29554c504113ee21403772d4c395f96 Mon Sep 17 00:00:00 2001
+From b5315523f3e4aefb7e14c14df58a18f46e1ab2ea Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
-Subject: [PATCH 31/83] Remove progressive fallback from proxy playback
+Subject: [PATCH 31/86] Remove progressive fallback from proxy playback
 
 Progressive fallback was not authorized. Attested SABR,
 with PO tokens minted server-side in headless Chrome, is
@@ -869,10 +869,10 @@ index c4f765f226e4a3bdfba075bae36111af7310b44b..02ea89a82133e921cdebd055d9f2bcb0
          val durationSeconds = finiteDurationSeconds ?: sourceDurationSeconds?.takeIf { it > 0L }
          val isHls =
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-index 7f5bf47cdacfce9629f73517e8ae13f544533faf..803f25785ba8a42f5c9f88542442e60d06ac8135 100644
+index 45d306ca9cf73e01b35818a52c4d874bac42615d..97163cfa172b8a68cce1ff25bcd5185b353705e8 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-@@ -15,7 +15,11 @@ internal fun sabrStreamingTokenSupplier(
+@@ -26,7 +26,11 @@ internal fun sabrStreamingTokenSupplier(
      innerTube: InnerTube,
      provider: TokenProvider?,
  ): (suspend () -> ByteArray?)? {

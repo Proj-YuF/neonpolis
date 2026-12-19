@@ -1,7 +1,7 @@
-From a8aae362eb71a38c9f5409896dced9990f47b742 Mon Sep 17 00:00:00 2001
+From 9b99a4593ae48d0e44009c051cb5fa346bb66851 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 13/83] Add sqlite-web OPFS database driver
+Subject: [PATCH 13/86] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -36,7 +36,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 09e1766c6fc4dbfe30e4f05d29d2e9afb55fa72a..12db1d86b32d0569380a29c05b91fbc31fa99a55 100644
+index e937433627f9d260eb12de28d19cf10adec5bfa3..fc1498f337f28424ab8190642d8e84986b441946 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
@@ -49,7 +49,7 @@ index 09e1766c6fc4dbfe30e4f05d29d2e9afb55fa72a..12db1d86b32d0569380a29c05b91fbc3
  ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 311e73b5d3315fa1514906724c72bd4db2e15456..22788b1dc8e57d071c9e5b79af9eeb33e684f57a 100644
+index 8b5f719b3140fd84e0889f032992a40fbbf061b8..7d9d130a8158baf3924355cbc52778bca4093fe3 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -543,6 +543,8 @@ kotlin {

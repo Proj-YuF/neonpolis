@@ -1,7 +1,7 @@
-From a7aac901833113ffb851c311753b5938bc7491bd Mon Sep 17 00:00:00 2001
+From 713e1161fa09a673558a6cb7797d6c9db06486b6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 08/83] Add proxy server module
+Subject: [PATCH 08/86] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -85,7 +85,7 @@ index 5f844cdd34996a01f56b86ceaf556b6d9863c38f..4c3900234a27260c58f1a5f1b85bbeb6
      alias(libs.plugins.kotlin.serialization) apply false
      alias(libs.plugins.android.application) apply false
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 28fafc3d800a8b4e48b2c3da08d4932368ca316f..8cef46fdc376f6f61ef882fb2c98f861a8b8bf7c 100644
+index 66f05679aba7ab8fc81b7903241873fa86298c71..827855e71140a656958011c9b774d75b469e6d84 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
@@ -2635,10 +2635,10 @@ index e7b1b0f091c74c6ce8992431fbbdf34f02285b62..0bcc83488f45a7194541aa35d1f2fe1b
      val provider: LyricsProvider,
      val providerName: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index e9eff9fa2a74784e08824e873686e8766e66683a..accd8a67220c2c8bb38cfa576bf824235035749e 100644
+index 1e09c9dd5636dde6d5d82d7e278c8c74d15eee18..df74e8de8c58f3f2b3c3e7c00cb1ad8dfedad270 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -528,6 +528,7 @@ val YTItem.isPodcast: Boolean
+@@ -549,6 +549,7 @@ val YTItem.isPodcast: Boolean
  
  fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
  
@@ -2647,7 +2647,7 @@ index e9eff9fa2a74784e08824e873686e8766e66683a..accd8a67220c2c8bb38cfa576bf82423
      AUTO,
      USER,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index dfd32f4c771f693528411e7f3a7887d0f1a17af9..475507c80314273b5c0a0013985171d70a784f4e 100644
+index e05fa17f9f4ffe4d4ddcc5295fb9de016dbd22aa..9b13f1da5b68821b847209ab6159e77e4b6a9510 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -37,7 +37,8 @@ private fun isContentLanguage(tag: String): Boolean {

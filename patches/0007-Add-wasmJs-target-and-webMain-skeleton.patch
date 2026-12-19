@@ -1,7 +1,7 @@
-From ba2189837f0d726497f22de3e46752ac67892d58 Mon Sep 17 00:00:00 2001
+From 220f881c2183057a4bbc60db7d30fb760b0f7d20 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 07/83] Add wasmJs target and webMain skeleton
+Subject: [PATCH 07/86] Add wasmJs target and webMain skeleton
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -140,7 +140,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index abcd085716f392d7dbcf3feb05e9d2810c9c0550..28fafc3d800a8b4e48b2c3da08d4932368ca316f 100644
+index 4c830a826c89eac10536f2c2acc9ec188307b84d..66f05679aba7ab8fc81b7903241873fa86298c71 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
@@ -152,7 +152,7 @@ index abcd085716f392d7dbcf3feb05e9d2810c9c0550..28fafc3d800a8b4e48b2c3da08d49323
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 65b69d0536b04185a1a1522dafdb98d436eafa0c..311e73b5d3315fa1514906724c72bd4db2e15456 100644
+index 1b8301f284b833100eafff5093e5cf463b702fa1..8b5f719b3140fd84e0889f032992a40fbbf061b8 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -331,6 +331,10 @@ kotlin {
@@ -216,7 +216,7 @@ index 65b69d0536b04185a1a1522dafdb98d436eafa0c..311e73b5d3315fa1514906724c72bd4d
      }
  
      targets.all {
-@@ -774,11 +801,12 @@ val generateBuildConfig =
+@@ -779,11 +806,12 @@ val generateBuildConfig =
                  """
                  package com.metrolist.shared
  
@@ -234,7 +234,7 @@ index 65b69d0536b04185a1a1522dafdb98d436eafa0c..311e73b5d3315fa1514906724c72bd4d
                  object BuildConfig {
                      const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                      const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
-@@ -808,6 +836,7 @@ dependencies {
+@@ -813,6 +841,7 @@ dependencies {
      add("kspDesktop", libs.room.compiler)
      add("kspIosArm64", libs.room.compiler)
      add("kspIosSimulatorArm64", libs.room.compiler)
@@ -678,10 +678,10 @@ index 1ba01a83c32cc1081b3f59929949b1d024083dce..3307a88ce9cb9e0bc4305b1ce5af5230
      val items: List<T>,
      val continuation: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index c9cbc6b61338c2c66e4c06b4e42042c77ae2fa51..e9eff9fa2a74784e08824e873686e8766e66683a 100644
+index 47053b52859462997a635dc3c3af43ba07e3c1e8..1e09c9dd5636dde6d5d82d7e278c8c74d15eee18 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -315,6 +315,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+@@ -336,6 +336,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
                  (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
          }
  

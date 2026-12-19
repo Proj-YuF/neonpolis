@@ -1,7 +1,7 @@
-From 3cec40862eb2641d412ccc294ec64d90aa60ff84 Mon Sep 17 00:00:00 2001
+From 44aa60799e07fca4f4f95f5ac0f1b4efda463ecd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:22:04 -0500
-Subject: [PATCH 81/83] Add quick font downloads to the web Fonts page
+Subject: [PATCH 81/86] Add quick font downloads to the web Fonts page
 
 The web Fonts page was a stub next to the Android host:
 only the bundled Google Sans Flex and the system family,
@@ -44,10 +44,10 @@ Assisted-By: Meta
  5 files changed, 274 insertions(+), 35 deletions(-)
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index efa9f76723558ad734818d1db24baf31b0f7d7ef..695c85289633a86bf17f76db9c8ff3f28ff8a363 100644
+index c26c2ae4637537c2ba7417f815150e9a17b4d8ab..e1bf8291f4216279cc40942f8e2da3f62e1c11f3 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -1135,6 +1135,8 @@
+@@ -1136,6 +1136,8 @@
      <string name="app_font_bundled">Bundled · Tap to use</string>
      <!-- Translators: Supporting text beneath a font option that is not active. -->
      <string name="app_font_tap_to_use">Tap to use</string>
@@ -57,7 +57,7 @@ index efa9f76723558ad734818d1db24baf31b0f7d7ef..695c85289633a86bf17f76db9c8ff3f2
      <string name="app_font_inter" translatable="false">Inter</string>
      <!-- Translators: Font family name shown in the font settings. -->
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
-index b4b213bdafaf1ae221ae54d860b1163d04f68d35..06314c88b96ec304d65904baa462eb908459a6a7 100644
+index 500fbe1ff126549fffca3501470ff6377993081c..714fd73e14d491b60c55a4c54b898d91da00b70d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 @@ -20,6 +20,11 @@ enum class ThemeMode {

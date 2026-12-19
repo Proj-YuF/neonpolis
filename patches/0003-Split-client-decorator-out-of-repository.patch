@@ -1,7 +1,7 @@
-From c562c79dca193cbe0cc34e6354638f2989e39bfe Mon Sep 17 00:00:00 2001
+From 78ae6ef50dbdb22ae52636b74420cd1b6cd49a68 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:22:09 +0000
-Subject: [PATCH 03/83] Split client decorator out of repository
+Subject: [PATCH 03/86] Split client decorator out of repository
 
 The repository mixes remote calls with offline database
 fallback, blocked-content filtering, and settings reads. A
@@ -34,18 +34,18 @@ interface as a pure rename.
 
 Assisted-By: Meta
 ---
- .../shared/api/ClientMusicService.kt          | 286 ++++++++++++++++
+ .../shared/api/ClientMusicService.kt          | 296 ++++++++++++++++
  .../shared/api/DirectMusicService.kt          |  22 ++
  .../shared/api/MusicServiceModels.kt          | 184 ++++++++++
  .../com/metrolist/shared/api/PlaylistPage.kt  |   5 +-
  .../metrolist/shared/api/ResponseDecoding.kt  |  29 ++
  .../shared/api/YouTubePlaylistMembership.kt   |   2 +-
- .../metrolist/shared/api/YouTubeRepository.kt | 323 ++----------------
+ .../metrolist/shared/api/YouTubeRepository.kt | 330 ++----------------
  .../com/metrolist/shared/auth/AuthManager.kt  |   5 +-
  .../metrolist/shared/state/GlobalYouTube.kt   |  11 +-
  .../shared/api/DirectMusicService.kt          |  27 ++
  .../shared/api/DirectMusicService.kt          |  27 ++
- 11 files changed, 614 insertions(+), 307 deletions(-)
+ 11 files changed, 624 insertions(+), 314 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
@@ -55,10 +55,10 @@ Assisted-By: Meta
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..161043277e180c0b31b88735b8246fa9896fcb72
+index 0000000000000000000000000000000000000000..eddad647a64f619488361546aa7cec10300aa5bf
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,296 @@
 +package com.metrolist.shared.api
 +
 +import com.metrolist.shared.db.MusicDatabase
@@ -283,7 +283,7 @@ index 0000000000000000000000000000000000000000..161043277e180c0b31b88735b8246fa9
 +            delegate.startRadioQueue(videoId, classic = true).songs
 +        } else {
 +            delegate.startRadioQueue(videoId, playlistId = "RDAMVM$videoId").songs
-+        }.let(BlockedContent::filterSongs)
++        }.withoutHiddenFeedSongs(seedId = videoId)
 +
 +    override suspend fun startRadioQueue(
 +        videoId: String,
@@ -294,7 +294,7 @@ index 0000000000000000000000000000000000000000..161043277e180c0b31b88735b8246fa9
 +                videoId,
 +                classic = classic ?: Settings.shared.classicRecommendations,
 +            )
-+        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page.withoutHiddenFeedSongs(seedId = videoId)
 +    }
 +
 +    override suspend fun startRadioQueue(
@@ -303,16 +303,26 @@ index 0000000000000000000000000000000000000000..161043277e180c0b31b88735b8246fa9
 +        params: String?,
 +    ): RadioQueuePage {
 +        val page = delegate.startRadioQueue(videoId, playlistId, params)
-+        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page.withoutHiddenFeedSongs(seedId = videoId)
 +    }
 +
 +    override suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
 +        val page = delegate.continueRadioQueue(continuation)
-+        return page.copy(songs = BlockedContent.filterSongs(page.songs))
++        return page.withoutHiddenFeedSongs(seedId = null)
 +    }
 +
 +    override suspend fun startArtistRadio(channelId: String): List<SongItem> =
-+        BlockedContent.filterSongs(delegate.startArtistRadio(channelId))
++        BlockedContent.filterSongs(delegate.startArtistRadio(channelId), BlockedContent.feedSnapshot())
++
++    // Radio is a feed, but the song the user picked to start it stays.
++    private fun RadioQueuePage.withoutHiddenFeedSongs(seedId: String?): RadioQueuePage =
++        copy(songs = songs.withoutHiddenFeedSongs(seedId))
++
++    private fun List<SongItem>.withoutHiddenFeedSongs(seedId: String?): List<SongItem> {
++        val feed = BlockedContent.feedSnapshot()
++        val seed = BlockedContent.snapshot()
++        return filterNot { (if (it.id == seedId) seed else feed).isBlocked(it) }
++    }
 +
 +    private suspend fun offlineArtist(channelId: String): ArtistPageResult =
 +        databaseProvider()
@@ -635,10 +645,10 @@ index 758c76ae96a466234b8c8ec13201dbb99768688d..7511a0cdf63b05d4249cfae286193194
      private val lock = SynchronizedObject()
      private val entries = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Entry>()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7bf353153 100644
+index b7eb20b18171490f368361a879ccc2703756a9ac..535ced11c6a2781099aefdc4d2c5dfceac24de9d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -47,10 +47,7 @@ import com.metrolist.shared.db.entities.toSongItem
+@@ -48,10 +48,7 @@ import com.metrolist.shared.db.entities.toSongItem
  import com.metrolist.shared.db.isAvailableOffline
  import com.metrolist.shared.db.loadCachedAlbum
  import com.metrolist.shared.db.loadOfflineAlbum
@@ -649,7 +659,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  import com.metrolist.shared.db.storeAlbumPage
  import com.metrolist.shared.db.syncYouTubeHistory
  import com.metrolist.shared.generated.resources.Res
-@@ -97,7 +94,6 @@ import com.metrolist.shared.playlist.playlistAddMutex
+@@ -98,7 +95,6 @@ import com.metrolist.shared.playlist.playlistAddMutex
  import com.metrolist.shared.playlist.playlistMutation
  import com.metrolist.shared.playlist.reconcilePlaylistAttempts
  import com.metrolist.shared.settings.BlockedContent
@@ -657,7 +667,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
-@@ -147,163 +143,9 @@ import kotlinx.serialization.json.jsonObject
+@@ -148,163 +144,9 @@ import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
  
@@ -821,7 +831,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  internal fun podcastLikePlaylistId(podcastId: String): String = podcastId.removePrefix("VL").removePrefix("MPSP")
  
  internal data class SearchContinuationShelf(
-@@ -863,14 +705,8 @@ class YouTubeRepository(
+@@ -867,14 +709,8 @@ class YouTubeRepository(
          return processed
      }
  
@@ -836,7 +846,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          var failureStage = "artist_browse"
          var httpStatus: Int? = null
          return try {
-@@ -895,7 +731,7 @@ class YouTubeRepository(
+@@ -899,7 +735,7 @@ class YouTubeRepository(
                      ),
                  error = error,
              )
@@ -845,7 +855,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          }
      }
  
-@@ -947,19 +783,6 @@ class YouTubeRepository(
+@@ -951,19 +787,6 @@ class YouTubeRepository(
          val voteRevision = SongLikeState.voteObservationRevision()
          val requestSession = innerTube.sessionSnapshot()
          val membershipSnapshot = if (applyContentFilters) null else playlistMembership.snapshot(requestSession, playlistId)
@@ -865,7 +875,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          return try {
              requireCurrentSession(requestSession)
              val httpResponse =
-@@ -1006,16 +829,7 @@ class YouTubeRepository(
+@@ -1010,16 +833,7 @@ class YouTubeRepository(
                  throw PlaylistNotFoundException(playlistId)
              }
              Logger.w(TAG, "Playlist browse failed browseId=$id type=${e::class.simpleName}")
@@ -883,7 +893,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          }
      }
  
-@@ -1273,7 +1087,7 @@ class YouTubeRepository(
+@@ -1277,7 +1091,7 @@ class YouTubeRepository(
          page: PlaylistPage,
          applyContentFilters: Boolean,
      ) {
@@ -892,7 +902,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          if (applyContentFilters || page.isOffline || page.hasMore || page.sections["header"]?.firstOrNull() !is PlaylistItem) return
          playlistMembership.remember(snapshot, PlaylistMembership(page.songs.groupingBy { it.id }.eachCount(), true, true))
      }
-@@ -1829,45 +1643,16 @@ class YouTubeRepository(
+@@ -1856,45 +1670,16 @@ class YouTubeRepository(
      override suspend fun search(
          query: String,
          recordSearchHistory: Boolean,
@@ -944,7 +954,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  
      override suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
  
-@@ -1933,40 +1718,17 @@ class YouTubeRepository(
+@@ -1960,40 +1745,17 @@ class YouTubeRepository(
          recordSearchHistory: Boolean,
          allowOfflineFallback: Boolean,
          applyContentFilters: Boolean,
@@ -996,7 +1006,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  
      override suspend fun getNewPodcastEpisodes(): List<SongItem> =
          try {
-@@ -1978,7 +1740,7 @@ class YouTubeRepository(
+@@ -2005,7 +1767,7 @@ class YouTubeRepository(
                          setLogin = true,
                      ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
  
@@ -1005,7 +1015,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
          } catch (e: CancellationException) {
              throw e
          } catch (e: Exception) {
-@@ -2869,14 +2631,14 @@ class YouTubeRepository(
+@@ -2936,14 +2698,14 @@ class YouTubeRepository(
      }
  
      override suspend fun startRadio(videoId: String): List<SongItem> =
@@ -1022,40 +1032,47 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
              return startRadioQueue(videoId, playlistId = mixPlaylistId)
          }
  
-@@ -2906,7 +2668,7 @@ class YouTubeRepository(
+@@ -2973,7 +2735,7 @@ class YouTubeRepository(
                  firstPage
              }
          requireCurrentSession(session)
--        return page.copy(songs = BlockedContent.filterSongs(page.songs))
+-        return page.withoutHiddenFeedSongs(seedId = videoId)
 +        return page
      }
  
      override suspend fun startRadioQueue(
-@@ -2915,12 +2677,12 @@ class YouTubeRepository(
+@@ -2982,19 +2744,12 @@ class YouTubeRepository(
          params: String?,
      ): RadioQueuePage {
          val page = parseRadioQueueResponse(nextResponse(videoId, playlistId, params))
--        return page.copy(songs = BlockedContent.filterSongs(page.songs))
+-        return page.withoutHiddenFeedSongs(seedId = videoId)
 +        return page
      }
  
      override suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
          val page = parseRadioQueueResponse(nextResponse(continuation = continuation))
--        return page.copy(songs = BlockedContent.filterSongs(page.songs))
+-        return page.withoutHiddenFeedSongs(seedId = null)
+-    }
+-
+-    // Radio is a feed, but the song the user picked to start it stays.
+-    private fun RadioQueuePage.withoutHiddenFeedSongs(seedId: String?): RadioQueuePage {
+-        val feed = BlockedContent.feedSnapshot()
+-        val seed = BlockedContent.snapshot()
+-        return copy(songs = songs.filterNot { (if (it.id == seedId) seed else feed).isBlocked(it) })
 +        return page
      }
  
      override suspend fun getMusicVideoCounterpart(
-@@ -2956,7 +2718,7 @@ class YouTubeRepository(
+@@ -3030,7 +2785,7 @@ class YouTubeRepository(
                      params = endpoint["params"]?.jsonPrimitive?.contentOrNull,
                  )
              requireCurrentSession(session)
--            BlockedContent.filterSongs(parseRadioResponse(response))
+-            BlockedContent.filterSongs(parseRadioResponse(response), BlockedContent.feedSnapshot())
 +            parseRadioResponse(response)
          } catch (e: CancellationException) {
              throw e
          } catch (_: Exception) {
-@@ -3183,23 +2945,6 @@ class YouTubeRepository(
+@@ -3267,23 +3022,6 @@ class YouTubeRepository(
          }
  }
  
@@ -1079,7 +1096,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  internal fun PlaylistItem.isUserPlaylist(): Boolean =
      !id.equals("LM", ignoreCase = true) &&
          !id.equals("VLLM", ignoreCase = true) &&
-@@ -3208,20 +2953,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3292,20 +3030,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  
@@ -1101,7 +1118,7 @@ index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7
  internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
      val context = this["responseContext"].asObject() ?: return false
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index 2e62a42b65b2e1f6bd364cdc420b5392da39cc72..9bfe908b36e3e041eb26caf403e5c340c4d88de3 100644
+index b8318b5c9cd7399a2f115d273bc06e16f3f564ed..f1dcaf8a09b46cea98d7abba88651adf656f7614 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -3,7 +3,8 @@ package com.metrolist.shared.auth
@@ -1114,7 +1131,7 @@ index 2e62a42b65b2e1f6bd364cdc420b5392da39cc72..9bfe908b36e3e041eb26caf403e5c340
  import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
  import com.metrolist.shared.constants.DelegatedSessionIdKey
  import com.metrolist.shared.model.AccountInfo
-@@ -563,7 +564,7 @@ class AuthManager {
+@@ -582,7 +583,7 @@ class AuthManager {
          visitorData: String,
          dataSyncId: String,
          authUser: String,
@@ -1124,7 +1141,7 @@ index 2e62a42b65b2e1f6bd364cdc420b5392da39cc72..9bfe908b36e3e041eb26caf403e5c340
      // account_menu rejects raw system locale extensions with HTTP 400; use the resolved content locale.
      internal fun candidateInnerTube(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index 10b47c53d95dc8d49592778ca829c920d4caa363..af0a1bafc3e713b3910a49cc44bd5db32e8c15b9 100644
+index 81ac404169d1d50f48fa52937c7e9a33260636ea..f5ed3fa038ac59dd9b6470a72da622d907dbc68d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -7,9 +7,8 @@ import com.metrolist.innertubex.models.YouTubeLocale
