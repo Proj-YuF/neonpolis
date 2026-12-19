@@ -1,0 +1,52 @@
+From 1270a5b5f4c2254160230e635736ec1000405a68 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:27:40 +0000
+Subject: [PATCH 26/83] Resolve progressive streams before SABR in proxy
+
+SABR collection demands attestation part-way through many
+tracks, after roughly the first megabyte, so range requests
+past the collected prefix returned 502. Reproduced with
+twOUyTZDYvs: bytes=0- served 206, bytes=1132385- served 502.
+
+Resolve progressive streams first and serve ranges upstream;
+SABR remains the fallback when no progressive stream
+resolves.
+
+
+Assisted-By: Meta
+---
+ proxy/src/main/kotlin/com/metrolist/proxy/Main.kt | 15 +++++++++------
+ 1 file changed, 9 insertions(+), 6 deletions(-)
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 37b37d6afec8da92d4c9c54b4e2638ad819d0d4a..280f0152fcde339f6018fa4557be9e51555aba45 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -764,15 +764,18 @@ private suspend fun resolvePlayer(
+                 throw badRequest("unknown formatPreference")
+             }
+         }
+-    // SABR first so seeks serve from the segment cache; HLS is
+-    // not served by the media endpoint. A direct URL is the
+-    // fallback when no SABR bootstrap resolves.
++    // Progressive only: SABR collection demands attestation
++    // part-way through many tracks (protection status 2 after
++    // roughly the first megabyte), which turned every later
++    // range request into a 502, and the resolver still prefers
++    // SABR when it is merely allowed. A direct URL serves
++    // ranges upstream instead. HLS is not served.
+     val hints =
+-        ContentHints(sabrFirst = true).withStreamCapabilities(
++        ContentHints(sabrFirst = false).withStreamCapabilities(
+             allowHls = false,
+-            allowSabr = true,
++            allowSabr = false,
+             allowBoundedRange = true,
+-            allowProgressive = false,
++            allowProgressive = true,
+         )
+     val resource = session.streamResolver.resolve(request.videoId, hints, quality)
+     val isHls =
+-- 
+2.47.3
+

@@ -1,7 +1,7 @@
-From f5e28afa0c933ef1f7f201f8d20e7046adeb5be7 Mon Sep 17 00:00:00 2001
+From e803739b92606ace3bf754c141985a1c52ca664d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:30:49 +0000
-Subject: [PATCH 14/99] Serve web distribution from proxy
+Subject: [PATCH 14/83] Serve web distribution from proxy
 
 One deployment serves the PWA and the typed API
 same-origin. The proxy hosts the web distribution from
@@ -21,13 +21,13 @@ and media responses no-store.
 Assisted-By: Meta
 ---
  proxy/build.gradle.kts                        | 14 ++++
- .../main/kotlin/com/metrolist/proxy/Main.kt   | 14 +++-
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  8 ++
  .../kotlin/com/metrolist/proxy/StaticWeb.kt   | 79 +++++++++++++++++++
- 3 files changed, 105 insertions(+), 2 deletions(-)
+ 3 files changed, 101 insertions(+)
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
-index d1cf5beea..470e0ab29 100644
+index d1cf5beea467fbb9a14c76564e338143eef6f789..470e0ab2982cb2aca88c2ee502712c6dd15a0589 100644
 --- a/proxy/build.gradle.kts
 +++ b/proxy/build.gradle.kts
 @@ -69,3 +69,17 @@ tasks.named<Sync>("installDist") {
@@ -49,7 +49,7 @@ index d1cf5beea..470e0ab29 100644
 +    }
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 4e27ee1bc..c0372eb8f 100644
+index 4e27ee1bc0a9efb66b75eeaf8d07763941156547..3c34dae376b2b1d6582c287b8154e5b9e0ad1413 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -60,6 +60,7 @@ import io.ktor.serialization.ContentConvertException
@@ -74,23 +74,17 @@ index 4e27ee1bc..c0372eb8f 100644
          install(ContentNegotiation) {
              json(
                  Json {
-@@ -195,8 +202,11 @@ fun main() {
-                 val ctx = context(call)
-                 guard(call, ctx.clientKey, "media") {
+@@ -197,6 +204,7 @@ fun main() {
                      media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
--                }
--            }
-+                    webStaticFiles(webRoot)
-+        }
-+                webStaticFiles(webRoot)
-+        }
+                 }
+             }
 +            webStaticFiles(webRoot)
          }
      }.start(wait = true)
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 new file mode 100644
-index 000000000..ed4d27bfe
+index 0000000000000000000000000000000000000000..ed4d27bfe4c2f8185890ca2152790903f99ee485
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 @@ -0,0 +1,79 @@
@@ -174,5 +168,5 @@ index 000000000..ed4d27bfe
 +    }
 +}
 -- 
-2.43.0
+2.47.3
 

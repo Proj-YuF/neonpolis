@@ -1,0 +1,93 @@
+From 314e785f931f9e6b062f76fd6456dd6bbf0a866c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:57:37 +0000
+Subject: [PATCH 48/83] Publish browser network state on web
+
+The shared offline paths key off
+PlaybackNetworkStateStore, and only the iOS and JVM
+monitors publish to it. On web the store kept its
+connected default forever, so with the network off
+home, library, and search waited on network refresh
+and retry instead of publishing local content first:
+the home skeleton never cleared and a downloaded
+song could not be reached through the app.
+
+Publish navigator.onLine before composition and on
+the browser online and offline events after it, with
+a fresh scope per transition so reconnect waiters
+can tell the new state from the one they failed
+under. Home then takes its offline snapshot path,
+search and playlist reads fall back to the local
+database, and library sync waits for reconnect
+instead of retrying into a dead network.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 37 +++++++++++++++++++
+ 1 file changed, 37 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 297dedd12a94139f8d4fe336018781e4138f4d31..5301d31cb4cfce371e347ec45382e4c17436f68a 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -64,6 +64,8 @@ import com.metrolist.shared.viewmodels.PlayerArtworkColors
+ import com.metrolist.shared.viewmodels.PlayerPlatformServices
+ import com.metrolist.shared.youtube.extraction.models.toContentHints
+ import com.metrolist.shared.youtube.playback.ContentHints
++import com.metrolist.shared.youtube.playback.PlaybackNetworkState
++import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.channels.Channel
+ import kotlinx.coroutines.flow.receiveAsFlow
+@@ -313,6 +315,38 @@ private fun configureImageLoader() {
+     }
+ }
+ 
++// The shared offline paths key off PlaybackNetworkStateStore,
++// which only the iOS and JVM monitors publish. Without a web
++// publisher the store kept its connected default forever, so
++// home, library, and search waited on network refresh and
++// retry while offline instead of publishing local content.
++// navigator.onLine is the browser's own signal; the online
++// and offline events track it after load. A fresh scope per
++// transition lets waiters tell a reconnect from the state
++// they failed under.
++@JsFun(
++    """(callback) => {
++        const publish = () => callback(!!navigator.onLine);
++        window.addEventListener('online', publish);
++        window.addEventListener('offline', publish);
++        publish();
++    }""",
++)
++private external fun watchBrowserNetwork(callback: (Boolean) -> Unit)
++
++private var networkGeneration = 0L
++
++private fun startBrowserNetworkMonitor() {
++    watchBrowserNetwork { connected ->
++        PlaybackNetworkStateStore.publish(
++            PlaybackNetworkState(
++                scope = "web-${++networkGeneration}",
++                connected = connected,
++            ),
++        )
++    }
++}
++
+ private fun startWebKoin() {
+     startKoin {
+         modules(
+@@ -341,6 +375,9 @@ private fun startWebKoin() {
+ }
+ 
+ fun main() {
++    // Before composition, so the first home and library
++    // loads already know whether the network is there.
++    startBrowserNetworkMonitor()
+     configureImageLoader()
+     startWebKoin()
+     // A restored backup database swaps in before Room first
+-- 
+2.47.3
+

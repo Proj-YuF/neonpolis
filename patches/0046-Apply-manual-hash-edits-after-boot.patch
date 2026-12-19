@@ -1,0 +1,150 @@
+From 54b073e7b92b0bb38eff949a59b46fceddd1e3c4 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:51:00 +0000
+Subject: [PATCH 46/83] Apply manual hash edits after boot
+
+A manual URL edit fires popstate with a null state and
+then hashchange, in that order. The hashchange listener
+suppressed every hashchange within 500 ms of a popstate
+to avoid echoing the navigation binding's own Back
+handling, so it suppressed manual edits too: editing the
+fragment after boot never navigated.
+
+The listener now reports the preceding popstate's
+marker. An empty marker is a manual edit and navigates
+as a deep link; a binding marker while a route is open
+is the binding's traversal and stays suppressed; a
+binding marker at the root lands on an entry a manual
+edit created and is followed chronologically.
+
+The entry a manual edit creates carries no marker,
+which the binding refuses to manage, so it is stamped
+root or current by whether the edited fragment names a
+tab. A cleared fragment goes home.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 75 ++++++++++++++++---
+ 1 file changed, 66 insertions(+), 9 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 5237576e700f385e704edfa4f7f43e85268d8b7a..297dedd12a94139f8d4fe336018781e4138f4d31 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -179,20 +179,46 @@ private external fun replaceFragment(
+     isRoot: Boolean,
+ )
+ 
+-// Manual URL edits arrive as hashchange without a popstate;
+-// Back/Forward produce popstate first, and the navigation
+-// binding already handles those, so suppress the echo.
++// Report hash changes with the marker of the popstate
++// that preceded them. A manual URL edit fires popstate
++// with a null state, then hashchange; the new entry it
++// creates carries no marker. Back/Forward traversal
++// fires popstate with the destination entry's binding
++// marker ('compose_root_entry' or
++// 'compose_current_entry'), then hashchange. Suppressing
++// every hashchange near a popstate therefore also
++// suppressed manual edits, which never navigated.
++// An empty marker means manual edit (or a browser that
++// fires hashchange alone for one).
+ @JsFun(
+     """(callback) => {
+         let lastPopState = 0;
+-        window.addEventListener('popstate', () => { lastPopState = Date.now(); });
++        let lastPopMarker = '';
++        window.addEventListener('popstate', (event) => {
++            lastPopState = Date.now();
++            lastPopMarker = typeof event.state === 'string' ? event.state : '';
++        });
+         window.addEventListener('hashchange', () => {
+-            if (Date.now() - lastPopState < 500) return;
+-            callback(window.location.hash || '');
++            const marker = Date.now() - lastPopState < 500 ? lastPopMarker : '';
++            callback(window.location.hash || '', marker);
+         });
+     }""",
+ )
+-private external fun onManualHashChange(callback: (JsString) -> Unit)
++private external fun onHashChange(callback: (JsString, JsString) -> Unit)
++
++// A manual edit creates a history entry with no binding
++// marker, which the binding then refuses to manage.
++// Stamp it with the marker matching its destination so
++// the root/current entry pair stays intact.
++@JsFun(
++    """(isRoot) => {
++        const marker = isRoot ? 'compose_root_entry' : 'compose_current_entry';
++        if (window.history.state !== marker) {
++            window.history.replaceState(marker, '', window.location.href);
++        }
++    }""",
++)
++private external fun normalizeHistoryEntry(isRoot: Boolean)
+ 
+ @JsFun("() => navigator.language || ''")
+ private external fun navigatorLanguage(): JsString
+@@ -395,11 +421,29 @@ private fun WebApp() {
+     // its destination lambda once, so it must read .value
+     // live instead of a delegated snapshot of "home".
+     val routeFragment = remember { mutableStateOf("home") }
++    val atRootDestination = remember { mutableStateOf(true) }
+     // Captured before the history binding rewrites the URL.
+     val initialHash = remember { locationHash().toString() }
+     val deepLinks = remember { Channel<String>(Channel.BUFFERED) }
+-    fun applyHash(hash: String) {
++    fun applyHash(
++        hash: String,
++        manual: Boolean = false,
++    ) {
+         val path = hash.removePrefix("#").trim()
++        if (manual) {
++            // Tab fragments (and a cleared fragment) name
++            // the root destination; anything else is a
++            // pushed route. Stamp the entry the edit
++            // created before navigating, so the binding
++            // keeps managing it.
++            val rootDestination =
++                path.isBlank() || path.substringBefore('?') in setOf("home", "search", "library")
++            normalizeHistoryEntry(rootDestination)
++            if (path.isBlank()) {
++                deepLinks.trySend("metrolist://home")
++                return
++            }
++        }
+         if (path.isBlank() || path == routeFragment.value) return
+         val link = when {
+             path.startsWith("song=") -> "watch?v=" + path.removePrefix("song=").substringBefore("&")
+@@ -410,7 +454,19 @@ private fun WebApp() {
+     Box(Modifier.fillMaxSize()) {
+     HierarchicalBrowserNavigation { "#${routeFragment.value}" }
+     LaunchedEffect(Unit) {
+-        onManualHashChange { hash -> applyHash(hash.toString()) }
++        onHashChange { hash, marker ->
++            when {
++                // Manual edit: navigate to it.
++                marker.toString().isEmpty() -> applyHash(hash.toString(), manual = true)
++                // Traversal while a route or the player is
++                // open is the binding's own back handling;
++                // following the fragment would fight it.
++                // Traversal at the root can only land on an
++                // entry a manual edit created, so follow it
++                // chronologically.
++                atRootDestination.value -> applyHash(hash.toString())
++            }
++        }
+         // Deep links apply after the history binding, never by
+         // seeding a non-root initial state (spike 03 rule 4).
+         delay(500)
+@@ -451,6 +507,7 @@ private fun WebApp() {
+         oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
+         onRouteFragmentChanged = { fragment, isRoot ->
+             routeFragment.value = fragment
++            atRootDestination.value = isRoot
+             replaceFragment(fragment.toJsString(), isRoot)
+         },
+         iosSettingsPageContent = { page, onDownloads ->
+-- 
+2.47.3
+

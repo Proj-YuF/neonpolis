@@ -1,0 +1,218 @@
+From 3d6dfa979d9a32ce7f6041ed0a83f61525cb91d5 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 03:15:37 -0500
+Subject: [PATCH 75/83] Offer PWA install in the web app
+
+The manifest is rich-install ready (screenshots,
+shortcuts, maskable icon) and the offline shell and
+update flow are complete, but nothing captured
+beforeinstallprompt, so installing depended on
+browser chrome alone. Chromium buries that in the
+address bar, and iOS Safari has no install prompt
+at all, so the installed app the design assumes
+was undiscoverable from inside the app.
+
+The shell now captures beforeinstallprompt before
+the bundle boots and stashes it, and the app offers
+Install beside the update prompt, never stacked
+with it. iOS Safari instead gets the Share-sheet
+route as text. Standalone launches, a completed
+install, and dismissal all suppress the offer for
+30 days, so it never nags an installed user.
+
+Verified: :webApp:compileKotlinWasmJs passes on
+the build host, and the install-state logic passes
+a Node simulation covering standalone, dismissed,
+captured-prompt, iOS Safari, iOS Chrome, and
+touch-Mac cases. The fixed client is not deployed
+yet.
+
+Assisted-By: Meta
+---
+ .../composeResources/values/strings.xml       |  4 +
+ .../kotlin/com/metrolist/web/Main.kt          | 91 ++++++++++++++++++-
+ webApp/src/wasmJsMain/resources/index.html    | 17 ++++
+ 3 files changed, 111 insertions(+), 1 deletion(-)
+
+diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
+index 88a879a011b3a675ba0b35bcca514306d3f13fd5..efa9f76723558ad734818d1db24baf31b0f7d7ef 100644
+--- a/shared/src/commonMain/composeResources/values/strings.xml
++++ b/shared/src/commonMain/composeResources/values/strings.xml
+@@ -3270,6 +3270,10 @@
+     <!-- Updater -->
+     <!-- Translators: Heading for available in the app updates. -->
+     <string name="update_available_title">Update available</string>
++    <!-- Translators: Button offering to install the web app. -->
++    <string name="install_app_title">Install app</string>
++    <!-- Translators: iOS Safari has no install prompt; this tells the user where Add to Home Screen lives. -->
++    <string name="install_app_ios_hint">Install: Share, then Add to Home Screen</string>
+ 
+     <!-- Casting -->
+     <!-- Translators: Label for cast in the connected-player controls and full player. -->
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index a39ca9f6a687cb65ac5a02ce5562314ce3e9ebc5..5a6065b1a353018879655beabe1e48c1f0fb6934 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -4,6 +4,7 @@ package com.metrolist.web
+ 
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.Button
+@@ -40,7 +41,10 @@ import com.metrolist.shared.db.daos.DatabaseDao
+ import com.metrolist.shared.db.getDatabaseBuilder
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.back
++import com.metrolist.shared.generated.resources.action_not_now
+ import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
++import com.metrolist.shared.generated.resources.install_app_ios_hint
++import com.metrolist.shared.generated.resources.install_app_title
+ import com.metrolist.shared.generated.resources.update_available_title
+ import com.metrolist.shared.listentogether.ListenTogetherManager
+ import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
+@@ -222,6 +226,59 @@ private external fun serviceWorkerUpdateReady(): Boolean
+ )
+ private external fun applyServiceWorkerUpdate()
+ 
++// 0: nothing to offer (installed, standalone, dismissed
++// within 30 days, or no prompt). 1: a captured
++// beforeinstallprompt waits. 2: iOS Safari, which never
++// fires that event, so the app shows the Share-sheet
++// route instead. Dismissal is shared by both offers.
++@JsFun(
++    """() => {
++        if (window.matchMedia('(display-mode: standalone)').matches ||
++            window.navigator.standalone) return 0;
++        try {
++            const dismissed = Number(
++                localStorage.getItem('metrolist-install-dismissed') || 0);
++            if (Date.now() - dismissed < 30 * 24 * 60 * 60 * 1000) return 0;
++        } catch (e) {}
++        if (window.__metrolistInstallPrompt) return 1;
++        const ua = window.navigator.userAgent;
++        const ios = /iPhone|iPad|iPod/.test(ua) ||
++            (navigator.platform === 'MacIntel' &&
++                navigator.maxTouchPoints > 1);
++        if (ios && !/CriOS|FxiOS|EdgiOS/.test(ua)) return 2;
++        return 0;
++    }""",
++)
++private external fun installPromptState(): Int
++
++@JsFun(
++    """() => {
++        const prompt = window.__metrolistInstallPrompt;
++        if (!prompt) return;
++        // A deferred prompt prompts once; clear the stash
++        // whatever the user chooses, and record the choice
++        // as a dismissal so a declined install is not
++        // re-offered on the next visit.
++        window.__metrolistInstallPrompt = null;
++        try {
++            localStorage.setItem(
++                'metrolist-install-dismissed', String(Date.now()));
++        } catch (e) {}
++        prompt.prompt();
++    }""",
++)
++private external fun promptInstall()
++
++@JsFun(
++    """() => {
++        try {
++            localStorage.setItem(
++                'metrolist-install-dismissed', String(Date.now()));
++        } catch (e) {}
++    }""",
++)
++private external fun dismissInstall()
++
+ @JsFun("() => window.location.hash || ''")
+ private external fun locationHash(): JsString
+ 
+@@ -488,12 +545,15 @@ private fun WebApp() {
+         }
+     }
+     var updateReady by remember { mutableStateOf(false) }
++    var installState by remember { mutableStateOf(0) }
+     var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+     LaunchedEffect(Unit) {
+         storage = storageEstimate()
++        installState = installPromptState()
+         while (true) {
+-            delay(30_000)
++            delay(5_000)
+             if (serviceWorkerUpdateReady()) updateReady = true
++            installState = installPromptState()
+         }
+     }
+     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+@@ -693,6 +753,35 @@ private fun WebApp() {
+             }
+         },
+     )
++    if (installState != 0 && !updateReady) {
++        // Install offer, beside where the update prompt
++        // sits and never stacked with it. Chromium gets
++        // the captured native prompt; iOS Safari gets the
++        // Share-sheet route, its only install path.
++        Row(Modifier.padding(16.dp)) {
++            if (installState == 1) {
++                Button(onClick = {
++                    promptInstall()
++                    installState = 0
++                }) {
++                    Text(stringResource(Res.string.install_app_title))
++                }
++            } else {
++                Button(onClick = {
++                    dismissInstall()
++                    installState = 0
++                }) {
++                    Text(stringResource(Res.string.install_app_ios_hint))
++                }
++            }
++            Button(onClick = {
++                dismissInstall()
++                installState = 0
++            }) {
++                Text(stringResource(Res.string.action_not_now))
++            }
++        }
++    }
+     if (updateReady) {
+         // Update prompt: apply on restart, never interrupt
+         // playback or downloads (DESIGN ruling 15).
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index 1cfe51ab9929004d73ee70b0f195c6611c882615..760f8122de5fc297f0ba5fd4cc444fe298ddfe17 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -32,6 +32,23 @@
+ <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
+ <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
+ <script>window.__BUILD_HASH__="dev";</script>
++<script>
++// Capture the install prompt before the bundle boots:
++// beforeinstallprompt can fire while Wasm still loads,
++// and an unhandled event is gone for the session. The
++// app polls the stash and offers Install beside the
++// update prompt; without this the only affordance was
++// the browser chrome, which iOS Safari does not have.
++window.__metrolistInstallPrompt=null;
++window.addEventListener('beforeinstallprompt',function(e){
++  e.preventDefault();
++  window.__metrolistInstallPrompt=e;
++});
++window.addEventListener('appinstalled',function(){
++  window.__metrolistInstallPrompt=null;
++  try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
++});
++</script>
+ <style>
+ /* Bundled Google Sans Flex (SIL OFL 1.1, fonts/OFL.txt):
+    same files the Compose typography loads, so the shell and
+-- 
+2.47.3
+

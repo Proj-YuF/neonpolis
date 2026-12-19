@@ -1,0 +1,175 @@
+From 04c5a8f2b58f7164dac9558954444c55d8cf752c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:25:38 +0000
+Subject: [PATCH 27/83] Extract artwork seed colours on web
+
+The web ThemeColorExtractor returned the default theme colour
+and the player platform service returned no artwork colours,
+so dynamic colour never changed with the playing track. The
+liquid background worked because it reads the decoded Skia
+bitmap directly.
+
+Sample the Coil-decoded Skia bitmap pixels through the same
+seed selection desktop uses, and wire the player service to
+extract dominant and gradient colours like iOS. No canvas is
+involved, so cross-origin artwork cannot taint extraction.
+
+Assisted-By: Meta
+
+---
+ .../com/metrolist/shared/ui/theme/WebTheme.kt | 63 +++++++++++++++++--
+ .../kotlin/com/metrolist/web/Main.kt          | 22 +++++--
+ 2 files changed, 76 insertions(+), 9 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
+index a6a02e0a5cf7f7bca72611edbf9834c2d66d228c..fa26e53fa4550fccce0b36a2208bf372fd361b0f 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
+@@ -3,23 +3,78 @@ package com.metrolist.shared.ui.theme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.ImageBitmap
++import androidx.compose.ui.graphics.asSkiaBitmap
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.intl.Locale
+ import androidx.compose.ui.text.intl.LocaleList
+ import com.metrolist.shared.web.jsNavigatorLanguages
+ import com.metrolist.shared.web.jsPrefersReducedMotion
++import org.jetbrains.skia.Bitmap
++import org.jetbrains.skia.Canvas
++import org.jetbrains.skia.ColorAlphaType
++import org.jetbrains.skia.ColorType
++import org.jetbrains.skia.Image
++import org.jetbrains.skia.ImageInfo
++import org.jetbrains.skia.impl.use
+ 
+ @Composable
+ internal actual fun rememberReducedMotion(): Boolean = remember { jsPrefersReducedMotion() }
+ 
+ /**
+- * Seed extraction from artwork is not wired on web yet; the
+- * default theme colour stands in.
++ * Coil decodes artwork to a Skia bitmap on web, so seed extraction
++ * samples its pixels directly, matching the desktop extractor. No
++ * canvas is involved, so cross-origin artwork cannot taint it; the
++ * bytes arrive through the image loader's fetch instead.
+  */
+ actual class ThemeColorExtractor actual constructor() {
+-    actual fun extractSeedColor(image: Any): Color = DefaultThemeColor
++    actual fun extractSeedColor(image: Any): Color {
++        val pixels = readArgbPixels(image) ?: return DefaultThemeColor
++        return selectArtworkSeedColor(pixels.width, pixels.height) { x, y ->
++            pixels.argb[y * pixels.width + x]
++        }
++    }
++
++    actual fun isArtworkBright(image: Any): Boolean {
++        val pixels = readArgbPixels(image) ?: return false
++        return isArtworkBright(pixels.argb.asList())
++    }
+ 
+-    actual fun isArtworkBright(image: Any): Boolean = false
++    private class ArgbPixels(
++        val width: Int,
++        val height: Int,
++        val argb: IntArray,
++    )
++
++    private fun readArgbPixels(image: Any): ArgbPixels? {
++        val source =
++            when (image) {
++                is Bitmap -> image
++                is ImageBitmap -> image.asSkiaBitmap()
++                is Image -> Bitmap.makeFromImage(image)
++                else -> return null
++            }
++        if (source.width <= 0 || source.height <= 0) return null
++        // Draw into a known format first: the decoded bitmap's own
++        // colour type and alpha type vary by source format.
++        val info = ImageInfo(source.width, source.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
++        val target = Bitmap()
++        target.allocPixels(info)
++        target.erase(0)
++        Canvas(target).use { canvas ->
++            Image.makeFromBitmap(source).use { canvas.drawImage(it, 0f, 0f) }
++        }
++        val bytes = target.readPixels(info, target.rowBytes, 0, 0) ?: return null
++        val argb =
++            IntArray(source.width * source.height) { index ->
++                val offset = index * 4
++                ((bytes[offset + 3].toInt() and 0xFF) shl 24) or
++                    ((bytes[offset].toInt() and 0xFF) shl 16) or
++                    ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
++                    (bytes[offset + 2].toInt() and 0xFF)
++            }
++        return ArgbPixels(source.width, source.height, argb)
++    }
+ }
+ 
+ @Composable
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index e4d8a6278b61539e388a5c6f37c2ca7b7582593b..14f38b79429087e3df1a4207646834d2cf98af16 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -20,12 +20,15 @@ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.ComposeViewport
+ import com.github.terrakok.navigation3.browser.HierarchicalBrowserNavigation
+ import com.github.terrakok.navigation3.browser.buildBrowserHistoryFragment
++import coil3.BitmapImage
+ import coil3.ImageLoader
+ import coil3.PlatformContext
+ import coil3.SingletonImageLoader
+ import coil3.annotation.ExperimentalCoilApi
+ import coil3.network.DeDupeConcurrentRequestStrategy
+ import coil3.network.ktor3.KtorNetworkFetcherFactory
++import coil3.request.ImageRequest
++import coil3.request.SuccessResult
+ import com.metrolist.shared.BuildConfig
+ import com.metrolist.shared.api.artwork.AnimatedArtworkService
+ import com.metrolist.shared.api.lyrics.AiModelCatalog
+@@ -52,12 +55,8 @@ import com.metrolist.shared.state.SongMetadataState
+ import com.metrolist.shared.state.contentCountryCodes
+ import com.metrolist.shared.ui.mobile.MobileApp
+ import com.metrolist.shared.ui.settings.SettingsChoice
+-import com.metrolist.shared.ui.settings.SettingsPageId
+-import com.metrolist.shared.web.applyPendingWebRestore
+-import com.metrolist.shared.web.discardWebRestoreRollback
+ import com.metrolist.shared.ui.theme.ThemeColorExtractor
+ import com.metrolist.shared.ui.theme.getGradientColors
+-import com.metrolist.shared.utils.ArtworkSizingInterceptor
+ import com.metrolist.shared.utils.artworkColors
+ import com.metrolist.shared.viewmodels.PlayerArtworkColors
+ import com.metrolist.shared.viewmodels.PlayerPlatformServices
+@@ -68,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.core.context.startKoin
+ import org.koin.dsl.module
+@@ -192,7 +192,19 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+     override suspend fun extractArtworkColors(
+         songId: String,
+         thumbnailUrl: String,
+-    ): PlayerArtworkColors? = null
++    ): PlayerArtworkColors? {
++        val context = PlatformContext.INSTANCE
++        val request =
++            ImageRequest
++                .Builder(context)
++                .artworkColors(thumbnailUrl)
++                .build()
++        val bitmap =
++            ((SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image as? BitmapImage)?.bitmap
++                ?: return null
++        val seed = withContext(Dispatchers.Default) { ThemeColorExtractor().extractSeedColor(bitmap) }
++        return PlayerArtworkColors(dominant = seed, gradient = getGradientColors(seed))
++    }
+ 
+     override fun shareText(text: String) = shareTextJs(text.toJsString())
+ 
+-- 
+2.47.3
+

@@ -1,0 +1,1113 @@
+From 2f4601c8b54c092dd469a40d78e6455684003b5d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 19:04:46 +0000
+Subject: [PATCH 29/83] Mint page-bound PO tokens in proxy Chromium
+
+The proxy resolved progressive streams only because SABR
+collection demands page-bound PO token attestation part-way
+through many tracks and the proxy had no token provider, so
+later range requests failed with an attestation 502.
+
+Add a PageBoundPoTokenJavaScriptRuntime over headless
+Chromium, driven through the DevTools protocol on private
+pipes via a small Node bridge. CDP Fetch interception lets
+through only the single youtube.com document request and
+fails every other request from the page or its workers, so
+the interpreter runs in a real youtube.com origin with
+almost no network. Chromium starts lazily, is torn down on
+reset, and retries once without its sandbox when a container
+denies the user namespaces it needs.
+
+Wire DesktopTokenProvider with that runtime into each
+client session's extractor and stream resolver, so tokens
+mint locally with no external token service and no sidecar
+download. The provider is only constructed when Chromium
+and Node exist and no external provider URL is configured;
+otherwise playback stays progressive-only. The desktop
+provider takes the page user agent as a parameter because
+the Chromium page must claim a Chrome engine, unlike the
+Linux WebKit view. Claiming the installed Chromium's newer
+major version minted tokens SABR rejected, so the page
+claims Chrome 136 like the desktop Chromium WebView.
+
+Resolve SABR-first with progressive fallback when
+attestation is available. Attestation acceptance is not
+guaranteed for every mint, so a SABR resource with no direct
+URL also resolves a tokenless progressive fallback up front;
+ranges past a failed collection serve from it instead of a
+502, and the session drops the rejected token. Add a proxy
+Containerfile that
+installs Chromium and Node on Debian, and document the
+runtime in the proxy README.
+
+Verified on the build host in the container image: a track
+resolved as WEB_REMIX_SABR with a minted bootstrap token,
+SABR protection status 1 on every response, collection
+completed all 2056992 bytes, and ranges bytes=0-,
+bytes=1048576-, and bytes=1132385- all answered 206
+audio/webm opus with no attestation 502. In runs where the
+mint was rejected, the same ranges answered 206 from the
+tokenless progressive fallback.
+
+
+Assisted-By: Meta
+---
+ proxy/Containerfile                           |  32 ++
+ proxy/README.md                               |  58 +-
+ .../metrolist/proxy/ChromiumPoTokenRuntime.kt | 522 ++++++++++++++++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  61 +-
+ .../main/kotlin/com/metrolist/proxy/Media.kt  |  74 ++-
+ .../kotlin/com/metrolist/proxy/Sessions.kt    |  52 +-
+ .../youtube/playback/DesktopTokenProvider.kt  |   5 +-
+ 7 files changed, 762 insertions(+), 42 deletions(-)
+ create mode 100644 proxy/Containerfile
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+
+diff --git a/proxy/Containerfile b/proxy/Containerfile
+new file mode 100644
+index 0000000000000000000000000000000000000000..910aa96336d80984e1dfb3cff16de6f28ce4f952
+--- /dev/null
++++ b/proxy/Containerfile
+@@ -0,0 +1,32 @@
++# Proxy image: the installDist output plus headless Chromium and
++# Node, which the proxy uses to mint page-bound PO tokens locally
++# for SABR attestation. No external token service is involved.
++#
++# Build from the repository root:
++#   ./gradlew :proxy:installDist
++#   podman build -f proxy/Containerfile \
++#     -t localhost/metrolist-web:<rev> proxy/build/install/proxy
++#
++# The JDK is copied from the Temurin image onto Debian, whose
++# repositories carry a real Chromium package (Ubuntu's is a snap
++# transition that cannot install in a container).
++FROM docker.io/library/eclipse-temurin:25-jdk AS jdk
++
++FROM docker.io/library/debian:trixie-slim
++COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
++ENV JAVA_HOME=/opt/java/openjdk \
++    PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++RUN apt-get update \
++    && apt-get install -y --no-install-recommends \
++        ca-certificates \
++        chromium \
++        fonts-liberation \
++        nodejs \
++    && rm -rf /var/lib/apt/lists/*
++WORKDIR /app
++COPY . /app/
++RUN useradd -u 10001 -m app && mkdir -p /data && chown -R app:app /app /data
++USER 10001
++ENV PORT=8080 WEB_ROOT=/app/web HOME=/data
++EXPOSE 8080
++ENTRYPOINT ["/app/bin/proxy"]
+diff --git a/proxy/README.md b/proxy/README.md
+index 2d242becc30934f796e2c4d8d3c14a4a6ba18514..037a447d41a85582a9e8f4180cc88db672069904 100644
+--- a/proxy/README.md
++++ b/proxy/README.md
+@@ -18,6 +18,21 @@ Environment:
+ - `PROXY_MEDIA_SECRET` — optional secret for signing media
+   tokens. Without it, a random per-process secret is used
+   and media tokens stop verifying across restarts.
++- `PROXY_CHROMIUM_PATH` / `PROXY_NODE_PATH` — optional explicit
++  paths to the Chromium and Node executables used for PO token
++  minting. Without them, `PATH` is searched.
++
++## Container image
++
++`Containerfile` builds the deployment image: the `installDist`
++output on Debian with headless Chromium and Node installed for
++local PO token minting.
++
++```bash
++./gradlew :proxy:installDist
++podman build -f proxy/Containerfile \
++  -t localhost/metrolist-web:<rev> proxy/build/install/proxy
++```
+ 
+ Put the proxy behind an authenticated reverse proxy or an
+ access gateway. It has no authentication of its own: anyone
+@@ -71,14 +86,33 @@ them as opaque.
+ 
+ ## Playback and media
+ 
+-Player resolution prefers SABR. The proxy collects the SABR
+-audio from the start of the track into a bounded in-memory
+-segment cache (256 MiB global budget, LRU eviction of
+-completed entries with no active readers) and serves ranges
+-from it. A seek past the collected bytes waits a bounded
+-time for collection to reach it, then answers `503` with a
+-retryable error. Direct-URL resources forward capped range
+-requests upstream instead.
++Player resolution prefers SABR when attestation is available
++and falls back to progressive streams otherwise. The proxy
++collects the SABR audio from the start of the track into a
++bounded in-memory segment cache (256 MiB global budget, LRU
++eviction of completed entries with no active readers) and
++serves ranges from it. A seek past the collected bytes waits
++a bounded time for collection to reach it, then answers `503`
++with a retryable error; if collection fails outright, later
++ranges are served from the resource's direct URL instead of a
++`502`. Direct-URL resources forward capped range requests
++upstream instead.
++
++SABR collection demands page-bound PO token attestation
++part-way through many tracks. The proxy mints those tokens
++locally: each session owns a token provider backed by headless
++Chromium driven over the DevTools protocol on private pipes
++(no debugging port, no external token service, no sidecar
++download). The browser page has almost no network — CDP Fetch
++interception lets through only the single youtube.com
++document request and fails every other request — and Chromium
++starts lazily and is torn down when idle. This needs `chromium` and `node`
++on `PATH` (the container image installs both). Without them
++the proxy cannot attest and stays progressive-only; a mint
++failure likewise returns no token and playback falls back
++rather than regressing. An external provider URL in
++`INNERTUBE_PO_TOKEN_PROVIDER_URL` is ignored for the same
++reason: attestation is local or absent.
+ 
+ Media tokens are HMAC-SHA256 signed, bind the entry, video,
+ and expiry, and live for the lesser of a fixed cap and the
+@@ -94,10 +128,10 @@ upstream resource expiry.
+   client selection) follows server defaults in this MVP.
+ - HLS is unsupported: live and HLS-only resources answer
+   `unsupported`. There is no HLS segment proxying.
+-- No PO token: the proxy mints no attestation tokens, so it
+-  never opens a SABR session mid-track. Seeking before the
+-  segment cache reaches the offset waits or retries; it
+-  cannot jump straight there.
++- No mid-track SABR session: collection always starts at the
++  beginning of the track. Seeking before the segment cache
++  reaches the offset waits or retries; it cannot jump
++  straight there.
+ - Plain string continuations are upstream tokens passed
+   through opaquely; the proxy does not validate, refresh, or
+   bind them to a client.
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ca7bbda9c0aa6f05870e0441c8ff56a64d51fc8
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/ChromiumPoTokenRuntime.kt
+@@ -0,0 +1,522 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.youtube.playback.PAGE_BOUND_TOKEN_ORIGIN_URL
++import com.metrolist.shared.youtube.playback.PAGE_BOUND_TOKEN_SCRIPT
++import com.metrolist.shared.youtube.playback.PageBoundPoTokenJavaScriptRuntime
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlinx.coroutines.withTimeout
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlinx.serialization.json.put
++import java.io.File
++import java.nio.file.Files
++import java.nio.file.Path
++import java.nio.file.attribute.PosixFilePermission
++import java.util.concurrent.CompletableFuture
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicInteger
++import kotlin.coroutines.resume
++import kotlin.coroutines.resumeWithException
++
++/**
++ * User agent of the headless Chromium page and of the attestation
++ * requests that accompany it. It names a Chrome engine, matching
++ * the engine that really runs; the major version is the one the
++ * desktop page-bound runtime claims for its Chromium WebView.
++ * Claiming the installed Chromium's newer major version instead
++ * minted tokens SABR rejected with protection status 2, while
++ * this version attests cleanly.
++ */
++const val CHROMIUM_PO_TOKEN_USER_AGENT =
++    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
++
++private const val CHROME_MAJOR = "136"
++
++/**
++ * Page-bound PO token runtime over headless Chromium, driven through
++ * the DevTools protocol on private OS pipes (a small Node bridge
++ * forwards the pipe file descriptors Chromium expects). No debugging
++ * port is opened and no external token service is involved: the
++ * token is minted locally by Google's own BotGuard interpreter,
++ * exactly as in the desktop WebView.
++ *
++ * The page has almost no network. Every request the page or any
++ * worker it spawns makes is paused by CDP Fetch interception; only
++ * the single document request for [PAGE_BOUND_TOKEN_ORIGIN_URL] is
++ * let through, so the page is a real youtube.com document like the
++ * desktop WebView's, and everything else is failed. The
++ * interpreter script and the integrity exchange travel over the
++ * proxy's own HTTP client, outside the browser.
++ *
++ * Chromium starts lazily on first use and [reset] tears the whole
++ * browser down, so an idle proxy holds no browser process. The
++ * throwaway profile survives resets for the life of the session,
++ * like the desktop WebView's data directory, and [close] deletes
++ * it. [available] only reports whether the Chromium
++ * and Node executables exist; a launch failure surfaces from
++ * [evaluate] and the caller falls back to progressive streams.
++ */
++class ChromiumPoTokenRuntime(
++    private val chromiumExecutable: String? = resolveExecutable(
++        System.getenv("PROXY_CHROMIUM_PATH"),
++        listOf("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"),
++    ),
++    private val nodeExecutable: String? = resolveExecutable(
++        System.getenv("PROXY_NODE_PATH"),
++        listOf("node"),
++    ),
++) : PageBoundPoTokenJavaScriptRuntime {
++    override val available: Boolean
++        get() = chromiumExecutable != null && nodeExecutable != null
++
++    /** User agent for the page and its attestation requests. */
++    val userAgent: String = CHROMIUM_PO_TOKEN_USER_AGENT
++
++    private val mutex = Mutex()
++    private var browser: Browser? = null
++    private var profile: Path? = null
++
++    // Containers commonly deny the user namespaces Chromium's
++    // sandbox needs. Remember a sandbox launch failure for the
++    // life of the process and retry without it; the page still
++    // reaches only the origin document, runs as the proxy user,
++    // and holds no state.
++    @Volatile
++    private var sandboxUnavailable = false
++
++    override suspend fun evaluate(script: String): String =
++        mutex.withLock {
++            check(available) { "Chromium PO token runtime is unavailable" }
++            val active = browser ?: startBrowser().also { browser = it }
++            try {
++                active.evaluate(script)
++            } catch (error: Exception) {
++                closeBrowser()
++                throw error
++            }
++        }
++
++    override suspend fun reset() {
++        mutex.withLock { closeBrowser() }
++    }
++
++    /** Tear the browser down and delete its profile. */
++    suspend fun close() {
++        mutex.withLock {
++            closeBrowser()
++            profile?.let { dir ->
++                val _ = runCatching {
++                    Files.walk(dir).use { paths ->
++                        paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
++                    }
++                }
++            }
++            profile = null
++        }
++    }
++
++    private fun profileDir(): Path =
++        profile ?: Files.createTempDirectory("metrolist-po-token-").also { dir ->
++            val _ = runCatching {
++                Files.setPosixFilePermissions(
++                    dir,
++                    setOf(
++                        PosixFilePermission.OWNER_READ,
++                        PosixFilePermission.OWNER_WRITE,
++                        PosixFilePermission.OWNER_EXECUTE,
++                    ),
++                )
++            }
++            profile = dir
++        }
++
++    private suspend fun startBrowser(): Browser {
++        val chromium = checkNotNull(chromiumExecutable)
++        val node = checkNotNull(nodeExecutable)
++        if (!sandboxUnavailable) {
++            try {
++                return Browser(chromium, node, profileDir(), noSandbox = false).also { it.start() }
++            } catch (error: CancellationException) {
++                throw error
++            } catch (error: Exception) {
++                sandboxUnavailable = true
++                System.err.println(
++                    "proxy: Chromium sandbox launch failed (${error::class.simpleName}); " +
++                        "retrying with --no-sandbox",
++                )
++            }
++        }
++        return Browser(chromium, node, profileDir(), noSandbox = true).also { it.start() }
++    }
++
++    private fun closeBrowser() {
++        browser?.close()
++        browser = null
++    }
++
++    /** One Chromium process and its CDP session. Caller serializes. */
++    private inner class Browser(
++        private val chromium: String,
++        private val node: String,
++        private val profile: Path,
++        private val noSandbox: Boolean,
++    ) {
++        private var process: Process? = null
++        private var reader: Thread? = null
++        private var session: String? = null
++        private var pageTarget: String? = null
++        private val pageSessions = ConcurrentHashMap.newKeySet<String>()
++        private val nextId = AtomicInteger()
++        private val pending = ConcurrentHashMap<Int, CompletableFuture<JsonObject>>()
++        private val writeLock = Any()
++
++        suspend fun start() {
++            try {
++                // Node only forwards NUL-delimited CDP messages; no
++                // token or cookie is placed in argv or on disk.
++                process =
++                    ProcessBuilder(
++                        node,
++                        "-e",
++                        PIPE_BRIDGE,
++                        chromium,
++                        profile.toString(),
++                        userAgent,
++                        if (noSandbox) "no-sandbox" else "sandbox",
++                    ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
++                reader =
++                    Thread(::readMessages, "proxy-cdp-reader").apply {
++                        isDaemon = true
++                        start()
++                    }
++                val target =
++                    command(
++                        "Target.createTarget",
++                        buildJsonObject { put("url", "about:blank") },
++                        null,
++                    )["targetId"]!!.jsonPrimitive.content
++                pageTarget = target
++                session =
++                    command(
++                        "Target.attachToTarget",
++                        buildJsonObject {
++                            put("targetId", target)
++                            put("flatten", true)
++                        },
++                        null,
++                    )["sessionId"]!!.jsonPrimitive.content
++                pageSessions += checkNotNull(session)
++                command("Page.enable")
++                command("Runtime.enable")
++                command("Fetch.enable", FETCH_PATTERNS)
++                // Cover workers, service workers, and additional
++                // pages before executing third-party interpreter
++                // code, so no target can reach the network.
++                command("Target.setAutoAttach", AUTO_ATTACH, null)
++                command("Target.setAutoAttach", AUTO_ATTACH)
++                command(
++                    "Emulation.setUserAgentOverride",
++                    buildJsonObject {
++                        put("userAgent", userAgent)
++                        put("acceptLanguage", "en-US,en")
++                        put("platform", "Linux x86_64")
++                        put(
++                            "userAgentMetadata",
++                            Json.parseToJsonElement(
++                                "{\"brands\":[{\"brand\":\"Chromium\",\"version\":\"$CHROME_MAJOR\"}" +
++                                    ",{\"brand\":\"Google Chrome\",\"version\":\"$CHROME_MAJOR\"}" +
++                                    ",{\"brand\":\"Not.A/Brand\",\"version\":\"99\"}],\"fullVersion\":\"$CHROME_MAJOR.0.0.0\"," +
++                                    "\"platform\":\"Linux\",\"platformVersion\":\"\",\"architecture\":\"x86\"," +
++                                    "\"model\":\"\",\"mobile\":false,\"bitness\":\"64\",\"wow64\":false}",
++                            ),
++                        )
++                    },
++                )
++                command(
++                    "Page.addScriptToEvaluateOnNewDocument",
++                    buildJsonObject {
++                        put(
++                            "source",
++                            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});",
++                        )
++                    },
++                )
++                command(
++                    "Page.navigate",
++                    buildJsonObject { put("url", PAGE_BOUND_TOKEN_ORIGIN_URL) },
++                )
++                withTimeout(START_TIMEOUT_MS) {
++                    while (evaluate(
++                            "location.href === '$PAGE_BOUND_TOKEN_ORIGIN_URL' && " +
++                                "document.readyState === 'complete'",
++                        ) != "true"
++                    ) {
++                        delay(50)
++                    }
++                }
++                evaluate(PAGE_BOUND_TOKEN_SCRIPT)
++            } catch (error: Throwable) {
++                close()
++                throw error
++            }
++        }
++
++        suspend fun evaluate(script: String): String {
++            val result =
++                command(
++                    "Runtime.evaluate",
++                    buildJsonObject {
++                        put("expression", script)
++                        put("returnByValue", true)
++                        put("awaitPromise", false)
++                    },
++                )
++            check("exceptionDetails" !in result) { "Browser JavaScript failed" }
++            val value = result["result"]?.jsonObject?.get("value") ?: return ""
++            return runCatching { value.jsonPrimitive.content }.getOrElse { "" }
++        }
++
++        private suspend fun command(
++            method: String,
++            params: JsonObject = buildJsonObject { },
++            targetSession: String? = session,
++        ): JsonObject {
++            val id = nextId.incrementAndGet()
++            val future = CompletableFuture<JsonObject>()
++            pending[id] = future
++            try {
++                send(method, params, targetSession, id)
++                val response = withTimeout(COMMAND_TIMEOUT_MS) { future.await() }
++                check("error" !in response) { "Browser command failed: $method" }
++                return response["result"]?.jsonObject ?: buildJsonObject { }
++            } finally {
++                pending.remove(id)
++            }
++        }
++
++        private fun send(
++            method: String,
++            params: JsonObject,
++            targetSession: String?,
++            id: Int = nextId.incrementAndGet(),
++        ) {
++            val message =
++                buildJsonObject {
++                    put("id", id)
++                    put("method", method)
++                    put("params", params)
++                    targetSession?.let { put("sessionId", it) }
++                }.toString().encodeToByteArray()
++            check(message.size <= MAX_MESSAGE_BYTES) { "Browser command exceeds size limit" }
++            synchronized(writeLock) {
++                checkNotNull(process).outputStream.apply {
++                    write(message)
++                    write(0)
++                    flush()
++                }
++            }
++        }
++
++        private fun readMessages() {
++            try {
++                val bytes = ByteArray(MAX_MESSAGE_BYTES)
++                var size = 0
++                checkNotNull(process).inputStream.buffered().use { input ->
++                    while (true) {
++                        val byte = input.read()
++                        if (byte == -1) break
++                        if (byte == 0) {
++                            if (size > 0) {
++                                handle(
++                                    Json.parseToJsonElement(
++                                        bytes.decodeToString(0, size),
++                                    ).jsonObject,
++                                )
++                            }
++                            size = 0
++                        } else {
++                            check(size < bytes.size) { "Browser response exceeds size limit" }
++                            bytes[size++] = byte.toByte()
++                        }
++                    }
++                }
++            } catch (_: Exception) {
++                // Chromium/Node failures and protocol payloads
++                // never escape to callbacks or logs.
++            } finally {
++                pending.values.forEach {
++                    it.completeExceptionally(IllegalStateException("Browser pipe closed"))
++                }
++            }
++        }
++
++        private fun handle(response: JsonObject) {
++            response["id"]
++                ?.jsonPrimitive
++                ?.content
++                ?.toIntOrNull()
++                ?.let { pending.remove(it)?.complete(response) }
++            val method = response["method"]?.jsonPrimitive?.content
++            val eventSession = response["sessionId"]?.jsonPrimitive?.content
++            val params = response["params"]?.jsonObject ?: return
++            if (method == "Target.attachedToTarget") {
++                val attached = params["sessionId"]?.jsonPrimitive?.content ?: return
++                if (params["targetInfo"]
++                        ?.jsonObject
++                        ?.get("targetId")
++                        ?.jsonPrimitive
++                        ?.content == pageTarget
++                ) {
++                    pageSessions += attached
++                }
++                // Set interception before releasing a newly
++                // attached target's debugger pause.
++                send("Fetch.enable", FETCH_PATTERNS, attached)
++                send("Target.setAutoAttach", AUTO_ATTACH, attached)
++                send("Runtime.runIfWaitingForDebugger", buildJsonObject { }, attached)
++            } else if (method == "Fetch.requestPaused") {
++                val id = params["requestId"]?.jsonPrimitive?.content ?: return
++                val request = params["request"]?.jsonObject
++                val allowed =
++                    eventSession in pageSessions &&
++                        request?.get("url")?.jsonPrimitive?.content ==
++                        PAGE_BOUND_TOKEN_ORIGIN_URL &&
++                        request["method"]?.jsonPrimitive?.content == "GET" &&
++                        params["resourceType"]?.jsonPrimitive?.content == "Document"
++                send(
++                    if (allowed) "Fetch.continueRequest" else "Fetch.failRequest",
++                    buildJsonObject {
++                        put("requestId", id)
++                        if (!allowed) {
++                            put("errorReason", "BlockedByClient")
++                        }
++                    },
++                    eventSession,
++                )
++            }
++        }
++
++        fun close() {
++            pending.values.forEach {
++                it.completeExceptionally(IllegalStateException("Browser closed"))
++            }
++            pending.clear()
++            process?.let { child ->
++                val descendants = child.toHandle().descendants().toList()
++                descendants.forEach { it.destroyForcibly() }
++                child.destroyForcibly()
++                val _ = runCatching { child.outputStream.close() }
++                child.waitFor(2, TimeUnit.SECONDS)
++                descendants.forEach { descendant ->
++                    if (descendant.isAlive) {
++                        val _ = runCatching { descendant.onExit().get(2, TimeUnit.SECONDS) }
++                    }
++                }
++            }
++            reader?.takeUnless { Thread.currentThread() == it }?.join(2_000)
++            reader = null
++            process = null
++            session = null
++            pageTarget = null
++            pageSessions.clear()
++        }
++    }
++
++    private companion object {
++        const val COMMAND_TIMEOUT_MS = 10_000L
++        const val START_TIMEOUT_MS = 15_000L
++        const val MAX_MESSAGE_BYTES = 12 * 1024 * 1024
++    }
++}
++
++private fun resolveExecutable(
++    configured: String?,
++    names: List<String>,
++): String? {
++    if (!configured.isNullOrBlank()) {
++        val file = File(configured)
++        return configured.takeIf { file.isFile && file.canExecute() }
++    }
++    val path = System.getenv("PATH").orEmpty().split(File.pathSeparator)
++    for (name in names) {
++        for (dir in path) {
++            if (dir.isBlank()) continue
++            val file = File(dir, name)
++            if (file.isFile && file.canExecute()) return file.absolutePath
++        }
++    }
++    return null
++}
++
++private suspend fun <T> CompletableFuture<T>.await(): T =
++    suspendCancellableCoroutine { continuation ->
++        whenComplete { result, error ->
++            if (error != null) {
++                continuation.resumeWithException(error)
++            } else {
++                continuation.resume(result)
++            }
++        }
++        continuation.invokeOnCancellation { cancel(true) }
++    }
++
++private val FETCH_PATTERNS =
++    buildJsonObject {
++        put("patterns", Json.parseToJsonElement("""[{"urlPattern":"*","requestStage":"Request"}]"""))
++    }
++private val AUTO_ATTACH =
++    buildJsonObject {
++        put("autoAttach", true)
++        put("flatten", true)
++        put("waitForDebuggerOnStart", true)
++    }
++// Statically fixed bridge; Chromium uses fds 3/4 for CDP. stdout
++// carries framed CDP, never diagnostics.
++private const val PIPE_BRIDGE = """
++const {spawn} = require('node:child_process');
++const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
++  '--disable-background-networking', '--disable-extensions', '--disable-sync',
++  '--disable-component-update', '--mute-audio', '--window-size=1920,1080', '--lang=en-US',
++  '--disable-blink-features=AutomationControlled', '--remote-debugging-pipe',
++  '--user-data-dir=' + process.argv[2], '--user-agent=' + process.argv[3]];
++if (process.argv[4] === 'no-sandbox') args.push('--no-sandbox', '--disable-dev-shm-usage');
++// Chrome drops com.google.Chrome.* temp dirs in TMPDIR
++// per launch and does not clean them up when killed;
++// point TMPDIR at the identity profile so profile
++// deletion takes them with it instead of leaking a
++// directory per browser over a long run.
++const child = spawn(process.argv[1], args, {
++  stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
++  env: {...process.env, TMPDIR: process.argv[2]},
++});
++process.on('exit', () => child.kill('SIGKILL'));
++child.on('exit', () => process.exit(1));
++process.stdin.pipe(child.stdio[3]);
++const payload = Buffer.alloc(1024 * 1024);
++let size = 0;
++child.stdio[4].on('data', chunk => {
++  for (let i = 0; i < chunk.length; i++) {
++    if (chunk[i] === 0) {
++      if (size) {
++        if (!process.stdout.write(Buffer.concat([payload.subarray(0, size), Buffer.from([0])]))) {
++          child.stdio[4].pause();
++          process.stdout.once('drain', () => child.stdio[4].resume());
++        }
++      }
++      size = 0;
++    } else {
++      if (size >= payload.length) process.exit(2);
++      payload[size++] = chunk[i];
++    }
++  }
++});
++"""
++
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 280f0152fcde339f6018fa4557be9e51555aba45..57f6077dc3189f872c7ad56debb6946a23a05d98 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -170,11 +170,31 @@ fun main() {
+                 guard(call, ctx.clientKey, "player") {
+                     val request = receiveOrBad<PlayerRequest>(call)
+                     requireField(request.videoId, "videoId")
+-                    val resource =
++                    val (resource, fallback) =
+                         ctx.session.withCookie(ctx.cookie) {
+-                            resolvePlayer(ctx.session, request)
++                            val resolved = resolvePlayer(ctx.session, request)
++                            // A SABR resource with no direct URL
++                            // needs a progressive fallback resolved
++                            // now, while the cookie is installed:
++                            // if attestation is rejected mid-track,
++                            // later ranges serve from it instead of
++                            // failing with a 502.
++                            val progressive =
++                                if (resolved.sabrBootstrap != null &&
++                                    !resolved.url.startsWith("http", ignoreCase = true)
++                                ) {
++                                    runCatching {
++                                        resolvePlayer(ctx.session, request, forceProgressive = true)
++                                    }.getOrNull()
++                                } else {
++                                    null
++                                }
++                            resolved to progressive
++                        }
++                    val (mediaUrl, expiresAtMs) =
++                        media.mint(resource, fallback) {
++                            ctx.session.invalidateAttestation()
+                         }
+-                    val (mediaUrl, expiresAtMs) = media.mint(resource)
+                     call.respond(
+                         WebPlaybackResource(
+                             videoId = resource.videoId,
+@@ -735,6 +755,7 @@ private suspend fun fetchLyricsResults(
+ private suspend fun resolvePlayer(
+     session: ClientSession,
+     request: PlayerRequest,
++    forceProgressive: Boolean = false,
+ ) = run {
+     val quality =
+         when (request.formatPreference?.lowercase()) {
+@@ -764,20 +785,38 @@ private suspend fun resolvePlayer(
+                 throw badRequest("unknown formatPreference")
+             }
+         }
+-    // Progressive only: SABR collection demands attestation
+-    // part-way through many tracks (protection status 2 after
+-    // roughly the first megabyte), which turned every later
+-    // range request into a 502, and the resolver still prefers
+-    // SABR when it is merely allowed. A direct URL serves
+-    // ranges upstream instead. HLS is not served.
++    // SABR first when attestation can be minted locally in
++    // headless Chromium: SABR collection demands a page-bound PO
++    // token part-way through many tracks (protection status 2
++    // after roughly the first megabyte), and the token supplier
++    // now provides one. Progressive stays allowed as the
++    // fallback, and a SABR entry whose collection still fails
++    // serves later ranges from its direct URL instead of a 502.
++    // Without Chromium the proxy cannot attest, so it stays
++    // progressive-only rather than collecting a SABR prefix it
++    // cannot finish. HLS is not served.
++    val attestation = session.sabrAttestationAvailable && !forceProgressive
++    // The progressive fallback must be tokenless: a tokenized
++    // direct URL fails upstream for the same reason SABR
++    // collection did. VISIONOS_0_1 is the resolver's own
++    // tokenless audio client after a web-token rejection.
+     val hints =
+-        ContentHints(sabrFirst = false).withStreamCapabilities(
++        ContentHints(
++            sabrFirst = attestation,
++            playbackClientOverrideId = if (forceProgressive) "VISIONOS_0_1" else null,
++        ).withStreamCapabilities(
+             allowHls = false,
+-            allowSabr = false,
++            allowSabr = attestation,
+             allowBoundedRange = true,
+             allowProgressive = true,
+         )
+     val resource = session.streamResolver.resolve(request.videoId, hints, quality)
++    System.err.println(
++        "[proxy] resolved video=${request.videoId} profile=${resource.profileId} " +
++            "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
++            "bootstrapTokenBytes=${resource.sabrBootstrap?.poToken?.size ?: 0} " +
++            "tokenSupplier=${resource.sabrTokenSupplier != null} mime=${resource.mimeType}",
++    )
+     val isHls =
+         resource.sabrBootstrap == null &&
+             (
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+index 59c4c620836376209ed2cea70626b9082eb167c8..6f839749f31ac19e5470df834eb38141f679a98f 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -53,12 +53,14 @@ private const val MEDIA_WAIT_MS: Long = 10_000L
+  * constant time. Token lifetime is the lesser of a fixed cap
+  * and the upstream resource expiry.
+  *
+- * SABR entries collect from the start of the track only: a
+- * mid-track SABR session demands attestation the proxy
+- * cannot provide, so seeks are served from bytes already
+- * collected, waiting a bounded time for collection to reach
+- * the requested offset. Direct-URL entries forward capped
+- * range requests upstream instead.
++ * SABR entries collect from the start of the track, with the
++ * resource's token supplier minting page-bound attestation
++ * locally when collection demands it. Seeks are served from
++ * bytes already collected, waiting a bounded time for
++ * collection to reach the requested offset; if collection
++ * fails, later ranges fall back to the direct URL.
++ * Direct-URL entries forward capped range requests upstream
++ * instead.
+  */
+ @OptIn(ExperimentalSabrApi::class)
+ class MediaStore(
+@@ -96,6 +98,7 @@ class MediaStore(
+         val bootstrap: SabrBootstrap?,
+         val directUrl: String?,
+         val directHeaders: Map<String, String>,
++        val tokenSupplier: (suspend () -> ByteArray?)? = null,
+     ) {
+         val segments = mutableListOf<ByteArray>()
+         val prefixOffsets = mutableListOf<Long>()
+@@ -137,15 +140,31 @@ class MediaStore(
+         }
+     }
+ 
+-    /** Mint a media path for [resource]; starts SABR collection. */
+-    fun mint(resource: PlaybackResource): Pair<String, Long> {
++    /**
++     * Mint a media path for [resource]; starts SABR collection.
++     * [fallback] is a progressive resolution of the same track,
++     * used for ranges past the collected prefix if collection
++     * fails; it only counts when it is the same representation
++     * (same mime type and length) with a direct URL.
++     * [onAttestationFailure] runs when collection dies on
++     * attestation so the session can drop the rejected token.
++     */
++    fun mint(
++        resource: PlaybackResource,
++        fallback: PlaybackResource? = null,
++        onAttestationFailure: (suspend () -> Unit)? = null,
++    ): Pair<String, Long> {
+         val bootstrap = resource.sabrBootstrap
++        // Keep the direct URL even for SABR resources: if
++        // collection later demands attestation, range requests
++        // past the collected prefix fall back to it instead of
++        // failing with 502 mid-track.
+         val directUrl =
+-            if (bootstrap == null) {
+-                resource.url.takeIf {
+-                    it.startsWith("https://", ignoreCase = true) ||
+-                        it.startsWith("http://", ignoreCase = true)
+-                } ?: throw ProxyException(
++            resource.url.takeIf {
++                it.startsWith("https://", ignoreCase = true) ||
++                    it.startsWith("http://", ignoreCase = true)
++            } ?: if (bootstrap == null) {
++                throw ProxyException(
+                     HttpStatusCode.BadGateway,
+                     "stream_resolve_failed",
+                     retryable = true,
+@@ -154,6 +173,7 @@ class MediaStore(
+             } else {
+                 null
+             }
++        val directHeaders = if (directUrl == fallbackUrl && fallback != null) fallback.headers else resource.headers
+         val id = b64(ByteArray(16).also { random.nextBytes(it) })
+         val entry =
+             MediaEntry(
+@@ -164,10 +184,11 @@ class MediaStore(
+                 bootstrap = bootstrap,
+                 directUrl = directUrl,
+                 directHeaders = resource.headers,
++                tokenSupplier = resource.sabrTokenSupplier,
+             )
+         entries[id] = entry
+         if (bootstrap != null) {
+-            entry.collector = scope.launch { collect(entry, bootstrap) }
++            entry.collector = scope.launch { collect(entry, bootstrap, onAttestationFailure) }
+         }
+         evictOverBudget(except = entry)
+         val now = System.currentTimeMillis()
+@@ -183,6 +204,7 @@ class MediaStore(
+     private suspend fun collect(
+         entry: MediaEntry,
+         bootstrap: SabrBootstrap,
++        onAttestationFailure: (suspend () -> Unit)? = null,
+     ) {
+         var attestationRequired = false
+         try {
+@@ -190,9 +212,18 @@ class MediaStore(
+                 httpClient,
+                 bootstrap,
+                 logger = MetrolistInnerTubeLogger,
+-                tokenSupplier = null,
++                // Without the supplier, SABR demands attestation
++                // part-way through the track and collection dies
++                // with sabr_attestation_required.
++                tokenSupplier = entry.tokenSupplier,
+                 onResponse = { diagnostics ->
+                     if (diagnostics.protectionStatus == 2) attestationRequired = true
++                    System.err.println(
++                        "[proxy] sabr response video=${entry.videoId} " +
++                            "request=${diagnostics.requestNumber} " +
++                            "protection=${diagnostics.protectionStatus} " +
++                            "playerTimeMs=${diagnostics.requestPlayerTimeMs}",
++                    )
+                 },
+             ).chunks().collect { chunk ->
+                 val available = entry.availableBytes.value
+@@ -210,6 +241,7 @@ class MediaStore(
+             val available = entry.availableBytes.value
+             val expected = entry.totalBytes
+             if (available == 0L || (expected != null && expected != available)) {
++                if (attestationRequired) onAttestationFailure?.invoke()
+                 entry.failure =
+                     ProxyException(
+                         HttpStatusCode.BadGateway,
+@@ -220,11 +252,19 @@ class MediaStore(
+             } else {
+                 entry.totalBytes = available
+                 entry.completed = true
++                System.err.println(
++                    "[proxy] sabr collection complete video=${entry.videoId} bytes=$available",
++                )
+             }
+         } catch (error: CancellationException) {
+             throw error
+         } catch (error: Exception) {
+             logFailure("media", "collect:${entry.videoId}", error)
++            if (attestationRequired ||
++                error.message.orEmpty().contains("attestation", ignoreCase = true)
++            ) {
++                val _ = runCatching { onAttestationFailure?.invoke() }
++            }
+             entry.failure =
+                 if (attestationRequired ||
+                     error.message.orEmpty().contains("attestation", ignoreCase = true)
+@@ -416,6 +456,10 @@ class MediaStore(
+             throw rangeNotSatisfiable(total)
+         }
+         if (start >= available) {
++            if (entry.failure != null && entry.directUrl != null) {
++                serveDirect(call, entry, headOnly)
++                return
++            }
+             entry.failure?.let { throw it }
+             throw ProxyException(
+                 HttpStatusCode.ServiceUnavailable,
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+index 10ae463ed74cd65c4ec0019c5c8ca4847a116013..f855306e315111b781cba2a6319e72e48cf25fdc 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+@@ -22,6 +22,7 @@ import com.metrolist.shared.youtube.di.sharedModule
+ import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+ import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
+ import com.metrolist.shared.youtube.playback.DefaultStreamResolver
++import com.metrolist.shared.youtube.playback.DesktopTokenProvider
+ import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
+ import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+ import io.ktor.client.HttpClient
+@@ -59,7 +60,10 @@ fun systemLocale(): MusicLocale {
+  * One client's server-side session: its own HTTP client,
+  * transport session, repository, stream resolver, and lyrics
+  * client, wired by hand to mirror the non-web shared module
+- * ([sharedModule]) without a token provider. The account
++ * ([sharedModule]). PO tokens are minted locally in headless
++ * Chromium (see [ChromiumPoTokenRuntime]); when Chromium or Node
++ * is missing there is no token provider and playback stays on
++ * progressive streams. The account
+  * cookie is never stored: it arrives per request, is set
+  * under [mutex] for the duration of that request, and is
+  * cleared in a finally block. Visitor data and locale do
+@@ -111,13 +115,30 @@ class ClientSession(
+     private val configParser =
+         YtConfigParserImpl(httpClient, innerTube, playerConfigStore, MetrolistInnerTubeLogger, cipherService = cipherService)
+     private val clientHealthTracker = ClientHealthTracker()
++    private val poTokenRuntime = ChromiumPoTokenRuntime()
++
++    /** Whether SABR attestation can be minted for this session. */
++    val sabrAttestationAvailable: Boolean
++        get() = tokenProvider != null
++
++    // Only construct the provider when the page-bound runtime can
++    // actually run: without it the desktop provider would fall
++    // back to downloading a sidecar token service, which the proxy
++    // never does. With the runtime present, minting is local and
++    // a mint failure returns no token instead of a sidecar token.
++    private val tokenProvider: DesktopTokenProvider? =
++        if (poTokenRuntime.available && !externalTokenProviderConfigured()) {
++            DesktopTokenProvider(poTokenRuntime, userAgent = poTokenRuntime.userAgent)
++        } else {
++            null
++        }
+     private val extractor =
+         InnerTubeExtractor(
+             configParser = configParser,
+             cipherService = cipherService,
+             innerTube = innerTube,
+             fallbackStrategy = ContentAwareFallbackStrategy(clientHealthTracker),
+-            tokenProvider = null,
++            tokenProvider = tokenProvider,
+             clientHealthMonitor = clientHealthTracker,
+             logger = MetrolistInnerTubeLogger,
+         )
+@@ -126,7 +147,7 @@ class ClientSession(
+         DefaultStreamResolver(
+             extractor = extractor,
+             innerTube = innerTube,
+-            tokenProvider = null,
++            tokenProvider = tokenProvider,
+             clientHealthTracker = clientHealthTracker,
+             playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
+             musicVideoResolver = MusicVideoResolver(),
+@@ -152,6 +173,11 @@ class ClientSession(
+                 ),
+         )
+ 
++    /** Drop cached attestation after SABR rejects a token. */
++    suspend fun invalidateAttestation() {
++        val _ = runCatching { tokenProvider?.invalidateAttestation() }
++    }
++
+     suspend fun applyLocale(newLocale: MusicLocale) {
+         mutex.withLock {
+             locale = newLocale.effective()
+@@ -178,6 +204,8 @@ class ClientSession(
+     fun close(scope: CoroutineScope) {
+         scope.launch {
+             val _ = runCatching { streamResolver.close() }
++            val _ = runCatching { tokenProvider?.close() }
++            val _ = runCatching { poTokenRuntime.close() }
+             val _ = runCatching { cipherService.dispose() }
+             val _ = runCatching { innerTube.close() }
+             val _ = runCatching { httpClient.close() }
+@@ -330,3 +358,21 @@ fun PlaylistSuggestions.toDto(
+ 
+ /** Map a client locale onto the language tags upstream accepts. */
+ private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
++
++/**
++ * The desktop token provider honours an external provider URL from
++ * the environment. The proxy mints locally or not at all, so a
++ * configured external provider disables attestation (and SABR)
++ * instead of being used.
++ */
++private fun externalTokenProviderConfigured(): Boolean {
++    val configured =
++        !System.getProperty("innerTubePoTokenProviderUrl").isNullOrBlank() ||
++            !System.getenv("INNERTUBE_PO_TOKEN_PROVIDER_URL").isNullOrBlank()
++    if (configured) {
++        System.err.println(
++            "proxy: external PO token provider configured; ignoring it, SABR attestation disabled",
++        )
++    }
++    return configured
++}
+diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
+index ab77512b0c0982ef4d86ccd3ec1e56c7367620f8..95a9ee199bae2bab9ade54f0cfbf13a33815f551 100755
+--- a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
++++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
+@@ -69,6 +69,7 @@ class DesktopTokenProvider internal constructor(
+     providerUrl: String? = configuredProviderUrl(),
+     private val externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
+     private val pageBoundRuntime: DesktopPoTokenJavaScriptRuntime? = null,
++    private val pageBoundUserAgent: String = PAGE_BOUND_PO_TOKEN_USER_AGENT,
+     private val startManagedServer: (suspend () -> Boolean)? = null,
+     private val upcomingVideoIds: () -> List<String> = { emptyList() },
+     maintenanceScope: CoroutineScope? = null,
+@@ -80,10 +81,12 @@ class DesktopTokenProvider internal constructor(
+ 
+     constructor(
+         pageBoundRuntime: DesktopPoTokenJavaScriptRuntime,
++        userAgent: String = PAGE_BOUND_PO_TOKEN_USER_AGENT,
+         upcomingVideoIds: () -> List<String> = { emptyList() },
+     ) : this(
+         createTokenHttpClient(),
+         pageBoundRuntime = pageBoundRuntime,
++        pageBoundUserAgent = userAgent,
+         upcomingVideoIds = upcomingVideoIds,
+     )
+ 
+@@ -454,7 +457,7 @@ class DesktopTokenProvider internal constructor(
+             ?.let { return it }
+         resetPageBoundMinter()
+         return DesktopPageBoundPoTokenMinter
+-            .create(client, runtime, visitorData, cookie, videoId, PAGE_BOUND_PO_TOKEN_USER_AGENT)
++            .create(client, runtime, visitorData, cookie, videoId, pageBoundUserAgent)
+             .also {
+                 pageBoundMinter = it
+                 minterVisitorData = visitorData
+-- 
+2.47.3
+

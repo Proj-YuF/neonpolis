@@ -98,7 +98,7 @@ rm -f "$patch_list"
 # cleanly in that order. Any other duplicated number is a
 # mistake: fail before touching the target tree, and name
 # the next free number so the new patch can take it.
-legacy_duplicates=" 0031 0038 0045 "
+legacy_duplicates=" "
 highest_number=0
 for patch in "${patches[@]}"; do
     base="$(basename "$patch")"
@@ -239,5 +239,6 @@ if [ "$verify" -eq 1 ]; then
         :shared:compileKotlinWasmJs \
         :webApp:compileKotlinWasmJs \
         :proxy:compileKotlin \
+        :proxy:test \
         :shared:desktopTest)
 fi

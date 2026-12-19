@@ -24,14 +24,12 @@ downstream permanently.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0118 (120 patch files;
-  numbers 0031, 0038, and 0045 are duplicated legacy
-  collisions, applied in bytewise filename order, and
-  the next free number is 0119). Number 0094 is a gap:
-  upstream absorbed that patch, so the rebase onto
-  bb608008 dropped it. The pin moved 616 commits, with
-  the database at version 72. MVP fixes are patches
-  17-23; patches 24-74 cover service-worker updates,
+- The series runs to patch 0083 (83 patch files,
+  renumbered contiguously after folding fixup patches
+  into the patches they fix; the next free number is
+  0084). The composed tree is byte-identical to the
+  pre-fold 120-patch series at the same pin. MVP fixes
+  and later patches cover service-worker updates,
   the loading shell, form-factor selection, artwork,
   URL routing, attested SABR playback, which is
   the only proxy playback path, keyboard-aware

@@ -1,7 +1,7 @@
-From ea4b5a366ae3a2cb29283acdbdd10a4ca19cb139 Mon Sep 17 00:00:00 2001
+From 32d66e86c3437b3efaae781e3e2589995b6a8405 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
-Subject: [PATCH 06/99] Remove transport imports from common code
+Subject: [PATCH 06/83] Remove transport imports from common code
 
 Common code still imports the transport library for the
 global session hub, auth, lyrics, URL parsing, and the
@@ -118,7 +118,7 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/logging/MetrolistInnerTubeLogger.kt (100%)
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
-index 01f787261..f3c0b442f 100644
+index 01f787261d90919d4a36b1ecd2732e624b2a8c28..f3c0b442fa92b346f5fc16662e795250e6d08ead 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 @@ -244,7 +244,7 @@ import com.metrolist.android.utils.startActivitySafely
@@ -131,7 +131,7 @@ index 01f787261..f3c0b442f 100644
  import com.metrolist.shared.auth.YouTubeSessionState
  import com.metrolist.shared.constants.MiniPlayerHeight
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 0afeadba3..e7bf9bebe 100644
+index 0afeadba3ef07a285f1b83f3246c1f1bb9dbdde3..e7bf9bebe00a750e4b464b64efe9793ddd5df2f6 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 @@ -88,7 +88,7 @@ import com.metrolist.android.ui.utils.playSong
@@ -144,7 +144,7 @@ index 0afeadba3..e7bf9bebe 100644
  import com.metrolist.shared.generated.resources.album_link
  import com.metrolist.shared.generated.resources.artist_link
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
-index 072fab53d..4080eea8b 100644
+index 072fab53d2be81b63f3299766ab7510feedf6e7e..4080eea8b762a3383f401c56130259b1c4813ba9 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
 @@ -41,7 +41,7 @@ object AuthState {
@@ -157,7 +157,7 @@ index 072fab53d..4080eea8b 100644
              }
          }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/BrowseState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/BrowseState.kt
-index c1d718f58..048282af6 100644
+index c1d718f5840759dad4c72f504b314d2ca1e68d1b..048282af6fb835556c742d588c17da3b83c41556 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/BrowseState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/BrowseState.kt
 @@ -14,6 +14,7 @@ import com.metrolist.shared.api.loadBrowsePage
@@ -178,7 +178,7 @@ index c1d718f58..048282af6 100644
          PodcastState.clear()
          selectedBrowseId = browseId
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/DesktopSearchLink.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/DesktopSearchLink.kt
-index 067c43133..c9bf110eb 100644
+index 067c4313302ebc5acec04a60a26354ad24236860..c9bf110eb9a9fa5ba9d15e5cca14dfbfbc1a4686 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/DesktopSearchLink.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/DesktopSearchLink.kt
 @@ -1,6 +1,6 @@
@@ -190,7 +190,7 @@ index 067c43133..c9bf110eb 100644
  import com.metrolist.shared.utils.parseYouTubeUrl
  
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PlaylistAlbumState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PlaylistAlbumState.kt
-index 65cbf9a24..d3b9fb059 100644
+index 65cbf9a24b33d9fc188b36521fb446a4c4b1a605..d3b9fb0592680d8c3bd5500c15f9fadd19a6a064 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PlaylistAlbumState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PlaylistAlbumState.kt
 @@ -14,9 +14,9 @@ import com.metrolist.desktop.state.playback.PlayerState
@@ -247,7 +247,7 @@ index 65cbf9a24..d3b9fb059 100644
                  (current != session && !current.isDelegationInstallationOf(session) && !current.isVisitorPublicationOf(session))
              ) {
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
-index 0485ad298..08d39b6f5 100644
+index 0485ad29837f0f4b770386a9b49028d10c38e0d7..08d39b6f5576669e073410b619392e0057350940 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
 @@ -13,6 +13,7 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
@@ -277,7 +277,7 @@ index 0485ad298..08d39b6f5 100644
                      }
                  }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt
-index cde3cdc93..8e2aadc5a 100644
+index cde3cdc935edd3aab9e4653fa3c714b5dbd0e119..8e2aadc5a29a005ffd1152218277225636f27b57 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt
 @@ -12,11 +12,11 @@ import com.metrolist.desktop.state.app.AppState
@@ -294,7 +294,7 @@ index cde3cdc93..8e2aadc5a 100644
  import kotlinx.coroutines.launch
  import org.jetbrains.compose.resources.getString
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUrlHandler.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUrlHandler.kt
-index 9b18a4e2b..0fe96498a 100644
+index 9b18a4e2b3350993122c9c3102377602725d0b49..0fe96498a4b404e2f328e96d0ce09bb083011bb8 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUrlHandler.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUrlHandler.kt
 @@ -16,8 +16,8 @@ import com.metrolist.desktop.state.content.SearchState
@@ -308,7 +308,7 @@ index 9b18a4e2b..0fe96498a 100644
  import com.metrolist.shared.utils.isListenTogetherUrl
  import com.metrolist.shared.utils.parseYouTubePodcastId
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/SystemMediaManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/SystemMediaManager.kt
-index 8cc35266d..feac07259 100644
+index 8cc35266ddecd7964b62e4b1efc653b8f89b0e6a..feac0725925f3667fdbe276cf9e6fc98fd7c8f96 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/SystemMediaManager.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/SystemMediaManager.kt
 @@ -7,10 +7,10 @@ package com.metrolist.desktop.utils
@@ -324,7 +324,7 @@ index 8cc35266d..feac07259 100644
  import dev.nucleusframework.media.control.MediaControlEvent
  import dev.nucleusframework.media.control.MediaControlService
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 98213a7f2..abcd08571 100644
+index 98213a7f281eaf019f4441b16cabdaa3302a3400..abcd085716f392d7dbcf3feb05e9d2810c9c0550 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -34,6 +34,7 @@ lifecycleProcess = "2.12.0-alpha07"
@@ -344,7 +344,7 @@ index 98213a7f2..abcd08571 100644
  shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
  androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 4cab1944e..65b69d053 100644
+index 4cab1944e6f3b1f305979915a7ec5d8e5e19c5be..65b69d0536b04185a1a1522dafdb98d436eafa0c 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -361,7 +361,6 @@ kotlin {
@@ -401,7 +401,7 @@ index 4cab1944e..65b69d053 100644
                  implementation(libs.browser)
                  api(libs.room.runtime)
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 1434e49d6..de8741fe5 100644
+index 1434e49d6e4c29b984e3aff5ae2995ba28d0eac3..de8741fe5e5940b9449cd7805c9824c3e315f8e9 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
 @@ -952,6 +952,7 @@
@@ -413,7 +413,7 @@ index 1434e49d6..de8741fe5 100644
      <string name="devtools_render_backend_description">Changes take effect after a restart. Environment and JVM render API overrides take priority. Skiko may fall back if the selected backend cannot initialize.</string>
      <string name="devtools_render_backend_auto">Auto</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
-index ba660fd86..54b852b1a 100644
+index ba660fd8689ab18a39b76a90dd644469b1c67c85..54b852b1a75ae54f267f4db3690c5ad6dc26b09f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 @@ -1,22 +1,26 @@
@@ -453,7 +453,7 @@ index ba660fd86..54b852b1a 100644
 +    authUser: String,
 +): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index 486e849ca..f121e67e5 100644
+index 486e849ca55c890062ffbe2182cd09798aec5b77..f121e67e59162cb80e7e147b055be432682737cf 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 @@ -311,6 +311,9 @@ interface MusicService {
@@ -467,7 +467,7 @@ index 486e849ca..f121e67e5 100644
          videoId: String,
          playlistId: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
-index 0c1ad8398..f91fd916f 100644
+index 0c1ad8398be84ef4804d7e7cf91ee146d277ca19..f91fd916fc636b3bca535409c219867f99d30c7f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 @@ -1,11 +1,8 @@
@@ -495,7 +495,7 @@ index 0c1ad8398..f91fd916f 100644
 -}
 -
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
-index 9fb292970..83e00df8a 100644
+index 9fb292970810ead685f01ef12aff76dc20ee1dbc..83e00df8a894a73d3be02b3d2507efeb4aa40529 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 @@ -31,7 +31,9 @@ data class MusicLocale(
@@ -537,7 +537,7 @@ index 9fb292970..83e00df8a 100644
          (delegatedSessionId == previous.delegatedSessionId || delegationInstalled) &&
          (visitorKey == previous.visitorKey || visitorPublished) &&
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
-index 747aa8e73..89d4f62df 100644
+index 747aa8e7300deb8f412bbd62ddad375f0fcd5976..89d4f62dfaf8dbb5b24fc7f97a52b32f4872dba1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
 @@ -1,7 +1,7 @@
@@ -559,7 +559,7 @@ index 747aa8e73..89d4f62df 100644
          }
      }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyricsTranslationClient.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyricsTranslationClient.kt
-index 1e2c194d3..b99b92f82 100644
+index 1e2c194d36709e91885dc31e734063c66c61eb89..b99b92f82f536c2b5f076602ca55f690d1ef222b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyricsTranslationClient.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyricsTranslationClient.kt
 @@ -47,7 +47,6 @@ import kotlinx.serialization.json.intOrNull
@@ -580,7 +580,7 @@ index 1e2c194d3..b99b92f82 100644
                  )
              } catch (error: CancellationException) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
-index c0763169d..30522c2db 100644
+index c0763169dd22d67e717b066f3e242539552c4e88..30522c2db98c89f8bb2d460426f31e0f512babeb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
 @@ -5,6 +5,7 @@
@@ -600,7 +600,7 @@ index c0763169d..30522c2db 100644
  object MlxParser {
      private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsApi.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsApi.kt
-index dd1f0b9c8..7ac3b54fe 100644
+index dd1f0b9c8dc0792dbe9deaefabbca753cf15f5a0..7ac3b54fefbda117c8c77c32f1cf3d2888ceb4c9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsApi.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsApi.kt
 @@ -5,7 +5,6 @@
@@ -630,7 +630,7 @@ index dd1f0b9c8..7ac3b54fe 100644
 +    ANDROID_MUSIC_LYRICS,
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsProvider.kt
-index ca7cf57e9..966821b50 100644
+index ca7cf57e9e3fecb3a57de9723a105cd522811215..966821b506e101b2966981771780eb40c71d0efd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/YouTubeLyricsProvider.kt
 @@ -5,7 +5,6 @@
@@ -665,7 +665,7 @@ index ca7cf57e9..966821b50 100644
              val timedLyricsArray = findTimedLyricsArray(browseResponse)
              if (timedLyricsArray != null) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
-index 6ea7c63a9..e662def34 100644
+index 6ea7c63a98ed086cb9563540dc228e978a4427b0..e662def349ee9829d4045ae077d0dd1171c832aa 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 @@ -1,79 +1,42 @@
@@ -849,7 +849,7 @@ index 6ea7c63a9..e662def34 100644
 -private fun WordTimestamp.toGlyphmind() = GlyphmindWord(text, startTime, endTime, hasTrailingSpace, isBackground, isLineTimed)
 +): Boolean = LyricsRomanizer.prepareDictionaries(fullText, enabledLanguages)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index 9bfe908b3..b9c8c5b67 100644
+index 9bfe908b36e3e041eb26caf403e5c340c4d88de3..b9c8c5b676e601d3369a8eaf56fb92d520f2e47d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -1,8 +1,5 @@
@@ -1010,7 +1010,7 @@ index 9bfe908b3..b9c8c5b67 100644
 +internal fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
 new file mode 100644
-index 000000000..b033a012f
+index 0000000000000000000000000000000000000000..b033a012f3c767b403f624afd4372fcca68ea4b3
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
 @@ -0,0 +1,22 @@
@@ -1037,7 +1037,7 @@ index 000000000..b033a012f
 +
 +internal expect fun clearLiveSession()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
-index b5980db9f..0be7938bf 100644
+index b5980db9f7c5bf2ece2466cca3fb1479e252a22a..0be7938bfacd6c349366296a6905b751f89ba8f8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
 @@ -1,6 +1,5 @@
@@ -1095,7 +1095,7 @@ index b5980db9f..0be7938bf 100644
          .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
      val _ = runCatching { Settings.shared.lastHomePageJson = "" }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/LibraryBookmarkMutations.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/LibraryBookmarkMutations.kt
-index 79703a07c..4cca0d274 100644
+index 79703a07c7994162b53735057504e59e770c49b5..4cca0d2745095653ca5b1c188c77502dfb2912b5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/LibraryBookmarkMutations.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/LibraryBookmarkMutations.kt
 @@ -1,11 +1,10 @@
@@ -1150,7 +1150,7 @@ index 79703a07c..4cca0d274 100644
          if (previous != null && (previous.session != current.session || previous.accountKey != current.accountKey)) {
              if (current.samePlaylistAccount(previous)) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/scrobble/ScrobbleManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/scrobble/ScrobbleManager.kt
-index c500323bb..530196a12 100644
+index c500323bba1f6d4a258e261ec290d19ebc7d906b..530196a129f9fbf5992b37e375b382267b00ea7e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/scrobble/ScrobbleManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/scrobble/ScrobbleManager.kt
 @@ -15,7 +15,7 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
@@ -1235,7 +1235,7 @@ index c500323bb..530196a12 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index af0a1bafc..dfd32f4c7 100644
+index af0a1bafc3e713b3910a49cc44bd5db32e8c15b9..dfd32f4c771f693528411e7f3a7887d0f1a17af9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -1,21 +1,15 @@
@@ -1415,7 +1415,7 @@ index af0a1bafc..dfd32f4c7 100644
 +    suspend fun close()
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLibraryState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLibraryState.kt
-index 901ddf5b7..390a8d0fa 100644
+index 901ddf5b7132191c242c370bf892cf51b63b5e26..390a8d0fa0dd81c843a6b97e3d6792c0d924b6b1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLibraryState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLibraryState.kt
 @@ -1,6 +1,5 @@
@@ -1475,7 +1475,7 @@ index 901ddf5b7..390a8d0fa 100644
                          requireCurrentSession()
                          setInLibrary(song, saved, snapshot)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
-index 7a25af685..b2ab6a623 100644
+index 7a25af68538e7e20c34f12606e00efe10898e148..b2ab6a6233e32bc38b095e026fddb6ecf6f4b8c4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
 @@ -9,9 +9,9 @@ import androidx.compose.runtime.getValue
@@ -1593,7 +1593,7 @@ index 7a25af685..b2ab6a623 100644
              pending.forEach { (id, vote) ->
                  if (Settings.shared.likedSongsOrderAccount != account || isDelegatedSessionLookupPending()) return@withLock
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
-index a437ffc8f..342417426 100644
+index a437ffc8f9cd26e34108f56f0f135991260d9b6a..3424174261b882c87ed218918d3733fcd4936984 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
 @@ -1,13 +1,13 @@
@@ -1633,7 +1633,7 @@ index a437ffc8f..342417426 100644
  @Composable
  fun YouTubeRequestError.localizedYouTubeRequestError(networkError: StringResource): String =
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
-index 2f439333f..71cfe7508 100644
+index 2f439333fe0bae863bb364510fdb5709e2cdc081..71cfe75089d5a3fb796f2ec7d2d0c9f345ca06d4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
 @@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
@@ -1662,7 +1662,7 @@ index 2f439333f..71cfe7508 100644
                      saved = initial.copy(visitorData = visitorData)
                      tokenText.setTextAndPlaceCursorAtEnd(saved.toTokenText())
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt
-index 797318a5a..74514a3ab 100644
+index 797318a5a2be79de6b077a035ad90b2948704c8c..74514a3abdcae6c93ab4987d4f16479917bb5d3f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt
 @@ -1,38 +1,16 @@
@@ -1792,7 +1792,7 @@ index 797318a5a..74514a3ab 100644
  @Composable
  fun SongSwipeActions(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index a6c3fb942..f6fc47a60 100644
+index a6c3fb942b8da6b21d86ddaa771e7a8e9669bd9d..f6fc47a60c49feb2fa67dd31c4cade619e1b7fbb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -113,7 +113,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -1830,7 +1830,7 @@ index a6c3fb942..f6fc47a60 100644
  private data class MobileMenuSelection(
      val item: YTItem,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DevtoolsEnabledSwitch.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DevtoolsEnabledSwitch.kt
-index ef59b73d2..2e0f59c35 100644
+index ef59b73d2fd7cce3212cc8f86fa1b5a78f48456d..2e0f59c35ddbc68e82f0b4f18c108c84d33c0fb2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DevtoolsEnabledSwitch.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DevtoolsEnabledSwitch.kt
 @@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
@@ -1878,7 +1878,7 @@ index ef59b73d2..2e0f59c35 100644
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt
 new file mode 100644
-index 000000000..34b5a50ac
+index 0000000000000000000000000000000000000000..34b5a50ac911590ca93825981745336b3fe9c43a
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt
 @@ -0,0 +1,23 @@
@@ -1907,7 +1907,7 @@ index 000000000..34b5a50ac
 +    if (startsWith(prefix, ignoreCase = true)) substring(prefix.length) else this
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt
 new file mode 100644
-index 000000000..a7a754d71
+index 0000000000000000000000000000000000000000..a7a754d71aae4bcbc132435a26d2bc8a41dfa25a
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt
 @@ -0,0 +1,104 @@
@@ -2016,7 +2016,7 @@ index 000000000..a7a754d71
 +    private fun String.isAlbumLikeId(): Boolean = startsWith("OLAK5uy_") || startsWith("MPRE")
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParsing.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParsing.kt
-index f148a9852..3546fcc7b 100644
+index f148a9852a49faa36b11cb4f8911cfe6b9ea9f76..3546fcc7b3e86bf6ad6658ee949979a278674078 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParsing.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParsing.kt
 @@ -1,6 +1,5 @@
@@ -2027,7 +2027,7 @@ index f148a9852..3546fcc7b 100644
  
  private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
-index 2c03395cc..d6d6a2c51 100644
+index 2c03395cce77a65c8fb5fc1833af39977dd8d8ee..d6d6a2c515dca2889349699c546f4cac4915cb71 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
 @@ -1,7 +1,7 @@
@@ -2049,7 +2049,7 @@ index 2c03395cc..d6d6a2c51 100644
  ) {
      private val _uiState = MutableStateFlow(cache.get(artistId).let { AboutArtistUiState(lastFmData = it, isLoading = it == null) })
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/ArtistPhotoDownload.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/ArtistPhotoDownload.kt
-index 0c2a133c4..8ef35aea8 100644
+index 0c2a133c4a8b70681bed9720943df971dcb09be5..8ef35aea8eb6aad38c4981fb102c36cc82df93a6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/ArtistPhotoDownload.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/ArtistPhotoDownload.kt
 @@ -1,7 +1,7 @@
@@ -2071,7 +2071,7 @@ index 0c2a133c4..8ef35aea8 100644
          val responseMimeType = response.contentType()?.withoutParameters()?.toString()
          val mimeType = checkNotNull(responseMimeType?.takeIf { it.startsWith("image/") }) { "Photo response is not an image" }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
-index 0d142cf91..88cb7c5d7 100644
+index 0d142cf9138779905dcd0de54bbd3fb7bd7d9f87..88cb7c5d799a072417857544f4cc324c9f553881 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
 @@ -2,7 +2,7 @@ package com.metrolist.shared.viewmodels
@@ -2093,7 +2093,7 @@ index 0d142cf91..88cb7c5d7 100644
          refreshLock.withLock {
              val cached = entries.value[artistId]
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index 473e7a4df..20824c9d6 100644
+index 473e7a4dfeaa1451e67e0b391cc7280ad11b5053..20824c9d6c6ee1cb541e5d14b9e132ac536225d4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 @@ -44,11 +44,6 @@ import com.metrolist.shared.state.SongLikeState
@@ -2118,7 +2118,7 @@ index 473e7a4df..20824c9d6 100644
  internal class LibraryReconciliationFilter(
      private val accountKey: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index 2ae988ecd..3128e0468 100644
+index 2ae988ecdcf5274b5770e70b87619bc310e32838..3128e04685dbec16fb3c0ef116aeedfec2791f49 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 @@ -1,6 +1,5 @@
@@ -2146,7 +2146,7 @@ index 2ae988ecd..3128e0468 100644
  class SearchViewModel(
      private val scope: CoroutineScope,
 diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/utils/YouTubeUrlParsingTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/utils/YouTubeUrlParsingTest.kt
-index 176b2fe7d..6e5feb587 100644
+index 176b2fe7dfb270a0528f23606eb16d0d86ce2ae4..6e5feb587431720088b3360b63b242b3fb941db1 100644
 --- a/shared/src/commonTest/kotlin/com/metrolist/shared/utils/YouTubeUrlParsingTest.kt
 +++ b/shared/src/commonTest/kotlin/com/metrolist/shared/utils/YouTubeUrlParsingTest.kt
 @@ -1,6 +1,5 @@
@@ -2157,7 +2157,7 @@ index 176b2fe7d..6e5feb587 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.ui.mobile.resolveMobileDeepLink
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
-index 3c76aa270..aa1218044 100644
+index 3c76aa2703b44d68bffa21472b899a29dfc0de98..aa12180448367a1e8420510f9054fb8c95df046b 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 @@ -21,7 +21,6 @@ import com.metrolist.shared.state.GlobalYouTube
@@ -2219,7 +2219,7 @@ index 3c76aa270..aa1218044 100644
                      previous.visitorData,
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 deleted file mode 100644
-index 68bdafda8..000000000
+index 68bdafda8f962f9edf189377ddc51ca437ce86df..0000000000000000000000000000000000000000
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 +++ /dev/null
 @@ -1,27 +0,0 @@
@@ -2252,7 +2252,7 @@ index 68bdafda8..000000000
 -    YouTubeRepository(innerTube)
 diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 deleted file mode 100644
-index 68bdafda8..000000000
+index 68bdafda8f962f9edf189377ddc51ca437ce86df..0000000000000000000000000000000000000000
 --- a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 +++ /dev/null
 @@ -1,27 +0,0 @@
@@ -2285,7 +2285,7 @@ index 68bdafda8..000000000
 -    YouTubeRepository(innerTube)
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 new file mode 100644
-index 000000000..37209455e
+index 0000000000000000000000000000000000000000..37209455ee14c6064daf371d1528f6f24673897c
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 @@ -0,0 +1,47 @@
@@ -2338,7 +2338,7 @@ index 000000000..37209455e
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 new file mode 100644
-index 000000000..afb655a03
+index 0000000000000000000000000000000000000000..afb655a031c9be8ab652617caee43ba25c1baa68
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 @@ -0,0 +1,16 @@
@@ -2359,7 +2359,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 94e9cb73e..d1fd03b43 100644
+index 94e9cb73e0c9be0418e807bb57cf295b3f2e179e..d1fd03b436635c5a5098b10b2676dbde285927bb 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2474,7 +2474,7 @@ index 94e9cb73e..d1fd03b43 100644
      val context = this["responseContext"].asObject() ?: return false
      context["mainAppWebResponseContext"]
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
-index 736bb9a5c..b7fd54a38 100644
+index 736bb9a5cfd5dd80f62387905252d66f6316a3d9..b7fd54a38b722479a844bceaef6447475ae382a6 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
 @@ -2,8 +2,8 @@ package com.metrolist.shared.api
@@ -2500,7 +2500,7 @@ index 736bb9a5c..b7fd54a38 100644
 +private fun identityKey(parts: List<String?>): String = Base64.encode(DeviceCrypto.sha256(Json.encodeToString(parts).encodeToByteArray()))
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 new file mode 100644
-index 000000000..acc217580
+index 0000000000000000000000000000000000000000..acc217580560923f556e551120ec8a24b397b32e
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 @@ -0,0 +1,161 @@
@@ -2667,7 +2667,7 @@ index 000000000..acc217580
 +internal actual fun containsJapaneseKanji(text: String): Boolean = glyphmindContainsJapaneseKanji(text)
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/auth/LiveSession.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
 new file mode 100644
-index 000000000..a266089a3
+index 0000000000000000000000000000000000000000..a266089a38f84b91856e260581ec61a8aabb962f
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
 @@ -0,0 +1,79 @@
@@ -2751,7 +2751,7 @@ index 000000000..a266089a3
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/recognition/ShazamRecognitionClient.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/recognition/ShazamRecognitionClient.kt
-index 71a67ef54..13d9eaf7f 100644
+index 71a67ef542f9b9e202e6617e084114cfdcb187a5..13d9eaf7fd1744f6f8fa5c45b84cd1dd722ba0b7 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/recognition/ShazamRecognitionClient.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/recognition/ShazamRecognitionClient.kt
 @@ -1,6 +1,5 @@
@@ -2771,7 +2771,7 @@ index 71a67ef54..13d9eaf7f 100644
  import io.ktor.client.request.header
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/state/GlobalYouTubeBackend.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/state/GlobalYouTubeBackend.kt
 new file mode 100644
-index 000000000..385b18648
+index 0000000000000000000000000000000000000000..385b1864874d3fa1357812e740cd8f7b70653793
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/state/GlobalYouTubeBackend.kt
 @@ -0,0 +1,59 @@
@@ -2836,7 +2836,7 @@ index 000000000..385b18648
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt
 new file mode 100644
-index 000000000..1b16e20b1
+index 0000000000000000000000000000000000000000..1b16e20b11299c9aac38a3070d753c12f8976aba
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.kt
 @@ -0,0 +1,123 @@
@@ -2972,7 +2972,7 @@ similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/logging/MetrolistInnerTubeLogger.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/logging/MetrolistInnerTubeLogger.kt
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt
-index 7514af70c..dc945e46b 100644
+index 7514af70ca2f5a5a7fe0b13490f685528ef8fb7b..dc945e46b8e00b924113a821a550d27ba80a2101 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt
 @@ -5,6 +5,7 @@ import com.metrolist.innertubex.bodyAsJsonObjectLimited
@@ -3017,5 +3017,5 @@ index 7514af70c..dc945e46b 100644
  }
  
 -- 
-2.43.0
+2.47.3
 

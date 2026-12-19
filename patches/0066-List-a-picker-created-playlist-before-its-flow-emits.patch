@@ -1,0 +1,70 @@
+From ee68619827efb06692379213f375bb77e066c475 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 04:06:09 +0000
+Subject: [PATCH 66/83] List a picker-created playlist before its flow emits
+
+Creating a playlist from the add-to-playlist picker
+auto-adds the song and closes the sheet, but on web the
+add transaction takes seconds and the editable-playlists
+flow requery queues behind it on the single database
+worker. Until the sheet closed, the picker therefore
+listed no new playlist -- with no other playlists it
+looked empty -- and Add stayed disabled with no visible
+selection, even though the song was being added.
+
+The picker now also lists selected playlists that the
+flow has not emitted yet, so the created playlist shows
+checked while the add runs, and stays listed with Add
+enabled for a retry if the add fails. Once the flow
+catches up, its row replaces the merged one by id.
+
+Assisted-By: Meta
+---
+ .../shared/ui/mobile/MobilePlaylistActions.kt   | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
+index f7d94f9d4316183a38d0d654d46d078e8da5c901..f0025ab34e7d7fc16caf89bc1504848bedf097dc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
+@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.unit.dp
+ import com.metrolist.shared.auth.AuthManager
+ import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.entities.Playlist
+ import com.metrolist.shared.db.preserveKnownPlaylistEditability
+ import com.metrolist.shared.db.readOnlyPlaylistDetails
+ import com.metrolist.shared.db.selectablePlaylistDetails
+@@ -83,6 +84,20 @@ internal fun MobilePlaylistActions(
+         remember(userPlaylists, signedIn, hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) {
+             userPlaylists.orEmpty().selectablePlaylistDetails(signedIn, HiddenLibraryItems.keys())
+         }
++    // A playlist created from the picker is selected before the
++    // editable-playlists flow emits it: on web the flow requery
++    // queues behind the add transaction on the single database
++    // worker, so the picker would otherwise list nothing new,
++    // with Add disabled, until the sheet closes. List selected
++    // playlists the flow has not caught up with yet.
++    val pickerPlaylists =
++        remember(editablePlaylists, workflow.selectedPlaylists, workflow.songs.size) {
++            val listedIds = editablePlaylists.mapTo(mutableSetOf()) { it.id }
++            editablePlaylists +
++                workflow.selectedPlaylists
++                    .filter { it.id !in listedIds }
++                    .map { Playlist(it, it.remoteSongCount ?: workflow.songs.size) }
++        }
+     val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
+     var playtimes by remember(editablePlaylists) { mutableStateOf(emptyMap<String, Long?>()) }
+     LaunchedEffect(database, editablePlaylists) {
+@@ -164,7 +179,7 @@ internal fun MobilePlaylistActions(
+         ) {
+             // Full height from the first frame, so playlists that load or sync later cannot leave the sheet half open.
+             PlaylistChooser(
+-                playlists = editablePlaylists,
++                playlists = pickerPlaylists,
+                 playtimes = playtimes + readOnlyPlaytimes,
+                 membership = membership + readOnlyMembership,
+                 onDismiss = { workflow.dismissSong() },
+-- 
+2.47.3
+

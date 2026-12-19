@@ -1,0 +1,296 @@
+From 33a3fc6e44dcff637b43c7626e241796d60fa81c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:41:57 +0000
+Subject: [PATCH 56/83] Crossfade and skip silence on web
+
+Crossfade (with duration and gapless-album exemption)
+and skip-silence persisted on web but nothing acted on
+them: one audio element cannot overlap tracks, and no
+level analysis existed.
+
+Crossfade preloads the next song on a second element
+ahead of the fade window, starts it as the window opens,
+rides the shared equal-power gains with normalization,
+and swaps elements at the end so the incoming song
+becomes the player without reloading. The shared
+duration and same-album rules decide the window, and a
+manual song change or stop cancels the fade.
+
+Skip silence taps the element output through
+captureStream into an analyser, a copy that never
+reroutes playback, and steps forward while the level
+stays at silence. Browsers without the tap degrade to
+no skipping.
+
+Verified on the build host: see the series gate note in
+patches/README.md.
+
+Assisted-By: Meta
+---
+ .../metrolist/web/WebPlaybackController.kt    | 200 +++++++++++++++++-
+ 1 file changed, 198 insertions(+), 2 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 73125d2481ad9bd798e4eb858a83cdc6edc79425..4a0014c2fbb4091c8c4c05c8b202dcf1fa75c52b 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -18,7 +18,10 @@ import com.metrolist.shared.playback.PauseOnMuteController
+ import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+ import com.metrolist.shared.playback.SleepTimerController
+ import com.metrolist.shared.playback.SleepTimerPlayer
++import com.metrolist.shared.playback.playbackCrossfadeDurationMs
++import com.metrolist.shared.playback.playbackCrossfadeGains
+ import com.metrolist.shared.playback.playbackNormalizationGain
++import com.metrolist.shared.playback.songsShareAlbum
+ import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
+ import com.metrolist.shared.settings.ResumeOnOpenMode
+ import com.metrolist.shared.settings.Settings
+@@ -121,6 +124,39 @@ private external fun audioSetPreservesPitch(a: JsAny, preserve: Boolean)
+ @JsFun("(a) => !!a.muted")
+ private external fun audioMuted(a: JsAny): Boolean
+ 
++@JsFun("() => { const a = new Audio(); a.preload = 'auto'; return a; }")
++private external fun newAudioElement(): JsAny
++
++// Silence tap: captureStream copies the element output into
++// an analyser without rerouting playback, so a suspended or
++// unsupported context can never silence the element itself.
++// Returns -1 when the tap is unavailable.
++@JsFun(
++    """(a) => {
++        try {
++            if (!a.__metrolistAnalyser) {
++                if (!a.captureStream) return -1;
++                const ctx = new (window.AudioContext || window.webkitAudioContext)();
++                const source = ctx.createMediaStreamSource(a.captureStream());
++                const analyser = ctx.createAnalyser();
++                analyser.fftSize = 2048;
++                source.connect(analyser);
++                a.__metrolistAnalyser = analyser;
++                a.__metrolistAudioContext = ctx;
++            }
++            if (a.__metrolistAudioContext.state === 'suspended') {
++                a.__metrolistAudioContext.resume();
++            }
++            const data = new Float32Array(a.__metrolistAnalyser.fftSize);
++            a.__metrolistAnalyser.getFloatTimeDomainData(data);
++            let sum = 0;
++            for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
++            return Math.sqrt(sum / data.length);
++        } catch (e) { return -1; }
++    }""",
++)
++private external fun audioRmsLevel(a: JsAny): Double
++
+ @JsFun(
+     """(title, artist, album, artwork) => {
+         if (!('mediaSession' in navigator)) return;
+@@ -190,7 +226,15 @@ class WebPlaybackController(
+     private val database: MusicDatabase,
+ ) : PlaybackController {
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+-    private val audio = audioElement()
++    private var audio = audioElement()
++    private var standbyAudio: JsAny? = null
++    private var crossfadeTargetIndex = -1
++    private var crossfadePreloadedIndex = -1
++    private var crossfadeFadeMs = 0L
++    private var crossfadeGain = 1f
++    private var incomingLoudnessDb: Double? = null
++    private var incomingPerceptualLoudnessDb: Double? = null
++    private var silentPolls = 0
+     // No audio-processing graph on web: the equalizer and
+     // pitch controls render their unavailable notice instead
+     // of accepting input that does nothing.
+@@ -325,7 +369,8 @@ class WebPlaybackController(
+             )
+         audioSetVolume(
+             audio,
+-            (mutableVolume.value * normalization).coerceAtMost(1f).toDouble() * sleepTimerGain,
++            (mutableVolume.value * normalization).coerceAtMost(1f).toDouble() *
++                sleepTimerGain * crossfadeGain,
+         )
+     }
+ 
+@@ -378,6 +423,8 @@ class WebPlaybackController(
+         applyVolume()
+         maybeAutoLoadMore()
+         checkpointQueue()
++        pollCrossfade(positionMs, durationMs)
++        pollSkipSilence(positionMs, durationMs)
+         mutableState.value = current.copy(
+             isPlaying = !audioPaused(audio),
+             positionMs = positionMs,
+@@ -510,6 +557,153 @@ class WebPlaybackController(
+         }
+     }
+ 
++    private fun cancelCrossfade() {
++        standbyAudio?.let { audioPause(it); audioClear(it) }
++        crossfadeTargetIndex = -1
++        crossfadePreloadedIndex = -1
++        crossfadeFadeMs = 0L
++        if (crossfadeGain != 1f) {
++            crossfadeGain = 1f
++            applyVolume()
++        }
++    }
++
++    // Crossfade on a second element: preload the next song
++    // ahead of the fade window, start it as the window opens,
++    // ride equal-power gains, then swap elements so the
++    // incoming song becomes the player without a reload.
++    private fun pollCrossfade(
++        positionMs: Long,
++        durationMs: Long,
++    ) {
++        val settings = Settings.shared
++        val current = mutableState.value
++        val nextIndex = current.currentQueueIndex + 1
++        val next = current.queue.getOrNull(nextIndex)
++        if (!settings.crossfadeEnabled || next == null || durationMs <= 0L ||
++            audioPaused(audio) || current.repeatMode == RepeatMode.ONE
++        ) {
++            if (crossfadeTargetIndex >= 0) cancelCrossfade()
++            return
++        }
++        val fadeMs =
++            playbackCrossfadeDurationMs(
++                enabled = true,
++                preserveSameAlbumGapless = settings.crossfadeGapless,
++                sameAlbum = songsShareAlbum(current.currentSong, next),
++                configuredDurationMs = (settings.crossfadeDuration * 1_000f).toLong(),
++                outgoingDurationMs = durationMs,
++                incomingDurationMs = (next.duration ?: 0) * 1_000L,
++            )
++        if (fadeMs <= 0L) return
++        val remainingMs = durationMs - positionMs
++        if (remainingMs > fadeMs + 15_000L) return
++        val standby = standbyAudio ?: newAudioElement().also { standbyAudio = it }
++        if (crossfadePreloadedIndex != nextIndex) {
++            crossfadePreloadedIndex = nextIndex
++            scope.launch {
++                val downloaded = downloadedFileName(next.id)
++                val url = downloaded?.let { "/downloads/$it" } ?: resolveStream(next)
++                // resolveStream recorded the incoming loudness.
++                incomingLoudnessDb = loudnessDb
++                incomingPerceptualLoudnessDb = perceptualLoudnessDb
++                if (crossfadePreloadedIndex != nextIndex || url.isNullOrBlank()) {
++                    return@launch
++                }
++                audioLoad(standby, url.toJsString())
++                audioSetRate(standby, mutableState.value.playbackSpeed.toDouble())
++                audioSetPreservesPitch(standby, !Settings.shared.varispeed)
++                audioSetVolume(standby, 0.0)
++            }
++            return
++        }
++        if (remainingMs > fadeMs) return
++        if (crossfadeTargetIndex != nextIndex) {
++            crossfadeTargetIndex = nextIndex
++            crossfadeFadeMs = fadeMs
++            audioPlay(standby)
++        }
++        val progress = 1f - (remainingMs.coerceAtLeast(0L).toFloat() / fadeMs.toFloat())
++        val (outgoing, incoming) = playbackCrossfadeGains(progress)
++        crossfadeGain = outgoing
++        applyVolume()
++        val normalization =
++            playbackNormalizationGain(
++                incomingLoudnessDb,
++                settings.audioNormalization,
++                settings.loudnessLevel,
++                incomingPerceptualLoudnessDb,
++            )
++        audioSetVolume(
++            standby,
++            (mutableVolume.value * normalization).coerceAtMost(1f).toDouble() *
++                sleepTimerGain * incoming,
++        )
++        if (remainingMs <= 500L) finishCrossfade(nextIndex)
++    }
++
++    private fun finishCrossfade(nextIndex: Int) {
++        val standby = standbyAudio ?: return
++        val current = mutableState.value
++        val next = current.queue.getOrNull(nextIndex) ?: return
++        flushHistory()
++        val outgoing = audio
++        audio = standby
++        standbyAudio = outgoing
++        audioPause(outgoing)
++        audioClear(outgoing)
++        crossfadeTargetIndex = -1
++        crossfadePreloadedIndex = -1
++        crossfadeFadeMs = 0L
++        crossfadeGain = 1f
++        loudnessDb = incomingLoudnessDb
++        perceptualLoudnessDb = incomingPerceptualLoudnessDb
++        historySongId = next.id
++        historyPlayedMs = 0L
++        generation++
++        mutableState.value = current.copy(
++            currentSong = next,
++            currentQueueIndex = nextIndex,
++            isPlaying = true,
++            isLoading = false,
++            positionMs = (audioPositionSeconds(audio) * 1_000).toLong(),
++            durationMs = (next.duration ?: 0) * 1_000L,
++            error = null,
++        )
++        mediaSessionMetadata(
++            next.title.toJsString(),
++            next.artists.joinToString(", ") { it.name }.toJsString(),
++            (next.album?.name ?: "").toJsString(),
++            (next.thumbnail ?: "").toJsString(),
++        )
++        applyVolume()
++    }
++
++    // Skip silence: tap the element output with an analyser
++    // (captureStream copy, playback itself is not rerouted)
++    // and step forward while the level stays at silence.
++    private fun pollSkipSilence(
++        positionMs: Long,
++        durationMs: Long,
++    ) {
++        if (!Settings.shared.skipSilence || audioPaused(audio) ||
++            crossfadeTargetIndex >= 0
++        ) {
++            silentPolls = 0
++            return
++        }
++        val rms = audioRmsLevel(audio)
++        if (rms < 0.0 || rms >= 0.01) {
++            silentPolls = 0
++            return
++        }
++        silentPolls++
++        if (silentPolls >= 4 && durationMs - positionMs > 5_000L) {
++            silentPolls = 0
++            seekTo(positionMs + 2_000L)
++        }
++    }
++
+     private suspend fun resolveStream(song: SongItem): String? {
+         val service = GlobalYouTubeRepository.instance as? ProxyMusicService
+         val resource = service?.let { runCatching { it.resolveWebPlayback(song.id) }.getOrNull() }
+@@ -720,6 +914,7 @@ class WebPlaybackController(
+                 current.currentSong?.id?.let { it != song.id } == true &&
+                 audioPaused(audio) &&
+                 !current.isLoading
++        cancelCrossfade()
+         if (historySongId != song.id) flushHistory()
+         historySongId = song.id
+         historyPlayedMs = 0L
+@@ -828,6 +1023,7 @@ class WebPlaybackController(
+     // so the mini player leaves with the sheet. Repeat,
+     // shuffle, and speed are listener preferences and stay.
+     private fun stop() {
++        cancelCrossfade()
+         flushHistory()
+         generation++
+         sleepTimer.cancel()
+-- 
+2.47.3
+

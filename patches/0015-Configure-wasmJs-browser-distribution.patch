@@ -1,7 +1,7 @@
-From 4218d5a4b734df68c4a0832d5396d085a3e27dbd Mon Sep 17 00:00:00 2001
+From adf08181c69229e3478555e21371e11f0527d230 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:53:51 +0000
-Subject: [PATCH 15/99] Configure wasmJs browser distribution
+Subject: [PATCH 15/83] Configure wasmJs browser distribution
 
 The browser distribution could not resolve its tooling:
 the shared module's bare wasmJs target is not configured
@@ -24,7 +24,7 @@ Assisted-By: Meta
  2 files changed, 43 insertions(+), 4 deletions(-)
 
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index 22914a432..6e3abfd27 100644
+index 22914a4324fc54269a9be6124c1c0d39073a1d21..6e3abfd2738ea980eef4c1f75157c48d485a26c5 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -27,12 +27,46 @@ develocity {
@@ -76,7 +76,7 @@ index 22914a432..6e3abfd27 100644
              setUrl("https://jitpack.io")
              content {
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 22788b1dc..aa3e6e3fd 100644
+index 22788b1dc8e57d071c9e5b79af9eeb33e684f57a..aa3e6e3fd17fa6da1c13f07109f0ee95a71e9bd6 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -331,9 +331,14 @@ kotlin {
@@ -98,5 +98,5 @@ index 22788b1dc..aa3e6e3fd 100644
      listOf(
          iosArm64(),
 -- 
-2.43.0
+2.47.3
 

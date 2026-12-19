@@ -1,0 +1,350 @@
+From acba6ad88ae53823b3fe4fd54e9b816bf28312a6 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 03:25:08 +0000
+Subject: [PATCH 65/83] Gate Discord presence on web
+
+Discord rich presence was reachable in web settings even
+though it cannot work there. The gateway itself is plain
+wss with JSON encoding and no compression, which a
+browser could open, and the integration defaults off.
+But the web host never initialises DiscordRpcManager, so
+the login action dereferenced its uninitialised auth
+client and surfaced a misleading "no app available to
+open Discord authorization" error. Login also cannot
+complete in a browser tab: Discord redirects to the
+metrolist-auth custom scheme, which no tab can receive,
+and nothing on web drives presence updates.
+
+Add a discordPresence capability, true off web and false
+on web. The Discord page subtitle and master switch now
+carry the not-available notice, the switch reads off
+even when a restored backup enabled the integration,
+and the account, login, refresh, and preview surfaces
+stay disabled. DiscordRpcManager.init also refuses to
+start where the capability is missing, so a restored
+token cannot connect silently.
+
+A presence payload test pins the op 3 wire shape and
+Discord field limits without any account or gateway.
+
+Assisted-By: Meta
+---
+ .../shared/discord/DiscordRpcManager.kt       |   9 ++
+ .../shared/platform/PlatformCapabilities.kt   |   3 +
+ .../ui/settings/SharedIntegrationsScreen.kt   |  49 +++++---
+ .../shared/discord/DiscordPresenceTest.kt     | 115 ++++++++++++++++++
+ .../shared/platform/PlatformCapabilities.kt   |   1 +
+ .../platform/PlatformCapabilities.web.kt      |  10 +-
+ 6 files changed, 168 insertions(+), 19 deletions(-)
+ create mode 100644 shared/src/commonTest/kotlin/com/metrolist/shared/discord/DiscordPresenceTest.kt
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordRpcManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordRpcManager.kt
+index e8e217b36b540847539dfb5d471500040de71fd4..a93e95d23f4f20cf71037d509fba42c4e15f9f42 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordRpcManager.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordRpcManager.kt
+@@ -8,6 +8,7 @@ import com.metrolist.shared.generated.resources.app_name
+ import com.metrolist.shared.generated.resources.discord_browsing
+ import com.metrolist.shared.generated.resources.discord_paused_track
+ import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
++import com.metrolist.shared.platform.PlatformCapabilities
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.utils.Logger
+ import com.metrolist.shared.utils.MetrolistClock
+@@ -157,6 +158,14 @@ object DiscordRpcManager {
+         httpClient: HttpClient,
+         dispatcher: CoroutineDispatcher,
+     ) {
++        // No gateway attempt where presence cannot sign in;
++        // the settings entry point carries the notice. A
++        // restored token and enabled flag must not connect
++        // silently on such a platform.
++        if (!PlatformCapabilities.discordPresence) {
++            Logger.w(TAG, "Discord presence is not available on this platform")
++            return
++        }
+         if (initialized && scope.isActive) return
+         scope = CoroutineScope(SupervisorJob() + dispatcher)
+ 
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index eaa31360dbd6105e1c4614b5f270b60b03558532..6f21da75b4f76d017fe239a3b7f02e76fd374db7 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -48,6 +48,9 @@ expect object PlatformCapabilities {
+ 
+     /** Resuming playback when a Bluetooth output connects. */
+     val bluetoothResume: Boolean
++
++    /** Discord rich presence over the gateway. */
++    val discordPresence: Boolean
+ }
+ 
+ /**
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+index 7ba958b2bcc9b7724c785a9e2f230f86f4afe928..6eadf48cb544860a667d6c99cab0108512e9171d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+@@ -175,7 +175,9 @@ fun SharedIntegrationsScreen(
+     modifier: Modifier = Modifier,
+ ) {
+     DisposableEffect(host.platform, Settings.shared.enableDiscordIntegration) {
+-        setDiscordSettingsVisible(Settings.shared.enableDiscordIntegration)
++        setDiscordSettingsVisible(
++            PlatformCapabilities.discordPresence && Settings.shared.enableDiscordIntegration,
++        )
+         onDispose { setDiscordSettingsVisible(false) }
+     }
+     val scope = rememberCoroutineScope()
+@@ -285,8 +287,9 @@ private fun buildIntegrationsRegistry(
+     val builder = SettingsUiRegistryBuilder()
+     val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
+     val discordLoggedIn = !accessToken.isNullOrBlank()
+-    val discordSettingsEnabled = settings.enableDiscordIntegration && discordLoggedIn
+-    val showAllDiscordSettings = settings.enableDiscordIntegration && !discordLoggedIn
++    val discordSupported = PlatformCapabilities.discordPresence
++    val discordSettingsEnabled = discordSupported && settings.enableDiscordIntegration && discordLoggedIn
++    val showAllDiscordSettings = discordSupported && settings.enableDiscordIntegration && !discordLoggedIn
+     val discordStatus =
+         when {
+             host.discordLoginInProgress || connectionStatus == DiscordRpcManager.Status.Authorizing -> {
+@@ -331,14 +334,18 @@ private fun buildIntegrationsRegistry(
+         subtitle =
+             settingsPageSubtitle(
+                 stringResource(Res.string.settings_discord_overview),
+-                integrationStatus(
+-                    settings.enableDiscordIntegration,
+-                    account =
+-                        discordUsername.takeIf {
+-                            discordLoggedIn
+-                        },
+-                    requiresAccount = true,
+-                ),
++                if (discordSupported) {
++                    integrationStatus(
++                        settings.enableDiscordIntegration,
++                        account =
++                            discordUsername.takeIf {
++                                discordLoggedIn
++                            },
++                        requiresAccount = true,
++                    )
++                } else {
++                    stringResource(Res.string.feature_unsupported_on_platform)
++                },
+             ),
+         icon = MetrolistIconsBrand.Discord,
+         tone = SettingsTone.ORANGE,
+@@ -347,8 +354,16 @@ private fun buildIntegrationsRegistry(
+             mainSwitch(
+                 id = "discordEnabled",
+                 title = stringResource(Res.string.discord_enable_rich_presence),
+-                checked = settings.enableDiscordIntegration,
+-                description = stringResource(Res.string.discord_integration_description),
++                checked = discordSupported && settings.enableDiscordIntegration,
++                description =
++                    stringResource(
++                        if (discordSupported) {
++                            Res.string.discord_integration_description
++                        } else {
++                            Res.string.feature_unsupported_on_platform
++                        },
++                    ),
++                enabled = discordSupported,
+             ) {
+                 settings.enableDiscordIntegration = it
+                 notifyDiscordChanged()
+@@ -357,7 +372,7 @@ private fun buildIntegrationsRegistry(
+         group(
+             "discordAccount",
+             stringResource(Res.string.account),
+-            enabled = settings.enableDiscordIntegration,
++            enabled = discordSupported && settings.enableDiscordIntegration,
+             footer = if (discordSettingsEnabled) stringResource(Res.string.discord_activity_sharing_hint) else null,
+         ) {
+             if (discordError != null) {
+@@ -381,7 +396,7 @@ private fun buildIntegrationsRegistry(
+                     title = stringResource(Res.string.action_login),
+                     description = stringResource(Res.string.discord_login_description),
+                     valueLabel = discordStatus,
+-                    enabled = !host.discordLoginInProgress,
++                    enabled = discordSupported && !host.discordLoginInProgress,
+                 ) {
+                     runCatching { DiscordRpcManager.auth.createSession() }
+                         .onSuccess(host.onStartDiscordLogin)
+@@ -395,7 +410,7 @@ private fun buildIntegrationsRegistry(
+             description = stringResource(Res.string.discord_presence_status_warning),
+             enabled = discordSettingsEnabled,
+         ) {
+-            if (settings.enableDiscordIntegration) {
++            if (discordSupported && settings.enableDiscordIntegration) {
+                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                     val position =
+                         host.playbackPosition?.takeIf { host.playback?.isPlaying == true }?.let { source ->
+@@ -425,7 +440,7 @@ private fun buildIntegrationsRegistry(
+                 id = "refreshPresence",
+                 title = stringResource(Res.string.discord_refresh_rpc),
+                 description = stringResource(Res.string.discord_refresh_rpc_description),
+-                enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
++                enabled = discordSupported && discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
+             ) {
+                 refreshDiscordPresence(host, presenceStrings)
+             }
+diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/discord/DiscordPresenceTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/discord/DiscordPresenceTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f57f2ad281e91f89c67903d640109f4697cb4e62
+--- /dev/null
++++ b/shared/src/commonTest/kotlin/com/metrolist/shared/discord/DiscordPresenceTest.kt
+@@ -0,0 +1,115 @@
++package com.metrolist.shared.discord
++
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.int
++import kotlinx.serialization.json.jsonArray
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlinx.serialization.json.long
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++/**
++ * The presence update is an external wire contract: op 3
++ * with since, activities, status, and afk, and Discord's
++ * field limits applied before the frame is sent. No
++ * account or gateway is involved.
++ */
++class DiscordPresenceTest {
++    @Test
++    fun presenceUpdateCarriesActivityFields() {
++        val frame =
++            DiscordPresence.buildPresenceUpdate(
++                status = PresenceStatus.Online,
++                activities =
++                    listOf(
++                        DiscordPresence.buildActivity(
++                            name = "Metrolist",
++                            type = ActivityType.Listening,
++                            applicationId = "123",
++                            details = "Song",
++                            state = "Artist",
++                            largeImage = "mp:external/cover",
++                            largeText = "Album",
++                            startMs = 1_000L,
++                            endMs = 61_000L,
++                            buttons = listOf("Listen" to "https://example.invalid/song"),
++                        ),
++                    ),
++            )
++        val root = Json.parseToJsonElement(frame).jsonObject
++        assertEquals(3, root["op"]!!.jsonPrimitive.int)
++        val data = root["d"]!!.jsonObject
++        assertEquals(0L, data["since"]!!.jsonPrimitive.long)
++        assertEquals("online", data["status"]!!.jsonPrimitive.content)
++        assertFalse(data["afk"]!!.jsonPrimitive.content.toBoolean())
++
++        val activity = data["activities"]!!.jsonArray.single().jsonObject
++        assertEquals("Metrolist", activity["name"]!!.jsonPrimitive.content)
++        assertEquals(2, activity["type"]!!.jsonPrimitive.int)
++        assertEquals("123", activity["application_id"]!!.jsonPrimitive.content)
++        assertEquals("Song", activity["details"]!!.jsonPrimitive.content)
++        assertEquals("Artist", activity["state"]!!.jsonPrimitive.content)
++        val timestamps = activity["timestamps"]!!.jsonObject
++        assertEquals(1_000L, timestamps["start"]!!.jsonPrimitive.long)
++        assertEquals(61_000L, timestamps["end"]!!.jsonPrimitive.long)
++        val assets = activity["assets"]!!.jsonObject
++        assertEquals("mp:external/cover", assets["large_image"]!!.jsonPrimitive.content)
++        assertEquals("Album", assets["large_text"]!!.jsonPrimitive.content)
++        assertEquals(
++            listOf("Listen"),
++            activity["buttons"]!!.jsonArray.map { it.jsonPrimitive.content },
++        )
++        assertEquals(
++            listOf("https://example.invalid/song"),
++            activity["metadata"]!!.jsonObject["button_urls"]!!.jsonArray.map {
++                it.jsonPrimitive.content
++            },
++        )
++    }
++
++    @Test
++    fun clearPresenceSendsNoActivities() {
++        val frame =
++            DiscordPresence.buildPresenceUpdate(
++                status = PresenceStatus.Online,
++                activities = emptyList(),
++            )
++        val data = Json.parseToJsonElement(frame).jsonObject["d"]!!.jsonObject
++        assertTrue(data["activities"]!!.jsonArray.isEmpty())
++    }
++
++    @Test
++    fun fieldsAreClampedToDiscordLimits() {
++        val frame =
++            DiscordPresence.buildPresenceUpdate(
++                status = PresenceStatus.Idle,
++                afk = true,
++                activities =
++                    listOf(
++                        DiscordPresence.buildActivity(
++                            name = "n".repeat(200),
++                            type = ActivityType.Playing,
++                            details = "d".repeat(200),
++                            buttons =
++                                listOf(
++                                    "b".repeat(64) to "https://example.invalid/1",
++                                    "second" to "https://example.invalid/2",
++                                    "third" to "https://example.invalid/3",
++                                ),
++                        ),
++                    ),
++            )
++        val data = Json.parseToJsonElement(frame).jsonObject["d"]!!.jsonObject
++        assertEquals("idle", data["status"]!!.jsonPrimitive.content)
++        assertTrue(data["afk"]!!.jsonPrimitive.content.toBoolean())
++        val activity = data["activities"]!!.jsonArray.single().jsonObject
++        assertEquals(128, activity["name"]!!.jsonPrimitive.content.length)
++        assertEquals(128, activity["details"]!!.jsonPrimitive.content.length)
++        val buttons = activity["buttons"]!!.jsonArray.map { it.jsonPrimitive.content }
++        assertEquals(2, buttons.size)
++        assertEquals(32, buttons.first().length)
++    }
++}
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index 9fae805bd632cd75805a23387a4144aa844886f0..d15e3f9a6d29ca3f7773534910c5590510006b6d 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -17,4 +17,5 @@ actual object PlatformCapabilities {
+     actual val lyricsRomanization: Boolean = true
+     actual val crashReporting: Boolean = true
+     actual val bluetoothResume: Boolean = true
++    actual val discordPresence: Boolean = true
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+index 4290610d60bc36f498e64363c23a1cab322ea14d..23f0f89ba61b88590870a0c508f7a90baa6c5906 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+@@ -5,8 +5,13 @@ package com.metrolist.shared.platform
+  * Browsers cannot open raw Cast or LAN sockets, run the
+  * Listen Together codec, block screenshots, or play the
+  * video, animated-cover, and Wrapped excerpt surfaces;
+- * romanization dictionaries have no Wasm variant. Entry
+- * points stay visible but disabled with a notice.
++ * romanization dictionaries have no Wasm variant. The
++ * Discord gateway itself is plain wss with JSON encoding,
++ * which a browser could open, but Discord login redirects
++ * to the metrolist-auth custom scheme, which no browser
++ * tab can receive, so presence has no way to sign in on
++ * web. Entry points stay visible but disabled with a
++ * notice.
+  */
+ actual object PlatformCapabilities {
+     actual val account: Boolean = false
+@@ -23,4 +28,5 @@ actual object PlatformCapabilities {
+     actual val lyricsRomanization: Boolean = false
+     actual val crashReporting: Boolean = false
+     actual val bluetoothResume: Boolean = false
++    actual val discordPresence: Boolean = false
+ }
+-- 
+2.47.3
+

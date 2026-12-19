@@ -1,0 +1,51 @@
+From a1b00ae0cf550f210be1b1434a1f38ea66218c52 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:15:16 +0000
+Subject: [PATCH 17/83] Key settings root groups by page, not title
+
+Opening Settings on web crashed composition with a
+duplicate LazyColumn key "": root group titles are
+string resources, and on web they resolve asynchronously,
+so every group briefly titles "" and the items keyed by
+group.title collide. The composition never recovered,
+leaving a blank settings page.
+
+Both the settings home list and the navigation pane now
+key each root group by its first page id, which is
+stable and unique regardless of resource loading. The
+titles themselves render once resources arrive.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/ui/settings/SharedSettingsScreen.kt  | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+index cb0c5e250194dc7b0936c5bb2238c66f1fdeb341..0c887d7d2e1e74be084a5709a69462d412ea041e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+@@ -568,7 +568,10 @@ private fun SettingsNavigationPane(
+                 verticalArrangement = Arrangement.spacedBy(4.dp),
+             ) {
+                 registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
+-                    item(group.title) {
++                    // Key by first page, not title: on web the
++                    // title string resource resolves async and
++                    // every group briefly titles "".
++                    item("root-group-${group.pages.first()}") {
+                         Text(
+                             text = group.title,
+                             style = MaterialTheme.typography.labelLarge,
+@@ -628,7 +631,8 @@ private fun SettingsHomeList(
+         }
+         if (query.isBlank()) {
+             registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
+-                item(group.title) {
++                // Key by first page, not title: see above.
++                item("root-group-${group.pages.first()}") {
+                     SettingsRootGroup(group, registry, customPageIcons, onPageSelected)
+                 }
+             }
+-- 
+2.47.3
+

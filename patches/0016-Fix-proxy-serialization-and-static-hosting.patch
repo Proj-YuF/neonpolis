@@ -1,7 +1,7 @@
-From 0e1eed89ccf588867692a750e467d4b02ac3eb86 Mon Sep 17 00:00:00 2001
+From e381a8684bae96053e4f04b2c46a47ea355f5d12 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 15:01:22 +0000
-Subject: [PATCH 16/99] Fix proxy serialization and static hosting
+Subject: [PATCH 16/83] Fix proxy serialization and static hosting
 
 Live verification found two defects. Search and search
 summary failed with a serialization error: AlbumItem
@@ -25,7 +25,7 @@ Assisted-By: Meta
  3 files changed, 34 insertions(+), 23 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index c0372eb8f..db5841fd8 100644
+index 3c34dae376b2b1d6582c287b8154e5b9e0ad1413..37b37d6afec8da92d4c9c54b4e2638ad819d0d4a 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -115,6 +115,9 @@ fun main() {
@@ -39,7 +39,7 @@ index c0372eb8f..db5841fd8 100644
                      explicitNulls = false
                      encodeDefaults = true
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
-index ed4d27bfe..5b535236b 100644
+index ed4d27bfe4c2f8185890ca2152790903f99ee485..5b535236b8ac07e7499a7dc25b88076c483fdfc2 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 @@ -1,10 +1,8 @@
@@ -112,10 +112,10 @@ index ed4d27bfe..5b535236b 100644
 +    head("{...}") { call.serveStatic(headOnly = true) }
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index e5b1a7e95..6d878fef8 100644
+index 956a36dfb4fc5568497a626d9e70dab73bb402ad..2c50f3aa44c8197d2927f68deec43456d7315d48 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -136,6 +136,9 @@ class ProxyMusicService(
+@@ -141,6 +141,9 @@ class ProxyMusicService(
      private var inMemoryCookie: String? = initialCookie?.takeIf(String::isNotBlank)
      private val json =
          Json {
@@ -126,5 +126,5 @@ index e5b1a7e95..6d878fef8 100644
              explicitNulls = false
          }
 -- 
-2.43.0
+2.47.3
 

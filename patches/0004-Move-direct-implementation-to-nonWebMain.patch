@@ -1,7 +1,7 @@
-From 51b5dd0d1ac4a4942c038f43ff13023d57f9ee4c Mon Sep 17 00:00:00 2001
+From 35d11fff3a8a98583fb1bac6af3f760ec98b8a36 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH 04/99] Move direct implementation to nonWebMain
+Subject: [PATCH 04/83] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -134,7 +134,7 @@ Assisted-By: Meta
  rename shared/src/{commonTest => nonWebTest}/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt (100%)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index bca581e7c..4cab1944e 100644
+index bca581e7c6767943da5e08381928093986ed4b11..4cab1944e6f3b1f305979915a7ec5d8e5e19c5be 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -362,7 +362,6 @@ kotlin {
@@ -193,7 +193,7 @@ index bca581e7c..4cab1944e 100644
          getByName("desktopMain") {
              dependsOn(jvmSharedMain)
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
-index 22d350ad3..fca20b04b 100644
+index 22d350ad3e63e96a479bfb822d2974d3ef71fbeb..fca20b04bcad7da8dcb67b4857787bdd56670b41 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
 @@ -1,7 +1,9 @@
@@ -233,7 +233,7 @@ rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccount
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
 new file mode 100644
-index 000000000..ef0d5e671
+index 0000000000000000000000000000000000000000..ef0d5e6716187cd032352c8322e31425f24f7fa2
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
 @@ -0,0 +1,49 @@
@@ -354,7 +354,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index f097c1c25..383b7824e 100644
+index f097c1c25de1d5eb36702ad9353e59b7bf353153..383b7824ec05a0d1c47c3cd6096aa6ecca6d0d59 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -99,6 +99,7 @@ import com.metrolist.shared.state.youTubeLanguage
@@ -465,7 +465,7 @@ diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsi
 similarity index 99%
 rename from shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 rename to shared/src/nonWebTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
-index 33b328c66..de5213849 100644
+index 33b328c66157624aac1c6445624860ab939fdc8c..de5213849ed048d79e1b2e7b087aea2f24e9dae1 100644
 --- a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 +++ b/shared/src/nonWebTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 @@ -215,7 +215,7 @@ class HomePageParsingTest {
@@ -498,5 +498,5 @@ similarity index 100%
 rename from shared/src/commonTest/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt
 rename to shared/src/nonWebTest/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt
 -- 
-2.43.0
+2.47.3
 

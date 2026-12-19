@@ -1,7 +1,7 @@
-From d6a500e29388ef13ab409a42fcf8fc24c8eb0ece Mon Sep 17 00:00:00 2001
+From c562c79dca193cbe0cc34e6354638f2989e39bfe Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:22:09 +0000
-Subject: [PATCH 03/99] Split client decorator out of repository
+Subject: [PATCH 03/83] Split client decorator out of repository
 
 The repository mixes remote calls with offline database
 fallback, blocked-content filtering, and settings reads. A
@@ -55,7 +55,7 @@ Assisted-By: Meta
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
 new file mode 100644
-index 000000000..161043277
+index 0000000000000000000000000000000000000000..161043277e180c0b31b88735b8246fa9896fcb72
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ClientMusicService.kt
 @@ -0,0 +1,286 @@
@@ -347,7 +347,7 @@ index 000000000..161043277
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 new file mode 100644
-index 000000000..ba660fd86
+index 0000000000000000000000000000000000000000..ba660fd8689ab18a39b76a90dd644469b1c67c85
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 @@ -0,0 +1,22 @@
@@ -375,7 +375,7 @@ index 000000000..ba660fd86
 +internal expect fun createCandidateMusicService(innerTube: InnerTube): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 new file mode 100644
-index 000000000..76d538cf4
+index 0000000000000000000000000000000000000000..76d538cf469b681bbbff529d04ea1f653b28c37e
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -0,0 +1,184 @@
@@ -564,7 +564,7 @@ index 000000000..76d538cf4
 +}
 +
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
-index 21864ce5c..fcd5f24d9 100644
+index 21864ce5c0d7b2b8051af577a58d3ccf34876579..fcd5f24d94755d8a4d51e0cbaa712255ddc43c23 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
 @@ -8,6 +8,9 @@ import com.metrolist.shared.model.SongItem
@@ -588,7 +588,7 @@ index 21864ce5c..fcd5f24d9 100644
      val songs: List<SongItem> = sections.playlistSongs()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 new file mode 100644
-index 000000000..0c1ad8398
+index 0000000000000000000000000000000000000000..0c1ad8398be84ef4804d7e7cf91ee146d277ca19
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ResponseDecoding.kt
 @@ -0,0 +1,29 @@
@@ -622,7 +622,7 @@ index 000000000..0c1ad8398
 +}
 +
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
-index 758c76ae9..7511a0cdf 100644
+index 758c76ae96a466234b8c8ec13201dbb99768688d..7511a0cdf63b05d4249cfae286193194ea39c7af 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubePlaylistMembership.kt
 @@ -23,7 +23,7 @@ internal class YouTubePlaylistMembership(
@@ -635,7 +635,7 @@ index 758c76ae9..7511a0cdf 100644
      private val lock = SynchronizedObject()
      private val entries = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Entry>()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index dc8823ea8..f097c1c25 100644
+index dc8823ea8f04759c1f1a57256e79c0799a56f549..f097c1c25de1d5eb36702ad9353e59b7bf353153 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -47,10 +47,7 @@ import com.metrolist.shared.db.entities.toSongItem
@@ -1101,7 +1101,7 @@ index dc8823ea8..f097c1c25 100644
  internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
      val context = this["responseContext"].asObject() ?: return false
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index 2e62a42b6..9bfe908b3 100644
+index 2e62a42b65b2e1f6bd364cdc420b5392da39cc72..9bfe908b36e3e041eb26caf403e5c340c4d88de3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -3,7 +3,8 @@ package com.metrolist.shared.auth
@@ -1124,7 +1124,7 @@ index 2e62a42b6..9bfe908b3 100644
      // account_menu rejects raw system locale extensions with HTTP 400; use the resolved content locale.
      internal fun candidateInnerTube(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index 10b47c53d..af0a1bafc 100644
+index 10b47c53d95dc8d49592778ca829c920d4caa363..af0a1bafc3e713b3910a49cc44bd5db32e8c15b9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -7,9 +7,8 @@ import com.metrolist.innertubex.models.YouTubeLocale
@@ -1166,7 +1166,7 @@ index 10b47c53d..af0a1bafc 100644
              databaseProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() },
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 new file mode 100644
-index 000000000..68bdafda8
+index 0000000000000000000000000000000000000000..68bdafda8f962f9edf189377ddc51ca437ce86df
 --- /dev/null
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 @@ -0,0 +1,27 @@
@@ -1199,7 +1199,7 @@ index 000000000..68bdafda8
 +    YouTubeRepository(innerTube)
 diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 new file mode 100644
-index 000000000..68bdafda8
+index 0000000000000000000000000000000000000000..68bdafda8f962f9edf189377ddc51ca437ce86df
 --- /dev/null
 +++ b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 @@ -0,0 +1,27 @@
@@ -1231,5 +1231,5 @@ index 000000000..68bdafda8
 +internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
 +    YouTubeRepository(innerTube)
 -- 
-2.43.0
+2.47.3
 

@@ -1,7 +1,7 @@
-From 5d251d44cd3f5a4a766936f368a66abd21ecf422 Mon Sep 17 00:00:00 2001
+From a7aac901833113ffb851c311753b5938bc7491bd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 08/99] Add proxy server module
+Subject: [PATCH 08/83] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -73,7 +73,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 5f844cdd3..4c3900234 100644
+index 5f844cdd34996a01f56b86ceaf556b6d9863c38f..4c3900234a27260c58f1a5f1b85bbeb6b759db0f 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -4,6 +4,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
@@ -85,7 +85,7 @@ index 5f844cdd3..4c3900234 100644
      alias(libs.plugins.kotlin.serialization) apply false
      alias(libs.plugins.android.application) apply false
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 28fafc3d8..8cef46fdc 100644
+index 28fafc3d800a8b4e48b2c3da08d4932368ca316f..8cef46fdc376f6f61ef882fb2c98f861a8b8bf7c 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
@@ -107,7 +107,7 @@ index 28fafc3d8..8cef46fdc 100644
  compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 diff --git a/proxy/README.md b/proxy/README.md
 new file mode 100644
-index 000000000..4759f8594
+index 0000000000000000000000000000000000000000..4759f8594e110b6e51955bbe2ab5e9f3d87e6dd6
 --- /dev/null
 +++ b/proxy/README.md
 @@ -0,0 +1,109 @@
@@ -222,7 +222,7 @@ index 000000000..4759f8594
 +  `unsupported`.
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
 new file mode 100644
-index 000000000..d1cf5beea
+index 0000000000000000000000000000000000000000..d1cf5beea467fbb9a14c76564e338143eef6f789
 --- /dev/null
 +++ b/proxy/build.gradle.kts
 @@ -0,0 +1,71 @@
@@ -299,7 +299,7 @@ index 000000000..d1cf5beea
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 new file mode 100644
-index 000000000..50a178e6f
+index 0000000000000000000000000000000000000000..50a178e6fbf161cc8620d63a0745b02a74d230db
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 @@ -0,0 +1,202 @@
@@ -507,7 +507,7 @@ index 000000000..50a178e6f
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 new file mode 100644
-index 000000000..c2bc90e46
+index 0000000000000000000000000000000000000000..c2bc90e46bd2bb6032c7ebc69a6bff8e84a2681c
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -0,0 +1,773 @@
@@ -1286,7 +1286,7 @@ index 000000000..c2bc90e46
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 new file mode 100644
-index 000000000..59c4c6208
+index 0000000000000000000000000000000000000000..59c4c620836376209ed2cea70626b9082eb167c8
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -0,0 +1,584 @@
@@ -1876,7 +1876,7 @@ index 000000000..59c4c6208
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 new file mode 100644
-index 000000000..10ae463ed
+index 0000000000000000000000000000000000000000..10ae463ed74cd65c4ec0019c5c8ca4847a116013
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -0,0 +1,332 @@
@@ -2213,7 +2213,7 @@ index 000000000..10ae463ed
 +/** Map a client locale onto the language tags upstream accepts. */
 +private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index 6e2196bb1..c2387b884 100644
+index 6e2196bb10de4b02a7324aede665a3baab5bc114..c2387b884a0a235cd9dae8f89b3b462a7f227f13 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {
@@ -2225,7 +2225,7 @@ index 6e2196bb1..c2387b884 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index 15520232d..9297969f0 100644
+index 15520232daf46811148ac8f6e22abe57bfdbea0f..9297969f029baf067d071cf8ddfd72dff9d78729 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -21,17 +21,20 @@ class PlaylistRemovalFailedException : Exception()
@@ -2279,7 +2279,7 @@ index 15520232d..9297969f0 100644
      val items: List<YTItem>,
      val complete: Boolean,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index c99767783..5bf01026c 100644
+index c99767783f717ddfcdac59124e90dde525de2205..5bf01026ce1c0a94beb9802375bb193ecbb8e7bb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -2,31 +2,47 @@ package com.metrolist.shared.api.proxy
@@ -2600,7 +2600,7 @@ index c99767783..5bf01026c 100644
 +typealias GetLyricsResponse = ValueResponse<LyricsWithProvider>
 +typealias GetLyricsResultsResponse = List<LyricsWithProvider>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
-index e7b1b0f09..0bcc83488 100644
+index e7b1b0f091c74c6ce8992431fbbdf34f02285b62..0bcc83488f45a7194541aa35d1f2fe1b588cb143 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 @@ -104,6 +104,7 @@ data class MlxSongPart(
@@ -2635,7 +2635,7 @@ index e7b1b0f09..0bcc83488 100644
      val provider: LyricsProvider,
      val providerName: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index e9eff9fa2..accd8a672 100644
+index e9eff9fa2a74784e08824e873686e8766e66683a..accd8a67220c2c8bb38cfa576bf824235035749e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 @@ -528,6 +528,7 @@ val YTItem.isPodcast: Boolean
@@ -2647,7 +2647,7 @@ index e9eff9fa2..accd8a672 100644
      AUTO,
      USER,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index dfd32f4c7..475507c80 100644
+index dfd32f4c771f693528411e7f3a7887d0f1a17af9..475507c80314273b5c0a0013985171d70a784f4e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -37,7 +37,8 @@ private fun isContentLanguage(tag: String): Boolean {
@@ -2661,7 +2661,7 @@ index dfd32f4c7..475507c80 100644
      return listOf(parts.joinToString("-"), parts.take(2).joinToString("-"), parts.first())
          .firstOrNull { it in youTubeLanguageTags }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
-index 5229a9bc5..b1493e40b 100644
+index 5229a9bc5acea9b23e0f038732c0da9f707377a3..b1493e40b6b6c3648e8819853f3daf37f119fa89 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 @@ -3,28 +3,32 @@ package com.metrolist.shared.youtube.playback
@@ -2731,7 +2731,7 @@ index 5229a9bc5..b1493e40b 100644
      override fun toString(): String =
          "WebVideoResource(mediaUrl=<redacted>, width=$width, height=$height, mimeType=$mimeType, " +
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
-index d4a01e0f3..af6ab758b 100644
+index d4a01e0f362094d85a7da69de0706872a2fb8ea8..af6ab758b55a516d2929326138562dc1e85047e1 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 @@ -5,7 +5,7 @@ fun PlaybackResource.toWebPlaybackResource(): WebPlaybackResource =
@@ -2744,7 +2744,7 @@ index d4a01e0f3..af6ab758b 100644
          codecs = codecs,
          bitrate = bitrate,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 6a41cb8cf..e6a0d7828 100644
+index fcdcc9ff057e5540c5a8f48a72dd6f99c1dd364d..604f0d47215f04d3e5beff548e0ad75cb3f7999e 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -17,6 +17,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -2763,7 +2763,7 @@ index 6a41cb8cf..e6a0d7828 100644
  import com.metrolist.shared.web.jsNavigatorLanguage
  import io.ktor.client.HttpClient
  import io.ktor.client.engine.js.Js
-@@ -155,6 +157,8 @@ class ProxyMusicService(
+@@ -163,6 +165,8 @@ class ProxyMusicService(
                  accountKey = "",
                  signInKey = "",
                  visitorKey = "",
@@ -2772,7 +2772,7 @@ index 6a41cb8cf..e6a0d7828 100644
              ),
          )
  
-@@ -192,9 +196,15 @@ class ProxyMusicService(
+@@ -219,9 +223,15 @@ class ProxyMusicService(
          method: String,
          request: Req,
          playlistId: String? = null,
@@ -2789,7 +2789,7 @@ index 6a41cb8cf..e6a0d7828 100644
                  contentType(ContentType.Application.Json)
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
-@@ -294,10 +304,10 @@ class ProxyMusicService(
+@@ -320,10 +330,10 @@ class ProxyMusicService(
          isPersonal: Boolean,
          loadAllPages: Boolean,
      ): Pair<List<HomeSection>, String?> =
@@ -2802,7 +2802,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun getBrowseShelfContinuation(
          token: String,
-@@ -309,19 +319,19 @@ class ProxyMusicService(
+@@ -335,19 +345,19 @@ class ProxyMusicService(
          browseId: String,
          params: String?,
      ): List<YTItem> =
@@ -2826,7 +2826,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun getSearchSummary(
          query: String,
-@@ -364,10 +374,10 @@ class ProxyMusicService(
+@@ -390,10 +400,10 @@ class ProxyMusicService(
          onFailure: suspend () -> Unit,
      ): List<SongItem> =
          try {
@@ -2840,7 +2840,7 @@ index 6a41cb8cf..e6a0d7828 100644
          } catch (error: Exception) {
              onFailure()
              throw error
-@@ -462,11 +472,13 @@ class ProxyMusicService(
+@@ -488,11 +498,13 @@ class ProxyMusicService(
      override suspend fun completePlaylistPage(
          initial: PlaylistPage,
          applyContentFilters: Boolean,
@@ -2857,7 +2857,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override fun playlistPages(
          initial: PlaylistPage,
-@@ -507,22 +519,24 @@ class ProxyMusicService(
+@@ -533,22 +545,24 @@ class ProxyMusicService(
      override suspend fun continuePlaylistPage(
          page: PlaylistPage,
          applyContentFilters: Boolean,
@@ -2887,7 +2887,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun playlistContainsSong(
          playlistId: String,
-@@ -533,7 +547,7 @@ class ProxyMusicService(
+@@ -559,7 +573,7 @@ class ProxyMusicService(
              "playlistContainsSong",
              PlaylistContainsSongRequest(playlistId, videoId, allowOfflineFallback),
              playlistId = playlistId,
@@ -2896,7 +2896,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun saveAlbumToLibrary(albumId: String): AlbumItem =
          post("saveAlbumToLibrary", SaveAlbumToLibraryRequest(albumId))
-@@ -541,10 +555,10 @@ class ProxyMusicService(
+@@ -567,10 +581,10 @@ class ProxyMusicService(
      // -- radio, metadata, votes -------------------------------------
  
      override suspend fun startRadio(videoId: String): List<SongItem> =
@@ -2909,7 +2909,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun startRadioQueue(
          videoId: String,
-@@ -566,10 +580,10 @@ class ProxyMusicService(
+@@ -592,10 +606,10 @@ class ProxyMusicService(
          post("continueRadioQueue", ContinueRadioQueueRequest(continuation))
  
      override suspend fun startArtistRadio(channelId: String): List<SongItem> =
@@ -2922,7 +2922,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun getMusicVideoCounterpart(
          videoId: String,
-@@ -595,10 +609,10 @@ class ProxyMusicService(
+@@ -621,10 +635,10 @@ class ProxyMusicService(
          ).value
  
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
@@ -2935,7 +2935,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
          post<ValueResponse<AlbumTiny?>, ResolveSongAlbumRequest>(
-@@ -612,11 +626,15 @@ class ProxyMusicService(
+@@ -638,11 +652,15 @@ class ProxyMusicService(
              GetSongAlbumRequest(videoId),
          ).value
  
@@ -2955,7 +2955,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
          post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
-@@ -637,7 +655,7 @@ class ProxyMusicService(
+@@ -663,7 +681,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, LikeVideoRequest>(
              "likeVideo",
              LikeVideoRequest(videoId),
@@ -2964,7 +2964,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun likeVideos(
          videoIds: List<String>,
-@@ -660,13 +678,13 @@ class ProxyMusicService(
+@@ -686,13 +704,13 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, DislikeVideoRequest>(
              "dislikeVideo",
              DislikeVideoRequest(videoId),
@@ -2980,7 +2980,7 @@ index 6a41cb8cf..e6a0d7828 100644
  
      override suspend fun subscribeChannel(
          channelId: String,
-@@ -675,7 +693,7 @@ class ProxyMusicService(
+@@ -701,7 +719,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, SubscribeChannelRequest>(
              "subscribeChannel",
              SubscribeChannelRequest(channelId, subscribe),
@@ -2990,5 +2990,5 @@ index 6a41cb8cf..e6a0d7828 100644
      // -- history and playback reporting -----------------------------
  
 -- 
-2.43.0
+2.47.3
 
