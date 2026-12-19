@@ -282,40 +282,50 @@ if (!readFileSync(join(dist, "shell.css"), "utf8")
     fail("live shell.css does not carry the shell rules");
 }
 console.log("ok shell style sheet external, versioned; no inline style");
-// Shell/bundle/Wasm precache (patch 0095, shell scripts
-// patch 0109, shell style sheet patch 0110): the worker
-// must precache the versioned shell scripts and style
-// sheet, the versioned bundle, and every Wasm
-// module in dist at install, so an update downloads in the
-// background while the old build keeps playing and a
-// repeat visit survives HTTP-cache eviction. An empty
-// or partial list ships silently otherwise: the app
-// still boots, just slowly and mixed-cache-prone, so
-// assert the exact stamped list, live and in dist.
-const expectedPrecache = [
-  `/shell-head.js?__v=${localVersion}`,
-  `/shell.js?__v=${localVersion}`,
-  `/shell.css?__v=${localVersion}`,
-  `/metrolist.js?__v=${localVersion}`,
-  ...files.map((f) => "/" + relative(dist, f)).sort(),
-].sort();
+// Asset precache: the worker must precache every asset
+// in dist at install, so one online visit boots offline
+// and an update downloads in the background while the
+// old build keeps playing. A partial list (shell, bundle,
+// and Wasm only) shipped silently before: the app still
+// booted online, then stalled offline on the first
+// composeResources or sqlite fetch, so assert the exact
+// stamped list, live and in dist. Left out by design:
+// the Pages config, version.txt, and sw.js itself.
+function allFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? allFiles(path) : [path];
+  });
+}
+const VERSIONED = new Set(["shell-head.js", "shell.js",
+  "shell.css", "metrolist.js"]);
+const NOT_ASSETS = new Set(["_headers", "_routes.json",
+  "version.txt", "sw.js"]);
+const expectedPrecache = allFiles(dist).map((f) => {
+  const rel = relative(dist, f).split("\\").join("/");
+  if (NOT_ASSETS.has(rel)) return null;
+  // Keep '+' literal, matching deploy's quoting: the app
+  // fetches values-b+hi+Latn/... with a literal plus.
+  const url = "/" + rel.split("/").map((seg) =>
+    encodeURIComponent(seg).replace(/%2B/g, "+")).join("/");
+  return VERSIONED.has(rel) ? `${url}?__v=${localVersion}` : url;
+}).filter(Boolean).sort();
 const distSw = readFileSync(join(dist, "sw.js"), "utf8");
-if (distSw.includes("Deploy stamps shell/bundle/Wasm precache URLs"))
-  fail("dist sw.js still carries the precache placeholder (patch 0095)");
+if (distSw.includes("Deploy stamps every dist asset precache URL"))
+  fail("dist sw.js still carries the precache placeholder");
 const distEntries = precacheEntries(distSw);
 if (JSON.stringify(distEntries) !== JSON.stringify(expectedPrecache))
-  fail(`dist sw.js BUNDLE_URLS ${JSON.stringify(distEntries)} != ` +
+  fail(`dist sw.js ASSET_URLS ${JSON.stringify(distEntries)} != ` +
     `expected ${JSON.stringify(expectedPrecache)}`);
-// liveSwRes/liveSw are the propagation snapshot above.
-
 if (liveSwRes.status !== 200) fail(`sw.js live status ${liveSwRes.status}`);
 if (!liveSw.includes(`const BUILD_HASH = "${liveVersion}"`))
   fail(`live sw.js does not carry build hash ${liveVersion}`);
 const liveEntries = precacheEntries(liveSw);
 if (JSON.stringify(liveEntries) !== JSON.stringify(expectedPrecache))
-  fail(`live sw.js BUNDLE_URLS ${JSON.stringify(liveEntries)} != ` +
+  fail(`live sw.js ASSET_URLS ${JSON.stringify(liveEntries)} != ` +
     `expected ${JSON.stringify(expectedPrecache)}`);
-else console.log("ok bundle/Wasm precache list", liveEntries.join(" "));
+else console.log("ok asset precache list",
+  `${liveEntries.length} assets`);
 let manifest = {};
 try {
   manifest = await (await fetchLive(root + "/manifest.webmanifest")).json();

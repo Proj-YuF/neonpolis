@@ -212,41 +212,60 @@ s,n=re.subn(r'const BUILD_HASH = "[^"]*"',
          'const BUILD_HASH = "%s"'%build,s,count=1)
 if n!=1:
     sys.exit('sw.js has no BUILD_HASH to stamp')
-# Stamp the shell/bundle/Wasm precache list (patch 0095,
-# shell scripts added in patch 0109, shell style sheet
-# in patch 0110): the worker
-# precaches these at install, so a waiting update has
-# already downloaded the whole next build in the
-# background and a repeat visit survives HTTP-cache
-# eviction. The shell and bundle entries are their
+# Stamp the precache list with every asset in dist: the
+# worker precaches all of them at install, so one online
+# visit is enough to boot offline and a waiting update
+# has already downloaded the whole next build in the
+# background. Precaching only the shell, bundle, and Wasm
+# left composeResources and the sqlite worker to the
+# runtime cache, which a first visit never populates, so
+# offline after one visit stalled on their first fetch.
+# The shell scripts, style sheet, and bundle keep their
 # build-versioned URLs, the exact URLs the shell loads;
-# Wasm entries are plain hashed paths, every module in
-# dist including the sqlite worker module, largest
-# first. Fail assembly without the placeholder or a
-# script: shipping an empty list silently reopens
-# foreground update downloads and eviction
-# re-downloads, and a shell script or style sheet
-# missing from the precache pairs an offline shell with
-# no head script or no skeleton styling.
+# every other asset is its plain path. Left out: the
+# Pages config (_headers, _routes.json, never served),
+# version.txt (the update check must reach the network),
+# and sw.js itself (browser-managed). Fail assembly
+# without the placeholder or a boot-critical asset class:
+# shipping a partial list silently reopens the offline
+# stall.
 for script in ('shell-head.js','shell.js','shell.css',
-               'metrolist.js'):
+               'metrolist.js','sqlite-worker.js',
+               'index.html','manifest.webmanifest'):
     if not (dist/script).is_file():
         sys.exit('dist has no %s to precache'%script)
-all_wasms=sorted(dist.rglob('*.wasm'),
-                 key=lambda p:-p.stat().st_size)
-entries=['"/shell-head.js?__v=%s"'%build,
-         '"/shell.js?__v=%s"'%build,
-         '"/shell.css?__v=%s"'%build,
-         '"/metrolist.js?__v=%s"'%build]+[
-    '"/%s"'%w.relative_to(dist).as_posix() for w in all_wasms]
-placeholder='  // Deploy stamps shell/bundle/Wasm precache URLs here.'
+from urllib.parse import quote
+versioned={'shell-head.js','shell.js','shell.css',
+           'metrolist.js'}
+excluded={'_headers','_routes.json','version.txt','sw.js'}
+assets=[]
+for p in files:
+    rel=p.relative_to(dist).as_posix()
+    if rel in excluded: continue
+    # Keep '+' literal: the app fetches
+    # values-b+hi+Latn/... with a literal plus, and the
+    # precache key must match that request exactly.
+    url='/'+quote(rel,safe='/+')
+    if rel in versioned: url+='?__v='+build
+    assets.append((p.stat().st_size,url))
+for prefix in ('/composeResources/','/sqlite/','/fonts/',
+               '/icons/'):
+    if not any(u.startswith(prefix) for _,u in assets):
+        sys.exit('dist has no %s asset to precache'%prefix)
+if not any(u.endswith('.wasm') for _,u in assets):
+    sys.exit('dist has no Wasm module to precache')
+# Largest first, so the Wasm downloads start before the
+# long tail of locale and licence files.
+assets.sort(key=lambda a:-a[0])
+entries=['"%s"'%u for _,u in assets]
+placeholder='  // Deploy stamps every dist asset precache URL here.'
 if s.count(placeholder)!=1:
-    sys.exit('sw.js has no bundle precache placeholder '
-             '(patch 0095); refusing to ship an update '
-             'that downloads in the foreground')
+    sys.exit('sw.js has no asset precache placeholder; '
+             'refusing to ship a partial offline cache')
 s=s.replace(placeholder,
             ',\n'.join('  '+e for e in entries)+',',1)
-print('Bundle precache:',', '.join(entries))
+print('Asset precache: %d files, %d bytes'%(
+    len(entries),sum(n for n,_ in assets)))
 sw.write_text(s)
 print('Build hash:',build)
 PYEOF

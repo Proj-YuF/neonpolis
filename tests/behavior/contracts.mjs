@@ -136,9 +136,9 @@ export const CF_JSD_RE =
 export const INLINE_SCRIPT_RE = /<script(?![^>]*\bsrc=)/;
 
 // The service worker precache list, sorted, or null when
-// the stamped BUNDLE_URLS list is absent entirely.
+// the stamped ASSET_URLS list is absent entirely.
 export function precacheEntries(swText) {
-  const m = swText.match(/const BUNDLE_URLS = \[([\s\S]*?)\];/);
+  const m = swText.match(/const ASSET_URLS = \[([\s\S]*?)\];/);
   if (!m) return null;
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
 }

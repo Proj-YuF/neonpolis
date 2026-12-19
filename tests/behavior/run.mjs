@@ -300,13 +300,30 @@ const httpChecks = [
     assert(wasm.length > 0, "precache list has no .wasm");
     assert(ctx.precache.some((u) => u.startsWith("/metrolist.js?__v=")),
       "precache list has no versioned bundle");
+    // Every asset class the boot fetches must be precached,
+    // not left to the runtime cache a first visit never
+    // populates: strings, the sqlite worker and modules,
+    // fonts, icons, manifest, and the shell document.
+    for (const prefix of ["/composeResources/", "/sqlite/",
+        "/fonts/", "/icons/"])
+      assert(ctx.precache.some((u) => u.startsWith(prefix)),
+        `precache list has no ${prefix} asset (offline boot stalls)`);
+    for (const exact of ["/index.html", "/manifest.webmanifest",
+        "/sqlite-worker.js"])
+      assert(ctx.precache.includes(exact),
+        `precache list missing ${exact} (offline boot stalls)`);
+    for (const banned of ["/version.txt", "/sw.js",
+        "/_headers", "/_routes.json"])
+      assert(!ctx.precache.includes(banned),
+        `precache list must not carry ${banned}`);
     for (const u of wasm) {
       const r = await fetchRetry(ctx.base + u, { method: "HEAD" });
       assert(r.status === 200, `${u} status ${r.status}`);
       assert(r.headers.get("content-type") === "application/wasm",
         `${u} type ${JSON.stringify(r.headers.get("content-type"))}`);
     }
-    return `${wasm.length} wasm precached, missing asset 404s`;
+    return `${ctx.precache.length} assets precached ` +
+      `(${wasm.length} wasm), missing asset 404s`;
   }],
   ["strings.single-build-consistency", "smoke", async () => {
     const dir = "/composeResources/com.metrolist.shared.generated.resources";
@@ -415,28 +432,91 @@ const browserChecks = [
     return `booted, isolated, sw=${shape.sw}, shot ${buf.length}B`;
   }],
   ["update.service-worker-precache", "smoke", async () => {
-    // Install precaches the bundle and Wasm in the background;
-    // poll instead of assuming it finished during boot settle.
+    // Install precaches every asset in the background; poll
+    // instead of assuming it finished during boot settle.
+    // Completeness is the offline contract: one missing
+    // entry is a boot stall with no network.
     let state = null;
-    for (let i = 0; i < 30; i++) {
-      state = await page.evaluate(async (version) => {
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      const names = await caches.keys();
-      let precached = false;
-      for (const name of names) {
-        const cache = await caches.open(name);
-        if (await cache.match(`/metrolist.js?__v=${version}`)) precached = true;
-      }
-      return { scope: reg?.scope || null, active: !!reg?.active,
-        names, precached };
-      }, ctx.version);
-      if (state.active && state.precached) break;
+    for (let i = 0; i < 60; i++) {
+      state = await page.evaluate(async ({ version, urls }) => {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const names = await caches.keys();
+        const cache = await caches.open(
+          `metrolist-precache-${version}`);
+        const missing = [];
+        for (const u of urls)
+          if (!(await cache.match(u))) missing.push(u);
+        return { scope: reg?.scope || null,
+          active: !!reg?.active, names, missing };
+      }, { version: ctx.version, urls: ctx.precache });
+      if (state.active && state.missing.length === 0) break;
       await sleep(2000);
     }
     assert(state.active, "no active service worker");
-    assert(state.precached,
-      `bundle for build ${ctx.version} not in Cache Storage (${state.names.join(",")})`);
-    return `active SW, caches ${state.names.join(",")}`;
+    assert(state.missing.length === 0,
+      `precache for build ${ctx.version} missing ` +
+      `${state.missing.length} assets: ` +
+      `${state.missing.slice(0, 5).join(", ")}`);
+    return `active SW, all ${ctx.precache.length} assets ` +
+      `precached, caches ${state.names.join(",")}`;
+  }],
+  ["offline.first-visit-then-offline", "smoke", async () => {
+    // The reported failure: visit once online, go offline,
+    // and the site does not work at all. A fresh profile
+    // boots once (the worker registers after boot and
+    // precaches every asset), then reloads with the
+    // network off and must reach the app from Cache
+    // Storage alone, database worker included.
+    const fresh = await launchProfile("profile-offline", {
+      viewport: VIEW, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 1 });
+    try {
+      const p = fresh.pages()[0] || await fresh.newPage();
+      await p.goto(ctx.base + "/#home",
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      await p.waitForFunction(
+        () => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      let missing = ctx.precache;
+      for (let i = 0; i < 60 && missing.length; i++) {
+        missing = await p.evaluate(async ({ version, urls }) => {
+          const cache = await caches.open(
+            `metrolist-precache-${version}`);
+          const out = [];
+          for (const u of urls)
+            if (!(await cache.match(u))) out.push(u);
+          return out;
+        }, { version: ctx.version, urls: ctx.precache });
+        if (missing.length) await sleep(2000);
+      }
+      assert(missing.length === 0,
+        `first visit left ${missing.length} assets ` +
+        `unprecached: ${missing.slice(0, 5).join(", ")}`);
+      await fresh.setOffline(true);
+      await p.reload(
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      await p.waitForFunction(
+        () => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      await sleep(4000);
+      const shape = await p.evaluate(() => ({
+        compose: !!document.querySelector("compose-component"),
+        isolated: window.crossOriginIsolated,
+        hash: location.hash }));
+      assert(shape.compose,
+        "offline reload never reached the app (no compose)");
+      assert(shape.isolated,
+        "offline reload lost cross-origin isolation");
+      const buf = await p.screenshot(
+        { path: path.join(opt.out, "offline-first-visit.png") });
+      assert(buf.length > 6000,
+        `offline screenshot only ${buf.length} bytes (blank?)`);
+      return `one online visit, offline reload boots, ` +
+        `shot ${buf.length}B`;
+    } finally {
+      await fresh.setOffline(false).catch(() => {});
+      await fresh.close();
+    }
   }],
   ["nav.cold-deep-link-library", "smoke", async () => {
     await boot("#library");
