@@ -14,7 +14,7 @@
 // dist/live identity stays in verify.mjs, browser behavior
 // stays in run.mjs.
 
-export const CANONICAL_ORIGIN = "https://metrolist-web.yuri.foundation";
+export const CANONICAL_ORIGIN = "https://neonpolis.yuri.foundation";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

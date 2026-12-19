@@ -270,7 +270,7 @@ const httpChecks = [
     checkShellHeaders(res.headers, assert, { hsts: ctx.live });
     assert(!INLINE_SCRIPT_RE.test(text.replace(CF_JSD_RE, "")),
       "shell carries an inline script");
-    assert(text.includes(`src="metrolist.js?__v=${ctx.version}"`),
+    assert(text.includes(`src="neonpolis.js?__v=${ctx.version}"`),
       "shell does not load the build-versioned bundle");
     return "CSP exact, isolation, no inline script";
   }],
@@ -298,7 +298,7 @@ const httpChecks = [
     assert(ctx.precache.length > 0, "sw.js precache list is empty");
     const wasm = ctx.precache.filter((u) => u.endsWith(".wasm"));
     assert(wasm.length > 0, "precache list has no .wasm");
-    assert(ctx.precache.some((u) => u.startsWith("/metrolist.js?__v=")),
+    assert(ctx.precache.some((u) => u.startsWith("/neonpolis.js?__v=")),
       "precache list has no versioned bundle");
     // Every asset class the boot fetches must be precached,
     // not left to the runtime cache a first visit never
@@ -316,6 +316,9 @@ const httpChecks = [
         "/_headers", "/_routes.json"])
       assert(!ctx.precache.includes(banned),
         `precache list must not carry ${banned}`);
+    assert(ctx.precache.some((u) =>
+      u.endsWith("/values/strings.commonMain.cvr")),
+      "precache list has no base string resources");
     for (const u of wasm) {
       const r = await fetchRetry(ctx.base + u, { method: "HEAD" });
       assert(r.status === 200, `${u} status ${r.status}`);
@@ -457,6 +460,14 @@ const browserChecks = [
       `precache for build ${ctx.version} missing ` +
       `${state.missing.length} assets: ` +
       `${state.missing.slice(0, 5).join(", ")}`);
+    const shell = await page.evaluate(() => ({
+      check: typeof window.__metrolistCheckForUpdate,
+      pending: typeof window.__metrolistSwUpdate,
+      ready: typeof window.__metrolistUpdateReady,
+    }));
+    assert(shell.check === "function" && shell.pending === "boolean" &&
+      shell.ready === "boolean",
+      `shell update state not exposed: ${JSON.stringify(shell)}`);
     return `active SW, all ${ctx.precache.length} assets ` +
       `precached, caches ${state.names.join(",")}`;
   }],
@@ -635,6 +646,21 @@ const browserChecks = [
     await page.goBack();
     assert(await waitHash("#settings"), `back -> ${await hashNow()}, want #settings`);
     return "#settings/#about navigate after boot, Back returns";
+  }],
+  ["nav.downloads-page", "smoke", async () => {
+    const booted = await page.evaluate(() =>
+      !!document.querySelector("compose-component")).catch(() => false);
+    if (!booted) await boot("#home", 4000);
+    await page.evaluate(() => { location.hash = "#downloads"; });
+    assert(await waitHash("#downloads"),
+      `hash edit -> ${await hashNow()}, want #downloads`);
+    await sleep(3500);
+    await shot("nav-downloads");
+    assertShotChanged("nav-settings", "nav-downloads", "downloads page");
+    await page.goBack();
+    assert(await waitHash("#settings"),
+      `back -> ${await hashNow()}, want #settings`);
+    return "#downloads opens the Downloads page, Back returns";
   }],
   ["search.typing-queries-proxy", "smoke", async () => {
     if (opt.mockProxy) skip("mock proxy has no search backend");
@@ -1007,13 +1033,62 @@ const browserChecks = [
       await shot("downloads-offline-list");
       await tap(0.5, 740 / VIEW.height); // downloaded song row
       const offline = await waitPlaying(60000);
-      assert(offline && offline.src.startsWith("/downloads/"),
+      assert(offline && (offline.src.startsWith("blob:") ||
+        offline.src.startsWith("/downloads/")),
         `offline playback ${JSON.stringify(await audioState())}`);
       await shot("downloads-offline");
+      const keptOffline = await opfsState();
+      assert(keptOffline.index[ctx.songId] === downloaded.name &&
+        keptOffline.files[downloaded.name] === downloaded.size,
+        `download vanished after offline play: ${JSON.stringify(keptOffline)}`);
     } finally {
       await context.setOffline(false);
     }
-    return `${downloaded.name} ${downloaded.size}B, ranges ok, offline plays`;
+    // Regression: a downloaded copy that errors in the
+    // audio element must not undownload itself. Corrupt
+    // the file at the same length (startup reconciliation
+    // keeps it: size still matches its record), play it
+    // from the Downloaded folder, and require the stream
+    // fallback plus the index and file still present.
+    await page.evaluate(async ({ name, size }) => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle("downloads");
+      const handle = await dir.getFileHandle(name);
+      const writable = await handle.createWritable();
+      const chunk = new Uint8Array(1024 * 1024);
+      for (let left = size; left > 0; left -= chunk.length)
+        await writable.write(chunk.subarray(0, Math.min(left, chunk.length)));
+      await writable.close();
+    }, downloaded);
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+    await page.waitForFunction(() => !document.getElementById("shell"),
+      null, { timeout: 90000 });
+    await sleep(6000);
+    await page.evaluate(() => { location.hash = "#library"; });
+    let backInLibrary = false;
+    for (let i = 0; i < 15 && !backInLibrary; i++) {
+      await tap(343 / VIEW.width, 876 / VIEW.height); // Library tab
+      backInLibrary = await waitHash("#library", 3000);
+    }
+    assert(backInLibrary,
+      `Library tab never landed after corrupt reload (hash ${await hashNow()})`);
+    await sleep(4000);
+    await tap(0.5, 300 / VIEW.height); // Downloaded tile
+    await sleep(4000);
+    await shot("downloads-corrupt-list");
+    await tap(0.5, 740 / VIEW.height); // downloaded song row
+    const fallback = await waitPlaying(90000);
+    assert(fallback && fallback.src.startsWith("/media/"),
+      `corrupt download did not fall back to stream: ` +
+      JSON.stringify(await audioState()));
+    const kept = await opfsState();
+    assert(kept.index[ctx.songId] === downloaded.name &&
+      kept.files[downloaded.name] === downloaded.size,
+      `download undownloaded itself after playback error: ` +
+      JSON.stringify(kept));
+    await shot("downloads-corrupt-fallback");
+    return `${downloaded.name} ${downloaded.size}B, ranges ok, ` +
+      `offline plays, corrupt copy kept after fallback`;
   }],
 ];
 

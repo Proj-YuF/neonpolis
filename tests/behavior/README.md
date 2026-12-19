@@ -114,9 +114,12 @@ Smoke tier (about a minute against live):
   MIME / CSP console errors, non-blank first screen.
   Tolerated: Cloudflare's injected JavaScript-Detections
   inline script, which `script-src` blocks.
-- `update.service-worker-precache` — active worker, and the
-  current build's bundle is in Cache Storage (background
-  update download works).
+- `update.service-worker-precache` — active worker, the
+  current build's bundle and string resources are in
+  Cache Storage (the whole build precaches atomically,
+  so a superseded build never slices next-build strings),
+  and the shell exposes its update state and manual
+  check.
 - `nav.cold-deep-link-library` — cold `#library` seeds the
   library tab instead of booting home and rewriting the URL.
 - `nav.tabs-and-fragments` — tapping Search/Library/Home
@@ -124,6 +127,9 @@ Smoke tier (about a minute against live):
 - `nav.hash-edit-settings-about-back` — editing the fragment
   to `#settings` then `#about` navigates after boot, the
   screens differ, and Back returns to `#settings`.
+- `nav.downloads-page` — editing the fragment to
+  `#downloads` opens the dedicated Downloads page (empty
+  state on a fresh profile), and Back returns.
 - `search.typing-queries-proxy` — typing in search issues a
   successful search API call and changes the screen.
 - `formfactor.tv-override` — the stored TV form-factor
@@ -157,8 +163,11 @@ Full tier adds:
   lyrics (at least one 200) and renders a different screen.
 - `downloads.opfs-and-offline` — Download lands a complete
   file in OPFS with its index entry, `/downloads/` ranges
-  (open/suffix/unsatisfiable) behave, and after an offline
-  reload the downloaded track plays from `/downloads/`.
+  (open/suffix/unsatisfiable) behave, after an offline
+  reload the downloaded track plays from its OPFS object
+  URL, and a same-length-corrupted copy falls back to
+  the stream without undownloading itself: index and
+  file remain after the playback error.
 
 ## Known limits and flake sources
 
