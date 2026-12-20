@@ -1,0 +1,82 @@
+From a5a4f2b4fa54e7822cb7cd7704a78a0762150f70 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 04:02:31 +0000
+Subject: [PATCH] Guard remaining offline advisory reads
+
+Search suggestions, AI label, votes JsException, proxy HttpTimeout.
+
+Assisted-By: Meta
+---
+ .../shared/api/ReturnYouTubeDislike.kt        |  3 +++
+ .../metrolist/shared/api/ProxyMusicService.kt | 20 +++++++++++++++----
+ 2 files changed, 19 insertions(+), 4 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
+index db16303..dc64283 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
+@@ -47,6 +47,9 @@ object ReturnYouTubeDislike {
+                 throw e
+             } catch (_: Exception) {
+                 return null
++            } catch (_: Throwable) {
++                // Web JsException is a Throwable, not Exception.
++                return null
+             }
+         // The service answers unknown IDs with all-zero counts.
+         if (votes.deleted || votes.viewCount <= 0) return null
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 0a76c38..c2540f9 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -97,6 +97,7 @@ import com.metrolist.shared.web.jsNavigatorLanguage
+ import com.metrolist.shared.youtube.playback.WebPlaybackResource
+ import io.ktor.client.HttpClient
+ import io.ktor.client.engine.js.Js
++import io.ktor.client.plugins.HttpTimeout
+ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+ import io.ktor.client.request.header
+ import io.ktor.client.request.post
+@@ -179,6 +180,11 @@ class ProxyMusicService(
+ 
+     private val client =
+         HttpClient(Js) {
++            install(HttpTimeout) {
++                requestTimeoutMillis = 30_000
++                connectTimeoutMillis = 15_000
++                socketTimeoutMillis = 30_000
++            }
+             install(ContentNegotiation) { json(json) }
+             expectSuccess = false
+         }
+@@ -488,10 +494,12 @@ class ProxyMusicService(
+     ): SearchSummaryPage = post("getSearchSummary", GetSearchSummaryRequest(query, recordSearchHistory))
+ 
+     override suspend fun getSearchSuggestions(query: String): SearchSuggestions? =
+-        post<ValueResponse<SearchSuggestions?>, GetSearchSuggestionsRequest>(
+-            "getSearchSuggestions",
+-            GetSearchSuggestionsRequest(query),
+-        ).value
++        nullableRead {
++            post<ValueResponse<SearchSuggestions?>, GetSearchSuggestionsRequest>(
++                "getSearchSuggestions",
++                GetSearchSuggestionsRequest(query),
++            ).value
++        }
+ 
+     override suspend fun searchFiltered(
+         query: String,
+@@ -791,6 +799,10 @@ class ProxyMusicService(
+         } catch (_: UnsupportedFeatureException) {
+             aiLabelUnsupported = true
+             null
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            null
+         }
+     }
+ 
+-- 
+2.43.0
+
