@@ -18,8 +18,8 @@ for the session and refetches next load.
 
 Assisted-By: Meta
 ---
- webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt | 2 ++
- 1 file changed, 2 insertions(+)
+ webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 index 4ea24e2a..8ff3d463 100644
@@ -33,11 +33,19 @@ index 4ea24e2a..8ff3d463 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.SongMetadataState
-@@ -437,6 +438,7 @@ private fun WebApp() {
+@@ -437,6 +438,15 @@ private fun WebApp() {
              }
          }
          SongMetadataState.bind(database, scope)
-+        launch { BlockedContent.refreshAiSlopBlocklist() }
++        launch {
++            try {
++                BlockedContent.refreshAiSlopBlocklist()
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Throwable) {
++                // An unavailable blocklist must not cancel the composition.
++            }
++        }
          // File, index, and database row can disagree after
          // eviction or a download from before records existed.
          runCatching { reconcileDownloads(database) }

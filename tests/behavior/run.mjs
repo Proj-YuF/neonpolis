@@ -672,6 +672,38 @@ const browserChecks = [
       await fresh.close();
     }
   }],
+  ["nav.blocklist-failure-keeps-rendering", "smoke", async () => {
+    const fresh = await launchProfile("profile-blocklist-failure", {
+      viewport: VIEW, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+      serviceWorkers: "block" });
+    const p = fresh.pages()[0] || await fresh.newPage();
+    let blocklistAttempts = 0;
+    await p.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = (...args) => {
+        if (String(args[0]).includes("/AiSList/aislist_blocklist.txt")) {
+          window.__blocklistFailure = (window.__blocklistFailure || 0) + 1;
+          return Promise.reject(new TypeError("forced blocklist fetch failure"));
+        }
+        return original(...args);
+      };
+    });
+    try {
+      await p.goto(ctx.base + "/#home", { waitUntil: "domcontentloaded", timeout: 90000 });
+      await p.waitForFunction(() => window.__blocklistFailure > 0, null, { timeout: 90000 });
+      blocklistAttempts = await p.evaluate(() => window.__blocklistFailure);
+      await p.waitForFunction(() => !!document.querySelector("compose-component"), null, { timeout: 90000 });
+      await sleep(8000);
+      const home = await p.screenshot();
+      await p.evaluate(() => { location.hash = "#settings"; });
+      await sleep(3000);
+      const settings = await p.screenshot();
+      assert(!home.equals(settings), "settings did not render after blocklist failure");
+      return `blocklist failed ${blocklistAttempts} time(s); settings rendered`;
+    } finally {
+      await fresh.close();
+    }
+  }],
   ["nav.cold-deep-link-library", "smoke", async () => {
     await boot("#library");
     assert(await waitHash("#library"),
