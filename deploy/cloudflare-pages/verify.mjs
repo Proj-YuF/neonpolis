@@ -226,6 +226,9 @@ for (const [label, html, version] of [
     fail(`${label} index.html carries an inline script (patch 0109)`);
   if (/\son[a-z]+\s*=/i.test(html))
     fail(`${label} index.html carries an inline event handler (patch 0109)`);
+  if ((html.match(/<!--/g) || []).length !==
+      (html.match(/-->/g) || []).length)
+    fail(`${label} index.html carries stray HTML comment text`);
   for (const name of ["shell-head.js", "shell.js"])
     if (!html.includes(`src="${name}?__v=${version}"`))
       fail(`${label} index.html does not load ${name}?__v=${version}`);
@@ -267,9 +270,16 @@ for (const [label, html, version] of [
       `<link rel="stylesheet" href="shell.css?__v=${version}">`))
     fail(`${label} index.html does not load shell.css?__v=${version}`);
 }
-if (!readFileSync(join(dist, "shell.css"), "utf8")
-    .includes("#shell"))
-  fail("dist shell.css does not carry the shell rules");
+const SHELL_CSS_RULES = [
+  "#shell svg{width:24px;height:24px;fill:currentColor}",
+  "#shell .nav .ind{width:56px;height:32px",
+  "#shell .chips{height:48px",
+  "#shell .shelf{padding:0 16px 16px",
+  "@media(min-width:600px)",
+];
+for (const rule of SHELL_CSS_RULES)
+  if (!readFileSync(join(dist, "shell.css"), "utf8").includes(rule))
+    fail(`dist shell.css missing rule ${rule}`);
 {
   const res = await fetchLive(`${root}/shell.css?__v=${liveVersion}`,
     { cache: "no-store" });
@@ -278,8 +288,9 @@ if (!readFileSync(join(dist, "shell.css"), "utf8")
     fail(`shell.css live status ${res.status}`);
   if (!(res.headers.get("content-type") || "").includes("text/css"))
     fail(`shell.css live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want text/css`);
-  if (!text.includes("#shell"))
-    fail("live shell.css does not carry the shell rules");
+  for (const rule of SHELL_CSS_RULES)
+    if (!text.includes(rule))
+      fail(`live shell.css missing rule ${rule}`);
 }
 console.log("ok shell style sheet external, versioned; no inline style");
 // Asset precache: the worker must precache every asset
