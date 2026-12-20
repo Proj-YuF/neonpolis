@@ -268,14 +268,16 @@ diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/r
 index 039ec9e7..43e22b65 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
-@@ -26,17 +26,29 @@
+@@ -26,17 +26,31 @@
    --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
  }
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
++/*
 +   browser default: any strip the layout viewport does not
 +   cover (standalone launch, keyboard up, rotation settling)
 +   paints surface instead of white or black. */
  html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
++/*
 +   unsized by script. Compose Web derives the scene and canvas
 +   backing size from #root.clientWidth, which includes padding,
 +   but CSS displays the canvas at the content-box size (the
