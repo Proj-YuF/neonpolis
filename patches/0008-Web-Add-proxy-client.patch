@@ -1,0 +1,1108 @@
+From 7a52d2860feba5d120d9cdd2be8033737d629fbe Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 07:51:47 +0000
+Subject: [PATCH 008/117] [Web] Add proxy client
+
+Shared code has no web target, so the browser client has
+nowhere to put platform actuals or a proxy-backed service.
+
+Add a bare wasmJs target to shared (browser() belongs in
+the web host module) with the Room compiler on kspWasmJs,
+and a webMain source set depending on skikoMain. Reparent
+skikoMain onto commonMain and give iosMain its own
+nonWebMain edge, so web reaches the Skia actuals without
+the direct implementation. Add the ktor-client-js catalog
+entry and coil-network-ktor3 for webMain. Drop the
+generated BuildConfig HiddenFromObjC annotation, which
+does not exist on wasmJs.
+
+Add web actuals for the common expect surface: real small
+implementations where the browser provides them (console
+logging, window.open, navigator and Intl formatting,
+localStorage settings, pure-Kotlin MD5, Ktor Js client),
+unsupported stubs where it cannot (cast, DeviceConnect,
+listen-together codec, wrapped audio, blur, marquee), and
+structural stubs for VideoPlayer and the Room builder,
+which still needs an OPFS SQLite driver. Pre-rebase
+actuals for the patch 5 expects are included and marked;
+their signatures need reconciling at rebase.
+
+Add the proxy wire contract in commonMain and
+ProxyMusicService in webMain: typed JSON POSTs to
+same-origin /api/music/<method>, session hello on init,
+cookie custody in localStorage sent as a header and never
+logged, post-MVP methods throwing
+UnsupportedFeatureException, and ProxyError mapping onto
+the existing exception types. Annotate the model DTOs the
+contract carries.
+
+This tree still fails wasm compilation on the commonMain
+files that reference the direct transport; that closure
+moves in the seam patches this will be rebased onto. No
+build was run for this skeleton: the build host was
+unreachable over SSH, and builds do not run locally.
+
+Assisted-By: Meta
+
+---
+ .../shared/api/DirectMusicService.web.kt      |  26 +
+ .../metrolist/shared/api/ProxyMusicService.kt | 965 ++++++++++++++++++
+ .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
+ .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
+ 4 files changed, 1024 insertions(+)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
+new file mode 100644
+index 00000000..18c53813
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
+@@ -0,0 +1,26 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.OfflineSongAvailability
++import com.metrolist.shared.youtube.playback.StreamResolver
++
++/**
++ * Web has no direct implementation: the factory returns the
++ * proxy client and ignores the direct-only parameters.
++ *
++ * NOTE (patch 6, pre-rebase): the expect still names
++ * InnerTube, which web cannot see. Patch 5/8 rework this
++ * factory signature; at rebase this actual becomes the
++ * createMusicService actual returning [ProxyMusicService]
++ * and the InnerTube import goes away.
++ */
++internal actual fun createDirectMusicService(
++    innerTube: InnerTube,
++    streamResolverProvider: () -> StreamResolver?,
++    databaseProvider: () -> MusicDatabase?,
++    offlineSongAvailabilityProvider: () -> OfflineSongAvailability?,
++): MusicService = ProxyMusicService()
++
++internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
++    ProxyMusicService()
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+new file mode 100644
+index 00000000..33806d31
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -0,0 +1,965 @@
++package com.metrolist.shared.api
++
++import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
++import com.metrolist.shared.api.proxy.ContinuePlaylistPageRequest
++import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
++import com.metrolist.shared.api.proxy.CompletePlaylistPageRequest
++import com.metrolist.shared.api.proxy.DislikeVideoRequest
++import com.metrolist.shared.api.proxy.FetchArtistThumbnailRequest
++import com.metrolist.shared.api.proxy.GetAlbumPlaybackPageRequest
++import com.metrolist.shared.api.proxy.GetAlbumRequest
++import com.metrolist.shared.api.proxy.GetAlbumVideoPageRequest
++import com.metrolist.shared.api.proxy.GetAlbumYearRequest
++import com.metrolist.shared.api.proxy.GetArtistRequest
++import com.metrolist.shared.api.proxy.GetArtistSongsRequest
++import com.metrolist.shared.api.proxy.GetBrowseItemsRequest
++import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
++import com.metrolist.shared.api.proxy.GetBrowseShelfContinuationRequest
++import com.metrolist.shared.api.proxy.GetHomePageDataRequest
++import com.metrolist.shared.api.proxy.GetHomeSectionsContinuationRequest
++import com.metrolist.shared.api.proxy.GetMusicVideoCounterpartRequest
++import com.metrolist.shared.api.proxy.GetPlaylistPageDataRequest
++import com.metrolist.shared.api.proxy.GetPlaylistPlaybackPageRequest
++import com.metrolist.shared.api.proxy.GetPlaylistSuggestionsRequest
++import com.metrolist.shared.api.proxy.GetSearchSuggestionsRequest
++import com.metrolist.shared.api.proxy.GetSearchSummaryRequest
++import com.metrolist.shared.api.proxy.GetSongAlbumRequest
++import com.metrolist.shared.api.proxy.GetSongMetadataRequest
++import com.metrolist.shared.api.proxy.GetSongPlayerInformationRequest
++import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
++import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
++import com.metrolist.shared.api.proxy.LikeVideoRequest
++import com.metrolist.shared.api.proxy.PlayerRequest
++import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
++import com.metrolist.shared.api.proxy.PlaylistPageDto
++import com.metrolist.shared.api.proxy.PlaylistSongIdsRequest
++import com.metrolist.shared.api.proxy.PlaylistSuggestionsDto
++import com.metrolist.shared.api.proxy.ProxyError
++import com.metrolist.shared.api.proxy.ProxyErrorCodes
++import com.metrolist.shared.api.proxy.ProxyException
++import com.metrolist.shared.api.proxy.ResolveSongAlbumRequest
++import com.metrolist.shared.api.proxy.SaveAlbumToLibraryRequest
++import com.metrolist.shared.api.proxy.SearchFilteredRequest
++import com.metrolist.shared.api.proxy.SearchRequest
++import com.metrolist.shared.api.proxy.SessionHelloRequest
++import com.metrolist.shared.api.proxy.SessionHelloResponse
++import com.metrolist.shared.api.proxy.StartArtistRadioRequest
++import com.metrolist.shared.api.proxy.StartRadioQueueRequest
++import com.metrolist.shared.api.proxy.StartRadioRequest
++import com.metrolist.shared.api.proxy.SubscribeChannelRequest
++import com.metrolist.shared.api.proxy.UnlikeVideoRequest
++import com.metrolist.shared.api.proxy.ValueResponse
++import com.metrolist.shared.model.AccountInfo
++import com.metrolist.shared.model.AccountListItem
++import com.metrolist.shared.model.AlbumItem
++import com.metrolist.shared.model.AlbumPage
++import com.metrolist.shared.model.AlbumTiny
++import com.metrolist.shared.model.ArtistPageResult
++import com.metrolist.shared.model.BrowsePageData
++import com.metrolist.shared.model.EpisodeItem
++import com.metrolist.shared.model.HomePageData
++import com.metrolist.shared.model.HomeSection
++import com.metrolist.shared.model.ItemsPage
++import com.metrolist.shared.model.PlaylistItem
++import com.metrolist.shared.model.PodcastItem
++import com.metrolist.shared.model.PodcastPage
++import com.metrolist.shared.model.RadioQueuePage
++import com.metrolist.shared.model.SearchFilter
++import com.metrolist.shared.model.SearchResultPage
++import com.metrolist.shared.model.SearchSuggestions
++import com.metrolist.shared.model.SearchSummaryPage
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.model.YTItem
++import com.metrolist.shared.web.WebLocalStorage
++import com.metrolist.shared.web.jsNavigatorLanguage
++import io.ktor.client.HttpClient
++import io.ktor.client.engine.js.Js
++import io.ktor.client.plugins.HttpTimeout
++import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
++import io.ktor.client.request.header
++import io.ktor.client.request.post
++import io.ktor.client.request.setBody
++import io.ktor.client.statement.bodyAsText
++import io.ktor.http.ContentType
++import io.ktor.http.contentType
++import io.ktor.http.isSuccess
++import io.ktor.serialization.kotlinx.json.json
++import io.ktor.utils.io.ByteReadChannel
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.emptyFlow
++import kotlinx.coroutines.flow.flow
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.serializer
++import kotlin.time.Clock
++
++class ProxyMusicService(
++    initialLocale: MusicLocale =
++        MusicLocale(
++            gl = "",
++            hl = jsNavigatorLanguage().toString().substringBefore('-'),
++        ),
++    private val basePath: String = "/api/music",
++) : MusicService {
++    private val json =
++        Json {
++            ignoreUnknownKeys = true
++            explicitNulls = false
++        }
++
++    private val client =
++        HttpClient(Js) {
++            install(HttpTimeout) {
++                requestTimeoutMillis = 30_000
++                connectTimeoutMillis = 15_000
++                socketTimeoutMillis = 30_000
++            }
++            install(ContentNegotiation) { json(json) }
++            expectSuccess = false
++        }
++
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
++    private val helloMutex = Mutex()
++    private var hello: SessionHelloResponse? = null
++    private var helloFailure: Exception? = null
++    private var helloRetryAtMs = 0L
++    private var helloBackoffMs = HELLO_BACKOFF_START_MS
++
++    private val sessionFlow =
++        MutableStateFlow(
++            SessionState(
++                locale = initialLocale,
++                isSignedIn = false,
++                useLoginForBrowse = false,
++                regionOverrideActive = false,
++                delegatedSessionId = null,
++                generation = 0L,
++                hasVisitorData = false,
++                hasDataSyncId = false,
++                sessionKey = "",
++                accountKey = "",
++                signInKey = "",
++                visitorKey = "",
++            ),
++        )
++
++    override var lastAccountInfo: AccountInfo? = null
++
++    init {
++        scope.launch { runCatching { ensureHello() } }
++    }
++
++
++    private fun storedCookie(): String? =
++        WebLocalStorage.get(COOKIE_STORAGE_KEY)?.takeIf(String::isNotBlank)
++
++    private suspend fun ensureHello(): SessionHelloResponse {
++        hello?.let { return it }
++        return helloMutex.withLock {
++            hello?.let { return@withLock it }
++            helloFailure?.let { failure ->
++                if (Clock.System.now().toEpochMilliseconds() < helloRetryAtMs) {
++                    throw failure
++                }
++            }
++            try {
++                val response =
++                    post<SessionHelloResponse, SessionHelloRequest>(
++                        "sessionHello",
++                        SessionHelloRequest(
++                            locale = sessionFlow.value.locale,
++                            cookiePresent = storedCookie() != null,
++                        ),
++                    )
++                hello = response
++                helloFailure = null
++                helloBackoffMs = HELLO_BACKOFF_START_MS
++                sessionFlow.value = response.session
++                lastAccountInfo = response.account
++                response
++            } catch (e: Exception) {
++                helloFailure = e
++                helloRetryAtMs =
++                    Clock.System.now().toEpochMilliseconds() + helloBackoffMs
++                helloBackoffMs =
++                    (helloBackoffMs * 2).coerceAtMost(HELLO_BACKOFF_MAX_MS)
++                throw e
++            }
++        }
++    }
++
++    private suspend inline fun <reified Res, reified Req> post(
++        method: String,
++        request: Req,
++        playlistId: String? = null,
++    ): Res {
++        val response =
++            client.post("$basePath/$method") {
++                contentType(ContentType.Application.Json)
++                storedCookie()?.let { header(COOKIE_HEADER, it) }
++                setBody(json.encodeToString(serializer<Req>(), request))
++            }
++        val body = response.bodyAsText()
++        if (!response.status.isSuccess()) {
++            val error =
++                runCatching { json.decodeFromString<ProxyError>(body) }
++                    .getOrElse {
++                        ProxyError(
++                            code = ProxyErrorCodes.INTERNAL,
++                            message = "Proxy request failed (HTTP ${response.status.value})",
++                        )
++                    }
++            throw error.toException(playlistId)
++        }
++        return json.decodeFromString(serializer<Res>(), body)
++    }
++
++    private fun ProxyError.toException(playlistId: String?): Exception =
++        when (code) {
++            ProxyErrorCodes.PLAYLIST_NOT_FOUND ->
++                PlaylistNotFoundException(playlistId.orEmpty())
++
++            ProxyErrorCodes.SESSION_EXPIRED -> YouTubeSessionExpiredException()
++            ProxyErrorCodes.UNSUPPORTED -> UnsupportedFeatureException(message)
++            else -> ProxyException(code, message, retryable)
++        }
++
++    private suspend fun <T> nullableRead(block: suspend () -> T?): T? =
++        try {
++            block()
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            null
++        }
++
++    private fun unsupported(feature: String): Nothing =
++        throw UnsupportedFeatureException("$feature is not available on the web yet.")
++
++    private fun PlaylistPageDto.toPlaylistPage(): PlaylistPage =
++        PlaylistPage(
++            sections = sections,
++            pending = handle?.let { listOf(ContinuationBranch(it)) } ?: emptyList(),
++            seen = emptySet(),
++            sessionState = sessionFlow.value,
++            isOffline = isOffline,
++        )
++
++    private fun PlaylistPage.handle(): String? = pending.firstOrNull()?.token
++
++
++    override fun setCookie(cookie: String?) {
++        if (cookie.isNullOrBlank()) {
++            WebLocalStorage.remove(COOKIE_STORAGE_KEY)
++        } else {
++            WebLocalStorage.set(COOKIE_STORAGE_KEY, cookie)
++        }
++        hello = null
++        scope.launch { runCatching { ensureHello() } }
++    }
++
++    override suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean): AccountInfo? =
++        ensureHello().account.also { lastAccountInfo = it }
++
++    override suspend fun getAccountsList(publishExpiredSessionNotice: Boolean): List<AccountListItem> = emptyList()
++
++    override val sessionStateFlow: Flow<SessionState> = sessionFlow
++
++    override fun sessionState(): SessionState = sessionFlow.value
++
++    override val hasAuthenticatedSession: Boolean
++        get() = hello?.hasAuthenticatedSession ?: (storedCookie() != null)
++
++    override fun canManagePlaylists(): Boolean = hello?.canManagePlaylists ?: false
++
++    override fun browseUsesLogin(browseId: String?): Boolean =
++        hasAuthenticatedSession &&
++            browseId != null &&
++            (browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_history"))
++
++
++    override suspend fun getHomePageData(
++        params: String?,
++        browseId: String,
++        setLogin: Boolean?,
++    ): HomePageData {
++        ensureHello()
++        return post("getHomePageData", GetHomePageDataRequest(params, browseId, setLogin))
++    }
++
++    override suspend fun getBrowsePageData(
++        browseId: String,
++        params: String?,
++        title: String?,
++        loadAllPages: Boolean,
++    ): BrowsePageData =
++        post("getBrowsePageData", GetBrowsePageDataRequest(browseId, params, title, loadAllPages))
++
++    override suspend fun getHomeSectionsContinuation(
++        token: String,
++        isPersonal: Boolean,
++        loadAllPages: Boolean,
++    ): Pair<List<HomeSection>, String?> =
++        post<ValueResponse<Pair<List<HomeSection>, String?>>, GetHomeSectionsContinuationRequest>(
++            "getHomeSectionsContinuation",
++            GetHomeSectionsContinuationRequest(token, isPersonal, loadAllPages),
++        ).value
++
++    override suspend fun getBrowseShelfContinuation(
++        token: String,
++        setLogin: Boolean?,
++    ): ItemsPage<YTItem> =
++        post("getBrowseShelfContinuation", GetBrowseShelfContinuationRequest(token, setLogin))
++
++    override suspend fun getBrowseItems(
++        browseId: String,
++        params: String?,
++    ): List<YTItem> =
++        post<ValueResponse<List<YTItem>>, GetBrowseItemsRequest>(
++            "getBrowseItems",
++            GetBrowseItemsRequest(browseId, params),
++        ).value
++
++    override suspend fun search(
++        query: String,
++        recordSearchHistory: Boolean,
++    ): List<YTItem> =
++        post<ValueResponse<List<YTItem>>, SearchRequest>(
++            "search",
++            SearchRequest(query, recordSearchHistory),
++        ).value
++
++    override suspend fun getSearchSummary(
++        query: String,
++        recordSearchHistory: Boolean,
++    ): SearchSummaryPage =
++        post("getSearchSummary", GetSearchSummaryRequest(query, recordSearchHistory))
++
++    override suspend fun getSearchSuggestions(query: String): SearchSuggestions? =
++        nullableRead {
++            post<ValueResponse<SearchSuggestions?>, GetSearchSuggestionsRequest>(
++                "getSearchSuggestions",
++                GetSearchSuggestionsRequest(query),
++            ).value
++        }
++
++    override suspend fun searchFiltered(
++        query: String,
++        filter: SearchFilter,
++        continuation: String?,
++        recordSearchHistory: Boolean,
++        allowOfflineFallback: Boolean,
++        applyContentFilters: Boolean,
++    ): SearchResultPage =
++        post(
++            "searchFiltered",
++            SearchFilteredRequest(
++                query,
++                filter,
++                continuation,
++                recordSearchHistory,
++                allowOfflineFallback,
++                applyContentFilters,
++            ),
++        )
++
++    override suspend fun getArtist(channelId: String): ArtistPageResult =
++        post("getArtist", GetArtistRequest(channelId))
++
++    override suspend fun getArtistSongs(
++        channelId: String,
++        page: ArtistPageResult?,
++        onFailure: suspend () -> Unit,
++    ): List<SongItem> =
++        try {
++            post<ValueResponse<List<SongItem>>, GetArtistSongsRequest>(
++                "getArtistSongs",
++                GetArtistSongsRequest(channelId),
++            ).value
++        } catch (error: Exception) {
++            onFailure()
++            throw error
++        }
++
++    override suspend fun fetchArtistThumbnail(browseId: String): String? =
++        post<ValueResponse<String?>, FetchArtistThumbnailRequest>(
++            "fetchArtistThumbnail",
++            FetchArtistThumbnailRequest(browseId),
++        ).value
++
++    override suspend fun getAlbum(
++        albumId: String,
++        loadAllPages: Boolean,
++        applyContentFilters: Boolean,
++    ): AlbumPage? =
++        nullableRead {
++            post<ValueResponse<AlbumPage?>, GetAlbumRequest>(
++                "getAlbum",
++                GetAlbumRequest(albumId, loadAllPages, applyContentFilters),
++            ).value
++        }
++
++    override fun getAlbumPages(
++        albumId: String,
++        loadAllPages: Boolean,
++        applyContentFilters: Boolean,
++    ): Flow<AlbumPage> =
++        flow {
++            getAlbum(albumId, loadAllPages, applyContentFilters)?.let { emit(it) }
++        }
++
++    override suspend fun getAlbumYear(albumId: String): Int? =
++        post<ValueResponse<Int?>, GetAlbumYearRequest>(
++            "getAlbumYear",
++            GetAlbumYearRequest(albumId),
++        ).value
++
++    override suspend fun getAlbumPlaybackPage(albumId: String): PlaylistPage? =
++        post<ValueResponse<PlaylistPageDto?>, GetAlbumPlaybackPageRequest>(
++            "getAlbumPlaybackPage",
++            GetAlbumPlaybackPageRequest(albumId),
++        ).value?.toPlaylistPage()
++
++    override suspend fun getAlbumVideoPage(albumId: String): AlbumPage? =
++        post<ValueResponse<AlbumPage?>, GetAlbumVideoPageRequest>(
++            "getAlbumVideoPage",
++            GetAlbumVideoPageRequest(albumId),
++        ).value
++
++
++    override suspend fun getPlaylistPageData(
++        playlistId: String,
++        applyContentFilters: Boolean,
++    ): PlaylistPage =
++        post<PlaylistPageDto, GetPlaylistPageDataRequest>(
++            "getPlaylistPageData",
++            GetPlaylistPageDataRequest(playlistId, applyContentFilters),
++            playlistId = playlistId,
++        ).toPlaylistPage()
++
++    override suspend fun getPlaylist(
++        playlistId: String,
++        applyContentFilters: Boolean,
++        allowOfflineFallback: Boolean,
++    ): Map<String, List<YTItem>> =
++        getPlaylistPageData(playlistId, applyContentFilters).sections
++
++    override suspend fun getPlaylistResult(
++        playlistId: String,
++        applyContentFilters: Boolean,
++        allowOfflineFallback: Boolean,
++    ): Result<Map<String, List<YTItem>>> =
++        runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
++
++    override suspend fun getPlaylistSuggestions(
++        playlistId: String,
++        previous: PlaylistSuggestions?,
++    ): PlaylistSuggestions? =
++        post<ValueResponse<PlaylistSuggestionsDto?>, GetPlaylistSuggestionsRequest>(
++            "getPlaylistSuggestions",
++            GetPlaylistSuggestionsRequest(playlistId, previous?.reloadToken),
++            playlistId = playlistId,
++        ).value?.let { dto ->
++            PlaylistSuggestions(
++                songs = dto.songs,
++                reloadToken = dto.handle,
++                session = sessionFlow.value,
++                browseId = "VL$playlistId",
++            )
++        }
++
++    override suspend fun completePlaylistPage(
++        initial: PlaylistPage,
++        applyContentFilters: Boolean,
++    ): PlaylistPage =
++        post<PlaylistPageDto, CompletePlaylistPageRequest>(
++            "completePlaylistPage",
++            CompletePlaylistPageRequest(initial.handle(), initial.sections, applyContentFilters),
++        ).toPlaylistPage()
++
++    override fun playlistPages(
++        initial: PlaylistPage,
++        applyContentFilters: Boolean,
++    ): Flow<PlaylistPage> =
++        flow {
++            emit(
++                if (initial.hasMore) {
++                    completePlaylistPage(initial, applyContentFilters)
++                } else {
++                    initial
++                },
++            )
++        }
++
++    override fun getPlaylistPages(
++        playlistId: String,
++        applyContentFilters: Boolean,
++    ): Flow<PlaylistPage> =
++        flow {
++            val initial = getPlaylistPageData(playlistId, applyContentFilters)
++            emit(
++                if (initial.hasMore) {
++                    completePlaylistPage(initial, applyContentFilters)
++                } else {
++                    initial
++                },
++            )
++        }
++
++    override suspend fun getPlaylistPlaybackPage(playlistId: String): PlaylistPage =
++        post<PlaylistPageDto, GetPlaylistPlaybackPageRequest>(
++            "getPlaylistPlaybackPage",
++            GetPlaylistPlaybackPageRequest(playlistId),
++            playlistId = playlistId,
++        ).toPlaylistPage()
++
++    override suspend fun continuePlaylistPage(
++        page: PlaylistPage,
++        applyContentFilters: Boolean,
++    ): PlaylistPage =
++        post<PlaylistPageDto, ContinuePlaylistPageRequest>(
++            "continuePlaylistPage",
++            ContinuePlaylistPageRequest(page.handle(), page.sections, applyContentFilters),
++        ).toPlaylistPage()
++
++    override suspend fun playlistSongIds(
++        playlistId: String,
++        allowOfflineFallback: Boolean,
++        refresh: Boolean,
++    ): Set<String> =
++        post<ValueResponse<Set<String>>, PlaylistSongIdsRequest>(
++            "playlistSongIds",
++            PlaylistSongIdsRequest(playlistId, allowOfflineFallback, refresh),
++            playlistId = playlistId,
++        ).value
++
++    override suspend fun playlistContainsSong(
++        playlistId: String,
++        videoId: String,
++        allowOfflineFallback: Boolean,
++    ): Boolean =
++        post<ValueResponse<Boolean>, PlaylistContainsSongRequest>(
++            "playlistContainsSong",
++            PlaylistContainsSongRequest(playlistId, videoId, allowOfflineFallback),
++            playlistId = playlistId,
++        ).value
++
++    override suspend fun saveAlbumToLibrary(albumId: String): AlbumItem =
++        post("saveAlbumToLibrary", SaveAlbumToLibraryRequest(albumId))
++
++
++    override suspend fun startRadio(videoId: String): List<SongItem> =
++        post<ValueResponse<List<SongItem>>, StartRadioRequest>(
++            "startRadio",
++            StartRadioRequest(videoId),
++        ).value
++
++    override suspend fun startRadioQueue(
++        videoId: String,
++        classic: Boolean?,
++    ): RadioQueuePage =
++        post("startRadioQueue", StartRadioQueueRequest(videoId = videoId, classic = classic))
++
++    override suspend fun startRadioQueue(
++        videoId: String,
++        playlistId: String?,
++        params: String?,
++    ): RadioQueuePage =
++        post(
++            "startRadioQueue",
++            StartRadioQueueRequest(videoId = videoId, playlistId = playlistId, params = params),
++        )
++
++    override suspend fun continueRadioQueue(continuation: String): RadioQueuePage =
++        post("continueRadioQueue", ContinueRadioQueueRequest(continuation))
++
++    override suspend fun startArtistRadio(channelId: String): List<SongItem> =
++        post<ValueResponse<List<SongItem>>, StartArtistRadioRequest>(
++            "startArtistRadio",
++            StartArtistRadioRequest(channelId),
++        ).value
++
++    override suspend fun getMusicVideoCounterpart(
++        videoId: String,
++        params: String?,
++    ): MusicVideoCounterpart? =
++        post<ValueResponse<MusicVideoCounterpart?>, GetMusicVideoCounterpartRequest>(
++            "getMusicVideoCounterpart",
++            GetMusicVideoCounterpartRequest(videoId, params),
++        ).value
++
++    override fun clearCounterpartCache() {
++    }
++
++    override fun evictCounterpartCache(videoId: String) {
++    }
++
++    override suspend fun getSongMetadata(videoId: String): SongItem? =
++        post<ValueResponse<SongItem?>, GetSongMetadataRequest>(
++            "getSongMetadata",
++            GetSongMetadataRequest(videoId),
++        ).value
++
++    override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
++        post<ValueResponse<List<SongItem>>, GetSongsMetadataRequest>(
++            "getSongsMetadata",
++            GetSongsMetadataRequest(videoIds),
++        ).value
++
++    override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
++        nullableRead {
++            post<ValueResponse<AlbumTiny?>, ResolveSongAlbumRequest>(
++                "resolveSongAlbum",
++                ResolveSongAlbumRequest(song),
++            ).value
++        }
++
++    override suspend fun getSongAlbum(videoId: String): AlbumTiny? =
++        nullableRead {
++            post<ValueResponse<AlbumTiny?>, GetSongAlbumRequest>(
++                "getSongAlbum",
++                GetSongAlbumRequest(videoId),
++            ).value
++        }
++
++    override suspend fun getStreamUrl(videoId: String): String? =
++        post<ValueResponse<String?>, PlayerRequest>(
++            "player",
++            PlayerRequest(videoId, formatPreference = "audio", quality = "auto"),
++        ).value
++
++    override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
++        nullableRead {
++            post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
++                "getSongPlayerInformation",
++                GetSongPlayerInformationRequest(videoId),
++            ).value
++        }
++
++    override suspend fun getSongWatchInformation(
++        videoId: String,
++        languageTag: String,
++    ): SongWatchInformation? =
++        nullableRead {
++            post<ValueResponse<SongWatchInformation?>, GetSongWatchInformationRequest>(
++                "getSongWatchInformation",
++                GetSongWatchInformationRequest(videoId, languageTag),
++            ).value
++        }
++
++    override suspend fun likeVideo(videoId: String): Boolean =
++        post<ValueResponse<Boolean>, LikeVideoRequest>(
++            "likeVideo",
++            LikeVideoRequest(videoId),
++        ).value
++
++    override suspend fun likeVideos(
++        videoIds: List<String>,
++        onLiked: suspend (String) -> Unit,
++    ): SongVoteBatchResult {
++        val succeeded = mutableListOf<String>()
++        for (videoId in videoIds) {
++            if (runCatching { likeVideo(videoId) }.getOrDefault(false)) {
++                succeeded += videoId
++                onLiked(videoId)
++            }
++        }
++        return SongVoteBatchResult(
++            authenticated = hasAuthenticatedSession,
++            succeededIds = succeeded,
++        )
++    }
++
++    override suspend fun dislikeVideo(videoId: String): Boolean =
++        post<ValueResponse<Boolean>, DislikeVideoRequest>(
++            "dislikeVideo",
++            DislikeVideoRequest(videoId),
++        ).value
++
++    override suspend fun unlikeVideo(videoId: String): Boolean =
++        post<ValueResponse<Boolean>, UnlikeVideoRequest>(
++            "unlikeVideo",
++            UnlikeVideoRequest(videoId),
++        ).value
++
++    override suspend fun subscribeChannel(
++        channelId: String,
++        subscribe: Boolean,
++    ): Boolean =
++        post<ValueResponse<Boolean>, SubscribeChannelRequest>(
++            "subscribeChannel",
++            SubscribeChannelRequest(channelId, subscribe),
++        ).value
++
++
++    override fun isYouTubeHistoryAvailable(): Boolean = hello?.historyAvailable ?: false
++
++    override fun isHistorySyncEnabled(): Boolean = hello?.historySyncEnabled ?: false
++
++    override fun isPlaybackReportingEnabled(): Boolean =
++        hello?.playbackReportingEnabled ?: false
++
++    override fun playbackTrackingSession(): PlaybackTrackingSession =
++        PlaybackTrackingSession(
++            session = sessionFlow.value,
++            accountKey = playbackReportingAccountKey(),
++            identityFingerprint = sessionFlow.value.sessionKey,
++        )
++
++    override fun isPlaybackTrackingSessionCurrent(
++        playbackSession: PlaybackTrackingSession,
++    ): Boolean = playbackSession.session.sessionKey == sessionFlow.value.sessionKey
++
++    override fun playbackReportingAccountKey(
++        playbackSession: PlaybackTrackingSession?,
++    ): String? =
++        (playbackSession?.session ?: sessionFlow.value)
++            .takeIf { it.isSignedIn }
++            ?.accountKey
++            ?.takeIf(String::isNotBlank)
++
++    override suspend fun getHistory(): List<YouTubeHistoryEntry> = emptyList()
++
++    override suspend fun getHistoryResult(): YouTubeHistoryResult = YouTubeHistoryResult(emptyList(), complete = false)
++
++    override suspend fun removeHistoryItems(feedbackTokens: List<String>) {
++        unsupported("YouTube history")
++    }
++
++    override suspend fun sendLibraryFeedback(feedbackToken: String) {
++        // No remote library on web; the local save proceeds.
++    }
++
++    override suspend fun getPlaybackTrackingUrl(
++        videoId: String,
++        playlistId: String?,
++    ): String? = null
++
++    override suspend fun getPlaybackTracking(
++        videoId: String,
++        clientPlaybackNonce: String,
++        playbackSession: PlaybackTrackingSession,
++    ): PlaybackTrackingData? = null
++
++    override suspend fun registerPlayback(
++        playbackTrackingUrl: String,
++        clientPlaybackNonce: String,
++        currentMediaTime: String,
++        format: Int?,
++        playbackSession: PlaybackTrackingSession,
++    ): Boolean = false
++
++    override suspend fun registerWatchtime(
++        watchtimeTrackingUrl: String,
++        clientPlaybackNonce: String,
++        startTimes: String,
++        endTimes: String,
++        currentMediaTime: String,
++        realTime: String,
++        final: Boolean,
++        format: Int?,
++        playbackSession: PlaybackTrackingSession,
++    ): Boolean = false
++
++
++    override suspend fun getCompleteLibraryItemsResult(force: Boolean): LibraryItemsResult =
++        // Logged out there is no remote library, so an empty
++        // complete result ends the sync retry loop. Signed in,
++        // incomplete prevents reconciliation deleting local
++        // items against an empty remote list.
++        LibraryItemsResult(emptyList(), complete = !canManagePlaylists())
++
++    override suspend fun getLibraryUploadSongs(limit: Int?): List<SongItem> = emptyList()
++
++    override suspend fun getLibraryUploadSongsResult(
++        limit: Int?,
++        force: Boolean,
++    ): Result<List<SongItem>> = Result.success(emptyList())
++
++    override suspend fun awaitProcessedUpload(
++        knownIds: Set<String>,
++        onUpdate: (List<SongItem>) -> Unit,
++    ): List<SongItem>? = null
++
++    override fun podcastPageLoader(podcastId: String): (PodcastPage?) -> Flow<PodcastPage> = { emptyFlow() }
++
++    override fun getPodcastPages(
++        podcastId: String,
++        savedEpisodes: List<EpisodeItem>,
++        initialPage: PodcastPage?,
++    ): Flow<PodcastPage> = emptyFlow()
++
++    override suspend fun getLatestPodcastEpisode(podcastId: String): EpisodeItem? = null
++
++    override suspend fun getPodcast(
++        podcastId: String,
++        initialPage: PodcastPage?,
++    ): PodcastPage? = null
++
++    override suspend fun getLibraryPodcasts(limit: Int?): List<PodcastItem> = emptyList()
++
++    override suspend fun getLibraryPodcastsForSync(): List<PodcastItem> = emptyList()
++
++    override suspend fun getSavedEpisodes(limit: Int?): List<EpisodeItem> = emptyList()
++
++    override suspend fun getSavedEpisodesForSync(): List<EpisodeItem> = emptyList()
++
++    override suspend fun setPodcastSaved(
++        podcastId: String,
++        saved: Boolean,
++    ): Boolean = false
++
++    override suspend fun saveEpisode(episodeId: String): Boolean = false
++
++    override suspend fun setEpisodeSaved(
++        episodeId: String,
++        saved: Boolean,
++        playlistSetVideoId: String?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
++
++    override suspend fun setEpisodeSavedWithToken(
++        episodeId: String,
++        saved: Boolean,
++        playlistSetVideoId: String?,
++    ): Result<String?> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
++
++    override suspend fun getNewPodcastEpisodes(): List<SongItem> = emptyList()
++
++    override suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry> = emptyList()
++
++    override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry> = emptyList()
++
++    override suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) {
++        // Remote history is empty on web; local removal proceeds.
++    }
++
++    override suspend fun removeSearchHistoryItems(
++        feedbackTokens: List<String>,
++        session: SessionState,
++    ) {
++    }
++
++    override suspend fun clearSearchHistory(
++        initialFeedbackTokens: List<String>,
++        onProgress: (Int) -> Unit,
++    ) {
++    }
++
++    override suspend fun deleteUploadedSong(entityId: String): Boolean =
++        unsupported("Uploads")
++
++    override suspend fun uploadSong(
++        fileName: String,
++        contentLength: Long,
++        content: () -> ByteReadChannel,
++    ): UploadSongResult = unsupported("Uploads")
++
++    override suspend fun getUserPlaylists(): List<PlaylistItem> = emptyList()
++
++    override suspend fun resolveMissingPlaylistCounts(
++        items: List<YTItem>,
++        onResolved: suspend (PlaylistItem) -> Unit,
++    ): List<YTItem> = items
++
++    override suspend fun getUserPlaylistsResult(): LibraryItemsResult = LibraryItemsResult(emptyList(), complete = false)
++
++    override suspend fun setPlaylistSaved(
++        playlistId: String,
++        saved: Boolean,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun createPlaylist(title: String): Result<String> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun renamePlaylist(
++        playlistId: String,
++        title: String,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun setPlaylistDescription(
++        playlistId: String,
++        description: String,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun setPlaylistThumbnail(
++        playlistId: String,
++        image: ByteArray,
++    ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun addPlaylistToPlaylist(
++        playlistId: String,
++        sourcePlaylistId: String,
++        session: PlaybackTrackingSession?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override fun cachedPlaylistMembership(
++        playlistId: String,
++        session: PlaybackTrackingSession,
++    ): PlaylistMembership? = null
++
++    override fun checkPlaylistSession(session: PlaybackTrackingSession) {
++        if (!isPlaybackTrackingSessionCurrent(session)) {
++            throw CancellationException("YouTube session changed")
++        }
++    }
++
++    override suspend fun playlistSongCounts(playlistId: String): Map<String, Int> =
++        unsupported("Playlist management")
++
++    override suspend fun addToPlaylistLocked(
++        playlistId: String,
++        videoId: String,
++        allowDuplicate: Boolean,
++        notifyChange: Boolean,
++        session: PlaybackTrackingSession,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun addPlaylistBatchLocked(
++        playlistId: String,
++        videoIds: List<String>,
++        allowDuplicate: Boolean,
++        notifyChange: Boolean,
++        session: PlaybackTrackingSession,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun addToPlaylist(
++        playlistId: String,
++        videoId: String,
++        allowDuplicate: Boolean,
++        notifyChange: Boolean,
++        session: PlaybackTrackingSession?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun movePlaylistSong(
++        playlistId: String,
++        setVideoId: String,
++        successorSetVideoId: String?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun removePlaylistSong(
++        playlistId: String,
++        setVideoId: String,
++        videoId: String,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun removePlaylistSongs(
++        playlistId: String,
++        songs: List<Pair<String, String>>,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    companion object {
++        const val COOKIE_STORAGE_KEY = "metrolist.cookies"
++        const val COOKIE_HEADER = "X-Metrolist-Cookie"
++        const val HELLO_BACKOFF_START_MS = 5_000L
++        const val HELLO_BACKOFF_MAX_MS = 60_000L
++    }
++}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
+new file mode 100644
+index 00000000..4a92ffe4
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
+@@ -0,0 +1,5 @@
++package com.metrolist.shared.api.lyrics.romanizer
++
++internal actual fun glyphmindStorageDirectory(): String = ""
++
++internal actual fun removeLegacyJapaneseDictionary() = Unit
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
+new file mode 100644
+index 00000000..bf51029e
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
+@@ -0,0 +1,28 @@
++/*
++ * Patch 5 pre-rebase actuals.
++ *
++ * These declarations answer expect declarations that patch 5
++ * introduces; they do not exist in this tree yet, so this
++ * file will not compile until the rebase onto patch 5/8.
++ * Signatures are the patch 6 author's best reading of the
++ * seam plan and must be reconciled with patch 5's actual
++ * expects at rebase. Do not delete the markers until then.
++ */
++
++package com.metrolist.shared.api.lyrics.romanizer
++
++/**
++ * Identity romanization on web: glyphmind has no wasm
++ * variant, so lyrics pass through unchanged until
++ * romanization moves behind the proxy.
++ */
++actual fun romanizeLyricsLine(line: String): String = line
++
++internal object WebLyricsRomanizer {
++    fun romanize(
++        fullText: String,
++        line: String,
++        enabledLanguages: Set<String>,
++        cyrillicByLine: Boolean,
++    ): String = line
++}
+-- 
+2.43.0
+

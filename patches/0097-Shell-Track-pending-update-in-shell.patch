@@ -1,0 +1,220 @@
+From ff0ff8d14d8815d910b92a2a4c19f3eacc4c65d2 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 19:52:32 +0000
+Subject: [PATCH 097/117] [Shell] Track pending update in shell
+
+A deploy left the running build able to fetch lazy
+composeResources and font files from the next build at
+the same stable URLs, slicing the new string resources
+by the old build's offsets into garbled text, and the
+only update affordance was a filled button floating
+over the top-left corner that appeared only after the
+next build finished precaching. The shell check also
+lost its pending flag when the bundle registered the
+service worker and reset it.
+
+On top of the atomic precache, refuse a stable
+resource whose deployed build has moved on instead of
+serving skewed bytes, and flag a pending
+nightly update the moment version.txt disagrees. The
+pending update badges the profile picture with the
+upstream exclamation and names itself beside Home, as
+on Android, and the dedicated Updates page ported from
+the Android UpdatesScreen carries the status, the
+automatically-check switch, the nightly target, the
+build hashes, the check action, and the install offer.
+
+The pending-build row shows the deployed nightly
+hash.
+
+Assisted-By: Meta
+
+---
+ webApp/src/wasmJsMain/resources/shell-head.js | 69 +++++++++++--------
+ webApp/src/wasmJsMain/resources/sw.js         | 33 ++++++++-
+ 2 files changed, 73 insertions(+), 29 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+index 3eb1b386..0093ad8b 100644
+--- a/webApp/src/wasmJsMain/resources/shell-head.js
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -61,10 +61,6 @@ window.addEventListener('appinstalled',function(){
+   window.__metrolistInstallPrompt=null;
+   try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
+ });
+-// Update check: /version.txt carries the deployed build hash
+-// and is always fetched past every cache. A mismatch asks the
+-// service worker to update; the waiting worker surfaces the
+-// in-app prompt (apply on restart, never interrupt playback).
+ (function(){
+   try{
+     var u=new URL(window.location.href);
+@@ -105,8 +101,16 @@ window.addEventListener('appinstalled',function(){
+     });
+   };
+   if(!current||current==='dev')return;
+-  function flag(worker){
++  window.__metrolistUpdateTarget=null;
++  window.__metrolistUpdateReady=false;
++  function flag(worker,target){
+     window.__metrolistSwUpdate=true;
++    if(target)window.__metrolistUpdateTarget=target;
++    if(worker)window.__metrolistUpdateReady=true;
++    if(!worker&&window.__metrolistUpdateReady&&
++        window.__metrolistSwWaiting&&
++        window.__metrolistSwWaiting!==
++          window.__metrolistSwReloadStub)return;
+     // No waiting worker: applying the prompt reloads. The
+     // prompt's apply path posts SKIP_WAITING to this object.
+     window.__metrolistSwReloadStub={
+@@ -114,17 +118,13 @@ window.addEventListener('appinstalled',function(){
+     };
+     window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
+   }
+-  function watch(reg){
+-    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
++  function watch(reg,target){
++    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting,target);
+     reg.addEventListener('updatefound',function(){
+       var w=reg.installing;if(!w)return;
+       w.addEventListener('statechange',function(){
+-        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w);
+-        // Install failed, for example the precache bundle
+-        // download did not complete: no worker will wait,
+-        // so surface the reload-stub prompt instead of
+-        // waiting forever. The old build stays whole.
+-        else if(w.state==='redundant'&&navigator.serviceWorker.controller)flag(null);
++        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w,target);
++        else if(w.state==='redundant'&&navigator.serviceWorker.controller)flag(null,target);
+       });
+     });
+   }
+@@ -167,31 +167,44 @@ window.addEventListener('appinstalled',function(){
+     }).catch(purgeAndReload);
+     return true;
+   }
+-  function check(){
++  function autoCheck(){
++    try{
++      return localStorage.getItem(
++        'metrolist.settings.checkForUpdates')!=='false';
++    }catch(e){return true;}
++  }
++  function check(manual){
+     var initial=firstCheck;firstCheck=false;
++    if(!initial&&!manual&&!autoCheck())return;
++    window.__metrolistUpdateChecking=true;
+     fetch('/version.txt',{cache:'no-store'}).then(function(r){
+       return r.ok?r.text():null;
+     }).then(function(t){
+-      if(!t||t.trim()===current)return;
++      window.__metrolistUpdateChecking=false;
++      window.__metrolistUpdateCheckedAt=Date.now();
++      if(!t)return;
++      if(t.trim()===current){
++        window.__metrolistSwUpdate=false;
++        window.__metrolistUpdateTarget=null;
++        window.__metrolistUpdateReady=false;
++        return;
++      }
+       var target=t.trim();
++      flag(null,target);
+       navigator.serviceWorker.getRegistration().then(function(reg){
+         if(initial&&heal(reg,target))return;
+-        if(!reg){flag(null);return;}
+-        watch(reg);
++        if(!reg)return;
++        watch(reg,target);
+         reg.update().then(function(){
+-          if(reg.waiting)flag(reg.waiting);
+-          // An installing worker is still downloading the
+-          // next build into its precache; watch() flags it
+-          // when installed (or redundant). Flagging the
+-          // reload stub after a few seconds, as before,
+-          // would let apply purge and re-download in the
+-          // foreground what install is fetching in the
+-          // background.
+-          else if(!reg.installing)flag(null);
+-        }).catch(function(){flag(null);});
++          if(reg.waiting)flag(reg.waiting,target);
++        }).catch(function(){});
+       });
+-    }).catch(function(){});
++    }).catch(function(){
++      window.__metrolistUpdateChecking=false;
++      window.__metrolistUpdateCheckFailed=true;
++    });
+   }
++  window.__metrolistCheckForUpdate=function(){check(true);};
+   check();
+   setInterval(check,15*60*1000);
+   document.addEventListener('visibilitychange',function(){
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 49685c04..f3dadcc3 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -172,11 +172,19 @@ function typeMatches(url, response) {
+   if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
+   if (url.pathname.endsWith(".js") ||
+       url.pathname.endsWith(".mjs")) return type.includes("javascript");
+-  if (url.pathname.endsWith(".css")) return type.includes("text/css");
+   // Compose string resources are sliced by byte offset from the
+   // Wasm; an HTML body cached under a .cvr URL garbles every
+   // string it feeds.
+   if (url.pathname.endsWith(".cvr")) return type === "application/octet-stream";
++  if (url.pathname.endsWith(".ttf")) return type.includes("font") || type === "application/octet-stream";
++  if (url.pathname.endsWith(".otf")) return type.includes("font") || type === "application/octet-stream";
++  const generic = type === "application/octet-stream";
++  if (url.pathname.endsWith(".xml")) return generic || type.includes("xml");
++  if (url.pathname.endsWith(".json")) return generic || type.includes("json");
++  if (url.pathname.endsWith(".webmanifest")) return generic || type.includes("json");
++  if (url.pathname.endsWith(".png")) return generic || type === "image/png";
++  if (url.pathname.endsWith(".webp")) return generic || type === "image/webp";
++  if (url.pathname.endsWith(".css")) return generic || type.includes("css");
+   return true;
+ }
+ 
+@@ -197,6 +205,19 @@ async function networkFirst(request) {
+   }
+ }
+ 
++async function deployedBuildHash() {
++  try {
++    const response = await fetch("/version.txt", {
++      cache: "no-store",
++      referrerPolicy: "no-referrer",
++    });
++    if (!response.ok) return null;
++    return (await response.text()).trim() || null;
++  } catch (e) {
++    return null;
++  }
++}
++
+ async function cacheFirst(request) {
+   const url = new URL(request.url);
+   const precache = await caches.open(PRECACHE);
+@@ -215,10 +236,20 @@ async function cacheFirst(request) {
+   }
+   const stable =
+     url.pathname.startsWith("/composeResources/") ||
++    url.pathname.startsWith("/fonts/") ||
+     url.pathname.endsWith(".js") ||
+     url.pathname.endsWith(".mjs") ||
+     url.pathname.endsWith(".json") ||
+     url.pathname.endsWith(".webmanifest");
++  if (stable && !cached && BUILD_HASH !== "dev") {
++    const deployed = await deployedBuildHash();
++    if (deployed && deployed !== BUILD_HASH) {
++      for (const client of await self.clients.matchAll()) {
++        client.postMessage({ type: "UPDATE_PENDING", target: deployed });
++      }
++      return new Response("build superseded", { status: 503 });
++    }
++  }
+   const bypassHttpCache = cached || stable;
+   let fetchRequest = request;
+   if (stable && BUILD_HASH !== "dev") {
+-- 
+2.43.0
+

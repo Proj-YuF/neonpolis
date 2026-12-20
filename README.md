@@ -26,10 +26,15 @@ package names, and other internal identifiers.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0096 (96 patch files,
+- The series runs to patch 0117 (117 patch files,
   renumbered contiguously after folding fixup patches
-  into the patches they fix; the next free number is
-  0097), on the e30e8da upstream pin. The newest
+  into the patches they fix and splitting lump
+  patches; the next free number is 0118), on the
+  e30e8da upstream pin. Every subject carries one
+  category header: [Web], [Proxy], [Shell],
+  [Metrolist], [Brand], or [Tests]. Documentation
+  lives in this repository, not in patches; proxy
+  operator docs are in docs/proxy.md. The newest
   patches carry podcasts over the proxy, offer the
   source code by email on the web About page, consume
   browser safe-area insets inside the canvas, restore

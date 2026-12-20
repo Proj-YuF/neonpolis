@@ -1,0 +1,144 @@
+From 6b40bf8bb505b329d9a08097867fae5396d20ffe Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 19:48:03 +0000
+Subject: [PATCH 094/117] [Shell] Show the load card only on cold start and
+ update
+
+The initial-load card painted on every load, including
+repeat loads served from the service worker precache,
+where nothing downloads and the skeleton already says
+the app is starting.
+
+shell-head.js now decides before first paint: the card
+shows on the first cold start, when nothing is cached
+yet, and on an update apply or heal reload, and stays
+hidden on a repeat load whose controlling worker and
+recorded cached build match the shell. The flag is
+recorded only once the controlling worker answers as
+this build and its precache exists, so a waiting
+update cannot claim it while the old worker controls.
+shell.css hides the card under the decision class and
+shell.js drops the markup and tracking work with it.
+
+This stacks as a new patch rather than folding into
+the earlier shell patches because they overlap the
+same hunks; fold at the next rebase.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/shell-head.js | 46 +++++++++++++++++++
+ webApp/src/wasmJsMain/resources/shell.css     |  1 +
+ webApp/src/wasmJsMain/resources/shell.js      | 10 ++--
+ webApp/src/wasmJsMain/resources/sw.js         |  6 +++
+ 4 files changed, 59 insertions(+), 4 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+index 9aaa9729..3eb1b386 100644
+--- a/webApp/src/wasmJsMain/resources/shell-head.js
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -1,5 +1,51 @@
+ window.__BUILD_HASH__="dev";
+ window.__LOAD_TOTALS__=null;
++window.__metrolistLoadCard=(function(){
++  var current=window.__BUILD_HASH__;
++  var updating=false;
++  try{
++    updating=new URL(window.location.href)
++      .searchParams.has('_update');
++  }catch(e){}
++  var cachedBuild=null;
++  try{
++    cachedBuild=localStorage.getItem('metrolist-cached-build');
++  }catch(e){}
++  var controlled=!!(navigator.serviceWorker&&
++    navigator.serviceWorker.controller);
++  var show=updating||!current||current==='dev'||
++    !controlled||cachedBuild!==current;
++  if(!show)
++    document.documentElement.classList.add('load-card-off');
++  function record(){
++    if(!current||current==='dev')return;
++    var controller=navigator.serviceWorker&&
++      navigator.serviceWorker.controller;
++    if(!controller||!window.caches||!window.MessageChannel)
++      return;
++    var channel=new MessageChannel();
++    channel.port1.onmessage=function(e){
++      if(!e.data||e.data.build!==current)return;
++      caches.has('metrolist-precache-'+current)
++        .then(function(has){
++          if(has)try{
++            localStorage.setItem(
++              'metrolist-cached-build',current);
++          }catch(err){}
++        }).catch(function(){});
++    };
++    try{
++      controller.postMessage({type:'GET_BUILD'},
++        [channel.port2]);
++    }catch(e){}
++  }
++  if('serviceWorker' in navigator){
++    record();
++    navigator.serviceWorker
++      .addEventListener('controllerchange',record);
++  }
++  return show;
++})();
+ // Capture the install prompt before the bundle boots:
+ // beforeinstallprompt can fire while Wasm still loads,
+ // and an unhandled event is gone for the session. The
+diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
+index 43e22b65..5cc03bd1 100644
+--- a/webApp/src/wasmJsMain/resources/shell.css
++++ b/webApp/src/wasmJsMain/resources/shell.css
+@@ -72,6 +72,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+ 
+ #load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;transition:opacity .3s ease}
+ #load-card.fade{opacity:0;pointer-events:none}
++html.load-card-off #load-card{display:none}
+ #load-card .t{font-size:16px;line-height:24px;font-weight:500}
+ #load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
+ #load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
+diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
+index 8112e4e5..1eea6f89 100644
+--- a/webApp/src/wasmJsMain/resources/shell.js
++++ b/webApp/src/wasmJsMain/resources/shell.js
+@@ -57,11 +57,13 @@
+   build();
+   var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
+ })();
+-// Initial-load card: PerformanceObserver resource tracking.
+-// shell-head.js carries window.__LOAD_TOTALS__ {files,bytes}
+-// for the assembled distribution, stamped by deploy;
+-// without it totals track what has been observed so far.
+ (function(){
++  if(window.__metrolistLoadCard===false){
++    var hidden=document.getElementById('load-card');
++    if(hidden)hidden.remove();
++    window.__loadCardDone=function(){};
++    return;
++  }
+   var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
+   var totals=window.__LOAD_TOTALS__||null;
+   var el=function(id){return document.getElementById(id);};
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 5ac82dd7..49685c04 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -115,6 +115,12 @@ self.addEventListener("activate", (event) => {
+ });
+ 
+ self.addEventListener("message", (event) => {
++  if (event.data && event.data.type === "GET_BUILD") {
++    if (event.ports && event.ports[0]) {
++      event.ports[0].postMessage({ build: BUILD_HASH });
++    }
++    return;
++  }
+   if (event.data && event.data.type === "SKIP_WAITING") {
+     event.waitUntil(
+       (async () => {
+-- 
+2.43.0
+

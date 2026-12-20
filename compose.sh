@@ -225,7 +225,7 @@ fi
 GIT_COMMITTER_NAME="Metrolist Web" \
 GIT_COMMITTER_EMAIL="metrolist-web@example.invalid" \
     git -c commit.gpgsign=false -c core.hooksPath=/dev/null \
-        -C "$target" am --committer-date-is-author-date \
+        -C "$target" am --keep-non-patch --committer-date-is-author-date \
         "${patches[@]}"
 
 echo "Composed $target at $PIN plus ${#patches[@]} patches:"

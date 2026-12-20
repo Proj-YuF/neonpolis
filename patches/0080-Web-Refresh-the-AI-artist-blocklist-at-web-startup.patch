@@ -1,0 +1,46 @@
+From b58d33b4f04b40d31d34d54f589e961393dc477d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 07:28:24 +0000
+Subject: [PATCH 080/117] [Web] Refresh the AI artist blocklist at web startup
+
+Android and iOS refresh the AI artist blocklist when
+the app starts. The web host never did, so its cache
+stayed empty and the filter, which is on by default,
+matched nothing; only toggling the setting off and
+on forced a fetch. The per-song AI label check was
+unaffected.
+
+Launch the same refresh beside the other startup
+wiring. The list is served with CORS headers, so the
+browser fetch needs no proxy, and a failed or
+over-quota cache write keeps the in-memory entries
+for the session and refetches next load.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 4ea24e2a..8ff3d463 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -49,6 +49,7 @@ import com.metrolist.shared.network.createHttpClient
+ import com.metrolist.shared.repository.LyricsRepository
+ import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.settings.BlockedContent
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.SongMetadataState
+@@ -437,6 +438,7 @@ private fun WebApp() {
+             }
+         }
+         SongMetadataState.bind(database, scope)
++        launch { BlockedContent.refreshAiSlopBlocklist() }
+         // File, index, and database row can disagree after
+         // eviction or a download from before records existed.
+         runCatching { reconcileDownloads(database) }
+-- 
+2.43.0
+

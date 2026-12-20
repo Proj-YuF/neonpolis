@@ -1,0 +1,87 @@
+From 859328b2f147a8568b1d2434afa0d9b4c868977d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:53:51 +0000
+Subject: [PATCH 019/117] [Web] Configure wasmJs browser distribution
+
+The browser distribution could not resolve its tooling:
+the shared module's bare wasmJs target is not configured
+for JS usage, so kotlinWasmNpmInstall fails, and the
+Kotlin JS plugin's Node, Yarn, and Binaryen distribution
+repositories are rejected by FAIL_ON_PROJECT_REPOS.
+
+Shared declares the browser environment. The clean-task
+collision that kept it bare in spike 02 came from the
+hand-registered root clean task, since fixed. Settings
+declares the three distribution repositories as ivy with
+content filters and switches to PREFER_SETTINGS so the
+plugin's project repositories are ignored in favour of
+the settings ones.
+
+Assisted-By: Meta
+---
+ settings.gradle.kts     | 26 +++++++++++++++++++++++++-
+ shared/build.gradle.kts |  6 +++---
+ 2 files changed, 28 insertions(+), 4 deletions(-)
+
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 22914a43..bf3e71c8 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -27,12 +27,36 @@ develocity {
+ }
+ 
+ dependencyResolutionManagement {
+-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
++    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+ 
+     repositories {
+         if (useMavenLocalInnerTubeX) mavenLocal()
+         google()
+         mavenCentral()
++        ivy {
++            setUrl("https://nodejs.org/dist")
++            patternLayout {
++                artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]")
++            }
++            metadataSources { artifact() }
++            content { includeModule("org.nodejs", "node") }
++        }
++        ivy {
++            setUrl("https://github.com/yarnpkg/yarn/releases/download")
++            patternLayout {
++                artifact("v[revision]/[artifact](-v[revision]).[ext]")
++            }
++            metadataSources { artifact() }
++            content { includeModule("com.yarnpkg", "yarn") }
++        }
++        ivy {
++            setUrl("https://github.com/WebAssembly/binaryen/releases/download")
++            patternLayout {
++                artifact("version_[revision]/[artifact]-version_[revision]-[classifier].[ext]")
++            }
++            metadataSources { artifact() }
++            content { includeModule("com.github.webassembly", "binaryen") }
++        }
+         maven {
+             setUrl("https://jitpack.io")
+             content {
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 1caac771..a3fbf53a 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -331,9 +331,9 @@ kotlin {
+         compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+     }
+ 
+-    // Bare wasmJs in shared: browser() belongs in the web host
+-    // module; declaring it here collides clean tasks (spike 02).
+-    wasmJs()
++    wasmJs {
++        browser()
++    }
+ 
+     listOf(
+         iosArm64(),
+-- 
+2.43.0
+

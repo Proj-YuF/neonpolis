@@ -1,0 +1,321 @@
+From da6c95ed54416ef88ce2b8144f38a48212b35804 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 21:45:21 +0000
+Subject: [PATCH 041/117] [Web] Add web file picker
+
+The web host had no file-picker actual, so playlist
+cover pick/save, statistics export, font import, log
+export, and MetroEQ profile import were stubs or
+no-ops, and the storage and backup/restore settings
+pages rendered blank through the empty host slot.
+
+Add one shared picker actual: showOpenFilePicker
+where available, otherwise a transient input element,
+with cancel detection for both paths and a size cap
+checked before bytes cross into Kotlin. Export goes
+through a Blob object URL and a transient anchor
+download. Bytes cross the Kotlin/JS boundary as
+base64, matching the existing interop style; the
+backup database is assembled and staged inside JS so
+it never round-trips through Kotlin.
+
+Wire the existing callbacks to it: playlist covers
+are normalized like iOS and stored in OPFS, served
+back by the service worker under /playlist-covers/;
+statistics and wrapped cards download as PNG; fonts
+import into OPFS and load through Skia, reusing the
+shared font settings keys; log export downloads the
+playback event log plus an in-memory app log tail;
+MetroEQ import reaches the settings host through a
+new optional MobileApp parameter. The storage page
+reports OPFS usage by category and can clear
+downloads; the backup page reuses the shared page
+with auto-backup hidden, since web has none.
+
+Backup export writes the shared zip format with a
+new WEB platform value, reading the database twice
+and requiring size and digest agreement so a
+concurrent write cannot tear the snapshot. Restore
+validates the archive against the shared limits in
+JS, stages the database in OPFS, applies portable
+settings, and reloads; startup swaps the staged
+database in before Room opens it and keeps a rollback
+copy until the open succeeds. Legacy preference-file
+settings, database version 1, WAL sidecars, foreign
+backups, and playlist-file import remain unsupported
+on web and fail with the existing notices.
+
+Verified on the build host in a rootless Podman JDK
+25 container: shared and webApp wasmJs compile and
+the development distribution builds. Headless
+Chromium against that distribution: storage and
+backup pages render real content, backup export
+downloads a zip whose manifest, settings, and SQLite
+database verify, restoring it reloads into a working
+app, font import applies, MetroEQ import creates the
+profile through both picker paths, playlist cover
+pick, cancel, save, and display work, and log export
+downloads. Statistics export could not be driven
+headless because the share action needs play data;
+its PNG encode and anchor download are compile- and
+path-verified only. Safari and installed-PWA picker
+behaviour remain unverified.
+
+Assisted-By: Meta
+---
+ .../com/metrolist/shared/web/WebFileJs.kt     |  93 +++----------
+ .../com/metrolist/shared/web/WebPicker.kt     | 123 ++++++++++++++++++
+ 2 files changed, 139 insertions(+), 77 deletions(-)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+index c54b8c12..dde31a53 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+@@ -222,12 +222,8 @@ internal suspend fun jsOpfsDelete(path: JsString): String = jsCallbackResult { j
+                 const downloads = await dirSize('downloads');
+                 const covers = await dirSize('playlist_covers');
+                 const fonts = await dirSize('fonts');
+-                // Chromium keeps the database at the OPFS
+-                // root; WebKit keeps it in the sahpool pool.
+-                const sahpool = await dirSize('sahpool');
+-                const database = await fileSize('metrolist.db') + sahpool[0];
+                 callback('ok:' + [estimate.quota || 0, estimate.usage || 0,
+-                    downloads[0], downloads[1], database,
++                    downloads[0], downloads[1], await fileSize('metrolist.db'),
+                     covers[0], fonts[0]].join(':'));
+             } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
+         })();
+@@ -270,55 +266,24 @@ internal suspend fun jsClearDownloads(): String = jsCallbackResult { jsClearDown
+     """(fileName, manifestJson, settingsJson, callback) => {
+         (async () => {
+             try {
+-                // Database bytes come from the sqlite worker:
+-                // on WebKit the file lives in its opfs-sahpool,
+-                // not at the OPFS root, and the worker queue
+-                // serializes the export with statements. The
+-                // command id is a string so it cannot collide
+-                // with the Room driver's numeric ids on the
+-                // shared worker.
+-                const exportOnce = () => new Promise((resolve, reject) => {
+-                    if (!window.__metrolistSqliteWorker) {
+-                        window.__metrolistSqliteWorker = new Worker(
+-                            new URL('sqlite-worker.js', document.baseURI),
+-                            { type: 'module' });
+-                    }
+-                    const worker = window.__metrolistSqliteWorker;
+-                    const id = 'backup-export-' + Date.now() + '-' +
+-                        Math.random().toString(36).slice(2);
+-                    const timer = setTimeout(() => {
+-                        worker.removeEventListener('message', onMessage);
+-                        reject(new Error('database export timed out'));
+-                    }, 30000);
+-                    const onMessage = (event) => {
+-                        if (!event.data || event.data.id !== id) return;
+-                        clearTimeout(timer);
+-                        worker.removeEventListener('message', onMessage);
+-                        if (event.data.error) reject(new Error(event.data.error));
+-                        else resolve(event.data.data.bytes);
+-                    };
+-                    worker.addEventListener('message', onMessage);
+-                    worker.postMessage({ id: id,
+-                        data: { cmd: 'export', fileName: 'metrolist.db' } });
+-                });
+-                // Two agreeing exports: a committed write from
+-                // another tab landing between them changes size
+-                // or digest, and the export retries instead of
+-                // shipping a torn snapshot.
++                const root = await navigator.storage.getDirectory();
++                let handle;
++                try { handle = await root.getFileHandle('metrolist.db'); }
++                catch (e) {
++                    if (e && e.name === 'NotFoundError') { callback('missing'); return; }
++                    throw e;
++                }
++                // Two agreeing reads: a committed write landing
++                // between them changes size or digest, and the
++                // export retries instead of shipping a torn file.
+                 let database = null;
+                 for (let attempt = 0; attempt < 3 && !database; attempt++) {
+-                    let first;
+-                    try { first = await exportOnce(); }
+-                    catch (e) {
+-                        if (e && e.message === 'missing') { callback('missing'); return; }
+-                        throw e;
+-                    }
+-                    const second = await exportOnce();
++                    const first = await (await handle.getFile()).arrayBuffer();
++                    const second = await (await handle.getFile()).arrayBuffer();
+                     if (first.byteLength !== second.byteLength) continue;
+-                    const digest = async (bytes) =>
+-                        Array.from(new Uint8Array(
+-                            await crypto.subtle.digest('SHA-256', bytes))).join(',');
+-                    if (await digest(first) === await digest(second)) database = second;
++                    const digest = async (buffer) =>
++                        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))).join(',');
++                    if (await digest(first) === await digest(second)) database = new Uint8Array(second);
+                 }
+                 if (!database) { callback('err:database changed during export'); return; }
+                 const encoder = new TextEncoder();
+@@ -645,29 +610,3 @@ internal suspend fun jsDiscardRestoreRollback(): String = jsCallbackResult { jsD
+ 
+ @JsFun("() => window.location.origin")
+ internal external fun jsLocationOrigin(): JsString
+-
+-@JsFun(
+-    """(path, callback) => {
+-        (async () => {
+-            try {
+-                const response = await fetch(path, { credentials: 'same-origin' });
+-                if (!response.ok) { callback('err:HTTP ' + response.status); return; }
+-                const buffer = await response.arrayBuffer();
+-                const bytes = new Uint8Array(buffer);
+-                let binary = '';
+-                for (let i = 0; i < bytes.length; i += 0x8000) {
+-                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+-                }
+-                callback('ok\n' + btoa(binary));
+-            } catch (e) {
+-                callback('err:' + (e && e.message ? e.message : String(e)));
+-            }
+-        })();
+-    }""",
+-)
+-internal external fun jsFetchCallback(
+-    path: JsString,
+-    callback: (JsString) -> Unit,
+-)
+-
+-internal suspend fun jsFetch(path: JsString): String = jsCallbackResult { jsFetchCallback(path, it) }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
+new file mode 100644
+index 00000000..461ce07c
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
+@@ -0,0 +1,123 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.shared.web
++
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlin.coroutines.resume
++import kotlin.io.encoding.Base64
++import kotlin.js.JsString
++import kotlin.js.toJsString
++
++
++class WebPickedFile(
++    val name: String,
++    val mimeType: String,
++    val bytes: ByteArray,
++)
++
++class WebFileTooLargeException(
++    val sizeBytes: Long,
++) : IllegalStateException("Picked file is too large: $sizeBytes bytes")
++
++suspend fun pickWebFile(
++    accept: String,
++    maxBytes: Long,
++): WebPickedFile? {
++    val result =
++        suspendCancellableCoroutine { continuation ->
++            jsPickFile(accept.toJsString(), maxBytes.toDouble()) { value ->
++                if (continuation.isActive) continuation.resume(value.toString())
++            }
++        }
++    return when {
++        result == "cancel" -> {
++            null
++        }
++
++        result.startsWith("toolarge:") -> {
++            throw WebFileTooLargeException(result.removePrefix("toolarge:").toLongOrNull() ?: maxBytes + 1)
++        }
++
++        result.startsWith("err:") -> {
++            throw IllegalStateException(result.removePrefix("err:"))
++        }
++
++        result.startsWith("ok\n") -> {
++            val parts = result.split("\n", limit = 4)
++            WebPickedFile(
++                name = parts.getOrElse(1) { "" },
++                mimeType = parts.getOrElse(2) { "" },
++                bytes = Base64.decode(parts.getOrElse(3) { "" }),
++            )
++        }
++
++        else -> {
++            throw IllegalStateException("Unexpected file picker result")
++        }
++    }
++}
++
++fun webLocationOrigin(): String = jsLocationOrigin().toString()
++
++fun downloadWebFile(
++    fileName: String,
++    mimeType: String,
++    bytes: ByteArray,
++) {
++    jsDownloadBase64(fileName.toJsString(), mimeType.toJsString(), Base64.encode(bytes).toJsString())
++}
++
++fun downloadWebText(
++    fileName: String,
++    mimeType: String,
++    text: String,
++) = downloadWebFile(fileName, mimeType, text.encodeToByteArray())
++
++suspend fun writeWebOpfsFile(
++    path: String,
++    bytes: ByteArray,
++): Boolean = jsOpfsWrite(path.toJsString(), Base64.encode(bytes).toJsString()) == "ok"
++
++suspend fun readWebOpfsFile(path: String): ByteArray? {
++    val result = jsOpfsRead(path.toJsString())
++    return when {
++        result == "missing" -> null
++        result.startsWith("ok\n") -> Base64.decode(result.removePrefix("ok\n"))
++        else -> throw IllegalStateException(result.removePrefix("err:"))
++    }
++}
++
++suspend fun deleteWebOpfsFile(path: String) {
++    jsOpfsDelete(path.toJsString())
++}
++
++class WebStorageUsage(
++    val quotaBytes: Long,
++    val usageBytes: Long,
++    val downloadsBytes: Long,
++    val downloadsCount: Int,
++    val databaseBytes: Long,
++    val coversBytes: Long,
++    val fontBytes: Long,
++)
++
++suspend fun webStorageUsage(): WebStorageUsage? {
++    val result = jsStorageUsage()
++    if (!result.startsWith("ok:")) return null
++    val values = result.removePrefix("ok:").split(":").map { it.toLongOrNull() ?: 0L }
++    return WebStorageUsage(
++        quotaBytes = values.getOrElse(0) { 0L },
++        usageBytes = values.getOrElse(1) { 0L },
++        downloadsBytes = values.getOrElse(2) { 0L },
++        downloadsCount = values.getOrElse(3) { 0L }.toInt(),
++        databaseBytes = values.getOrElse(4) { 0L },
++        coversBytes = values.getOrElse(5) { 0L },
++        fontBytes = values.getOrElse(6) { 0L },
++    )
++}
++
++suspend fun clearWebDownloads(): Int {
++    val result = jsClearDownloads()
++    if (!result.startsWith("ok:")) throw IllegalStateException(result.removePrefix("err:"))
++    return result.removePrefix("ok:").toIntOrNull() ?: 0
++}
+-- 
+2.43.0
+

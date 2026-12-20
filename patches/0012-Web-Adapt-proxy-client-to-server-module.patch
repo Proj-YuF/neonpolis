@@ -1,0 +1,301 @@
+From c0e05693c326857334564bb501d3605a6e25cd36 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 08:09:24 +0000
+Subject: [PATCH 012/117] [Web] Adapt proxy client to server module
+
+A client that cannot run the direct implementation has no
+way to reach the catalogue, and the service interface has
+no server side to talk to.
+
+Add a plain Kotlin/JVM proxy module that depends on the
+shared desktop variant and runs the bare repository, the
+stream resolver, and the lyrics client per client session,
+wired by hand to mirror the non-web shared module without
+a token provider. Sessions are keyed by a hashed identity
+header, bounded by LRU and idle expiry, and the account
+cookie arrives per request, is installed under the session
+lock, and is cleared afterwards without being stored or
+logged.
+
+Add the typed JSON contract in common code: one request
+type per method, playlist pages and suggestion pages
+continued by opaque server-side handle, plain string
+continuations passed through, and a stable error envelope.
+Annotate the DTOs the contract carries for serialization
+and add the web playback resource type.
+
+Serve playback through signed, expiring media tokens.
+SABR audio collects from the start of the track into a
+bounded segment cache and ranges serve from it, waiting a
+bounded time for collection to reach a seek offset; direct
+URLs forward capped range requests. No mid-track SABR
+session opens, because that demands attestation the proxy
+cannot provide, and HLS answers unsupported.
+
+Exclude the desktop native and discovery libraries from
+the proxy distribution and document the settings, HLS,
+attestation, and continuation gaps in the module README.
+
+Rebased onto the seam series: the wire contract merges the
+web client's and the proxy's copies (rich session hello
+populated from the repository, typed lyrics request,
+previousHandle suggestions, bare-list responses), playback
+resolves through POST /api/player returning the unified
+WebPlaybackResource, and the proxy uses the project stream
+type clones. The web client adapts to the merged contract
+in this change.
+
+Assisted-By: Meta
+
+---
+ .../metrolist/shared/api/ProxyMusicService.kt | 84 +++++++++++--------
+ 1 file changed, 51 insertions(+), 33 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 33806d31..b2b9a2fb 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -17,6 +17,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
+ import com.metrolist.shared.api.proxy.GetBrowseShelfContinuationRequest
+ import com.metrolist.shared.api.proxy.GetHomePageDataRequest
+ import com.metrolist.shared.api.proxy.GetHomeSectionsContinuationRequest
++import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
+ import com.metrolist.shared.api.proxy.GetMusicVideoCounterpartRequest
+ import com.metrolist.shared.api.proxy.GetPlaylistPageDataRequest
+ import com.metrolist.shared.api.proxy.GetPlaylistPlaybackPageRequest
+@@ -71,6 +72,7 @@ import com.metrolist.shared.model.SearchSummaryPage
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.web.WebLocalStorage
++import com.metrolist.shared.youtube.playback.WebPlaybackResource
+ import com.metrolist.shared.web.jsNavigatorLanguage
+ import io.ktor.client.HttpClient
+ import io.ktor.client.engine.js.Js
+@@ -146,6 +148,8 @@ class ProxyMusicService(
+                 accountKey = "",
+                 signInKey = "",
+                 visitorKey = "",
++                authUserKey = "",
++                dataSyncKey = "",
+             ),
+         )
+ 
+@@ -198,9 +202,15 @@ class ProxyMusicService(
+         method: String,
+         request: Req,
+         playlistId: String? = null,
++    ): Res = postPath("$basePath/$method", request, playlistId)
++
++    private suspend inline fun <reified Res, reified Req> postPath(
++        path: String,
++        request: Req,
++        playlistId: String? = null,
+     ): Res {
+         val response =
+-            client.post("$basePath/$method") {
++            client.post(path) {
+                 contentType(ContentType.Application.Json)
+                 storedCookie()?.let { header(COOKIE_HEADER, it) }
+                 setBody(json.encodeToString(serializer<Req>(), request))
+@@ -306,10 +316,10 @@ class ProxyMusicService(
+         isPersonal: Boolean,
+         loadAllPages: Boolean,
+     ): Pair<List<HomeSection>, String?> =
+-        post<ValueResponse<Pair<List<HomeSection>, String?>>, GetHomeSectionsContinuationRequest>(
++        post<HomeSectionsContinuationResponse, GetHomeSectionsContinuationRequest>(
+             "getHomeSectionsContinuation",
+             GetHomeSectionsContinuationRequest(token, isPersonal, loadAllPages),
+-        ).value
++        ).let { it.sections to it.continuation }
+ 
+     override suspend fun getBrowseShelfContinuation(
+         token: String,
+@@ -321,19 +331,19 @@ class ProxyMusicService(
+         browseId: String,
+         params: String?,
+     ): List<YTItem> =
+-        post<ValueResponse<List<YTItem>>, GetBrowseItemsRequest>(
++        post<List<YTItem>, GetBrowseItemsRequest>(
+             "getBrowseItems",
+             GetBrowseItemsRequest(browseId, params),
+-        ).value
++        )
+ 
+     override suspend fun search(
+         query: String,
+         recordSearchHistory: Boolean,
+     ): List<YTItem> =
+-        post<ValueResponse<List<YTItem>>, SearchRequest>(
++        post<List<YTItem>, SearchRequest>(
+             "search",
+             SearchRequest(query, recordSearchHistory),
+-        ).value
++        )
+ 
+     override suspend fun getSearchSummary(
+         query: String,
+@@ -378,10 +388,10 @@ class ProxyMusicService(
+         onFailure: suspend () -> Unit,
+     ): List<SongItem> =
+         try {
+-            post<ValueResponse<List<SongItem>>, GetArtistSongsRequest>(
++            post<List<SongItem>, GetArtistSongsRequest>(
+                 "getArtistSongs",
+-                GetArtistSongsRequest(channelId),
+-            ).value
++                GetArtistSongsRequest(channelId, page),
++            )
+         } catch (error: Exception) {
+             onFailure()
+             throw error
+@@ -477,11 +487,13 @@ class ProxyMusicService(
+     override suspend fun completePlaylistPage(
+         initial: PlaylistPage,
+         applyContentFilters: Boolean,
+-    ): PlaylistPage =
+-        post<PlaylistPageDto, CompletePlaylistPageRequest>(
++    ): PlaylistPage {
++        val handle = initial.handle() ?: return initial
++        return post<PlaylistPageDto, CompletePlaylistPageRequest>(
+             "completePlaylistPage",
+-            CompletePlaylistPageRequest(initial.handle(), initial.sections, applyContentFilters),
++            CompletePlaylistPageRequest(handle, applyContentFilters),
+         ).toPlaylistPage()
++    }
+ 
+     override fun playlistPages(
+         initial: PlaylistPage,
+@@ -522,22 +534,24 @@ class ProxyMusicService(
+     override suspend fun continuePlaylistPage(
+         page: PlaylistPage,
+         applyContentFilters: Boolean,
+-    ): PlaylistPage =
+-        post<PlaylistPageDto, ContinuePlaylistPageRequest>(
++    ): PlaylistPage {
++        val handle = page.handle() ?: return page
++        return post<PlaylistPageDto, ContinuePlaylistPageRequest>(
+             "continuePlaylistPage",
+-            ContinuePlaylistPageRequest(page.handle(), page.sections, applyContentFilters),
++            ContinuePlaylistPageRequest(handle, applyContentFilters),
+         ).toPlaylistPage()
++    }
+ 
+     override suspend fun playlistSongIds(
+         playlistId: String,
+         allowOfflineFallback: Boolean,
+         refresh: Boolean,
+     ): Set<String> =
+-        post<ValueResponse<Set<String>>, PlaylistSongIdsRequest>(
++        post<ValueResponse<List<String>>, PlaylistSongIdsRequest>(
+             "playlistSongIds",
+             PlaylistSongIdsRequest(playlistId, allowOfflineFallback, refresh),
+             playlistId = playlistId,
+-        ).value
++        ).value.orEmpty().toSet()
+ 
+     override suspend fun playlistContainsSong(
+         playlistId: String,
+@@ -548,17 +562,17 @@ class ProxyMusicService(
+             "playlistContainsSong",
+             PlaylistContainsSongRequest(playlistId, videoId, allowOfflineFallback),
+             playlistId = playlistId,
+-        ).value
++        ).value ?: false
+ 
+     override suspend fun saveAlbumToLibrary(albumId: String): AlbumItem =
+         post("saveAlbumToLibrary", SaveAlbumToLibraryRequest(albumId))
+ 
+ 
+     override suspend fun startRadio(videoId: String): List<SongItem> =
+-        post<ValueResponse<List<SongItem>>, StartRadioRequest>(
++        post<List<SongItem>, StartRadioRequest>(
+             "startRadio",
+             StartRadioRequest(videoId),
+-        ).value
++        )
+ 
+     override suspend fun startRadioQueue(
+         videoId: String,
+@@ -580,10 +594,10 @@ class ProxyMusicService(
+         post("continueRadioQueue", ContinueRadioQueueRequest(continuation))
+ 
+     override suspend fun startArtistRadio(channelId: String): List<SongItem> =
+-        post<ValueResponse<List<SongItem>>, StartArtistRadioRequest>(
++        post<List<SongItem>, StartArtistRadioRequest>(
+             "startArtistRadio",
+             StartArtistRadioRequest(channelId),
+-        ).value
++        )
+ 
+     override suspend fun getMusicVideoCounterpart(
+         videoId: String,
+@@ -607,10 +621,10 @@ class ProxyMusicService(
+         ).value
+ 
+     override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
+-        post<ValueResponse<List<SongItem>>, GetSongsMetadataRequest>(
++        post<List<SongItem>, GetSongsMetadataRequest>(
+             "getSongsMetadata",
+             GetSongsMetadataRequest(videoIds),
+-        ).value
++        )
+ 
+     override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
+         nullableRead {
+@@ -628,11 +642,15 @@ class ProxyMusicService(
+             ).value
+         }
+ 
++    /** Resolves playback through the proxy media endpoint. */
++    suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource =
++        postPath(
++            "/api/player",
++            PlayerRequest(videoId, formatPreference = "aac", quality = "auto"),
++        )
++
+     override suspend fun getStreamUrl(videoId: String): String? =
+-        post<ValueResponse<String?>, PlayerRequest>(
+-            "player",
+-            PlayerRequest(videoId, formatPreference = "audio", quality = "auto"),
+-        ).value
++        resolveWebPlayback(videoId).mediaUrl
+ 
+     override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
+         nullableRead {
+@@ -657,7 +675,7 @@ class ProxyMusicService(
+         post<ValueResponse<Boolean>, LikeVideoRequest>(
+             "likeVideo",
+             LikeVideoRequest(videoId),
+-        ).value
++        ).value ?: false
+ 
+     override suspend fun likeVideos(
+         videoIds: List<String>,
+@@ -680,13 +698,13 @@ class ProxyMusicService(
+         post<ValueResponse<Boolean>, DislikeVideoRequest>(
+             "dislikeVideo",
+             DislikeVideoRequest(videoId),
+-        ).value
++        ).value ?: false
+ 
+     override suspend fun unlikeVideo(videoId: String): Boolean =
+         post<ValueResponse<Boolean>, UnlikeVideoRequest>(
+             "unlikeVideo",
+             UnlikeVideoRequest(videoId),
+-        ).value
++        ).value ?: false
+ 
+     override suspend fun subscribeChannel(
+         channelId: String,
+@@ -695,7 +713,7 @@ class ProxyMusicService(
+         post<ValueResponse<Boolean>, SubscribeChannelRequest>(
+             "subscribeChannel",
+             SubscribeChannelRequest(channelId, subscribe),
+-        ).value
++        ).value ?: false
+ 
+ 
+     override fun isYouTubeHistoryAvailable(): Boolean = hello?.historyAvailable ?: false
+-- 
+2.43.0
+

@@ -1,0 +1,568 @@
+From 33fa9462fb27095142192f300d4ab0f717f52709 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:05:17 +0000
+Subject: [PATCH 102/117] [Proxy] Accept supplied PO tokens
+
+Server-side headless Chromium minting is the only
+attestation path, and its acceptance is a per-visitor
+lottery the proxy races fresh identities against. The
+device-mint spike proved tokens minted outside the proxy
+egress are accepted by server SABR (protection status 1
+past 1 MiB, 4 of 4 runs), so minting can move to the
+device and the server race can become the fallback.
+
+The web client mints in a sandboxed iframe on its own
+origin, where the relaxed CSP BotGuard needs lives; the
+app origin gains only a frame-src for that origin and
+its script-src stays strict. postMessage is origin-,
+source-, and id-checked in both directions. The proxy
+issues the visitor the player token is bound to, since
+the browser cannot fetch one cross-origin, and the
+client supplies visitor-bound and video-bound tokens
+with the player request.
+
+The proxy tries supplied tokens first under a single-use
+identity whose token provider advertises
+WEBPAGE_ATTESTATION and WEB_BOTGUARD, without which the
+extractor picks the no-PO profile and never uses them.
+Rejection or a fallback-class failure continues into
+the existing server race, and the response names the
+attestation source so the client rotates a rejected
+visitor. Mint failure on the device backs off and
+resolves without supplied tokens. Tokens are never
+logged or persisted, and their DTOs redact toString.
+
+Server Chrome minting stays until a real-device iframe
+mint is confirmed; the spike mint ran in Node/jsdom
+because the spike VM's headless Chromium could not use
+its egress proxy. No device SABR and no InnerTube WASM:
+collection stays server-side.
+
+Verified on the build host: proxy tests (26, including
+4 new supplied-token tests), shared and webApp wasmJs
+compile, mint contract tests, and a headless-Chromium
+two-origin harness for the postMessage protocol with a
+stubbed minter.
+
+Assisted-By: Meta
+---
+ .../com/metrolist/proxy/AttestationRace.kt    | 82 ++++++++++++------
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 33 +++++--
+ .../main/kotlin/com/metrolist/proxy/Media.kt  |  4 +-
+ .../com/metrolist/proxy/PlaybackIdentity.kt   | 40 ++++-----
+ .../kotlin/com/metrolist/proxy/Sessions.kt    | 23 ++++-
+ .../proxy/SuppliedPoTokenProvider.kt          | 55 ++++++++++++
+ .../proxy/SuppliedPoTokenProviderTest.kt      | 86 +++++++++++++++++++
+ 7 files changed, 261 insertions(+), 62 deletions(-)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
+index c9d87bd9..69059826 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
+@@ -1,5 +1,6 @@
+ package com.metrolist.proxy
+ 
++import com.metrolist.innertubex.extraction.PoTokenResult
+ import com.metrolist.shared.youtube.playback.PlaybackResource
+ import io.ktor.http.HttpStatusCode
+ import kotlinx.coroutines.CancellationException
+@@ -30,11 +31,15 @@ private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+ private val INFRASTRUCTURE_FAILURE_CODES =
+     setOf("upstream_network", "sabr_attestation_unavailable", "internal")
+ 
+-/** An attested resolution: resource, media path, and expiry. */
++private val SUPPLIED_FALLBACK_CODES =
++    INFRASTRUCTURE_FAILURE_CODES +
++        setOf("stream_resolve_failed", "upstream_http")
++
+ class AttestedStream(
+     val resource: PlaybackResource,
+     val mediaUrl: String,
+     val expiresAtMs: Long,
++    val attestationSource: String = "server",
+ )
+ 
+ private sealed interface AttemptOutcome {
+@@ -60,41 +65,64 @@ private class AttemptHolder {
+     var minted: MediaStore.Minted? = null
+ }
+ 
+-/**
+- * Resolve [videoId] to an attested SABR stream, or fail
+- * clearly; there is no progressive fallback.
+- *
+- * An identity SABR has already accepted is reused as-is, so
+- * later tracks in a session resolve in one attempt with the
+- * same visitor and cached tokens. Otherwise fresh identities
+- * race in parallel waves: each resolves and collects under
+- * its own visitor and browser profile, the first protection
+- * status 1 wins and is adopted for reuse, and losers are
+- * cancelled, their media discarded, and their browsers
+- * closed. A wave where every identity is rejected starts
+- * another wave, up to [ATTESTATION_ATTEMPTS] attempts total;
+- * exhausting them fails with `sabr_attestation_required`.
+- * Errors that are not attestation rejection (an unavailable
+- * video, an upstream failure) fail the request instead of
+- * burning the remaining attempts, unless another identity in
+- * the wave was rejected, in which case the lottery continues.
+- */
+ suspend fun resolveAttested(
+     session: ClientSession,
+     videoId: String,
+     cookie: String?,
+     media: MediaStore,
++    suppliedTokens: PoTokenResult? = null,
+     resolve: suspend (PlaybackIdentity) -> PlaybackResource,
+ ): AttestedStream =
+     session.playbackMutex.withLock {
++        if (suppliedTokens != null) {
++            val suppliedIdentity = session.suppliedPlaybackIdentity(suppliedTokens)
++            val startedMs = System.currentTimeMillis()
++            val outcome =
++                attempt(suppliedIdentity, cookie, media, resolve, AttemptHolder())
++            session.retireSuppliedIdentity(suppliedIdentity)
++            when (outcome) {
++                is AttemptOutcome.Attested -> {
++                    System.err.println(
++                        "[proxy] attestation supplied accepted video=$videoId " +
++                            "elapsedMs=${System.currentTimeMillis() - startedMs}",
++                    )
++                    return@withLock outcome.stream
++                }
++
++                is AttemptOutcome.Rejected -> {
++                    System.err.println(
++                        "[proxy] attestation supplied rejected video=$videoId " +
++                            "elapsedMs=${System.currentTimeMillis() - startedMs}; " +
++                            "falling back to server minting",
++                    )
++                }
++
++                is AttemptOutcome.Failed -> {
++                    val code = mapError(outcome.error).code
++                    if (code !in SUPPLIED_FALLBACK_CODES) throw outcome.error
++                    System.err.println(
++                        "[proxy] attestation supplied failed video=$videoId " +
++                            "code=$code " +
++                            "elapsedMs=${System.currentTimeMillis() - startedMs}; " +
++                            "falling back to server minting",
++                    )
++                }
++            }
++        }
+         val current = session.playbackIdentity
+         if (!current.attestationAvailable) {
+             throw ProxyException(
+                 HttpStatusCode.ServiceUnavailable,
+                 "sabr_attestation_unavailable",
+                 message =
+-                    "SABR attestation unavailable: server-side PO token " +
+-                        "minting (Chromium/Node) is not available",
++                    if (suppliedTokens != null) {
++                        "SABR attestation unavailable: device-minted PO " +
++                            "tokens were not accepted and server-side PO " +
++                            "token minting (Chromium/Node) is not available"
++                    } else {
++                        "SABR attestation unavailable: server-side PO token " +
++                            "minting (Chromium/Node) is not available"
++                    },
+             )
+         }
+         var attemptsLeft = ATTESTATION_ATTEMPTS
+@@ -247,8 +275,6 @@ private suspend fun raceWave(
+     return WaveResult(winner, rejected, failures)
+ }
+ 
+-/**
+- */
+ private suspend fun attempt(
+     identity: PlaybackIdentity,
+     cookie: String?,
+@@ -269,7 +295,13 @@ private suspend fun attempt(
+                 identity.accepted = true
+                 AttemptOutcome.Attested(
+                     identity,
+-                    AttestedStream(resolved, minted.mediaUrl, minted.expiresAtMs),
++                    AttestedStream(
++                        resolved,
++                        minted.mediaUrl,
++                        minted.expiresAtMs,
++                        attestationSource =
++                            if (identity.supplied) "device" else "server",
++                    ),
+                 )
+             } else {
+                 media.discard(minted.entry)
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 11ba06b9..557e8bc8 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -51,6 +51,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
+ import com.metrolist.shared.api.proxy.SubscribeChannelRequest
+ import com.metrolist.shared.api.proxy.UnlikeVideoRequest
+ import com.metrolist.shared.api.proxy.ValueResponse
++import com.metrolist.shared.api.proxy.VisitorDataRequest
++import com.metrolist.shared.api.proxy.VisitorDataResponse
+ import com.metrolist.shared.model.LyricsProvider
+ import com.metrolist.shared.model.LyricsWithProvider
+ import com.metrolist.shared.model.isVideoSong
+@@ -241,17 +243,32 @@ fun main() {
+                     }
+                 }
+             }
++            post("/api/attestation/visitor") {
++                guarded(call, "attestation/visitor", RateClass.API) { ctx ->
++                    val _ = receiveOrBad<VisitorDataRequest>(call)
++                    val visitorData = ctx.requireSession().freshVisitorData()
++                        ?: throw ProxyException(
++                            HttpStatusCode.BadGateway,
++                            "upstream_network",
++                            retryable = true,
++                            message = "could not issue a visitor for device minting",
++                        )
++                    call.respond(VisitorDataResponse(visitorData))
++                }
++            }
+             post("/api/player") {
+                 guarded(call, "player", RateClass.PLAYER) { ctx ->
+                     val request = receiveOrBad<PlayerRequest>(call)
+                     requireField(request.videoId, "videoId")
+-                    // Attested SABR only: an accepted identity
+-                    // is reused, otherwise fresh identities race
+-                    // in parallel until SABR answers protection
+-                    // status 1. Exhausting the attempts fails
+-                    // clearly; there is no progressive fallback.
++                    val suppliedTokens = request.poTokens?.let(::suppliedPoTokenResult)
+                     val attested =
+-                        resolveAttested(ctx.requireSession(), request.videoId, ctx.cookie, media) { identity ->
++                        resolveAttested(
++                            ctx.requireSession(),
++                            request.videoId,
++                            ctx.cookie,
++                            media,
++                            suppliedTokens,
++                        ) { identity ->
+                             resolvePlayer(identity, request)
+                         }
+                     val resource = attested.resource
+@@ -273,6 +290,7 @@ fun main() {
+                             loudnessDb = resource.loudnessDb,
+                             perceptualLoudnessDb = resource.perceptualLoudnessDb,
+                             isLive = resource.isLive,
++                            attestationSource = attested.attestationSource,
+                         ),
+                     )
+                 }
+@@ -906,9 +924,6 @@ private suspend fun resolvePlayer(
+     // Attested SABR is the only playback path. SABR collection
+     // demands a page-bound PO token part-way through many tracks
+     // (protection status 2 after roughly the first megabyte),
+-    // minted server-side in headless Chromium. There is no
+-    // progressive or direct-URL fallback: without Chromium/Node
+-    // the proxy cannot attest, so resolution fails clearly
+     // instead of serving an unattested stream. HLS is not served.
+     if (!identity.attestationAvailable) {
+         throw ProxyException(
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+index 61439cd5..c21a1275 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -189,8 +189,8 @@ class MediaStore(
+                 HttpStatusCode.ServiceUnavailable,
+                 "sabr_attestation_unavailable",
+                 message =
+-                    "SABR attestation unavailable: server-side PO token " +
+-                        "minting (Chromium/Node) is not available",
++                    "SABR attestation unavailable: no PO token or " +
++                        "token supplier on the resolved stream",
+             )
+         }
+         val tokenSupplier =
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+index 4b9e8570..bb1759a2 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+@@ -4,6 +4,8 @@ import com.metrolist.innertubex.InnerTube
+ import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+ import com.metrolist.innertubex.cipher.YouTubeCipherService
+ import com.metrolist.innertubex.extraction.InnerTubeExtractor
++import com.metrolist.innertubex.extraction.PoTokenResult
++import com.metrolist.innertubex.extraction.TokenProvider
+ import com.metrolist.innertubex.extraction.YtConfigParserImpl
+ import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
+ import com.metrolist.innertubex.models.YouTubeLocale
+@@ -24,34 +26,22 @@ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import java.util.concurrent.atomic.AtomicBoolean
+ 
+-/**
+- * One attestation identity: a fresh visitor, its own headless
+- * Chromium profile, token provider, extractor, and stream
+- * resolver. Mint acceptance is a per-visitor lottery, so an
+- * identity is disposable: a rejected identity is closed whole
+- * (browser profile deleted) and never re-minted for, while an
+- * accepted identity is kept and reused across tracks, visitor
+- * and cached tokens included, until SABR rejects it.
+- *
+- * The identity's [InnerTube] is isolated from the session's
+- * browsing one: locale and account linkage are copied, the
+- * visitor starts fresh, and the account cookie is installed
+- * only for the duration of a resolve, never stored. Identities
+- * share the session HTTP client; closing an identity never
+- * closes it.
+- */
+ class PlaybackIdentity(
+     httpClient: HttpClient,
+     browsing: InnerTube,
+     attestationEnabled: Boolean,
++    private val suppliedTokens: PoTokenResult? = null,
+ ) {
+     val innerTube: InnerTube =
+         browsing.createIsolatedSession(includeAccount = true).also {
+-            it.visitorData = null
++            it.visitorData = suppliedTokens?.visitorData
+             it.cookie = null
+         }
+ 
+-    private val poTokenRuntime = ChromiumPoTokenRuntime()
++    val supplied: Boolean get() = suppliedTokens != null
++
++    private val poTokenRuntime: ChromiumPoTokenRuntime? =
++        if (suppliedTokens == null) ChromiumPoTokenRuntime() else null
+ 
+     val attestationAvailable: Boolean
+         get() = tokenProvider != null
+@@ -62,11 +52,13 @@ class PlaybackIdentity(
+     // never does. With the runtime present, minting is local and
+     // a mint failure fails playback instead of serving an
+     // unattested stream.
+-    private val tokenProvider: DesktopTokenProvider? =
+-        if (attestationEnabled && poTokenRuntime.available) {
+-            DesktopTokenProvider(poTokenRuntime, userAgent = poTokenRuntime.userAgent)
+-        } else {
+-            null
++    private val tokenProvider: TokenProvider? =
++        when {
++            suppliedTokens != null -> SuppliedPoTokenProvider(suppliedTokens)
++            else ->
++                poTokenRuntime
++                    ?.takeIf { attestationEnabled && it.available }
++                    ?.let { DesktopTokenProvider(it, userAgent = it.userAgent) }
+         }
+ 
+     private val playerConfigStore =
+@@ -155,7 +147,7 @@ class PlaybackIdentity(
+             }
+             val _ = runCatching {
+                 withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
+-                    poTokenRuntime.close()
++                    poTokenRuntime?.close()
+                 }
+             }
+             val _ = runCatching { cipherService.dispose() }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+index cccf0a19..316505f5 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+@@ -1,6 +1,7 @@
+ package com.metrolist.proxy
+ 
+ import com.metrolist.innertubex.InnerTube
++import com.metrolist.innertubex.extraction.PoTokenResult
+ import com.metrolist.innertubex.models.YouTubeLocale
+ import com.metrolist.shared.BuildConfig
+ import com.metrolist.shared.api.MusicLocale
+@@ -117,6 +118,26 @@ class ClientSession(
+     fun newPlaybackIdentity(): PlaybackIdentity =
+         PlaybackIdentity(httpClient, innerTube, attestationEnabled)
+ 
++    fun suppliedPlaybackIdentity(tokens: PoTokenResult): PlaybackIdentity =
++        PlaybackIdentity(httpClient, innerTube, attestationEnabled, tokens)
++
++    fun retireSuppliedIdentity(identity: PlaybackIdentity) {
++        retire(identity)
++    }
++
++    suspend fun freshVisitorData(): String? {
++        val isolated =
++            innerTube.createIsolatedSession(includeAccount = false).also {
++                it.visitorData = null
++                it.cookie = null
++            }
++        return try {
++            isolated.fetchFreshVisitorData()?.takeIf { it.isNotBlank() }
++        } finally {
++            isolated.close()
++        }
++    }
++
+     /** Adopt [winner] as the session identity, retiring the old. */
+     fun adoptPlaybackIdentity(winner: PlaybackIdentity) {
+         val old = playbackIdentity
+@@ -124,8 +145,6 @@ class ClientSession(
+         if (old !== winner) retire(old)
+     }
+ 
+-    /**
+-     */
+     fun retirePlaybackIdentity(identity: PlaybackIdentity) {
+         if (playbackIdentity === identity) {
+             playbackIdentity = newPlaybackIdentity()
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt b/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
+new file mode 100644
+index 00000000..1dd49575
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
+@@ -0,0 +1,55 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.extraction.PoTokenResult
++import com.metrolist.innertubex.extraction.TokenProvider
++import com.metrolist.innertubex.extraction.TokenProviderCapabilities
++import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
++import com.metrolist.shared.api.proxy.SuppliedPoTokens
++
++internal const val MAX_VISITOR_DATA_CHARS: Int = 2_048
++internal const val MAX_PO_TOKEN_CHARS: Int = 4_096
++internal const val MIN_PO_TOKEN_CHARS: Int = 16
++
++private fun isTokenShaped(value: String, minChars: Int, maxChars: Int): Boolean =
++    value.length in minChars..maxChars &&
++        value.all { it.code in 0x21..0x7e }
++
++fun suppliedPoTokenResult(tokens: SuppliedPoTokens): PoTokenResult {
++    if (!isTokenShaped(tokens.visitorData, 1, MAX_VISITOR_DATA_CHARS) ||
++        !isTokenShaped(tokens.playerToken, MIN_PO_TOKEN_CHARS, MAX_PO_TOKEN_CHARS) ||
++        !isTokenShaped(tokens.streamingToken, MIN_PO_TOKEN_CHARS, MAX_PO_TOKEN_CHARS)
++    ) {
++        throw badRequest("malformed supplied PO tokens")
++    }
++    return PoTokenResult(
++        playerRequestToken = tokens.playerToken,
++        streamingDataToken = tokens.streamingToken,
++        visitorData = tokens.visitorData,
++    )
++}
++
++class SuppliedPoTokenProvider(
++    private val tokens: PoTokenResult,
++) : TokenProvider {
++    override val capabilities: TokenProviderCapabilities =
++        TokenProviderCapabilities(
++            providers =
++                setOf(
++                    PoTokenProviderKind.WEBPAGE_ATTESTATION,
++                    PoTokenProviderKind.WEB_BOTGUARD,
++                ),
++            usesWebView = true,
++        )
++
++    override suspend fun getPoToken(
++        videoId: String,
++        visitorData: String,
++        cookie: String?,
++    ): PoTokenResult = tokens
++
++    override fun peekCachedPoToken(
++        videoId: String,
++        visitorData: String,
++        cookie: String?,
++    ): PoTokenResult = tokens
++}
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
+new file mode 100644
+index 00000000..0cd003bf
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
+@@ -0,0 +1,86 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.extraction.PoTokenResult
++import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
++import com.metrolist.shared.api.proxy.SuppliedPoTokens
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Test
++
++class SuppliedPoTokenProviderTest {
++    private val playerToken = "player-token-0123456789abcdef"
++    private val streamingToken = "streaming-token-0123456789abcdef"
++    private val visitorData = "visitor-data-0123456789"
++
++    private fun supplied() =
++        SuppliedPoTokens(
++            visitorData = visitorData,
++            playerToken = playerToken,
++            streamingToken = streamingToken,
++        )
++
++    @Test
++    fun suppliedTokensConvertVerbatim() {
++        val result = suppliedPoTokenResult(supplied())
++        assertEquals(playerToken, result.playerRequestToken)
++        assertEquals(streamingToken, result.streamingDataToken)
++        assertEquals(visitorData, result.visitorData)
++    }
++
++    @Test
++    fun malformedSuppliedTokensAreBadRequests() {
++        val malformed =
++            listOf(
++                supplied().copy(visitorData = ""),
++                supplied().copy(visitorData = "has space in it"),
++                supplied().copy(playerToken = "short"),
++                supplied().copy(streamingToken = "line\nbreak-in-token-value"),
++                supplied().copy(playerToken = "x".repeat(MAX_PO_TOKEN_CHARS + 1)),
++                supplied().copy(visitorData = "x".repeat(MAX_VISITOR_DATA_CHARS + 1)),
++            )
++        for (tokens in malformed) {
++            try {
++                suppliedPoTokenResult(tokens)
++                fail("expected bad request for malformed supplied tokens")
++            } catch (error: ProxyException) {
++                assertEquals("bad_request", error.code)
++                assertFalse(error.message.orEmpty().contains(playerToken))
++                assertFalse(error.message.orEmpty().contains(streamingToken))
++                assertFalse(error.message.orEmpty().contains(visitorData))
++            }
++        }
++    }
++
++    @Test
++    fun providerAdvertisesWebAttestationAndReturnsTokens() =
++        runBlocking {
++            val tokens =
++                PoTokenResult(
++                    playerRequestToken = playerToken,
++                    streamingDataToken = streamingToken,
++                    visitorData = visitorData,
++                )
++            val provider = SuppliedPoTokenProvider(tokens)
++            assertEquals(
++                setOf(
++                    PoTokenProviderKind.WEBPAGE_ATTESTATION,
++                    PoTokenProviderKind.WEB_BOTGUARD,
++                ),
++                provider.capabilities.providers,
++            )
++            assertTrue(provider.capabilities.usesWebView)
++            assertEquals(tokens, provider.getPoToken("video", visitorData, null))
++            assertEquals(tokens, provider.peekCachedPoToken("video", visitorData, null))
++        }
++
++    @Test
++    fun suppliedDtoToStringRedactsValues() {
++        val text = supplied().toString()
++        assertFalse(text.contains(playerToken))
++        assertFalse(text.contains(streamingToken))
++        assertFalse(text.contains(visitorData))
++    }
++}
+-- 
+2.43.0
+

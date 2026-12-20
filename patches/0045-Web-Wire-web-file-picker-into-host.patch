@@ -1,0 +1,232 @@
+From fe8e8c2ca43e825af1558ab52921f694b278889e Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 21:45:21 +0000
+Subject: [PATCH 045/117] [Web] Wire web file picker into host
+
+The web host had no file-picker actual, so playlist
+cover pick/save, statistics export, font import, log
+export, and MetroEQ profile import were stubs or
+no-ops, and the storage and backup/restore settings
+pages rendered blank through the empty host slot.
+
+Add one shared picker actual: showOpenFilePicker
+where available, otherwise a transient input element,
+with cancel detection for both paths and a size cap
+checked before bytes cross into Kotlin. Export goes
+through a Blob object URL and a transient anchor
+download. Bytes cross the Kotlin/JS boundary as
+base64, matching the existing interop style; the
+backup database is assembled and staged inside JS so
+it never round-trips through Kotlin.
+
+Wire the existing callbacks to it: playlist covers
+are normalized like iOS and stored in OPFS, served
+back by the service worker under /playlist-covers/;
+statistics and wrapped cards download as PNG; fonts
+import into OPFS and load through Skia, reusing the
+shared font settings keys; log export downloads the
+playback event log plus an in-memory app log tail;
+MetroEQ import reaches the settings host through a
+new optional MobileApp parameter. The storage page
+reports OPFS usage by category and can clear
+downloads; the backup page reuses the shared page
+with auto-backup hidden, since web has none.
+
+Backup export writes the shared zip format with a
+new WEB platform value, reading the database twice
+and requiring size and digest agreement so a
+concurrent write cannot tear the snapshot. Restore
+validates the archive against the shared limits in
+JS, stages the database in OPFS, applies portable
+settings, and reloads; startup swaps the staged
+database in before Room opens it and keeps a rollback
+copy until the open succeeds. Legacy preference-file
+settings, database version 1, WAL sidecars, foreign
+backups, and playlist-file import remain unsupported
+on web and fail with the existing notices.
+
+Verified on the build host in a rootless Podman JDK
+25 container: shared and webApp wasmJs compile and
+the development distribution builds. Headless
+Chromium against that distribution: storage and
+backup pages render real content, backup export
+downloads a zip whose manifest, settings, and SQLite
+database verify, restoring it reloads into a working
+app, font import applies, MetroEQ import creates the
+profile through both picker paths, playlist cover
+pick, cancel, save, and display work, and log export
+downloads. Statistics export could not be driven
+headless because the share action needs play data;
+its PNG encode and anchor download are compile- and
+path-verified only. Safari and installed-PWA picker
+behaviour remain unverified.
+
+Assisted-By: Meta
+
+---
+ webApp/build.gradle.kts                       |  1 +
+ .../kotlin/com/metrolist/web/Main.kt          | 29 ++++++++++++++-----
+ .../kotlin/com/metrolist/web/WebDownloads.kt  |  2 +-
+ webApp/src/wasmJsMain/resources/sw.js         | 25 +++++++++++-----
+ 4 files changed, 42 insertions(+), 15 deletions(-)
+
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 763d70d7..4e1c4de8 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -43,6 +43,7 @@ kotlin {
+                 implementation(libs.room.runtime)
+                 implementation(libs.navigation3.browser)
+                 implementation(libs.kotlinx.coroutines.core)
++                implementation(libs.kotlinx.serialization.json)
+                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}")
+                 implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
+             }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 62bd6051..c2e5de55 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -54,6 +54,9 @@ import com.metrolist.shared.state.SongMetadataState
+ import com.metrolist.shared.state.contentCountryCodes
+ import com.metrolist.shared.ui.mobile.MobileApp
+ import com.metrolist.shared.ui.settings.SettingsChoice
++import com.metrolist.shared.ui.settings.SettingsPageId
++import com.metrolist.shared.web.applyPendingWebRestore
++import com.metrolist.shared.web.discardWebRestoreRollback
+ import com.metrolist.shared.ui.theme.ThemeColorExtractor
+ import com.metrolist.shared.ui.theme.getGradientColors
+ import com.metrolist.shared.utils.artworkColors
+@@ -278,8 +281,10 @@ private fun startWebKoin() {
+ fun main() {
+     configureImageLoader()
+     startWebKoin()
+-    ComposeViewport(viewportContainerId = "root") {
+-        WebApp()
++    applyPendingWebRestore {
++        ComposeViewport(viewportContainerId = "root") {
++            WebApp()
++        }
+     }
+ }
+ 
+@@ -304,6 +309,9 @@ private fun WebApp() {
+     LaunchedEffect(database) {
+         SongLikeState.recoverDatabaseLikes(database)
+         SongMetadataState.bind(database, scope)
++        // The database opened, so a restore rollback copy from
++        // the previous load is no longer needed.
++        runCatching { discardWebRestoreRollback() }
+     }
+     val listenTogetherManager = remember(playbackController) {
+         val monotonicOrigin = TimeSource.Monotonic.markNow()
+@@ -374,11 +382,12 @@ private fun WebApp() {
+         lyricsShareAction = { viewModel ->
+             { text: String -> shareTextJs(text.toJsString()) }
+         },
+-        onExportStatistics = { false },
+-        onPickPlaylistCover = { null },
+-        onSavePlaylistCover = { _, _, _ ->
+-            Result.failure(UnsupportedOperationException("Playlist covers are not available on the web yet."))
++        onExportStatistics = { image -> exportStatisticsImage(image) },
++        onPickPlaylistCover = { pickPlaylistCover() },
++        onSavePlaylistCover = { playlist, bytes, uploadToYouTube ->
++            savePlaylistCover(database, playlist, bytes, uploadToYouTube)
+         },
++        rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
+         touchExplorationEnabled = false,
+         resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
+         systemCountry = languageTag.substringAfter('-', "").uppercase(),
+@@ -402,7 +411,13 @@ private fun WebApp() {
+             routeFragment.value = fragment
+             replaceFragment(fragment.toJsString())
+         },
+-        iosSettingsPageContent = { _, _ -> },
++        iosSettingsPageContent = { page, onDownloads ->
++            when (page) {
++                SettingsPageId.STORAGE -> WebStorageSettingsPage(onDownloads)
++                SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage()
++                else -> {}
++            }
++        },
+         formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
+         loginContent = { _, onBack, _, _ ->
+             Column(Modifier.fillMaxSize().padding(24.dp)) {
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index 17a8c1a0..1688c9f7 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -161,5 +161,5 @@ suspend fun storageEstimate(): Pair<Long, Long>? {
+     val quota = parts.getOrNull(0)?.toLongOrNull() ?: return null
+     val usage = parts.getOrNull(1)?.toLongOrNull() ?: return null
+     if (quota <= 0) return null
+-    return quota to (quota - usage).coerceAtLeast(0)
++    return usage to (quota - usage).coerceAtLeast(0)
+ }
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 4d49993e..454187df 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -12,6 +12,8 @@
+ //   with byte-range support (spike 05: 206, Content-Range,
+ //   Accept-Ranges, content type from the file extension,
+ //   which the download writer chooses from the media type).
++//   Playlist covers picked on web live in OPFS too and are
++//   served the same way under /playlist-covers/<file>.
+ //
+ // Updates never interrupt playback or downloads: no blind
+ // skipWaiting. A waiting worker activates only when the page
+@@ -41,6 +43,11 @@ const CONTENT_TYPES = {
+   m4a: "audio/mp4",
+   mp4: "audio/mp4",
+   webm: "audio/webm",
++  jpg: "image/jpeg",
++  jpeg: "image/jpeg",
++  png: "image/png",
++  webp: "image/webp",
++  gif: "image/gif",
+ };
+ 
+ self.addEventListener("install", (event) => {
+@@ -108,7 +115,11 @@ self.addEventListener("fetch", (event) => {
+   const url = new URL(event.request.url);
+   if (event.request.method !== "GET" && event.request.method !== "HEAD") return;
+   if (url.origin === self.location.origin && url.pathname.startsWith("/downloads/")) {
+-    event.respondWith(serveDownload(event.request, url));
++    event.respondWith(serveOpfsFile(event.request, url, "/downloads/", "downloads"));
++    return;
++  }
++  if (url.origin === self.location.origin && url.pathname.startsWith("/playlist-covers/")) {
++    event.respondWith(serveOpfsFile(event.request, url, "/playlist-covers/", "playlist_covers"));
+     return;
+   }
+   if (url.origin === self.location.origin) {
+@@ -216,20 +227,20 @@ async function artworkFirst(request) {
+   return response;
+ }
+ 
+-async function serveDownload(request, url) {
+-  const id = decodeURIComponent(url.pathname.slice("/downloads/".length));
++async function serveOpfsFile(request, url, prefix, directory) {
++  const id = decodeURIComponent(url.pathname.slice(prefix.length));
+   if (!id || id.includes("/") || id.includes("..")) {
+-    return new Response("bad download id", { status: 400 });
++    return new Response("bad file id", { status: 400 });
+   }
+   let file;
+   try {
+     const root = await navigator.storage.getDirectory();
+-    const downloads = await root.getDirectoryHandle("downloads");
+-    const handle = await downloads.getFileHandle(id);
++    const dir = await root.getDirectoryHandle(directory);
++    const handle = await dir.getFileHandle(id);
+     file = await handle.getFile();
+   } catch (error) {
+     if (error && error.name === "NotFoundError") {
+-      return new Response("no such download", { status: 404 });
++      return new Response("no such file", { status: 404 });
+     }
+     throw error;
+   }
+-- 
+2.43.0
+

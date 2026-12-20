@@ -1,0 +1,536 @@
+From ea2701b43b5801bd19a952b8b0c5f7b4b36451e2 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 08:09:24 +0000
+Subject: [PATCH 011/117] [Proxy] Extend proxy contract
+
+A client that cannot run the direct implementation has no
+way to reach the catalogue, and the service interface has
+no server side to talk to.
+
+Add a plain Kotlin/JVM proxy module that depends on the
+shared desktop variant and runs the bare repository, the
+stream resolver, and the lyrics client per client session,
+wired by hand to mirror the non-web shared module without
+a token provider. Sessions are keyed by a hashed identity
+header, bounded by LRU and idle expiry, and the account
+cookie arrives per request, is installed under the session
+lock, and is cleared afterwards without being stored or
+logged.
+
+Add the typed JSON contract in common code: one request
+type per method, playlist pages and suggestion pages
+continued by opaque server-side handle, plain string
+continuations passed through, and a stable error envelope.
+Annotate the DTOs the contract carries for serialization
+and add the web playback resource type.
+
+Serve playback through signed, expiring media tokens.
+SABR audio collects from the start of the track into a
+bounded segment cache and ranges serve from it, waiting a
+bounded time for collection to reach a seek offset; direct
+URLs forward capped range requests. No mid-track SABR
+session opens, because that demands attestation the proxy
+cannot provide, and HLS answers unsupported.
+
+Exclude the desktop native and discovery libraries from
+the proxy distribution and document the settings, HLS,
+attestation, and continuation gaps in the module README.
+
+Rebased onto the seam series: the wire contract merges the
+web client's and the proxy's copies (rich session hello
+populated from the repository, typed lyrics request,
+previousHandle suggestions, bare-list responses), playback
+resolves through POST /api/player returning the unified
+WebPlaybackResource, and the proxy uses the project stream
+type clones. The web client adapts to the merged contract
+in this change.
+
+Assisted-By: Meta
+
+---
+ .../shared/api/MusicServiceModels.kt          |   7 +
+ .../shared/api/proxy/ProxyContract.kt         | 173 +++++++++++-------
+ .../com/metrolist/shared/model/Lyrics.kt      |   4 +
+ .../com/metrolist/shared/model/Models.kt      |   1 +
+ .../metrolist/shared/state/GlobalYouTube.kt   |   3 +-
+ .../youtube/playback/WebPlaybackResource.kt   |  34 ++--
+ .../playback/WebPlaybackResourceMapping.kt    |   2 +-
+ 7 files changed, 137 insertions(+), 87 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+index 96d569e5..43b75632 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+@@ -16,17 +16,20 @@ class PlaylistRemovalFailedException : Exception()
+ 
+ class PlaylistSongAlreadyPresentException : Exception()
+ 
++@Serializable
+ data class YouTubeHistoryEntry(
+     val song: SongItem,
+     val playedText: String,
+     val feedbackToken: String?,
+ )
+ 
++@Serializable
+ data class YouTubeHistoryResult(
+     val entries: List<YouTubeHistoryEntry>,
+     val complete: Boolean,
+ )
+ 
++@Serializable
+ data class YouTubeSearchHistoryEntry(
+     val query: String,
+     val feedbackToken: String?,
+@@ -53,17 +56,20 @@ data class SongWatchInformation(
+     val description: String? = null,
+ )
+ 
++@Serializable
+ data class SongVoteBatchResult(
+     val authenticated: Boolean,
+     val succeededIds: List<String>,
+ )
+ 
++@Serializable
+ data class UploadSongResult(
+     val success: Boolean,
+     val failure: UploadFailure? = null,
+     val httpStatus: Int? = null,
+ )
+ 
++@Serializable
+ enum class UploadFailure {
+     SIGN_IN_REQUIRED,
+     UNSUPPORTED_TYPE,
+@@ -74,6 +80,7 @@ enum class UploadFailure {
+     UNKNOWN,
+ }
+ 
++@Serializable
+ data class LibraryItemsResult(
+     val items: List<YTItem>,
+     val complete: Boolean,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+index 70bc6a76..8f9c5ef2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -2,31 +2,28 @@ package com.metrolist.shared.api.proxy
+ 
+ import com.metrolist.shared.api.MusicLocale
+ import com.metrolist.shared.api.SessionState
++import com.metrolist.shared.api.SongPlayerInformation
++import com.metrolist.shared.api.SongWatchInformation
++import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+ import com.metrolist.shared.model.AccountInfo
++import com.metrolist.shared.model.AlbumPage
++import com.metrolist.shared.model.AlbumTiny
++import com.metrolist.shared.model.ArtistPageResult
++import com.metrolist.shared.model.BrowsePageData
++import com.metrolist.shared.model.HomePageData
++import com.metrolist.shared.model.HomeSection
++import com.metrolist.shared.model.ItemsPage
++import com.metrolist.shared.model.LyricsProvider
++import com.metrolist.shared.model.LyricsWithProvider
++import com.metrolist.shared.model.RadioQueuePage
+ import com.metrolist.shared.model.SearchFilter
++import com.metrolist.shared.model.SearchResultPage
++import com.metrolist.shared.model.SearchSuggestions
++import com.metrolist.shared.model.SearchSummaryPage
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import kotlinx.serialization.Serializable
+ 
+-/**
+- * Wire contract between the web client and the companion
+- * proxy. The proxy patch implements the server side of these
+- * exact types; do not rename fields without changing both.
+- *
+- * Every MVP [com.metrolist.shared.api.MusicService] method is
+- * POST /api/music/<method> with its XRequest DTO as JSON and
+- * either the method's result type, a [ValueResponse], or a
+- * [ProxyError] as the response body. Session establishment is
+- * POST /api/music/sessionHello. Lyrics and playback use
+- * [LyricsRequest] and [PlayerRequest] on their own endpoints
+- * (/api/music/lyrics and /api/music/player).
+- *
+- * Handles are opaque server-issued strings. The client stores
+- * a handle where the direct implementation keeps continuation
+- * state and sends it back unchanged; it never parses one.
+- */
+-
+-/** Error body for every proxy endpoint. */
+ @Serializable
+ data class ProxyError(
+     val code: String,
+@@ -42,42 +39,46 @@ class ProxyException(
+ 
+ object ProxyErrorCodes {
+     const val PLAYLIST_NOT_FOUND = "playlist_not_found"
++    const val PLAYLIST_SONG_ALREADY_PRESENT = "playlist_song_already_present"
++    const val PLAYLIST_REMOVAL_FAILED = "playlist_removal_failed"
+     const val SESSION_EXPIRED = "session_expired"
++    const val NOT_SIGNED_IN = "not_signed_in"
++    const val CONTINUATION_EXPIRED = "continuation_expired"
+     const val UNSUPPORTED = "unsupported"
+     const val BAD_REQUEST = "bad_request"
+-    const val UPSTREAM = "upstream"
++    const val RATE_LIMITED = "rate_limited"
++    const val UPSTREAM_HTTP = "upstream_http"
++    const val UPSTREAM_NETWORK = "upstream_network"
++    const val STREAM_RESOLVE_FAILED = "stream_resolve_failed"
++    const val SABR_ATTESTATION_REQUIRED = "sabr_attestation_required"
+     const val INTERNAL = "internal"
+ }
+ 
++@Serializable
++data class ValueResponse<T>(
++    val value: T? = null,
++)
++
+ @Serializable
+ data class SessionHelloRequest(
+-    val locale: MusicLocale,
+-    val cookiePresent: Boolean,
++    val locale: MusicLocale? = null,
++    val cookiePresent: Boolean = false,
+ )
+ 
+ @Serializable
+ data class SessionHelloResponse(
+     val session: SessionState,
+-    val hasAuthenticatedSession: Boolean,
+-    val canManagePlaylists: Boolean,
+-    val historyAvailable: Boolean,
+-    val historySyncEnabled: Boolean,
+-    val playbackReportingEnabled: Boolean,
+-    val account: AccountInfo?,
++    val locale: MusicLocale,
++    val cookiePresent: Boolean,
++    val hasAuthenticatedSession: Boolean = false,
++    val canManagePlaylists: Boolean = false,
++    val historyAvailable: Boolean = false,
++    val historySyncEnabled: Boolean = false,
++    val playbackReportingEnabled: Boolean = false,
++    val account: AccountInfo? = null,
++    val protocolVersion: Int = 1,
+ )
+ 
+-/** Wraps scalar and nullable results so bodies stay objects. */
+-@Serializable
+-data class ValueResponse<T>(
+-    val value: T,
+-)
+-
+-/**
+- * [com.metrolist.shared.api.PlaylistPage] on the wire. The
+- * direct page's pending continuations, seen set, session, and
+- * membership snapshot collapse into [handle]; [hasMore] says
+- * whether continuing is worthwhile.
+- */
+ @Serializable
+ data class PlaylistPageDto(
+     val sections: Map<String, List<YTItem>>,
+@@ -86,7 +87,6 @@ data class PlaylistPageDto(
+     val handle: String? = null,
+ )
+ 
+-/** [com.metrolist.shared.api.PlaylistSuggestions] on the wire. */
+ @Serializable
+ data class PlaylistSuggestionsDto(
+     val songs: List<SongItem>,
+@@ -94,29 +94,34 @@ data class PlaylistSuggestionsDto(
+     val handle: String? = null,
+ )
+ 
+-/** Playback resolution request; format and quality are names. */
++@Serializable
++data class HomeSectionsContinuationResponse(
++    val sections: List<HomeSection>,
++    val continuation: String? = null,
++)
++
++/**
++ * Playback resolution request. [formatPreference] is a
++ * container preference (`aac`, `opus`, `mp4`, or `webm`);
++ * [quality] is `auto`, `low`, or `high`. Both are optional.
++ */
+ @Serializable
+ data class PlayerRequest(
+     val videoId: String,
+-    val formatPreference: String,
+-    val quality: String,
++    val formatPreference: String? = null,
++    val quality: String? = null,
+ )
+ 
+-/** Lyrics lookup request, mirroring the lyrics settings. */
+ @Serializable
+ data class LyricsRequest(
+     val song: SongItem,
+-    val provider: String?,
+-    val order: List<String>,
+-    val enabledProviders: List<String>,
+-    val captionsEnabled: Boolean,
+-    val preferWords: Boolean,
++    val provider: LyricsProvider = LyricsProvider.AUTO,
++    val order: List<LyricsProvider> = emptyList(),
++    val enabledProviders: List<LyricsProvider> = emptyList(),
++    val captionsEnabled: Boolean = true,
++    val preferWords: Boolean = true,
+ )
+ 
+-// Per-method requests. Fields mirror the MusicService
+-// parameters; callbacks and opaque client-side objects are
+-// replaced by handles or dropped, as noted per type.
+-
+ @Serializable
+ data class GetHomePageDataRequest(
+     val params: String? = null,
+@@ -134,14 +139,14 @@ data class GetBrowsePageDataRequest(
+ 
+ @Serializable
+ data class GetHomeSectionsContinuationRequest(
+-    val token: String,
++    val continuation: String,
+     val isPersonal: Boolean = false,
+     val loadAllPages: Boolean = true,
+ )
+ 
+ @Serializable
+ data class GetBrowseShelfContinuationRequest(
+-    val token: String,
++    val continuation: String,
+     val setLogin: Boolean? = null,
+ )
+ 
+@@ -183,10 +188,10 @@ data class GetArtistRequest(
+     val channelId: String,
+ )
+ 
+-/** The page and onFailure parameters stay client-side. */
+ @Serializable
+ data class GetArtistSongsRequest(
+     val channelId: String,
++    val page: ArtistPageResult? = null,
+ )
+ 
+ @Serializable
+@@ -222,21 +227,15 @@ data class GetPlaylistPageDataRequest(
+     val applyContentFilters: Boolean = true,
+ )
+ 
+-/**
+- * Continuing needs the sections already shown so the server
+- * can merge; [handle] carries the continuation state.
+- */
+ @Serializable
+ data class ContinuePlaylistPageRequest(
+-    val handle: String?,
+-    val sections: Map<String, List<YTItem>>,
++    val handle: String,
+     val applyContentFilters: Boolean = true,
+ )
+ 
+ @Serializable
+ data class CompletePlaylistPageRequest(
+-    val handle: String?,
+-    val sections: Map<String, List<YTItem>>,
++    val handle: String,
+     val applyContentFilters: Boolean = true,
+ )
+ 
+@@ -245,7 +244,6 @@ data class GetPlaylistPlaybackPageRequest(
+     val playlistId: String,
+ )
+ 
+-/** [previousHandle] is the prior page's opaque reload handle. */
+ @Serializable
+ data class GetPlaylistSuggestionsRequest(
+     val playlistId: String,
+@@ -271,7 +269,6 @@ data class StartRadioRequest(
+     val videoId: String,
+ )
+ 
+-/** Both startRadioQueue overloads share this shape. */
+ @Serializable
+ data class StartRadioQueueRequest(
+     val videoId: String,
+@@ -352,3 +349,45 @@ data class SubscribeChannelRequest(
+ data class SaveAlbumToLibraryRequest(
+     val albumId: String,
+ )
++
++// Response type aliases, so client and server name the same
++// shapes. Direct DTO responses are not wrapped.
++typealias GetHomePageDataResponse = HomePageData
++typealias GetBrowsePageDataResponse = BrowsePageData
++typealias GetBrowseShelfContinuationResponse = ItemsPage<YTItem>
++typealias GetBrowseItemsResponse = List<YTItem>
++typealias GetPlaylistPageDataResponse = PlaylistPageDto
++typealias ContinuePlaylistPageResponse = PlaylistPageDto
++typealias CompletePlaylistPageResponse = PlaylistPageDto
++typealias GetPlaylistPlaybackPageResponse = PlaylistPageDto
++typealias SearchResponse = List<YTItem>
++typealias GetSearchSummaryResponse = SearchSummaryPage
++typealias SearchFilteredResponse = SearchResultPage
++typealias GetSearchSuggestionsResponse = ValueResponse<SearchSuggestions>
++typealias GetArtistResponse = ArtistPageResult
++typealias GetArtistSongsResponse = List<SongItem>
++typealias GetAlbumResponse = ValueResponse<AlbumPage>
++typealias GetAlbumYearResponse = ValueResponse<Int>
++typealias GetAlbumPlaybackPageResponse = ValueResponse<PlaylistPageDto>
++typealias GetAlbumVideoPageResponse = ValueResponse<AlbumPage>
++typealias FetchArtistThumbnailResponse = ValueResponse<String>
++typealias PlaylistSongIdsResponse = ValueResponse<List<String>>
++typealias PlaylistContainsSongResponse = ValueResponse<Boolean>
++typealias StartRadioResponse = List<SongItem>
++typealias StartRadioQueueResponse = RadioQueuePage
++typealias ContinueRadioQueueResponse = RadioQueuePage
++typealias StartArtistRadioResponse = List<SongItem>
++typealias GetMusicVideoCounterpartResponse = ValueResponse<MusicVideoCounterpart>
++typealias GetSongMetadataResponse = ValueResponse<SongItem>
++typealias GetSongsMetadataResponse = List<SongItem>
++typealias ResolveSongAlbumResponse = ValueResponse<AlbumTiny>
++typealias GetSongAlbumResponse = ValueResponse<AlbumTiny>
++typealias GetSongPlayerInformationResponse = ValueResponse<SongPlayerInformation>
++typealias GetSongWatchInformationResponse = ValueResponse<SongWatchInformation>
++typealias LikeVideoResponse = ValueResponse<Boolean>
++typealias DislikeVideoResponse = ValueResponse<Boolean>
++typealias UnlikeVideoResponse = ValueResponse<Boolean>
++typealias SubscribeChannelResponse = ValueResponse<Boolean>
++typealias GetPlaylistSuggestionsResponse = ValueResponse<PlaylistSuggestionsDto>
++typealias GetLyricsResponse = ValueResponse<LyricsWithProvider>
++typealias GetLyricsResultsResponse = List<LyricsWithProvider>
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
+index e7b1b0f0..0bcc8348 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
+@@ -104,6 +104,7 @@ data class MlxSongPart(
+     val endMs: Long? = null,
+ )
+ 
++@Serializable
+ data class MlxDocument(
+     val meta: MlxMeta = MlxMeta(),
+     val song: MlxSong = MlxSong(),
+@@ -175,6 +176,7 @@ private val UNISON_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+ private val UNISON_CURATOR_ID = Regex("[A-Za-z0-9][A-Za-z0-9._~-]*")
+ private val ISRC = Regex("[A-Za-z]{2}[A-Za-z0-9]{3}[0-9]{7}")
+ 
++@Serializable
+ data class LyricsWithProvider(
+     val lyrics: String,
+     val provider: String,
+@@ -182,12 +184,14 @@ data class LyricsWithProvider(
+     val isUserSelected: Boolean = false,
+ )
+ 
++@Serializable
+ enum class LyricsTimingKind {
+     UNSYNCED,
+     LINE_SYNCED,
+     WORD_SYNCED,
+ }
+ 
++@Serializable
+ data class LyricsProviderResult(
+     val provider: LyricsProvider,
+     val providerName: String,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
+index 1e09c9dd..df74e8de 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
+@@ -549,6 +549,7 @@ val YTItem.isPodcast: Boolean
+ 
+ fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
+ 
++@Serializable
+ enum class LyricsProvider {
+     AUTO,
+     USER,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
+index 41239919..a201c772 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
+@@ -36,8 +36,7 @@ private fun isContentLanguage(tag: String): Boolean {
+         (region.isEmpty() || region.first().isDigit() || region in platformCountryCodes)
+ }
+ 
+-// Blank hl requires the transport's blank-locale omission so YouTube can choose the language.
+-internal fun youTubeLanguage(tag: String): String {
++fun youTubeLanguage(tag: String): String {
+     val parts = tag.replace('_', '-').split('-')
+     return listOf(parts.joinToString("-"), parts.take(2).joinToString("-"), parts.first())
+         .firstOrNull { it in youTubeLanguageTags }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
+index c54f0fc6..31f1767a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
+@@ -6,20 +6,20 @@ import kotlinx.serialization.Serializable
+ data class WebPlaybackResource(
+     val videoId: String,
+     val mediaUrl: String,
+-    val expiresAtEpochMs: Long?,
+-    val mimeType: String?,
+-    val codecs: String?,
+-    val bitrate: Int?,
+-    val sampleRate: Int?,
+-    val contentLengthBytes: Long?,
+-    val durationSeconds: Long?,
+-    val loudnessDb: Double?,
+-    val perceptualLoudnessDb: Double?,
+-    val isLive: Boolean,
++    val expiresAt: Long? = null,
++    val mimeType: String? = null,
++    val codecs: String? = null,
++    val bitrate: Int? = null,
++    val sampleRate: Int? = null,
++    val contentLengthBytes: Long? = null,
++    val durationSeconds: Long? = null,
++    val loudnessDb: Double? = null,
++    val perceptualLoudnessDb: Double? = null,
++    val isLive: Boolean = false,
+     val video: WebVideoResource? = null,
+ ) {
+     override fun toString(): String =
+-        "WebPlaybackResource(videoId=$videoId, mediaUrl=<redacted>, expiresAtEpochMs=$expiresAtEpochMs, " +
++        "WebPlaybackResource(videoId=$videoId, mediaUrl=<redacted>, expiresAt=$expiresAt, " +
+             "mimeType=$mimeType, codecs=$codecs, bitrate=$bitrate, sampleRate=$sampleRate, " +
+             "contentLengthBytes=$contentLengthBytes, durationSeconds=$durationSeconds, " +
+             "loudnessDb=$loudnessDb, perceptualLoudnessDb=$perceptualLoudnessDb, isLive=$isLive, video=$video)"
+@@ -28,12 +28,12 @@ data class WebPlaybackResource(
+ @Serializable
+ data class WebVideoResource(
+     val mediaUrl: String,
+-    val width: Int?,
+-    val height: Int?,
+-    val mimeType: String?,
+-    val codecs: String?,
+-    val bitrate: Int?,
+-    val contentLengthBytes: Long?,
++    val width: Int? = null,
++    val height: Int? = null,
++    val mimeType: String? = null,
++    val codecs: String? = null,
++    val bitrate: Int? = null,
++    val contentLengthBytes: Long? = null,
+ ) {
+     override fun toString(): String =
+         "WebVideoResource(mediaUrl=<redacted>, width=$width, height=$height, mimeType=$mimeType, " +
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
+index 883a9772..c1da3862 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
+@@ -4,7 +4,7 @@ fun PlaybackResource.toWebPlaybackResource(): WebPlaybackResource =
+     WebPlaybackResource(
+         videoId = videoId,
+         mediaUrl = url,
+-        expiresAtEpochMs = expiresAt?.toEpochMilliseconds(),
++        expiresAt = expiresAt?.toEpochMilliseconds(),
+         mimeType = mimeType,
+         codecs = codecs,
+         bitrate = bitrate,
+-- 
+2.43.0
+

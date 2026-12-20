@@ -1,0 +1,615 @@
+From 3fddb8c760da0fe8cac78e6e11c78be0d77e3c87 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 07:51:47 +0000
+Subject: [PATCH 007/117] [Web] Add wasmJs target and proxy contract
+
+Shared code has no web target, so the browser client has
+nowhere to put platform actuals or a proxy-backed service.
+
+Add a bare wasmJs target to shared (browser() belongs in
+the web host module) with the Room compiler on kspWasmJs,
+and a webMain source set depending on skikoMain. Reparent
+skikoMain onto commonMain and give iosMain its own
+nonWebMain edge, so web reaches the Skia actuals without
+the direct implementation. Add the ktor-client-js catalog
+entry and coil-network-ktor3 for webMain. Drop the
+generated BuildConfig HiddenFromObjC annotation, which
+does not exist on wasmJs.
+
+Add web actuals for the common expect surface: real small
+implementations where the browser provides them (console
+logging, window.open, navigator and Intl formatting,
+localStorage settings, pure-Kotlin MD5, Ktor Js client),
+unsupported stubs where it cannot (cast, DeviceConnect,
+listen-together codec, wrapped audio, blur, marquee), and
+structural stubs for VideoPlayer and the Room builder,
+which still needs an OPFS SQLite driver. Pre-rebase
+actuals for the patch 5 expects are included and marked;
+their signatures need reconciling at rebase.
+
+Add the proxy wire contract in commonMain and
+ProxyMusicService in webMain: typed JSON POSTs to
+same-origin /api/music/<method>, session hello on init,
+cookie custody in localStorage sent as a header and never
+logged, post-MVP methods throwing
+UnsupportedFeatureException, and ProxyError mapping onto
+the existing exception types. Annotate the model DTOs the
+contract carries.
+
+This tree still fails wasm compilation on the commonMain
+files that reference the direct transport; that closure
+moves in the seam patches this will be rebased onto. No
+build was run for this skeleton: the build host was
+unreachable over SSH, and builds do not run locally.
+
+Assisted-By: Meta
+---
+ gradle/libs.versions.toml                     |   1 +
+ shared/build.gradle.kts                       |  27 +-
+ .../shared/api/MusicServiceModels.kt          |   3 +
+ .../shared/api/UnsupportedFeatureException.kt |  13 +
+ .../api/musicvideo/MusicVideoCounterpart.kt   |   1 +
+ .../shared/api/proxy/ProxyContract.kt         | 354 ++++++++++++++++++
+ .../com/metrolist/shared/model/ItemsPage.kt   |   3 +
+ .../com/metrolist/shared/model/Models.kt      |   1 +
+ .../metrolist/shared/model/RadioQueuePage.kt  |   3 +
+ 9 files changed, 399 insertions(+), 7 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 4c830a82..66f05679 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+ sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
+ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-alpha04" }
+ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
++ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+ ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+ ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 3719c70b..93678d3a 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -331,6 +331,10 @@ kotlin {
+         compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+     }
+ 
++    // Bare wasmJs in shared: browser() belongs in the web host
++    // module; declaring it here collides clean tasks (spike 02).
++    wasmJs()
++
+     listOf(
+         iosArm64(),
+         iosSimulatorArm64(),
+@@ -478,10 +482,9 @@ kotlin {
+                 implementation(libs.media3.okhttp)
+             }
+         }
+-        // Desktop and iOS both render through Skia.
+         val skikoMain =
+             create("skikoMain") {
+-                dependsOn(nonWebMain)
++                dependsOn(getByName("commonMain"))
+             }
+         getByName("desktopMain") {
+             dependsOn(jvmSharedMain)
+@@ -511,6 +514,7 @@ kotlin {
+         }
+         getByName("iosMain") {
+             dependsOn(skikoMain)
++            dependsOn(nonWebMain)
+             dependencies {
+                 implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
+                     exclude(group = "org.jetbrains.skiko", module = "skiko")
+@@ -520,6 +524,19 @@ kotlin {
+                 implementation("no.synth:kmp-zip:2.1.0")
+             }
+         }
++        val webMain =
++            maybeCreate("webMain").apply {
++                dependsOn(skikoMain)
++                dependencies {
++                    implementation(libs.ktor.client.js)
++                    implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
++                        exclude(group = "org.jetbrains.skiko", module = "skiko")
++                    }
++                }
++            }
++        getByName("wasmJsMain") {
++            dependsOn(webMain)
++        }
+     }
+ 
+     targets.all {
+@@ -774,11 +791,6 @@ val generateBuildConfig =
+                 """
+                 package com.metrolist.shared
+ 
+-                import kotlin.experimental.ExperimentalObjCRefinement
+-                import kotlin.native.HiddenFromObjC
+-
+-                @OptIn(ExperimentalObjCRefinement::class)
+-                @HiddenFromObjC
+                 object BuildConfig {
+                     const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
+                     const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
+@@ -808,6 +820,7 @@ dependencies {
+     add("kspDesktop", libs.room.compiler)
+     add("kspIosArm64", libs.room.compiler)
+     add("kspIosSimulatorArm64", libs.room.compiler)
++    add("kspWasmJs", libs.room.compiler)
+ }
+ 
+ class RoomSchemaArgProvider(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+index cd5cdf20..96d569e5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
+@@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.model.toSongItem
++import kotlinx.serialization.Serializable
+ 
+ 
+ internal class YouTubeSessionExpiredException : Exception()
+@@ -31,6 +32,7 @@ data class YouTubeSearchHistoryEntry(
+     val feedbackToken: String?,
+ )
+ 
++@Serializable
+ data class SongPlayerInformation(
+     val title: String? = null,
+     val artist: String? = null,
+@@ -41,6 +43,7 @@ data class SongPlayerInformation(
+     val isLive: Boolean = false,
+ )
+ 
++@Serializable
+ data class SongWatchInformation(
+     val artist: String? = null,
+     val subscriberCount: String? = null,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
+new file mode 100644
+index 00000000..a78e7e7f
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
+@@ -0,0 +1,13 @@
++package com.metrolist.shared.api
++
++/**
++ * Thrown when a feature is not available on this platform or
++ * through this [MusicService] implementation. The message is
++ * user-facing notice text.
++ *
++ * NOTE (patch 6, pre-rebase): patch 5 may introduce this type;
++ * if it does, delete this copy at rebase and keep one.
++ */
++class UnsupportedFeatureException(
++    message: String,
++) : Exception(message)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
+index 9cf2585e..d3aba27f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
+@@ -48,6 +48,7 @@ data class CounterpartPositionMap(
+         )
+ }
+ 
++@Serializable
+ data class MusicVideoCounterpart(
+     val sourceVideoId: String,
+     val targetVideoId: String,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+new file mode 100644
+index 00000000..70bc6a76
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -0,0 +1,354 @@
++package com.metrolist.shared.api.proxy
++
++import com.metrolist.shared.api.MusicLocale
++import com.metrolist.shared.api.SessionState
++import com.metrolist.shared.model.AccountInfo
++import com.metrolist.shared.model.SearchFilter
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.model.YTItem
++import kotlinx.serialization.Serializable
++
++/**
++ * Wire contract between the web client and the companion
++ * proxy. The proxy patch implements the server side of these
++ * exact types; do not rename fields without changing both.
++ *
++ * Every MVP [com.metrolist.shared.api.MusicService] method is
++ * POST /api/music/<method> with its XRequest DTO as JSON and
++ * either the method's result type, a [ValueResponse], or a
++ * [ProxyError] as the response body. Session establishment is
++ * POST /api/music/sessionHello. Lyrics and playback use
++ * [LyricsRequest] and [PlayerRequest] on their own endpoints
++ * (/api/music/lyrics and /api/music/player).
++ *
++ * Handles are opaque server-issued strings. The client stores
++ * a handle where the direct implementation keeps continuation
++ * state and sends it back unchanged; it never parses one.
++ */
++
++/** Error body for every proxy endpoint. */
++@Serializable
++data class ProxyError(
++    val code: String,
++    val message: String,
++    val retryable: Boolean = false,
++)
++
++class ProxyException(
++    val code: String,
++    message: String,
++    val retryable: Boolean = false,
++) : Exception(message)
++
++object ProxyErrorCodes {
++    const val PLAYLIST_NOT_FOUND = "playlist_not_found"
++    const val SESSION_EXPIRED = "session_expired"
++    const val UNSUPPORTED = "unsupported"
++    const val BAD_REQUEST = "bad_request"
++    const val UPSTREAM = "upstream"
++    const val INTERNAL = "internal"
++}
++
++@Serializable
++data class SessionHelloRequest(
++    val locale: MusicLocale,
++    val cookiePresent: Boolean,
++)
++
++@Serializable
++data class SessionHelloResponse(
++    val session: SessionState,
++    val hasAuthenticatedSession: Boolean,
++    val canManagePlaylists: Boolean,
++    val historyAvailable: Boolean,
++    val historySyncEnabled: Boolean,
++    val playbackReportingEnabled: Boolean,
++    val account: AccountInfo?,
++)
++
++/** Wraps scalar and nullable results so bodies stay objects. */
++@Serializable
++data class ValueResponse<T>(
++    val value: T,
++)
++
++/**
++ * [com.metrolist.shared.api.PlaylistPage] on the wire. The
++ * direct page's pending continuations, seen set, session, and
++ * membership snapshot collapse into [handle]; [hasMore] says
++ * whether continuing is worthwhile.
++ */
++@Serializable
++data class PlaylistPageDto(
++    val sections: Map<String, List<YTItem>>,
++    val isOffline: Boolean = false,
++    val hasMore: Boolean = false,
++    val handle: String? = null,
++)
++
++/** [com.metrolist.shared.api.PlaylistSuggestions] on the wire. */
++@Serializable
++data class PlaylistSuggestionsDto(
++    val songs: List<SongItem>,
++    val canReload: Boolean = false,
++    val handle: String? = null,
++)
++
++/** Playback resolution request; format and quality are names. */
++@Serializable
++data class PlayerRequest(
++    val videoId: String,
++    val formatPreference: String,
++    val quality: String,
++)
++
++/** Lyrics lookup request, mirroring the lyrics settings. */
++@Serializable
++data class LyricsRequest(
++    val song: SongItem,
++    val provider: String?,
++    val order: List<String>,
++    val enabledProviders: List<String>,
++    val captionsEnabled: Boolean,
++    val preferWords: Boolean,
++)
++
++// Per-method requests. Fields mirror the MusicService
++// parameters; callbacks and opaque client-side objects are
++// replaced by handles or dropped, as noted per type.
++
++@Serializable
++data class GetHomePageDataRequest(
++    val params: String? = null,
++    val browseId: String = "FEmusic_home",
++    val setLogin: Boolean? = null,
++)
++
++@Serializable
++data class GetBrowsePageDataRequest(
++    val browseId: String,
++    val params: String? = null,
++    val title: String? = null,
++    val loadAllPages: Boolean = true,
++)
++
++@Serializable
++data class GetHomeSectionsContinuationRequest(
++    val token: String,
++    val isPersonal: Boolean = false,
++    val loadAllPages: Boolean = true,
++)
++
++@Serializable
++data class GetBrowseShelfContinuationRequest(
++    val token: String,
++    val setLogin: Boolean? = null,
++)
++
++@Serializable
++data class GetBrowseItemsRequest(
++    val browseId: String,
++    val params: String? = null,
++)
++
++@Serializable
++data class SearchRequest(
++    val query: String,
++    val recordSearchHistory: Boolean = false,
++)
++
++@Serializable
++data class GetSearchSummaryRequest(
++    val query: String,
++    val recordSearchHistory: Boolean = false,
++)
++
++@Serializable
++data class SearchFilteredRequest(
++    val query: String,
++    val filter: SearchFilter,
++    val continuation: String? = null,
++    val recordSearchHistory: Boolean = false,
++    val allowOfflineFallback: Boolean = true,
++    val applyContentFilters: Boolean = true,
++)
++
++@Serializable
++data class GetSearchSuggestionsRequest(
++    val query: String,
++)
++
++@Serializable
++data class GetArtistRequest(
++    val channelId: String,
++)
++
++/** The page and onFailure parameters stay client-side. */
++@Serializable
++data class GetArtistSongsRequest(
++    val channelId: String,
++)
++
++@Serializable
++data class GetAlbumRequest(
++    val albumId: String,
++    val loadAllPages: Boolean = true,
++    val applyContentFilters: Boolean = true,
++)
++
++@Serializable
++data class GetAlbumYearRequest(
++    val albumId: String,
++)
++
++@Serializable
++data class GetAlbumPlaybackPageRequest(
++    val albumId: String,
++)
++
++@Serializable
++data class GetAlbumVideoPageRequest(
++    val albumId: String,
++)
++
++@Serializable
++data class FetchArtistThumbnailRequest(
++    val browseId: String,
++)
++
++@Serializable
++data class GetPlaylistPageDataRequest(
++    val playlistId: String,
++    val applyContentFilters: Boolean = true,
++)
++
++/**
++ * Continuing needs the sections already shown so the server
++ * can merge; [handle] carries the continuation state.
++ */
++@Serializable
++data class ContinuePlaylistPageRequest(
++    val handle: String?,
++    val sections: Map<String, List<YTItem>>,
++    val applyContentFilters: Boolean = true,
++)
++
++@Serializable
++data class CompletePlaylistPageRequest(
++    val handle: String?,
++    val sections: Map<String, List<YTItem>>,
++    val applyContentFilters: Boolean = true,
++)
++
++@Serializable
++data class GetPlaylistPlaybackPageRequest(
++    val playlistId: String,
++)
++
++/** [previousHandle] is the prior page's opaque reload handle. */
++@Serializable
++data class GetPlaylistSuggestionsRequest(
++    val playlistId: String,
++    val previousHandle: String? = null,
++)
++
++@Serializable
++data class PlaylistSongIdsRequest(
++    val playlistId: String,
++    val allowOfflineFallback: Boolean = true,
++    val refresh: Boolean = false,
++)
++
++@Serializable
++data class PlaylistContainsSongRequest(
++    val playlistId: String,
++    val videoId: String,
++    val allowOfflineFallback: Boolean = true,
++)
++
++@Serializable
++data class StartRadioRequest(
++    val videoId: String,
++)
++
++/** Both startRadioQueue overloads share this shape. */
++@Serializable
++data class StartRadioQueueRequest(
++    val videoId: String,
++    val classic: Boolean? = null,
++    val playlistId: String? = null,
++    val params: String? = null,
++)
++
++@Serializable
++data class ContinueRadioQueueRequest(
++    val continuation: String,
++)
++
++@Serializable
++data class StartArtistRadioRequest(
++    val channelId: String,
++)
++
++@Serializable
++data class GetMusicVideoCounterpartRequest(
++    val videoId: String,
++    val params: String? = null,
++)
++
++@Serializable
++data class GetSongMetadataRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class GetSongsMetadataRequest(
++    val videoIds: List<String>,
++)
++
++@Serializable
++data class ResolveSongAlbumRequest(
++    val song: SongItem,
++)
++
++@Serializable
++data class GetSongAlbumRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class GetSongPlayerInformationRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class GetSongWatchInformationRequest(
++    val videoId: String,
++    val languageTag: String,
++)
++
++@Serializable
++data class LikeVideoRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class DislikeVideoRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class UnlikeVideoRequest(
++    val videoId: String,
++)
++
++@Serializable
++data class SubscribeChannelRequest(
++    val channelId: String,
++    val subscribe: Boolean,
++)
++
++@Serializable
++data class SaveAlbumToLibraryRequest(
++    val albumId: String,
++)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
+index 1ba01a83..3307a88c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
+@@ -1,6 +1,9 @@
+ package com.metrolist.shared.model
+ 
++import kotlinx.serialization.Serializable
++
+ /** One page of items plus the opaque token for the next page. */
++@Serializable
+ data class ItemsPage<T>(
+     val items: List<T>,
+     val continuation: String? = null,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
+index 47053b52..1e09c9dd 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
+@@ -336,6 +336,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+                 (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
+         }
+ 
++@Serializable
+ data class ArtistPageResult(
+     val sections: Map<String, List<YTItem>>,
+     val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
+index 83e39f91..648d65f3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
+@@ -1,13 +1,16 @@
+ package com.metrolist.shared.model
+ 
++import kotlinx.serialization.Serializable
+ import kotlin.random.Random
+ 
++@Serializable
+ data class RadioQueuePage(
+     val songs: List<SongItem>,
+     val chips: List<RadioQueueChip>,
+     val continuation: String? = null,
+ )
+ 
++@Serializable
+ data class RadioQueueChip(
+     val id: String,
+     val title: String,
+-- 
+2.43.0
+

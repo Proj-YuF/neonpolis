@@ -1,0 +1,158 @@
+From 40d981b13e4f5ae4df42c93e8530d9b7e9026475 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:41:09 +0000
+Subject: [PATCH 025/117] [Shell] Check for updates via version.txt build hash
+
+Deploy stamps one build hash into version.txt, the shell,
+and the service worker. The shell fetches version.txt past
+every cache on load, every 15 minutes, and when the tab
+becomes visible. A mismatch updates the service worker and
+surfaces the existing prompt, which applies on restart and
+never interrupts playback. Per-build cache names give an
+accepted update clean caches; artwork survives.
+
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          |  8 +--
+ webApp/src/wasmJsMain/resources/index.html    | 54 +++++++++++++++++++
+ webApp/src/wasmJsMain/resources/sw.js         | 16 ++----
+ webApp/src/wasmJsMain/resources/version.txt   |  1 +
+ 4 files changed, 61 insertions(+), 18 deletions(-)
+ create mode 100644 webApp/src/wasmJsMain/resources/version.txt
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 4e72b7f7..0e86363a 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -116,12 +116,8 @@ private external fun serviceWorkerUpdateReady(): Boolean
+ 
+ @JsFun(
+     """() => {
+-        // Shell owns apply: purge build caches, activate the
+-        // waiting worker, reload past the HTTP cache. A plain
+-        // SKIP_WAITING + reload paired the new build with
+-        // HTTP-cached composeResources and garbled strings
+-        // until a manual shift-refresh.
+-        if (window.__metrolistApplyUpdate) window.__metrolistApplyUpdate();
++        const worker = window.__metrolistSwWaiting;
++        if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+         else window.location.reload();
+     }""",
+ )
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index e9036e2f..2292221e 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -14,6 +14,7 @@
+ <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+ <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
+ <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
++<script>window.__BUILD_HASH__="dev";</script>
+ <style>
+ /* Material Web (labs/gb) system color tokens, baseline scheme.
+    Values from labs/gb/styles/color token sheets (md-sys-color). */
+@@ -237,6 +238,59 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+   };
+ })();
+ </script>
++<script>
++// Update check: /version.txt carries the deployed build hash
++// and is always fetched past every cache. A mismatch asks the
++// service worker to update; the waiting worker surfaces the
++// in-app prompt (apply on restart, never interrupt playback).
++(function(){
++  if(!('serviceWorker' in navigator))return;
++  var current=window.__BUILD_HASH__;
++  if(!current||current==='dev')return;
++  function flag(worker){
++    window.__metrolistSwUpdate=true;
++    // No waiting worker: applying the prompt reloads. The
++    // prompt's apply path posts SKIP_WAITING to this object.
++    window.__metrolistSwWaiting=worker||{
++      postMessage:function(){window.location.reload();}
++    };
++  }
++  function watch(reg){
++    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
++    reg.addEventListener('updatefound',function(){
++      var w=reg.installing;if(!w)return;
++      w.addEventListener('statechange',function(){
++        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w);
++      });
++    });
++  }
++  function check(){
++    fetch('/version.txt',{cache:'no-store'}).then(function(r){
++      return r.ok?r.text():null;
++    }).then(function(t){
++      if(!t||t.trim()===current)return;
++      navigator.serviceWorker.getRegistration().then(function(reg){
++        if(!reg){flag(null);return;}
++        watch(reg);
++        reg.update().then(function(){
++          if(reg.waiting)flag(reg.waiting);
++          // Hash changed but no waiting worker (e.g. only
++          // static assets changed): still prompt; applying
++          // reloads past the old caches.
++          else setTimeout(function(){
++            if(reg.waiting)flag(reg.waiting);else flag(null);
++          },3000);
++        }).catch(function(){flag(null);});
++      });
++    }).catch(function(){});
++  }
++  check();
++  setInterval(check,15*60*1000);
++  document.addEventListener('visibilitychange',function(){
++    if(document.visibilityState==='visible')check();
++  });
++})();
++</script>
+ <script src="metrolist.js"></script>
+ </body>
+ </html>
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 9fc6fc4f..501df5ec 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -19,10 +19,10 @@
+ // prompt. First install claims clients so the first load is
+ // controlled without a reload.
+ 
+-const VERSION = "v3";
+-const PRECACHE = `metrolist-precache-${VERSION}`;
+-const RUNTIME = `metrolist-runtime-${VERSION}`;
+-const ARTWORK = `metrolist-artwork-${VERSION}`;
++const BUILD_HASH = "dev";
++const PRECACHE = `metrolist-precache-${BUILD_HASH}`;
++const RUNTIME = `metrolist-runtime-${BUILD_HASH}`;
++const ARTWORK = "metrolist-artwork-v1";
+ const PRECACHE_URLS = [
+   "/",
+   "/index.html",
+@@ -114,14 +114,6 @@ self.addEventListener("fetch", (event) => {
+   if (url.origin === self.location.origin) {
+     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
+     if (url.pathname === "/version.txt") return;
+-    // Shell documents are network-first: a cache-first shell
+-    // pins the client to the build that precached it, and a
+-    // broken shell cannot surface its own update prompt.
+-    if (event.request.mode === "navigate" ||
+-        url.pathname === "/" || url.pathname === "/index.html") {
+-      event.respondWith(networkFirst(event.request));
+-      return;
+-    }
+     event.respondWith(cacheFirst(event.request));
+     return;
+   }
+diff --git a/webApp/src/wasmJsMain/resources/version.txt b/webApp/src/wasmJsMain/resources/version.txt
+new file mode 100644
+index 00000000..38f8e886
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/version.txt
+@@ -0,0 +1 @@
++dev
+-- 
+2.43.0
+

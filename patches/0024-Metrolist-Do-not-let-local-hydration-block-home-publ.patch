@@ -1,0 +1,66 @@
+From 5ed27a303693610a3645c3293a961dfa3dd41a1f Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:25:11 +0000
+Subject: [PATCH 024/117] [Metrolist] Do not let local hydration block home
+ publish
+
+Between decoding the home response and publishing it,
+loadHomeData awaits two local database reads: stored
+song metadata for hydration, and the liked-songs count
+for the user-playlist snapshot. Either throwing turned
+a successful remote load into the home error state,
+even though both are optional decoration on remote
+content that had already arrived.
+
+Both reads now log and degrade: metadata hydration
+falls back to the fallback songs only, and the liked
+count falls back to zero, matching the existing guard
+on the local-playlists read beside it. Cancellation
+still propagates.
+
+Assisted-By: Meta
+---
+ .../shared/viewmodels/HomeViewModel.kt        | 20 +++++++++++++++++--
+ 1 file changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+index e6fe9f07..afffdf97 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+@@ -1615,7 +1615,15 @@ class HomeViewModel(
+                 .map(SongItem::id)
+                 .filter(String::isNotBlank)
+                 .distinct()
+-        val storedSongs = database.dao().getSongsByIds(sectionSongIds).map(Song::toSongItem)
++        val storedSongs =
++            try {
++                database.dao().getSongsByIds(sectionSongIds).map(Song::toSongItem)
++            } catch (error: CancellationException) {
++                throw error
++            } catch (error: Exception) {
++                Logger.e(HOME_LOG_TAG, "metadata lookup failed", error)
++                emptyList()
++            }
+         Logger.d(
+             HOME_LOG_TAG,
+             "metadata lookup sectionSongs=${sectionSongIds.size} stored=${storedSongs.size} " +
+@@ -1662,7 +1670,15 @@ class HomeViewModel(
+ 
+     private suspend fun readUserPlaylists(): List<UserPlaylist> {
+         val playlists = mutableListOf<UserPlaylist>()
+-        val likedSongsCount = database.dao().likedSongsCount().first()
++        val likedSongsCount =
++            try {
++                database.dao().likedSongsCount().first()
++            } catch (error: CancellationException) {
++                throw error
++            } catch (error: Exception) {
++                Logger.e(HOME_LOG_TAG, "liked songs count failed", error)
++                0
++            }
+         val localPlaylists =
+             try {
+                 database.dao().allPlaylists().first()
+-- 
+2.43.0
+

@@ -1,0 +1,928 @@
+From 476d4209886e28317ded649cbcad5e3eaf30acd9 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:17:54 +0000
+Subject: [PATCH 015/117] [Shell] Add service worker and OPFS downloads
+
+The service worker precaches the shell, manifest, and
+icons under a versioned cache, runtime-caches the
+bundler assets and artwork cache-first, and never
+caches proxy API or media responses. Updates wait for
+the user: no blind skipWaiting, the host shows an
+update prompt, and activation reloads on restart so
+playback and downloads are never interrupted.
+
+Downloads stream signed media into OPFS files named
+by song id and container extension. The worker serves
+them under /downloads/ with byte ranges, 206 and
+Content-Range, following spike 05. Playback prefers
+the downloaded copy, removal deletes the file, and
+the host reports storage quota and free space from
+navigator.storage.estimate().
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 100 ++++++-
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 165 +++++++++++
+ .../metrolist/web/WebPlaybackController.kt    |   3 +-
+ webApp/src/wasmJsMain/resources/index.html    | 245 +++++++++++++++
+ webApp/src/wasmJsMain/resources/sw.js         | 280 ++++++++++++++++++
+ 5 files changed, 785 insertions(+), 8 deletions(-)
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+ create mode 100644 webApp/src/wasmJsMain/resources/sw.js
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index c4568705..451bbe64 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -2,6 +2,7 @@
+ 
+ package com.metrolist.web
+ 
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+@@ -10,7 +11,10 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.ComposeViewport
+@@ -33,6 +37,7 @@ import com.metrolist.shared.db.getDatabaseBuilder
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.back
+ import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
++import com.metrolist.shared.generated.resources.update_available_title
+ import com.metrolist.shared.listentogether.ListenTogetherManager
+ import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
+ import com.metrolist.shared.model.SongItem
+@@ -52,6 +57,7 @@ import com.metrolist.shared.youtube.playback.ContentHints
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.core.context.startKoin
+@@ -66,6 +72,57 @@ import kotlin.time.TimeSource
+ @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
+ private external fun removeShell()
+ 
++@JsFun(
++    """() => {
++        if (!('serviceWorker' in navigator)) return;
++        window.__metrolistSwUpdate = false;
++        navigator.serviceWorker.register('/sw.js').then((registration) => {
++            const watch = (worker) => {
++                if (!worker) return;
++                worker.addEventListener('statechange', () => {
++                    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
++                        window.__metrolistSwUpdate = true;
++                        window.__metrolistSwWaiting = worker;
++                    }
++                });
++            };
++            watch(registration.installing);
++            registration.addEventListener('updatefound', () => watch(registration.installing));
++            if (registration.waiting && navigator.serviceWorker.controller) {
++                window.__metrolistSwUpdate = true;
++                window.__metrolistSwWaiting = registration.waiting;
++            }
++        }).catch(() => {});
++        let reloading = false;
++        navigator.serviceWorker.addEventListener('controllerchange', () => {
++            // Update apply reloads past the HTTP cache itself.
++            if (window.__metrolistApplying) return;
++            if (reloading) return;
++            reloading = true;
++            const url = new URL(window.location.href);
++            url.searchParams.set('_update', Date.now().toString(36));
++            window.location.replace(url);
++        });
++    }""",
++)
++private external fun registerServiceWorker()
++
++@JsFun("() => !!window.__metrolistSwUpdate")
++private external fun serviceWorkerUpdateReady(): Boolean
++
++@JsFun(
++    """() => {
++        // Shell owns apply: purge build caches, activate the
++        // waiting worker, reload past the HTTP cache. A plain
++        // SKIP_WAITING + reload paired the new build with
++        // HTTP-cached composeResources and garbled strings
++        // until a manual shift-refresh.
++        if (window.__metrolistApplyUpdate) window.__metrolistApplyUpdate();
++        else window.location.reload();
++    }""",
++)
++private external fun applyServiceWorkerUpdate()
++
+ @JsFun("() => navigator.language || ''")
+ private external fun navigatorLanguage(): JsString
+ 
+@@ -176,7 +233,19 @@ fun main() {
+ 
+ @Composable
+ private fun WebApp() {
+-    LaunchedEffect(Unit) { removeShell() }
++    LaunchedEffect(Unit) {
++        removeShell()
++        registerServiceWorker()
++    }
++    var updateReady by remember { mutableStateOf(false) }
++    var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
++    LaunchedEffect(Unit) {
++        storage = storageEstimate()
++        while (true) {
++            delay(30_000)
++            if (serviceWorkerUpdateReady()) updateReady = true
++        }
++    }
+     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+     val playbackController = remember { WebPlaybackController() }
+@@ -211,6 +280,7 @@ private fun WebApp() {
+             .map { code -> SettingsChoice(code, regionDisplayName(code.toJsString()).toString()) }
+             .sortedBy(SettingsChoice::label)
+     }
++    Box(Modifier.fillMaxSize()) {
+     MobileApp(
+         database = database,
+         playbackController = playbackController,
+@@ -231,12 +301,17 @@ private fun WebApp() {
+         contentLanguageChoices = languageChoices,
+         contentCountryChoices = countryChoices,
+         appLanguageChoices = languageChoices,
+-        storageTotalBytes = null,
+-        storageFreeBytes = null,
+-        onRemoveDownloads = { 0 },
+-        onDownloadSongs = { 0 },
+-        onDownloadPlaylist = { 0 },
+-        onRemovePlaylistDownloads = { _, _ -> 0 },
++        storageTotalBytes = storage?.first,
++        storageFreeBytes = storage?.second,
++        onRemoveDownloads = { ids -> removeDownloads(ids) },
++        onDownloadSongs = { songs -> downloadSongs(songs) },
++        onDownloadPlaylist = { playlistId ->
++            val songs = runCatching {
++                GlobalYouTubeRepository.instance.getPlaylist(playlistId).values.flatten().filterIsInstance<SongItem>()
++            }.getOrDefault(emptyList())
++            downloadSongs(songs)
++        },
++        onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },
+         iosSettingsPageContent = { _, _ -> },
+         formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
+         loginContent = { _, onBack, _, _ ->
+@@ -251,4 +326,15 @@ private fun WebApp() {
+             }
+         },
+     )
++    if (updateReady) {
++        // Update prompt: apply on restart, never interrupt
++        // playback or downloads (DESIGN ruling 15).
++        Button(
++            onClick = { applyServiceWorkerUpdate() },
++            modifier = Modifier.padding(16.dp),
++        ) {
++            Text(stringResource(Res.string.update_available_title))
++        }
++    }
++    }
+ }
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+new file mode 100644
+index 00000000..17a8c1a0
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -0,0 +1,165 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.state.GlobalYouTubeRepository
++import kotlinx.coroutines.delay
++import kotlin.js.JsString
++import kotlin.js.toJsString
++
++// Downloads live as OPFS files under downloads/<id>.<ext>;
++// the service worker serves them back under /downloads/ with
++// byte ranges (spike 05). The extension carries the media
++// type because the worker cannot query the app database.
++// A localStorage index maps song id to file name so playback
++// can prefer the downloaded copy and removal can find it.
++//
++
++@JsFun(
++    """(token, fileName, url) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const response = await fetch(url);
++                if (!response.ok) throw new Error('http ' + response.status);
++                const root = await navigator.storage.getDirectory();
++                const dir = await root.getDirectoryHandle('downloads', { create: true });
++                const handle = await dir.getFileHandle(fileName, { create: true });
++                const writable = await handle.createWritable();
++                await response.body.pipeTo(writable);
++                try { await navigator.storage.persist(); } catch (e) {}
++                window.__metrolistDl[token] = 'ok';
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + (e && e.message ? e.message : String(e));
++            }
++        })();
++    }""",
++)
++private external fun startDownloadJs(
++    token: JsString,
++    fileName: JsString,
++    url: JsString,
++)
++
++@JsFun(
++    """(token, fileName) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                const dir = await root.getDirectoryHandle('downloads');
++                await dir.removeEntry(fileName);
++                window.__metrolistDl[token] = 'ok';
++            } catch (e) {
++                window.__metrolistDl[token] = (e && e.name === 'NotFoundError') ? 'ok' : 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startRemoveJs(
++    token: JsString,
++    fileName: JsString,
++)
++
++@JsFun(
++    """(token) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const estimate = await navigator.storage.estimate();
++                window.__metrolistDl[token] = 'ok:' + (estimate.quota || 0) + ':' + (estimate.usage || 0);
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startEstimateJs(token: JsString)
++
++@JsFun(
++    """(token) => {
++        const map = window.__metrolistDl || {};
++        const value = map[token];
++        if (value !== undefined) delete map[token];
++        return value === undefined ? null : value;
++    }""",
++)
++private external fun takeResultJs(token: JsString): JsString?
++
++@JsFun("(key) => { try { return window.localStorage.getItem(key); } catch (e) { return null; } }")
++private external fun localGet(key: JsString): JsString?
++
++@JsFun("(key, value) => { try { window.localStorage.setItem(key, value); } catch (e) {} }")
++private external fun localSet(
++    key: JsString,
++    value: JsString,
++)
++
++@JsFun("(key) => { try { window.localStorage.removeItem(key); } catch (e) {} }")
++private external fun localRemove(key: JsString)
++
++private var tokenCounter = 0
++
++private suspend fun awaitToken(token: String): String {
++    while (true) {
++        takeResultJs(token.toJsString())?.toString()?.let { return it }
++        delay(200)
++    }
++}
++
++private fun indexKey(songId: String): String = "metrolist.download.$songId"
++
++/** File name of the downloaded copy, or null. Playback prefers it. */
++fun downloadedFileName(songId: String): String? =
++    localGet(indexKey(songId).toJsString())?.toString()?.takeIf(String::isNotBlank)
++
++suspend fun downloadSongs(songs: List<SongItem>): Int {
++    var downloaded = 0
++    for (song in songs) {
++        if (downloadedFileName(song.id) != null) {
++            downloaded++
++            continue
++        }
++        val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            ?: continue
++        // The proxy resolves AAC for web playback; the signed
++        // media URL carries no extension, so the writer names
++        // the file for the container the worker must report.
++        val fileName = "${song.id}.m4a"
++        val token = "dl${tokenCounter++}"
++        startDownloadJs(token.toJsString(), fileName.toJsString(), url.toJsString())
++        if (awaitToken(token) == "ok") {
++            localSet(indexKey(song.id).toJsString(), fileName.toJsString())
++            downloaded++
++        }
++    }
++    return downloaded
++}
++
++suspend fun removeDownloads(songIds: List<String>): Int {
++    var removed = 0
++    for (songId in songIds) {
++        val fileName = downloadedFileName(songId) ?: continue
++        val token = "rm${tokenCounter++}"
++        startRemoveJs(token.toJsString(), fileName.toJsString())
++        if (awaitToken(token) == "ok") {
++            localRemove(indexKey(songId).toJsString())
++            removed++
++        }
++    }
++    return removed
++}
++
++/** Pair of total quota and free bytes, or null when unknown. */
++suspend fun storageEstimate(): Pair<Long, Long>? {
++    val token = "est${tokenCounter++}"
++    startEstimateJs(token.toJsString())
++    val result = awaitToken(token)
++    if (!result.startsWith("ok:")) return null
++    val parts = result.removePrefix("ok:").split(":")
++    val quota = parts.getOrNull(0)?.toLongOrNull() ?: return null
++    val usage = parts.getOrNull(1)?.toLongOrNull() ?: return null
++    if (quota <= 0) return null
++    return quota to (quota - usage).coerceAtLeast(0)
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 8228238a..479cd7a4 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -236,7 +236,8 @@ class WebPlaybackController : PlaybackController {
+             (song.thumbnail ?: "").toJsString(),
+         )
+         scope.launch {
+-            val url = runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            val url = downloadedFileName(song.id)?.let { "/downloads/$it" }
++                ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
+             if (playGeneration != generation) return@launch
+             if (url.isNullOrBlank()) {
+                 mutableState.value = mutableState.value.copy(
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index 9fe3a613..3895440e 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -54,6 +54,251 @@
+   <div class="nav"><i></i><i></i><i></i><i></i></div>
+ </div>
+ <noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
++<script>
++// Builds HomeLoadingPlaceholder geometry with its own formulas:
++// chip widths, speedDialLayout (160dp target, min 3 cols BIG,
++// rows 3/2/1 at 3/4/6 cols), landscape shelves at medium width
++// or compact height, carousel tile from currentGridThumbnailHeight.
++(function(){
++  var CHIPS=[72,96,64,88,76,104,68];
++  function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
++  function build(){
++    var w=window.innerWidth,h=window.innerHeight;
++    var rail=w>=600?96:0, cw=w-rail;
++    var wide=cw>=840, pad=wide?24:16;
++    var landscape=cw>=600||h<480;
++    var avail=Math.min(cw,1400)-pad*2;
++    var cols=Math.max(3,Math.floor(avail/160));
++    var rows=cols>=6?1:cols>=4?2:3;
++    var landTile=wide?170:136;
++    var sdCols=landscape?Math.floor(avail/(landTile+6))+1:cols;
++    var sdRows=landscape?3:rows;
++    var tileCols=Math.max(3,Math.floor((cw-32)/160));
++    var tile=(cw-32-6*(tileCols-1))/tileCols;
++    var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
++    var root=document.getElementById('shell-content');
++    if(!root)return; // shell removed on first Compose frame
++    root.textContent='';
++    var chips=document.createElement('div');chips.className='chips';
++    CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
++    root.appendChild(chips);
++    function shelf(carousel){
++      var s=document.createElement('div');
++      s.className='shelf'+(carousel?' carousel':'');
++      var t=document.createElement('div');t.className='stitle';
++      t.appendChild(block(''));s.appendChild(t);return s;
++    }
++    var sd=shelf(false);
++    for(var r=0;r<sdRows;r++){
++      var row=document.createElement('div');row.className='row';
++      for(var c=0;c<sdCols;c++){
++        var t=block('tile');
++        if(landscape){t.style.width=landTile+'px';t.style.height=landTile+'px';}
++        else{t.style.flex='1';}
++        row.appendChild(t);
++      }
++      sd.appendChild(row);
++    }
++    if(!landscape){var sp=document.createElement('div');sp.className='spacer30';sd.appendChild(sp);}
++    root.appendChild(sd);
++    for(var i=0;i<3;i++){
++      var car=shelf(true);
++      var crow=document.createElement('div');crow.className='row';
++      for(var j=0;j<carCount;j++){
++        var item=document.createElement('div');item.className='citem';
++        item.style.width=tile+'px';
++        item.appendChild(block('tile'));
++        item.appendChild(block('l1'));
++        item.appendChild(block('l2'));
++        crow.appendChild(item);
++      }
++      car.appendChild(crow);root.appendChild(car);
++    }
++  }
++  build();
++  var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
++})();
++</script>
++<script>
++// Initial-load card: PerformanceObserver resource tracking.
++// Deploy injects window.__LOAD_TOTALS__ {files,bytes} for the
++// assembled distribution; without it totals track what has
++// been observed so far.
++(function(){
++  var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
++  var totals=window.__LOAD_TOTALS__||null;
++  var el=function(id){return document.getElementById(id);};
++  function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
++  function render(){
++    if(done||!el('load-card'))return;
++    el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
++    el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
++    el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
++    var pct=totals&&totals.bytes?Math.min(100,bytes/totals.bytes*100):0;
++    el('lc-fill').style.width=pct+'%';
++    el('lc-pct').textContent=totals?Math.floor(pct)+'%':'';
++    if(Date.now()-last>30000)el('load-card').classList.add('stalled');
++  }
++  function add(e){count++;bytes+=e.transferSize||e.encodedBodySize||e.decodedBodySize||0;last=Date.now();render();}
++  try{
++    var po=new PerformanceObserver(function(l){l.getEntries().forEach(add);});
++    po.observe({type:'resource',buffered:true});
++    po.observe({type:'navigation',buffered:true});
++  }catch(e){}
++  window.addEventListener('error',function(){var c=el('load-card');if(c&&!done)c.classList.add('stalled');},true);
++  el('lc-retry').addEventListener('click',function(){location.reload();});
++  var iv=setInterval(render,100);render();
++  // First Compose frame removes #shell; fade with it.
++  new MutationObserver(function(){
++    if(!document.getElementById('shell'))window.__loadCardDone();
++  }).observe(document.body,{childList:true});
++  window.__loadCardDone=function(){
++    done=true;clearInterval(iv);
++    var c=el('load-card');if(!c)return;
++    c.classList.add('fade');setTimeout(function(){c.remove();},350);
++  };
++})();
++</script>
++<script>
++// Update check: /version.txt carries the deployed build hash
++// and is always fetched past every cache. A mismatch asks the
++// service worker to update; the waiting worker surfaces the
++// in-app prompt (apply on restart, never interrupt playback).
++(function(){
++  // Strip the update cache-bust parameter apply() reloads
++  // with, so it never lingers in the visible URL.
++  try{
++    var u=new URL(window.location.href);
++    if(u.searchParams.has('_update')){
++      u.searchParams.delete('_update');
++      window.history.replaceState(window.history.state,'',u);
++    }
++  }catch(e){}
++  if(!('serviceWorker' in navigator))return;
++  var current=window.__BUILD_HASH__;
++  // Applying an update must not need a shift-refresh: purge
++  // every build cache (artwork survives), activate the
++  // waiting worker, then reload under a cache-busting URL
++  // so the navigation and its stable-URL subresources
++  // bypass the HTTP cache. The new worker also fetches
++  // stable URLs versioned and no-store (see sw.js).
++  var applying=false;
++  window.__metrolistApplyUpdate=function(){
++    if(applying)return;applying=true;window.__metrolistApplying=true;
++    var worker=window.__metrolistSwWaiting;
++    function reloadBusted(){
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
++    }
++    var reloaded=false;
++    function reloadOnce(){if(reloaded)return;reloaded=true;reloadBusted();}
++    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
++    function purge(){
++      if(!window.caches)return Promise.resolve();
++      return caches.keys().then(function(names){
++        return Promise.all(names.filter(function(n){
++          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
++        }).map(function(n){return caches.delete(n);}));
++      }).catch(function(){});
++    }
++    purge().then(function(){
++      if(worker&&worker.postMessage&&worker!==window.__metrolistSwReloadStub){
++        worker.postMessage({type:'SKIP_WAITING'});
++        setTimeout(reloadOnce,3000);
++      }else reloadOnce();
++    });
++  };
++  if(!current||current==='dev')return;
++  function flag(worker){
++    window.__metrolistSwUpdate=true;
++    // No waiting worker: applying the prompt reloads. The
++    // prompt's apply path posts SKIP_WAITING to this object.
++    window.__metrolistSwReloadStub={
++      postMessage:function(){window.__metrolistApplyUpdate();}
++    };
++    window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
++  }
++  function watch(reg){
++    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
++    reg.addEventListener('updatefound',function(){
++      var w=reg.installing;if(!w)return;
++      w.addEventListener('statechange',function(){
++        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w);
++      });
++    });
++  }
++  // A stale worker serving a stale shell must not trap the
++  // client: its in-app prompt may itself be broken (mixed-
++  // version string resources garble every label), so the
++  // waiting worker would never activate. On the initial
++  // check only -- before playback can start -- a mismatch
++  // force-activates the new worker and reloads once per
++  // target hash. Later checks keep prompt-only behaviour.
++  var firstCheck=true;
++  function heal(reg,target){
++    var key='metrolist-heal-'+target;
++    try{
++      if(sessionStorage.getItem(key))return false;
++      sessionStorage.setItem(key,'1');
++    }catch(e){}
++    var reloaded=false;
++    function reloadOnce(){
++      if(reloaded)return;reloaded=true;
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
++    }
++    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
++    function purgeAndReload(){
++      var jobs=[];
++      if(window.caches)caches.keys().then(function(names){
++        return Promise.all(names.filter(function(n){
++          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
++        }).map(function(n){return caches.delete(n);}));
++      }).then(reloadOnce,reloadOnce);
++      else reloadOnce();
++    }
++    if(!reg){purgeAndReload();return true;}
++    reg.update().then(function(){
++      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
++      else if(reg.installing){
++        reg.installing.addEventListener('statechange',function(){
++          if(this.state==='installed')
++            this.postMessage({type:'SKIP_WAITING'});
++        });
++      }else purgeAndReload();
++      setTimeout(purgeAndReload,5000);
++    }).catch(purgeAndReload);
++    return true;
++  }
++  function check(){
++    var initial=firstCheck;firstCheck=false;
++    fetch('/version.txt',{cache:'no-store'}).then(function(r){
++      return r.ok?r.text():null;
++    }).then(function(t){
++      if(!t||t.trim()===current)return;
++      var target=t.trim();
++      navigator.serviceWorker.getRegistration().then(function(reg){
++        if(initial&&heal(reg,target))return;
++        if(!reg){flag(null);return;}
++        watch(reg);
++        reg.update().then(function(){
++          if(reg.waiting)flag(reg.waiting);
++          else setTimeout(function(){
++            if(reg.waiting)flag(reg.waiting);else flag(null);
++          },3000);
++        }).catch(function(){flag(null);});
++      });
++    }).catch(function(){});
++  }
++  check();
++  setInterval(check,15*60*1000);
++  document.addEventListener('visibilitychange',function(){
++    if(document.visibilityState==='visible')check();
++  });
++})();
++</script>
+ <script src="metrolist.js"></script>
+ </body>
+ </html>
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+new file mode 100644
+index 00000000..9fc6fc4f
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -0,0 +1,280 @@
++// Metrolist service worker.
++//
++// Cache classes (DESIGN PWA rules):
++// - Versioned precache, cache-first: the HTML shell,
++//   manifest, and icons. The Wasm bundle and its assets are
++//   runtime-cached cache-first on first load because their
++//   file names come from the bundler.
++// - Proxy API and media: network only, never cached. Auth
++//   and session responses must not sit in Cache Storage.
++// - Artwork: runtime cache-first with a bounded entry count.
++// - Downloads: OPFS files served under /downloads/<file>
++//   with byte-range support (spike 05: 206, Content-Range,
++//   Accept-Ranges, content type from the file extension,
++//   which the download writer chooses from the media type).
++//
++// Updates never interrupt playback or downloads: no blind
++// skipWaiting. A waiting worker activates only when the page
++// posts SKIP_WAITING after the user accepts the update
++// prompt. First install claims clients so the first load is
++// controlled without a reload.
++
++const VERSION = "v3";
++const PRECACHE = `metrolist-precache-${VERSION}`;
++const RUNTIME = `metrolist-runtime-${VERSION}`;
++const ARTWORK = `metrolist-artwork-${VERSION}`;
++const PRECACHE_URLS = [
++  "/",
++  "/index.html",
++  "/manifest.webmanifest",
++  "/icons/icon-192.png",
++  "/icons/icon-512.png",
++  "/icons/apple-touch-icon.png",
++];
++const ARTWORK_LIMIT = 300;
++
++const CONTENT_TYPES = {
++  wav: "audio/wav",
++  opus: "audio/ogg; codecs=opus",
++  ogg: "audio/ogg",
++  mp3: "audio/mpeg",
++  m4a: "audio/mp4",
++  mp4: "audio/mp4",
++  webm: "audio/webm",
++};
++
++self.addEventListener("install", (event) => {
++  event.waitUntil(
++    (async () => {
++      const cache = await caches.open(PRECACHE);
++      // Bypass the HTTP cache: precaching through it can pair
++      // this build's shell with a previous build's resources
++      // at the same stable URLs (the garbled-strings trap).
++      await cache.addAll(
++        PRECACHE_URLS.map((u) => new Request(u, { cache: "reload" })),
++      );
++      // Self-heal: stale build caches mean a previous build
++      // controls this client. Waiting for the in-app prompt
++      // can trap it forever when that build's strings are
++      // garbled, so activate now; activate() purges the old
++      // caches and the next navigation gets the new shell.
++      const names = await caches.keys();
++      const stale = names.some(
++        (name) =>
++          (name.startsWith("metrolist-precache-") ||
++            name.startsWith("metrolist-runtime-")) &&
++          name !== PRECACHE &&
++          name !== RUNTIME,
++      );
++      if (stale) await self.skipWaiting();
++    })(),
++  );
++});
++
++self.addEventListener("activate", (event) => {
++  event.waitUntil(
++    (async () => {
++      const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++      for (const name of await caches.keys()) {
++        if (name.startsWith("metrolist-") && !keep.has(name)) {
++          await caches.delete(name);
++        }
++      }
++      await self.clients.claim();
++    })(),
++  );
++});
++
++self.addEventListener("message", (event) => {
++  if (event.data && event.data.type === "SKIP_WAITING") {
++    // Accepted update: purge every other build's caches
++    // before activating, so the reload cannot pair this
++    // build with stale resources. Artwork survives.
++    event.waitUntil(
++      (async () => {
++        const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++        for (const name of await caches.keys()) {
++          if (name.startsWith("metrolist-") && !keep.has(name)) {
++            await caches.delete(name);
++          }
++        }
++        await self.skipWaiting();
++      })(),
++    );
++  }
++});
++
++self.addEventListener("fetch", (event) => {
++  const url = new URL(event.request.url);
++  if (event.request.method !== "GET" && event.request.method !== "HEAD") return;
++  if (url.origin === self.location.origin && url.pathname.startsWith("/downloads/")) {
++    event.respondWith(serveDownload(event.request, url));
++    return;
++  }
++  if (url.origin === self.location.origin) {
++    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
++    if (url.pathname === "/version.txt") return;
++    // Shell documents are network-first: a cache-first shell
++    // pins the client to the build that precached it, and a
++    // broken shell cannot surface its own update prompt.
++    if (event.request.mode === "navigate" ||
++        url.pathname === "/" || url.pathname === "/index.html") {
++      event.respondWith(networkFirst(event.request));
++      return;
++    }
++    event.respondWith(cacheFirst(event.request));
++    return;
++  }
++  // Cross-origin artwork only; everything else goes to network.
++  if (event.request.destination === "image") {
++    event.respondWith(artworkFirst(event.request));
++  }
++});
++
++function typeMatches(url, response) {
++  const type = response.headers.get("content-type") || "";
++  if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
++  if (url.pathname.endsWith(".js")) return type.includes("javascript");
++  // Compose string resources are sliced by byte offset from the
++  // Wasm; an HTML body cached under a .cvr URL garbles every
++  // string it feeds.
++  if (url.pathname.endsWith(".cvr")) return type === "application/octet-stream";
++  return true;
++}
++
++async function networkFirst(request) {
++  try {
++    const response = await fetch(request, { cache: "no-store", referrerPolicy: "no-referrer" });
++    if (response.ok && request.method === "GET") {
++      const cache = await caches.open(PRECACHE);
++      cache.put(request, response.clone());
++    }
++    return response;
++  } catch (e) {
++    const cache = await caches.open(PRECACHE);
++    const cached = await cache.match(request) ||
++      await cache.match("/index.html");
++    if (cached) return cached;
++    throw e;
++  }
++}
++
++async function cacheFirst(request) {
++  const url = new URL(request.url);
++  const precache = await caches.open(PRECACHE);
++  const runtime = await caches.open(RUNTIME);
++  const cached =
++    (await precache.match(request, { ignoreSearch: false })) ||
++    (await runtime.match(request, { ignoreSearch: false }));
++  if (cached && typeMatches(url, cached)) return cached;
++  if (cached) {
++    for (const name of await caches.keys()) {
++      await (await caches.open(name)).delete(request);
++    }
++  }
++  const stable =
++    url.pathname.startsWith("/composeResources/") ||
++    url.pathname.endsWith(".js") ||
++    url.pathname.endsWith(".mjs") ||
++    url.pathname.endsWith(".json") ||
++    url.pathname.endsWith(".webmanifest");
++  const bypassHttpCache = cached || stable;
++  let fetchRequest = request;
++  if (stable && BUILD_HASH !== "dev") {
++    const versioned = new URL(request.url);
++    versioned.searchParams.set("__v", BUILD_HASH);
++    fetchRequest = new Request(versioned, request);
++  }
++  const response = await fetch(fetchRequest, { cache: bypassHttpCache ? "no-store" : "default", referrerPolicy: "no-referrer" });
++  if (response.ok && request.method === "GET" && typeMatches(url, response)) {
++    const cache = await caches.open(RUNTIME);
++    cache.put(request, response.clone());
++  }
++  return response;
++}
++
++async function artworkFirst(request) {
++  const cache = await caches.open(ARTWORK);
++  const cached = await cache.match(request);
++  if (cached) return cached;
++  const response = await fetch(proxyUrl, { referrerPolicy: "no-referrer" });
++  if (response.ok) {
++    try {
++      await cache.put(proxyUrl, response.clone());
++      const keys = await cache.keys();
++      if (keys.length > ARTWORK_LIMIT) {
++        await Promise.all(keys.slice(0, keys.length - ARTWORK_LIMIT).map((k) => cache.delete(k)));
++      }
++    } catch (e) { /* caching is best-effort */ }
++  }
++  return response;
++}
++
++async function serveDownload(request, url) {
++  const id = decodeURIComponent(url.pathname.slice("/downloads/".length));
++  if (!id || id.includes("/") || id.includes("..")) {
++    return new Response("bad download id", { status: 400 });
++  }
++  let file;
++  try {
++    const root = await navigator.storage.getDirectory();
++    const downloads = await root.getDirectoryHandle("downloads");
++    const handle = await downloads.getFileHandle(id);
++    file = await handle.getFile();
++  } catch (error) {
++    if (error && error.name === "NotFoundError") {
++      return new Response("no such download", { status: 404 });
++    }
++    throw error;
++  }
++  const size = file.size;
++  const extension = id.includes(".") ? id.slice(id.lastIndexOf(".") + 1).toLowerCase() : "";
++  const baseHeaders = {
++    "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
++    "Accept-Ranges": "bytes",
++    "Cache-Control": "private, max-age=31536000, immutable",
++  };
++  const rangeHeader = request.headers.get("Range");
++  if (!rangeHeader) {
++    return new Response(request.method === "HEAD" ? null : file, {
++      status: 200,
++      headers: { ...baseHeaders, "Content-Length": String(size) },
++    });
++  }
++  const range = parseRange(rangeHeader, size);
++  if (range === null) {
++    return new Response(null, {
++      status: 416,
++      headers: { ...baseHeaders, "Content-Range": `bytes */${size}`, "Content-Length": "0" },
++    });
++  }
++  const { start, end } = range;
++  return new Response(request.method === "HEAD" ? null : file.slice(start, end + 1), {
++    status: 206,
++    headers: {
++      ...baseHeaders,
++      "Content-Range": `bytes ${start}-${end}/${size}`,
++      "Content-Length": String(end - start + 1),
++    },
++  });
++}
++
++// Single-range parser: inclusive {start, end}, or null when
++// malformed or unsatisfiable (caller answers 416).
++function parseRange(header, size) {
++  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
++  if (!match) return null;
++  const [, first, last] = match;
++  if (first === "" && last === "") return null;
++  if (first === "") {
++    const suffixLength = Number(last);
++    if (suffixLength === 0) return null;
++    return { start: Math.max(0, size - suffixLength), end: size - 1 };
++  }
++  const start = Number(first);
++  if (start >= size) return null;
++  if (last === "") return { start, end: size - 1 };
++  const end = Number(last);
++  if (end < start) return null;
++  return { start, end: Math.min(end, size - 1) };
++}
+-- 
+2.43.0
+
