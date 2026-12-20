@@ -363,6 +363,59 @@ const httpChecks = [
     return opt.mockProxy ? "mock session + artwork allowlist"
       : "proxy session + artwork allowlist";
   }],
+  ["api.podcast-page", "smoke", async () => {
+    if (opt.mockProxy) skip("mock proxy has no podcast backend");
+    // Podcast search results always rendered, but opening one
+    // could never load: the web client answered every podcast
+    // call with an empty stub and the proxy had no podcast
+    // methods. Search a podcast, then load its first page and
+    // latest episode through the proxy, and continue the page
+    // when it carries a continuation.
+    const post = async (method, body) => {
+      const res = await fetchRetry(`${ctx.base}/api/music/${method}`, {
+        method: "POST",
+        headers: { "content-type": "application/json",
+          "x-metrolist-client": "behavior-podcast" },
+        body: JSON.stringify(body),
+      });
+      const text = await res.text();
+      assert(res.status === 200,
+        `${method} status ${res.status}, body starts ` +
+        JSON.stringify(text.slice(0, 160)));
+      return JSON.parse(text);
+    };
+    const found = await post("searchFiltered",
+      { query: "podcast", filter: "PODCAST" });
+    const podcast = (found.items || []).find((item) =>
+      String(item.kind || "").endsWith("PodcastItem") && item.id);
+    assert(podcast, "podcast search returned no podcast item");
+    ctx.podcastId = podcast.id;
+    const first = (await post("getPodcastNextPage",
+      { podcastId: podcast.id })).value;
+    assert(first?.podcast?.id === podcast.id,
+      `first page podcast ${JSON.stringify(first?.podcast?.id)}`);
+    assert(first.episodes?.length > 0, "first page has no episodes");
+    let continued = "no continuation";
+    if (first.continuations?.length) {
+      const seen = first.episodes.map((episode) => episode.id);
+      const next = (await post("getPodcastNextPage", {
+        podcastId: podcast.id,
+        initialPage: { ...first, episodes: [] },
+        seenEpisodeIds: seen,
+      })).value;
+      assert(next?.episodes?.length > 0,
+        "continuation page has no episodes");
+      assert(next.episodes.every((episode) =>
+        !seen.includes(episode.id)),
+        "continuation page repeats first-page episodes");
+      continued = `continued +${next.episodes.length}`;
+    }
+    const latest = (await post("getLatestPodcastEpisode",
+      { podcastId: podcast.id })).value;
+    assert(latest?.id, "latest episode is empty");
+    return `${podcast.title}: ${first.episodes.length} episodes, ` +
+      `${continued}, latest ${latest.id}`;
+  }],
 ];
 
 // ------------------------------------------------------------------
@@ -671,6 +724,62 @@ const browserChecks = [
       `back -> ${await hashNow()}, want #settings`);
     return "#downloads opens the Downloads page, Back returns";
   }],
+  ["interaction.soft-ripple-focus-ring", "smoke", async () => {
+    // Settings rows carry the Material Web soft ripple and the
+    // inward focus ring. Press-and-hold must paint the ripple
+    // while held, before any navigation, and Tab must paint a
+    // focus ring; the canvas has no semantics, so a changed
+    // screenshot is the behavior. Release off the row so the
+    // press does not navigate. The dark pass repeats the press
+    // under a dark colour scheme.
+    const rowY = Number(process.env.SETTINGS_ROW_Y || 278);
+    const pressRow = async (p, name) => {
+      await p.mouse.move(VIEW.width / 2, rowY);
+      await p.mouse.down();
+      // Mid-grow: fade-in is 105ms, grow 450ms.
+      await sleep(300);
+      const buf = await p.screenshot(
+        { path: path.join(opt.out, name + ".png") });
+      ctx.shots[name] = buf;
+      await p.mouse.move(8, 8);
+      await p.mouse.up();
+      await sleep(800);
+    };
+    await boot("#settings", 4000);
+    await shot("interaction-settings");
+    await pressRow(page, "interaction-press");
+    assertShotChanged("interaction-settings", "interaction-press",
+      "press ripple");
+    assert(await hashNow() === "#settings",
+      `press release navigated to ${await hashNow()}`);
+    await page.keyboard.press("Tab");
+    await sleep(900);
+    await shot("interaction-focus");
+    assertShotChanged("interaction-settings", "interaction-focus",
+      "keyboard focus ring");
+    const dark = await launchProfile("profile-dark", {
+      viewport: VIEW, colorScheme: "dark" });
+    try {
+      const darkPage = dark.pages()[0] || await dark.newPage();
+      await darkPage.goto(ctx.base + "/#settings",
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      await darkPage.waitForFunction(
+        () => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      await sleep(4000);
+      const buf = await darkPage.screenshot(
+        { path: path.join(opt.out, "interaction-settings-dark.png") });
+      ctx.shots["interaction-settings-dark"] = buf;
+      await pressRow(darkPage, "interaction-press-dark");
+      assertShotChanged("interaction-settings-dark",
+        "interaction-press-dark", "dark press ripple");
+      assertShotChanged("interaction-press", "interaction-press-dark",
+        "dark colour scheme");
+    } finally {
+      await dark.close();
+    }
+    return "press ripple and Tab focus ring paint, light and dark";
+  }],
   ["search.typing-queries-proxy", "smoke", async () => {
     if (opt.mockProxy) skip("mock proxy has no search backend");
     await boot("#search", 4000);
@@ -690,6 +799,29 @@ const browserChecks = [
     await sleep(6000);
     await shot("search-enter");
     return hits[0];
+  }],
+  ["podcast.deep-link-loads", "smoke", async () => {
+    if (opt.mockProxy) skip("mock proxy has no podcast backend");
+    if (!ctx.podcastId) skip("api.podcast-page captured no podcast");
+    // The user path that was broken: opening a podcast. The
+    // screen loads the complete page through the proxy, so a
+    // successful getPodcast call plus a changed screen is the
+    // behavior; the canvas has no text to read.
+    const before = ctx.apiLog.length;
+    await boot(`#podcast/${ctx.podcastId}`, 4000);
+    let hit = null;
+    for (let i = 0; i < 30 && !hit; i++) {
+      hit = ctx.apiLog.slice(before).find((r) =>
+        /\/api\/music\/getPodcast$/.test(r) && r.startsWith("200"));
+      if (!hit) await sleep(2000);
+    }
+    assert(hit,
+      `no successful getPodcast call; saw ` +
+      ctx.apiLog.slice(before).join(", "));
+    await sleep(3000);
+    await shot("podcast-page");
+    assertShotChanged("boot-home", "podcast-page", "podcast page");
+    return hit;
   }],
   ["formfactor.tv-override", "smoke", async () => {
     // Ordinal 3 = TELEVISION (AUTO/TOUCH/DESKTOP/TV/AUTOMOTIVE).
@@ -739,10 +871,13 @@ const browserChecks = [
     // guard. The assertion is the invariant a user feels:
     // the canvas fills the layout viewport exactly, at 0,0,
     // and taps at the far right edge land on what is drawn
-    // there. Coordinates are the account button in the top
-    // bar (1104,32) and the Settings row of the dialog it
-    // opens (566,530); if the layout moves, this check
-    // names the tap.
+    // there. The insets are consumed inside the canvas
+    // through Compose WindowInsets, so the top bar sits
+    // below the 24px top inset and its actions clear the
+    // 47px right inset: coordinates are the account button
+    // in the top bar (1058,56) and the Settings row of the
+    // dialog it opens (566,530); if the layout moves, this
+    // check names the tap.
     const VIEW_IPAD = { width: 1133, height: 744 };
     const ipad = await launchProfile("profile-ipad", {
       viewport: VIEW_IPAD, isMobile: true, hasTouch: true,
@@ -831,7 +966,7 @@ const browserChecks = [
         `${fmt(geo.canvasAttr)})`);
       ctx.shots["viewport-ipad-home"] = await ipadPage.screenshot(
         { path: path.join(opt.out, "viewport-ipad-home.png") });
-      await ipadPage.mouse.click(1104, 32);
+      await ipadPage.mouse.click(1058, 56);
       await sleep(3000);
       ctx.shots["viewport-ipad-dialog"] = await ipadPage.screenshot(
         { path: path.join(opt.out, "viewport-ipad-dialog.png") });
@@ -959,6 +1094,200 @@ const browserChecks = [
     assert(hits.some((r) => r.startsWith("200")),
       `getLyrics never succeeded: ${hits.join(", ")}`);
     return hits.join(", ");
+  }],
+  ["viewport.ipad-rotate-fullscreen-lyrics", "full", async () => {
+    if (opt.mockProxy) skip("mock proxy cannot resolve a real stream");
+    if (!ctx.songId) skip("no song id captured (pass --song ID)");
+    // Reported on iPad mini: start landscape, open the player,
+    // expand lyrics to fullscreen, rotate to portrait, and an
+    // excessive dead strip appears below the lyrics, as if the
+    // bottom safe area had grown by the old orientation. The
+    // invariant a user feels: after rotation the canvas fills
+    // the portrait viewport exactly, still fullscreen, with
+    // portrait safe-area insets, so lyrics and controls use
+    // the whole height instead of stopping at the landscape
+    // height. Safe-area insets are simulated with the CDP
+    // override, as in viewport.ipad-landscape-canvas:
+    // landscape 47/24/20/47, portrait 0/24/20/0 (l/t/b/r).
+    const LAND = { width: 1133, height: 744 };
+    const PORT = { width: 744, height: 1133 };
+    const ipad = await launchProfile("profile-ipad-rotate", {
+      viewport: LAND, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 2,
+      userAgent: "Mozilla/5.0 (iPad; CPU OS 27_3 like Mac OS X) " +
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 " +
+        "Mobile/15E148 Safari/604.1" });
+    const p = ipad.pages()[0] || await ipad.newPage();
+    ctx.failPage = p;
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(String(e)));
+    try {
+      const cdp = await ipad.newCDPSession(p);
+      const setInsets = (insets) =>
+        cdp.send("Emulation.setSafeAreaInsetsOverride", { insets })
+          .catch(() => null);
+      await setInsets({ top: 24, right: 47, bottom: 20, left: 47 });
+      await p.goto(`${ctx.base}/#song=${ctx.songId}`,
+        { waitUntil: "domcontentloaded", timeout: 90000 });
+      // As in playback.stream-plays: a cold deep link can sit
+      // paused with no source after a refused resolution, and
+      // one reload is what a user does then.
+      await p.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+      await p.waitForFunction(() => !document.getElementById("shell"),
+        null, { timeout: 90000 });
+      const audio = () => p.evaluate(() => {
+        const a = window.__metrolistAudio;
+        return { src: a?.getAttribute("src") || "",
+          paused: a ? a.paused : null,
+          dur: a && isFinite(a.duration) ? a.duration : 0,
+          title: navigator.mediaSession?.metadata?.title || null,
+          hash: location.hash };
+      }).catch(() => null);
+      // The rotation invariant needs the player open with a
+      // song loaded, not audio actually advancing: stream
+      // resolution is attestation-lottery dependent and is
+      // playback.stream-plays' job to gate. Lyrics load and
+      // expand the same paused.
+      let opened = null;
+      for (let round = 0; round < 2 && !opened; round++) {
+        for (let i = 0; i < 40 && !opened; i++) {
+          const s = await audio();
+          if (s?.hash === "#player" && s.title) opened = s;
+          else await sleep(1500);
+        }
+        if (!opened && round === 0)
+          await p.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
+      }
+      assert(opened,
+        "player never opened in landscape iPad profile; " +
+        `audio=${JSON.stringify(await audio())}`);
+      await sleep(3000);
+      ctx.shots["ipad-rotate-player"] = await p.screenshot(
+        { path: path.join(opt.out, "ipad-rotate-player.png") });
+      // Lyrics button in the landscape player bottom row;
+      // LYRICS_LAND_X/Y override if the layout moves.
+      await p.mouse.click(Number(process.env.LYRICS_LAND_X || 762),
+        Number(process.env.LYRICS_LAND_Y || 667));
+      await sleep(6000);
+      ctx.shots["ipad-rotate-lyrics"] = await p.screenshot(
+        { path: path.join(opt.out, "ipad-rotate-lyrics.png") });
+      assertShotChanged("ipad-rotate-player", "ipad-rotate-lyrics",
+        "landscape lyrics view");
+      // F expands lyrics and drives browser fullscreen.
+      await p.keyboard.press("f");
+      let fullscreen = false;
+      for (let i = 0; i < 20 && !fullscreen; i++) {
+        fullscreen = await p.evaluate(() =>
+          !!(document.fullscreenElement ||
+            document.webkitFullscreenElement)).catch(() => false);
+        if (!fullscreen) await sleep(500);
+      }
+      assert(fullscreen,
+        "expanded lyrics did not enter browser fullscreen");
+      await sleep(2000);
+      // Rotate: portrait window, portrait insets.
+      // setViewportSize refuses a fullscreen window, so resize
+      // the window itself through CDP; fall back to a device
+      // metrics override where the window will not resize.
+      await setInsets({ top: 24, right: 0, bottom: 20, left: 0 });
+      try {
+        const { windowId } = await cdp.send("Browser.getWindowForTarget");
+        await cdp.send("Browser.setWindowBounds", { windowId,
+          bounds: { width: PORT.width, height: PORT.height,
+            windowState: "normal" } });
+      } catch {
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width: PORT.width, height: PORT.height,
+          deviceScaleFactor: 2, mobile: true });
+      }
+      await sleep(4000); // rotation settle, inset re-read
+      const geo = await p.evaluate(() => {
+        const root = document.getElementById("root");
+        let canvas = null;
+        const find = (el) => {
+          if (canvas) return;
+          if (el.tagName === "CANVAS") { canvas = el; return; }
+          if (el.shadowRoot) for (const c of el.shadowRoot.children) find(c);
+          for (const c of el.children) find(c);
+        };
+        if (root) find(root);
+        const r = canvas?.getBoundingClientRect();
+        const host = root?.querySelector("compose-component")
+          ?.getBoundingClientRect();
+        const probe = document.createElement("div");
+        probe.style.cssText =
+          "padding:env(safe-area-inset-top,0px) " +
+          "env(safe-area-inset-right,0px) " +
+          "env(safe-area-inset-bottom,0px) " +
+          "env(safe-area-inset-left,0px)";
+        document.body.appendChild(probe);
+        const pc = getComputedStyle(probe);
+        const envPad = [pc.paddingTop, pc.paddingRight,
+          pc.paddingBottom, pc.paddingLeft];
+        probe.remove();
+        return { inner: [window.innerWidth, window.innerHeight],
+          rootClient: root ? [root.clientWidth, root.clientHeight] : null,
+          canvasRect: r ? [r.left, r.top, r.width, r.height] : null,
+          canvasAttr: canvas ? [canvas.width, canvas.height] : null,
+          screen: [window.screen.width, window.screen.height],
+          hostRect: host ? [host.left, host.top, host.width, host.height] : null,
+          fullscreen: !!(document.fullscreenElement ||
+            document.webkitFullscreenElement),
+          envPad };
+      });
+      const fmt = (a) => (a || []).join("x");
+      assert(geo.fullscreen, "rotation left browser fullscreen");
+      assert(geo.inner[0] === PORT.width && geo.inner[1] === PORT.height,
+        `layout viewport ${fmt(geo.inner)} != portrait ` +
+        `${PORT.width}x${PORT.height}`);
+      assert(geo.canvasRect, "no canvas after rotation");
+      assert(geo.canvasAttr && geo.canvasAttr[1] > geo.canvasAttr[0],
+        `canvas backing ${fmt(geo.canvasAttr)} is not portrait ` +
+        `after rotation; the scene kept the landscape size`);
+      const [cl, ct, cw, ch] = geo.canvasRect;
+      assert(Math.abs(cl) <= 1 && Math.abs(ct) <= 1 &&
+        Math.abs(cw - PORT.width) <= 2 &&
+        Math.abs(ch - PORT.height) <= 2,
+        `canvas rect ${cl},${ct} ${cw}x${ch} != portrait viewport ` +
+        `${PORT.width}x${PORT.height} at 0,0 after rotating ` +
+        `fullscreen lyrics (root client ${fmt(geo.rootClient)}, ` +
+        `host ${fmt(geo.hostRect)}, env insets ` +
+        `${(geo.envPad || []).join("/")}); a short canvas is the ` +
+        `dead bottom strip`);
+      ctx.shots["ipad-rotate-portrait"] = await p.screenshot(
+        { path: path.join(opt.out, "ipad-rotate-portrait.png") });
+      // Swipe the player down, ending at the very bottom edge
+      // where the dead strip was. The gesture must settle and
+      // dismiss the player, not stick mid-drag with input
+      // blocked when the pointer leaves through the bottom.
+      await p.mouse.move(PORT.width / 2, 300);
+      await p.mouse.down();
+      await p.mouse.move(PORT.width / 2, PORT.height - 8, { steps: 24 });
+      await p.mouse.up();
+      let dismissed = false;
+      for (let i = 0; i < 25 && !dismissed; i++) {
+        dismissed = await p.evaluate(() =>
+          !(document.fullscreenElement ||
+            document.webkitFullscreenElement)).catch(() => false);
+        if (!dismissed) await sleep(600);
+      }
+      await sleep(2500);
+      ctx.shots["ipad-rotate-dismissed"] = await p.screenshot(
+        { path: path.join(opt.out, "ipad-rotate-dismissed.png") });
+      assert(dismissed,
+        "swipe down after rotation did not dismiss the player " +
+        "(still fullscreen; sheet stuck mid-drag?)");
+      assertShotChanged("ipad-rotate-portrait", "ipad-rotate-dismissed",
+        "player dismissed after rotation");
+      assert(errors.length === 0, `iPad rotate page errors: ${errors[0]}`);
+      return `landscape player -> fullscreen lyrics -> portrait: ` +
+        `canvas ${cw}x${ch}@${cl},${ct} fills ${fmt(geo.inner)}, ` +
+        `env insets ${(geo.envPad || []).join("/")}, backing ` +
+        `${fmt(geo.canvasAttr)}, screen ${fmt(geo.screen)}, still ` +
+        `fullscreen, swipe down to the bottom edge dismissed it`;
+    } finally {
+      await ipad.close().catch(() => {});
+    }
   }],
   ["downloads.opfs-and-offline", "full", async () => {
     if (opt.mockProxy) skip("mock proxy cannot resolve a real stream");

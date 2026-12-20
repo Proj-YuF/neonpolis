@@ -130,8 +130,23 @@ Smoke tier (about a minute against live):
 - `nav.downloads-page` — editing the fragment to
   `#downloads` opens the dedicated Downloads page (empty
   state on a fresh profile), and Back returns.
+- `interaction.soft-ripple-focus-ring` — press-and-hold on a
+  settings row paints the soft ripple while held (released
+  off-row, so no navigation), Tab paints the keyboard focus
+  ring, and the press repeats under a dark colour scheme.
+  `SETTINGS_ROW_Y` overrides the row centre if the settings
+  layout moves.
 - `search.typing-queries-proxy` — typing in search issues a
   successful search API call and changes the screen.
+- `api.podcast-page` — podcast search returns a podcast whose
+  first page, continuation page, and latest episode load
+  through the proxy with no repeated episodes. Regression
+  source: podcast pages always failed on web because the
+  client stubbed every podcast call empty and the proxy had
+  no podcast methods.
+- `podcast.deep-link-loads` — a `#podcast/<id>` deep link
+  loads the complete podcast page through the proxy and
+  renders a different screen.
 - `formfactor.tv-override` — the stored TV form-factor
   preference renders the rail form factor (screen differs
   from touch) and arrow keys are safe.
@@ -161,6 +176,17 @@ Full tier adds:
 - `playback.seek` — seeking +30s lands and keeps playing.
 - `lyrics.fetch-and-render` — the lyrics button fetches
   lyrics (at least one 200) and renders a different screen.
+- `viewport.ipad-rotate-fullscreen-lyrics` — iPad Mini 6
+  landscape with simulated safe-area insets: play a song,
+  open lyrics, expand to browser fullscreen, rotate to
+  portrait (viewport and insets swapped), and the canvas
+  must fill the portrait viewport exactly, still
+  fullscreen; then a swipe down ending at the bottom
+  edge must dismiss the player. Regression source:
+  rotating fullscreen lyrics on iPad left an excessive
+  dead strip below the lyrics, the scene keeping the
+  landscape height, and swiping into that empty area
+  stuck the sheet mid-drag with input blocked.
 - `downloads.opfs-and-offline` — Download lands a complete
   file in OPFS with its index entry, `/downloads/` ranges
   (open/suffix/unsatisfiable) behave, after an offline

@@ -1923,6 +1923,67 @@ one the last patch in each chain leaves.
   Pages project, and API hostname move to neonpolis
   names, with the old hostnames redirecting.
 
+- `0092-Carry-podcasts-over-the-proxy.patch`
+  The whole podcast surface runs over the proxy,
+  mirroring the direct implementation: the complete
+  podcast page, the paging flow one page per request,
+  the latest episode, library podcasts, saved and new
+  episodes, and the save and mark-played writes.
+  Library sync reads and writes require sign-in on the
+  proxy, matching the direct implementation. Needs a
+  proxy image rollout before podcast pages load live.
+
+- `0093-Offer-the-source-code-by-email-on-the-web-About-page.patch`
+  The web About page ends with a verbatim source-code
+  offer as a mailto link, below every existing section.
+  Native builds keep the upstream About page; only the
+  web source set sets the offer flag.
+
+- `0094-Consume-browser-safe-area-insets-inside-the-canvas.patch`
+  The web host enables Compose's browser window insets,
+  so the CSS safe-area insets reach the standard
+  WindowInsets APIs shared code already consumes. Top
+  bars clear the status bar and player and mini-player
+  controls clear the home indicator and side corners,
+  as on Android. The mini-player slot and the About
+  column gain the inset padding they had no consumer
+  for, and in fullscreen lyrics the fullscreen box
+  alone sizes the canvas, so a rotation cannot leave
+  the scene at the old orientation's height. Not folded
+  into the earlier shell, bottom-navigation, or
+  keyboard inset patches: later patches overlap the
+  same host, scaffold, and shell hunks throughout the
+  series, so it folds at the next rebase instead.
+
+- `0095-Restore-backup-import-actions-on-web.patch`
+  The web backup page mirrors Android's groups again:
+  share backup through the Web Share sheet, foreign
+  backup merge (archive, raw database, or BitChord JSON,
+  staged in OPFS and read by the shared foreign reader,
+  now common and suspend), and playlist imports for
+  Spotify, Apple Music, YouTube Music, Deezer, Tidal,
+  Amazon Music, and files, in Android's order. Provider
+  rows take a pasted public link instead of account
+  connection, and provider links parse on the proxy
+  because provider sites send no CORS headers; file,
+  pasted-text, and YouTube imports stay on the client.
+  Automatic backup stays hidden and legacy recovery
+  export stays Android only.
+
+- `0096-Use-the-Material-Web-soft-ripple-and-focus-ring.patch`
+  Plain clickables, selectables, and toggleables get the
+  Material Web soft ripple in each component's content
+  colour, installed from the theme roots and nested
+  MaterialTheme subtrees, with every explicit ripple()
+  call site swapped to it. Keyboard focus draws the
+  Material Web focus ring 2dp outward, 3dp secondary at
+  rest growing to 8dp then settling over long4; the
+  focusOutline modifier is the inward variant in place,
+  inside strokes with its contrast logic, keyboard only.
+  TV focus keeps its scale, bring-into-view, and inward
+  ring. Material3 components keep their internal
+  indication.
+
 ## Numbering
 
 Numbers 0031, 0038, and 0045 each name two patches, a
@@ -1942,8 +2003,8 @@ applies first:
 compose.sh rejects any other duplicated number, a third
 patch at a legacy number, and a patch file with no
 numeric prefix, before touching the target tree. The
-next patch takes the next free number: 0106. After it
-lands, the next free number is 0107, and so on; the
+next patch takes the next free number: 0097. After it
+lands, the next free number is 0098, and so on; the
 compose.sh error message always names the current one.
 
 Known post-MVP gaps are tracked in
@@ -2105,7 +2166,7 @@ with their own gates.
 
    Delete patch files the export no longer produces, and
    check the numbering: contiguous from `0001` apart from
-   documented gaps (0094), with the legacy duplicated
+   no gaps, with the legacy duplicated
    numbers (0031, 0038, 0045) kept in bytewise filename
    order. A format-patch export
    renumbers sequentially, so restore the legacy numbers
@@ -2121,7 +2182,7 @@ with their own gates.
 
 To add a new patch, commit it on top of the composed series,
 run the gate, export with `format-patch` as above, rename
-the export to the next free number (0105 at the time of
+the export to the next free number (0097 at the time of
 writing; compose.sh names it on a numbering error), and
 land the new file as its own commit. Document it in the
 catalogue above in the same change or the next one.

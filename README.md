@@ -26,11 +26,19 @@ package names, and other internal identifiers.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0091 (91 patch files,
+- The series runs to patch 0096 (96 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix; the next free number is
-  0092), on the e30e8da upstream pin. The newest
-  patches precache every asset for offline boot, show
+  0097), on the e30e8da upstream pin. The newest
+  patches carry podcasts over the proxy, offer the
+  source code by email on the web About page, consume
+  browser safe-area insets inside the canvas, restore
+  backup import actions on web (provider links parse
+  on the proxy), and use the Material Web soft ripple
+  and focus ring; podcast and provider-import proxy
+  code needs a proxy image rollout before it serves
+  live. Earlier patches precache every asset for
+  offline boot, show
   the load card only on cold start and update, add
   the Updates and Downloads pages, keep downloads
   that error in playback, mint PO tokens on the
@@ -43,10 +51,11 @@ package names, and other internal identifiers.
   neonpolis.yuri.foundation, mint origin
   neonpolis-po.yuri.foundation, API origin
   neonpolis-api.yuri.foundation, with the
-  pre-rebrand hostnames redirecting to canonical;
-  The canonical and API hosts exist; the mint host
-  is still owner setup, and minting falls back to
-  the server race until it does. Listen Together
+  pre-rebrand hostnames redirecting to canonical.
+  All three hosts exist; the mint site is deployed
+  to its own Pages project (neonpolis-po), and
+  minting still falls back to the server race until
+  a real-device iframe mint is confirmed. Listen Together
   and Discord presence were
   removed outright: both were implemented but gated
   off and unavailable under web restrictions, so the
