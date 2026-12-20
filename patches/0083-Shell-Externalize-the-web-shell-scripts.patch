@@ -903,18 +903,21 @@ index 0d5f7fef..df6cef3c 100644
      event.respondWith(cacheFirst(event.request));
      return;
    }
-@@ -301,9 +308,10 @@ const ARTWORK_HOSTS = [
+@@ -301,9 +308,12 @@ const ARTWORK_HOSTS = [
    "i.ytimg.com",
    "github.com",
    "avatars.githubusercontent.com",
 +  "music.youtube.com",
  ];
  function isArtworkHost(hostname) {
-   return ARTWORK_HOSTS.includes(hostname);
+-  return ARTWORK_HOSTS.includes(hostname);
++  return ARTWORK_HOSTS.includes(hostname) ||
++    hostname.endsWith(".googleusercontent.com") ||
++    hostname.endsWith(".ggpht.com");
  }
  
  async function artworkFirst(request) {
-@@ -313,7 +322,7 @@ async function artworkFirst(request) {
+@@ -313,7 +324,7 @@ async function artworkFirst(request) {
    let cached = null;
    try { cached = await cache.match(proxyUrl); } catch (e) { cached = null; }
    if (cached) return cached;
