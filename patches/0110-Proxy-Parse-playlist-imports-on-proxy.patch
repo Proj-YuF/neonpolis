@@ -3,57 +3,63 @@ From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
 Subject: [PATCH 110/117] [Proxy] Parse playlist imports on proxy
 
-The web backup page was a reimplementation that kept only
-create and restore. Android's screen also shares the
-backup, merges a foreign backup, and imports playlists
-from Spotify, Apple Music, YouTube Music, Deezer, Tidal,
-Amazon Music, and files; all of that was gone on web.
-
-Mirror the Android groups with web actions. Share hands
-the archive to the Web Share sheet as a file, falling
-back to the download. Foreign import picks another app's
-archive, a raw database, or a BitChord-family JSON export,
-stages candidate databases in OPFS, and merges the first
-recognized family through the shared reader, which moves
-to common code and turns suspend for the async web sqlite
-driver; staged candidates are deleted afterwards, pooled
-WebKit copies included. Playlist imports list Android's
-providers in Android's order; account connection has no
-web form, so provider rows take a pasted public link.
-The iOS importer generalizes into common code for both
-hosts, with the synced destination gated on playlist
-management as on desktop.
-
-Provider pages send no CORS headers a browser may read,
-so provider links parse on the proxy: a new endpoint runs
-the shared provider importers server-side and returns the
-parsed tracks, and resolving and saving stay on the
-client. Only recognized provider links are accepted, the
-input and track count are bounded, and the endpoint is
-rate-limited under the caller's client identity. File,
-pasted-text, and YouTube imports never leave the client.
-
-Automatic backup stays hidden: a browser tab cannot run
-scheduled backups. Legacy recovery export stays Android
-only; it copies a pre-migration database web never had.
-
-Verified on build host: shared and webApp wasmJs compile,
-desktop compile, proxy compile and tests, and shared
-desktop tests pass, including the new proxy parse tests
-and the foreign and Prism import suites against the
-suspend reader. Headless browser and real-device checks
-of the picker, share sheet, and provider links remain
-for the deploy gate.
+Provider playlist pages cannot be read directly by a browser.
+Add a bounded, rate-limited parser endpoint and its typed
+request and response contract. The client resolves and saves
+the resulting tracks.
 
 Assisted-By: Meta
 ---
- .../main/kotlin/com/metrolist/proxy/Main.kt   |  7 ++
- .../metrolist/proxy/PlaylistImportProxy.kt    | 84 +++++++++++++++++++
- .../proxy/PlaylistImportProxyTest.kt          | 55 ++++++++++++
- 3 files changed, 146 insertions(+)
+ .../metrolist/shared/api/proxy/ProxyContract.kt    |   34 ++++++++
+ proxy/src/main/kotlin/com/metrolist/proxy/Main.kt  |    7 ++
+ .../com/metrolist/proxy/PlaylistImportProxy.kt     |   84 ++++++++++++++++++++
+ .../com/metrolist/proxy/PlaylistImportProxyTest.kt |   55 +++++++++++++
+ 4 files changed, 180 insertions(+)
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
 
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+index c19d9602..1ffa8d95 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -508,3 +508,37 @@ typealias SaveEpisodeResponse = ValueResponse<Boolean>
+ typealias MarkEpisodePlayedResponse = ValueResponse<Boolean>
+ typealias SetEpisodeSavedResponse = ValueResponse<String>
+ typealias GetNewPodcastEpisodesResponse = List<SongItem>
++
++@Serializable
++data class PlaylistImportParseRequest(
++    val input: String,
++    val fallbackPlaylist: String,
++    val fallbackImportedPlaylist: String,
++    val fallbackAlbum: String,
++    val fallbackTrack: String,
++)
++
++@Serializable
++data class PlaylistImportTrackDto(
++    val title: String,
++    val artist: String,
++    val videoId: String? = null,
++    val directReference: String? = null,
++    val isResolvedLocalReference: Boolean = false,
++    val album: String = "",
++    val durationSeconds: Long? = null,
++    val customTitle: String? = null,
++)
++
++@Serializable
++data class PlaylistImportParseResponse(
++    val title: String = "",
++    val tracks: List<PlaylistImportTrackDto> = emptyList(),
++    val description: String? = null,
++    val source: String = "",
++    val provider: String? = null,
++    val sourcePlaylistCount: Int = 1,
++    val sourceYouTubePlaylistId: String? = null,
++    val coverUrl: String? = null,
++    val errorKey: String? = null,
++)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 index 2cc76403..5b924595 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt

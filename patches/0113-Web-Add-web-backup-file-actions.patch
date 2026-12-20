@@ -1,4 +1,4 @@
-From 1ea25195fabb6db3fa4e6111b5ac783484b1dc6b Mon Sep 17 00:00:00 2001
+From ce07e874ecf4cf02eafcb042a96714f8dcde8043 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
 Subject: [PATCH 113/117] [Web] Add web backup file actions
@@ -53,13 +53,13 @@ Assisted-By: Meta
  .../com/metrolist/shared/web/WebFileJs.kt     | 269 +++++++++++++++++-
  .../metrolist/shared/web/WebPlaylistImport.kt | 125 ++++++++
  .../kotlin/com/metrolist/web/Main.kt          |   2 +-
- .../com/metrolist/web/WebSettingsPages.kt     | 157 ++++++++--
+ .../com/metrolist/web/WebSettingsPages.kt     | 146 +++++++++-
  .../src/wasmJsMain/resources/sqlite-worker.js |  88 ++----
- 7 files changed, 711 insertions(+), 84 deletions(-)
+ 7 files changed, 707 insertions(+), 77 deletions(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
-index 073c1d22..5e5135f3 100644
+index 073c1d221..5e5135f3e 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 @@ -19,6 +19,8 @@ import org.w3c.dom.Worker
@@ -72,7 +72,7 @@ index 073c1d22..5e5135f3 100644
   * Room over the sqlite-web worker driver, persisting to
   * OPFS (spike 04). The worker script and sqlite-wasm assets
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
-index c9d08436..c7a6862f 100644
+index c9d08436f..c7a6862f8 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 @@ -2,10 +2,23 @@
@@ -257,7 +257,7 @@ index c9d08436..c7a6862f 100644
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
-index 39339215..4007822c 100644
+index 39339215e..4007822c9 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 @@ -265,7 +265,7 @@ internal external fun jsClearDownloadsCallback(callback: (JsString) -> Unit)
@@ -563,7 +563,7 @@ index 39339215..4007822c 100644
 +    jsCallbackResult { jsDeleteWebDatabaseCallback(fileName, it) }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 new file mode 100644
-index 00000000..a502ee72
+index 000000000..a502ee726
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 @@ -0,0 +1,125 @@
@@ -693,10 +693,10 @@ index 00000000..a502ee72
 +        Result.failure(ImportException(ImportErrorKey.Generic))
 +    }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index d79fdfc3..0ad528b4 100644
+index 8397dc504..c5b9042a3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -657,7 +657,7 @@ private fun WebApp() {
+@@ -631,7 +631,7 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -706,10 +706,18 @@ index d79fdfc3..0ad528b4 100644
              }
          },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 7a322cd4..d37d38cb 100644
+index 7a322cd48..81676d583 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-@@ -28,6 +28,7 @@ import com.metrolist.shared.backup.BackupPlatform
+@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -28,6 +29,7 @@ import com.metrolist.shared.backup.BackupPlatform
  import com.metrolist.shared.backup.BackupValidationException
  import com.metrolist.shared.backup.BackupValidationFailure
  import com.metrolist.shared.backup.defaultBackupFilename
@@ -717,7 +725,7 @@ index 7a322cd4..d37d38cb 100644
  import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
  import com.metrolist.shared.backup.requireSupportedFormat
  import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
-@@ -35,6 +36,7 @@ import com.metrolist.shared.backup.withLegacyArtistNameAliases
+@@ -35,6 +37,7 @@ import com.metrolist.shared.backup.withLegacyArtistNameAliases
  import com.metrolist.shared.db.DATABASE_VERSION
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.generated.resources.Res
@@ -725,7 +733,7 @@ index 7a322cd4..d37d38cb 100644
  import com.metrolist.shared.generated.resources.backup_filename_prefix
  import com.metrolist.shared.generated.resources.calculating
  import com.metrolist.shared.generated.resources.cancel
-@@ -43,6 +45,7 @@ import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
+@@ -43,6 +46,7 @@ import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
  import com.metrolist.shared.generated.resources.downloaded_songs
  import com.metrolist.shared.generated.resources.downloads
  import com.metrolist.shared.generated.resources.error_unknown
@@ -733,14 +741,23 @@ index 7a322cd4..d37d38cb 100644
  import com.metrolist.shared.generated.resources.settings_storage_summary
  import com.metrolist.shared.generated.resources.storage
  import com.metrolist.shared.generated.resources.web_storage_database
-@@ -61,16 +64,26 @@ import com.metrolist.shared.ui.components.PopupVisibility
+@@ -50,6 +54,7 @@ import com.metrolist.shared.generated.resources.web_storage_imported_font
+ import com.metrolist.shared.generated.resources.web_storage_playlist_covers
+ import com.metrolist.shared.model.PlaylistItem
+ import com.metrolist.shared.model.canEdit
++import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+ import com.metrolist.shared.playlist.removeStoredPlaylistCover
+ import com.metrolist.shared.playlist.setStoredPlaylistCover
+ import com.metrolist.shared.playlist.uploadStoredPlaylistCover
+@@ -61,23 +66,38 @@ import com.metrolist.shared.ui.components.PopupVisibility
  import com.metrolist.shared.ui.settings.BackupRestorePage
  import com.metrolist.shared.ui.settings.BackupRestoreStatus
  import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 +import com.metrolist.shared.ui.settings.PlaylistImportFile
 +import com.metrolist.shared.ui.settings.PlaylistImportProvider
 +import com.metrolist.shared.ui.settings.PlaylistImportProviderRows
-+import com.metrolist.shared.ui.settings.PlaylistImportSettings
++import com.metrolist.shared.ui.settings.WebPlaylistImportSettings
++import com.metrolist.shared.ui.settings.WebPlaylistImportStatus
 +import com.metrolist.shared.ui.settings.playlistImportProviderPrompt
  import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 +import com.metrolist.shared.web.WebBackupShareResult
@@ -760,7 +777,18 @@ index 7a322cd4..d37d38cb 100644
  import com.metrolist.shared.web.webLocationOrigin
  import com.metrolist.shared.web.webStorageUsage
  import com.metrolist.shared.web.writeWebOpfsFile
-@@ -91,6 +104,7 @@ import kotlin.uuid.Uuid
+ import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.launch
+ import kotlinx.serialization.encodeToString
+ import kotlinx.serialization.json.Json
++import kotlin.js.JsString
+ import org.jetbrains.compose.resources.getString
+ import org.jetbrains.compose.resources.stringResource
+ import org.jetbrains.skia.Bitmap
+@@ -91,6 +111,7 @@ import kotlin.uuid.Uuid
  
  private const val MAX_PLAYLIST_COVER_BYTES = 16L * 1024L * 1024L
  private const val MAX_METRO_EQ_PROFILE_BYTES = 1_000_000L
@@ -768,12 +796,17 @@ index 7a322cd4..d37d38cb 100644
  private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
  
  private val backupJson = Json { ignoreUnknownKeys = true }
-@@ -323,12 +337,31 @@ private fun StorageUsageRow(
+@@ -323,12 +344,37 @@ private fun StorageUsageRow(
      }
  }
  
 +/**
 + */
++private val webPlaylistImportScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
++
++@JsFun("(callback) => { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(callback).catch(() => {}); }")
++private external fun readClipboardForPlaylist(callback: (JsString) -> Unit)
++
  @Composable
 -fun WebBackupRestoreSettingsPage() {
 +fun WebBackupRestoreSettingsPage(database: MusicDatabase) {
@@ -783,6 +816,7 @@ index 7a322cd4..d37d38cb 100644
      var busy by remember { mutableStateOf(false) }
 +    var foreignImportStatus by remember { mutableStateOf<String?>(null) }
 +    var importerProvider by remember { mutableStateOf<PlaylistImportProvider?>(null) }
++    val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
 +
 +    suspend fun backupArchiveParts(): Triple<String, String, String> {
 +        val settingsBytes =
@@ -801,7 +835,7 @@ index 7a322cd4..d37d38cb 100644
  
      fun exportBackup() {
          if (busy) return
-@@ -337,17 +370,7 @@ fun WebBackupRestoreSettingsPage() {
+@@ -337,17 +383,7 @@ fun WebBackupRestoreSettingsPage() {
          status = BackupRestoreStatus.BUSY
          scope.launch {
              try {
@@ -820,7 +854,7 @@ index 7a322cd4..d37d38cb 100644
                  status =
                      if (exportWebBackup(fileName, manifest, settingsBytes)) {
                          BackupRestoreStatus.BACKUP_CREATED
-@@ -365,6 +388,60 @@ fun WebBackupRestoreSettingsPage() {
+@@ -365,6 +401,60 @@ fun WebBackupRestoreSettingsPage() {
          }
      }
  
@@ -881,70 +915,53 @@ index 7a322cd4..d37d38cb 100644
      fun importBackup() {
          if (busy) return
          busy = true
-@@ -440,12 +517,54 @@ fun WebBackupRestoreSettingsPage() {
+@@ -440,12 +530,44 @@ fun WebBackupRestoreSettingsPage() {
              .verticalScroll(rememberScrollState())
              .padding(bottom = LocalSettingsPageBottomPadding.current),
      ) {
--        BackupRestorePage(
--            onExport = ::exportBackup,
--            onImport = ::importBackup,
--            status = status,
--            failure = failure,
--            showAutoBackup = false,
--        )
-+        val provider = importerProvider
-+        if (provider != null) {
-+            TextButton(
-+                onClick = { importerProvider = null },
-+                modifier = Modifier.padding(horizontal = 8.dp),
-+                shapes = ButtonDefaults.shapes(),
-+            ) {
-+                Text(stringResource(Res.string.back))
-+            }
-+            PlaylistImportSettings(
-+                database = database,
-+                onPickPlaylistFile = {
-+                    pickWebFile(
-+                        ".csv,.tsv,.m3u,.m3u8,.json,.txt,text/plain",
-+                        MAX_PLAYLIST_IMPORT_BYTES,
-+                    )?.let { picked -> PlaylistImportFile(picked.name, picked.bytes) }
-+                },
-+                scrollable = false,
-+                prompt = playlistImportProviderPrompt(provider),
-+                autoPickFile = provider == PlaylistImportProvider.FILE,
-+                prepareInput = { manager, input, fallbackTitles, onProgress ->
-+                    if (isProviderPlaylistLink(input)) {
-+                        parseProviderPlaylistViaProxy(input, fallbackTitles)
-+                    } else {
-+                        manager.prepareFromInput(input, fallbackTitles, onProgress)
-+                    }
-+                },
-+            )
-+        } else {
-+            BackupRestorePage(
-+                onExport = ::exportBackup,
-+                onImport = ::importBackup,
-+                onShareBackup = ::shareBackup,
-+                onImportForeign = ::importForeignBackup,
-+                status = status,
-+                failure = failure,
-+                showAutoBackup = false,
-+                foreignImportStatus = foreignImportStatus,
-+            )
-+            Text(
-+                stringResource(Res.string.playlist_imports_title),
-+                modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
-+                style = MaterialTheme.typography.titleSmall,
-+                color = MaterialTheme.colorScheme.primary,
-+            )
-+            PlaylistImportProviderRows(enabled = !busy, linkOnlyDescriptions = true) { selected ->
-+                importerProvider = selected
-+            }
-+        }
++        if (importerProvider == null) WebPlaylistImportStatus()
+         BackupRestorePage(
+             onExport = ::exportBackup,
+             onImport = ::importBackup,
++            onShareBackup = ::shareBackup,
++            onImportForeign = ::importForeignBackup,
+             status = status,
+             failure = failure,
+             showAutoBackup = false,
++            foreignImportStatus = foreignImportStatus,
+         )
++        Text(
++            stringResource(Res.string.playlist_imports_title),
++            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
++            style = MaterialTheme.typography.titleSmall,
++            color = MaterialTheme.colorScheme.primary,
++        )
++        PlaylistImportProviderRows(enabled = !busy && activeImport?.isRunning != true) { selected -> importerProvider = selected }
++
      }
++    importerProvider?.let { provider ->
++        WebPlaylistImportSettings(
++            database = database,
++            onPickPlaylistFile = {
++                pickWebFile(".csv,.tsv,.m3u,.m3u8,.json,.txt,text/plain", MAX_PLAYLIST_IMPORT_BYTES)
++                    ?.let { picked -> PlaylistImportFile(picked.name, picked.bytes) }
++            },
++            prompt = playlistImportProviderPrompt(provider),
++            selectedProvider = provider,
++            importScope = webPlaylistImportScope,
++            onPaste = { receive -> readClipboardForPlaylist { receive(it.toString()) } },
++            onDismiss = { importerProvider = null },
++            autoPickFile = provider == PlaylistImportProvider.FILE,
++            prepareInput = { manager, input, fallbackTitles, onProgress ->
++                if (isProviderPlaylistLink(input)) parseProviderPlaylistViaProxy(input, fallbackTitles)
++                else manager.prepareFromInput(input, fallbackTitles, onProgress)
++            },
++        )
++    }
++
  }
 diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
-index ad12a257..f1240881 100644
+index ad12a257c..f12408812 100644
 --- a/webApp/src/wasmJsMain/resources/sqlite-worker.js
 +++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
 @@ -1,63 +1,3 @@
@@ -1047,5 +1064,5 @@ index ad12a257..f1240881 100644
        const path = data.fileName.startsWith('/') ? data.fileName : '/' + data.fileName;
        const bytes = await exportDatabase(s3, path);
 -- 
-2.43.0
+2.47.3
 
