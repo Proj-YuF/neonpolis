@@ -267,7 +267,7 @@ diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/r
 index 039ec9e7..43e22b65 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
-@@ -26,17 +26,31 @@
+@@ -26,17 +26,32 @@
    --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
  }
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -299,9 +299,9 @@ index 039ec9e7..43e22b65 100644
 -   the Compose host fill the padded box instead of the raw
 -   dynamic viewport. */
 -#root:fullscreen,#root:-webkit-full-screen{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--md-sys-color-surface)}
--#root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
 +/* Fullscreen lyrics: the fullscreen box is the screen. */
 +#root:fullscreen,#root:-webkit-full-screen{width:100%;height:100%}
+ #root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
  /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
  #shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
  #shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}

@@ -178,7 +178,7 @@ diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/r
 index 5cc03bd1..a1b8efe0 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
-@@ -41,13 +41,18 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -41,14 +41,19 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
     the layout viewport, leaving the root a stale-orientation
     sized box with uncovered strips at the sides. Safe-area
     padding therefore belongs to the loading shell below (plain
@@ -199,6 +199,7 @@ index 5cc03bd1..a1b8efe0 100644
 +   orientation's height with a dead strip below it; 100% of
 +   the fullscreen box is the screen in either orientation. */
  #root:fullscreen,#root:-webkit-full-screen{width:100%;height:100%}
+ #root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
  /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
  #shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
 -- 
