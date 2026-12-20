@@ -234,15 +234,6 @@ index 94a7f7c6..d23226d6 100644
  /** A completed download: the OPFS file and what it holds. */
  class DownloadedFile(
      val fileName: String,
-@@ -627,8 +808,6 @@ suspend fun clearDownloads(database: MusicDatabase): Int =
-         removed
-     }
- 
--/**
-- */
- suspend fun reconcileDownloads(database: MusicDatabase) {
-     downloadMutex.withLock {
-         val token = "list${tokenCounter++}"
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 index 96974ef1..b7b3c033 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt

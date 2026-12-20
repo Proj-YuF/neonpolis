@@ -39,7 +39,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/Platform
 index e1a7dda5..bc5a7cd3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -24,6 +24,10 @@ expect object PlatformCapabilities {
+@@ -24,5 +24,9 @@ expect object PlatformCapabilities {
      val wrappedAudio: Boolean
  
      val lyricsRomanization: Boolean
@@ -49,7 +49,6 @@ index e1a7dda5..bc5a7cd3 100644
 +    val bluetoothResume: Boolean
  }
  
- /**
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 index 0b140f83..6c54d6d3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt

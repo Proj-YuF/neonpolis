@@ -383,20 +383,16 @@ index b3f77c4b..c19d9602 100644
  import com.metrolist.shared.model.RadioQueuePage
  import com.metrolist.shared.model.SearchFilter
  import com.metrolist.shared.model.SearchResultPage
-@@ -390,6 +393,70 @@ data class SaveAlbumToLibraryRequest(
+@@ -390,6 +393,64 @@ data class SaveAlbumToLibraryRequest(
      val albumId: String,
  )
  
-+/**
-+ */
 +@Serializable
 +data class GetPodcastRequest(
 +    val podcastId: String,
 +    val initialPage: PodcastPage? = null,
 +)
 +
-+/**
-+ */
 +@Serializable
 +data class GetPodcastNextPageRequest(
 +    val podcastId: String,
@@ -410,8 +406,6 @@ index b3f77c4b..c19d9602 100644
 +    val podcastId: String,
 +)
 +
-+/**
-+ */
 +@Serializable
 +data class GetLibraryPodcastsRequest(
 +    val limit: Int? = null,
@@ -519,7 +513,7 @@ index 85a44228..c2ac8878 100644
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
-@@ -990,54 +999,136 @@ class ProxyMusicService(
+@@ -990,54 +999,134 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  
@@ -657,8 +651,6 @@ index 85a44228..c2ac8878 100644
 +            GetNewPodcastEpisodesRequest(),
 +        )
 +
-+    /**
-+     */
 +    private suspend fun <T> podcastResult(block: suspend () -> T): Result<T> =
 +        try {
 +            Result.success(block())

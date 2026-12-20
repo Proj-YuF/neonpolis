@@ -267,21 +267,20 @@ diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/r
 index 039ec9e7..43e22b65 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
-@@ -26,17 +26,32 @@
+@@ -26,17 +26,31 @@
    --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
  }
  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-+/*
++/* Paint the root surface instead of the
 +   browser default: any strip the layout viewport does not
 +   cover (standalone launch, keyboard up, rotation settling)
 +   paints surface instead of white or black. */
  html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
-+/*
-+   unsized by script. Compose Web derives the scene and canvas
-+   backing size from #root.clientWidth, which includes padding,
-+   but CSS displays the canvas at the content-box size (the
-+   100% chain stops at the padding), so safe-area padding on
-+   keep mapping against the unpadded size: every tap lands
++/* The root stays unsized by script. Compose Web derives
++   the scene and canvas backing size from #root.clientWidth,
++   which includes padding, but CSS displays the canvas at
++   the content-box size, so safe-area padding on the root
++   would offset taps against the unpadded size: every tap
 +   scaled toward the top-left, worse toward the far edges.
 +   Sizing from visualViewport is the same class of bug: on
 +   iPad Safari standalone launches and rotations it can lag

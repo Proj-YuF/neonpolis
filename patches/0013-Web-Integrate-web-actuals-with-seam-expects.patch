@@ -1219,12 +1219,10 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/Platform
 index 30b35c99..cbf4048d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -10,6 +10,8 @@ expect object PlatformCapabilities {
+@@ -10,6 +10,6 @@ expect object PlatformCapabilities {
      val devtoolsClients: Boolean
  }
  
-+/**
-+ */
  class UnsupportedFeatureException(
      val feature: String,
 -) : IllegalStateException("Unsupported on this platform: $feature")
@@ -2190,7 +2188,7 @@ diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicServi
 index 18c53813..2bb44972 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
-@@ -1,26 +1,26 @@
+@@ -1,26 +1,24 @@
  package com.metrolist.shared.api
  
 -import com.metrolist.innertubex.InnerTube
@@ -2225,8 +2223,6 @@ index 18c53813..2bb44972 100644
  
 -internal actual fun createCandidateMusicService(innerTube: InnerTube): MusicService =
 -    ProxyMusicService()
-+/**
-+ */
 +internal actual fun createCandidateMusicService(
 +    cookie: String,
 +    visitorData: String,
@@ -2976,7 +2972,7 @@ diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessSt
 index c88c1e3e..9af543ba 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
-@@ -1,28 +1,17 @@
+@@ -1,28 +1,15 @@
 -/*
 - * Patch 5 pre-rebase actuals.
 - *
@@ -2995,11 +2991,11 @@ index c88c1e3e..9af543ba 100644
 +import com.metrolist.shared.youtube.playback.PlaybackResource
 +import io.ktor.client.HttpClient
  
- /**
+-/**
 - * No tokenless renewal catalog on web: stream renewal is the
 - * proxy's job, so the catalog is empty and SABR audio fetch
 - * is unsupported client-side.
-  */
+- */
 -actual val tokenlessRenewalCatalog: List<String> = emptyList()
 -
 -actual val sabrAudioFetchSupported: Boolean = false

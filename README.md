@@ -14,7 +14,8 @@ package names, and other internal identifiers.
   longer imports the transport library, the shared module
   compiles for wasmJs with web actuals and a proxy client,
   and a proxy server module reuses the direct implementation.
-  See patches/README.md.
+  See patches/README.md. Proxy operator notes are in
+  docs/proxy.md.
 - The web host is deployed as a static bundle:
   static assets on Cloudflare Pages, same-origin API and
   media routes to the proxy. The proven deploy path is

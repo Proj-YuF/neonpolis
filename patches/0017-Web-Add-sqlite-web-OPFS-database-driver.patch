@@ -115,7 +115,7 @@ new file mode 100644
 index 00000000..c9d08436
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,117 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.web
@@ -218,8 +218,6 @@ index 00000000..c9d08436
 +    jsDiscardPendingRestore()
 +}
 +
-+/**
-+ */
 +fun applyPendingWebRestore(onDone: () -> Unit) {
 +    var done = false
 +    jsApplyPendingRestore {

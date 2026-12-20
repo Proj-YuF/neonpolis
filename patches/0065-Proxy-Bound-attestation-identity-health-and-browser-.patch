@@ -232,12 +232,10 @@ index dc92ca5f..4b9e8570 100644
  
      @Volatile
      var tried: Boolean = false
-@@ -133,17 +140,78 @@ class PlaybackIdentity(
+@@ -133,15 +140,78 @@ class PlaybackIdentity(
          val _ = runCatching { tokenProvider?.invalidateAttestation() }
      }
  
--    /**
--     */
      fun close() {
          if (!closed.compareAndSet(false, true)) return
          closeScope.launch {

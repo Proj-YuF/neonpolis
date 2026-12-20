@@ -134,15 +134,6 @@ index c9d08436f..c7a6862f8 100644
  class WebBackupImport(
      val manifestJson: String?,
      val settingsJson: String?,
-@@ -100,8 +141,6 @@ suspend fun discardPendingWebRestore() {
-     jsDiscardPendingRestore()
- }
- 
--/**
-- */
- fun applyPendingWebRestore(onDone: () -> Unit) {
-     var done = false
-     jsApplyPendingRestore {
 @@ -117,3 +156,112 @@ suspend fun discardWebRestoreRollback() {
  }
  
@@ -796,12 +787,10 @@ index 7a322cd48..81676d583 100644
  private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
  
  private val backupJson = Json { ignoreUnknownKeys = true }
-@@ -323,12 +344,37 @@ private fun StorageUsageRow(
+@@ -323,12 +344,35 @@ private fun StorageUsageRow(
      }
  }
  
-+/**
-+ */
 +private val webPlaylistImportScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 +
 +@JsFun("(callback) => { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(callback).catch(() => {}); }")

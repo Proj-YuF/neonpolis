@@ -397,10 +397,10 @@ index fa1dc9b0..c96c7971 100644
          @Volatile
          var failure: ProxyException? = null
  
-@@ -138,55 +120,50 @@ class MediaStore(
+@@ -138,55 +120,48 @@ class MediaStore(
      }
  
-     /**
+-    /**
 -     * Mint a media path for [resource]; starts SABR collection.
 -     * [fallback] is a progressive resolution of the same track,
 -     * used for ranges past the collected prefix if collection
@@ -408,7 +408,7 @@ index fa1dc9b0..c96c7971 100644
 -     * (same mime type and length) with a direct URL.
 -     * [onAttestationFailure] runs when collection dies on
 -     * attestation so the session can drop the rejected token.
-      */
+-     */
      fun mint(
          resource: PlaybackResource,
 -        fallback: PlaybackResource? = null,
@@ -484,7 +484,7 @@ index fa1dc9b0..c96c7971 100644
          evictOverBudget(except = entry)
          val now = System.currentTimeMillis()
          val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
-@@ -195,7 +172,33 @@ class MediaStore(
+@@ -195,7 +172,31 @@ class MediaStore(
                  .coerceAtLeast(now + 60_000L)
          val payload = "v1|$id|${resource.videoId}|${expiresAtMs / 1000}"
          val token = "${b64(payload.encodeToByteArray())}.${b64(mac(payload))}"
@@ -498,8 +498,6 @@ index fa1dc9b0..c96c7971 100644
 +        val entry: MediaEntry,
 +    )
 +
-+    /**
-+     */
 +    suspend fun awaitAttested(entry: MediaEntry): Boolean {
 +        val deadline = System.currentTimeMillis() + ATTESTATION_WAIT_MS
 +        while (System.currentTimeMillis() < deadline) {

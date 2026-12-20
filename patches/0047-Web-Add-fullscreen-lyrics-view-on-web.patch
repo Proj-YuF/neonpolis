@@ -150,13 +150,11 @@ diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/
 index fad0de66..d721c179 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -246,3 +246,88 @@ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
+@@ -246,3 +246,86 @@ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
      }""",
  )
  internal external fun jsSetScreenWakeLock(want: Boolean)
 +
-+/**
-+ */
 +@JsFun(
 +    """(enabled, expanded, onToggle, onExit) => {
 +      const doc = document;

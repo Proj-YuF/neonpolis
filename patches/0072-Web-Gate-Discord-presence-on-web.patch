@@ -62,7 +62,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/Platform
 index bc5a7cd3..736c3d1f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -28,6 +28,8 @@ expect object PlatformCapabilities {
+@@ -28,5 +28,7 @@ expect object PlatformCapabilities {
      val crashReporting: Boolean
  
      val bluetoothResume: Boolean
@@ -70,7 +70,6 @@ index bc5a7cd3..736c3d1f 100644
 +    val discordPresence: Boolean
  }
  
- /**
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 index e1dbf21f..68b67b50 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt

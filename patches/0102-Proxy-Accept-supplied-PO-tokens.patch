@@ -171,15 +171,6 @@ index c9d87bd9..69059826 100644
              )
          }
          var attemptsLeft = ATTESTATION_ATTEMPTS
-@@ -247,8 +275,6 @@ private suspend fun raceWave(
-     return WaveResult(winner, rejected, failures)
- }
- 
--/**
-- */
- private suspend fun attempt(
-     identity: PlaybackIdentity,
-     cookie: String?,
 @@ -269,7 +295,13 @@ private suspend fun attempt(
                  identity.accepted = true
                  AttemptOutcome.Attested(
@@ -401,15 +392,6 @@ index cccf0a19..316505f5 100644
      /** Adopt [winner] as the session identity, retiring the old. */
      fun adoptPlaybackIdentity(winner: PlaybackIdentity) {
          val old = playbackIdentity
-@@ -124,8 +145,6 @@ class ClientSession(
-         if (old !== winner) retire(old)
-     }
- 
--    /**
--     */
-     fun retirePlaybackIdentity(identity: PlaybackIdentity) {
-         if (playbackIdentity === identity) {
-             playbackIdentity = newPlaybackIdentity()
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt b/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
 new file mode 100644
 index 00000000..1dd49575

@@ -968,13 +968,11 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.
 index 55d8e6f7..9be4d48c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
-@@ -42,3 +42,22 @@ fun SessionState.isContinuationOf(previous: SessionState): Boolean {
+@@ -42,3 +42,20 @@ fun SessionState.isContinuationOf(previous: SessionState): Boolean {
          (visitorKey == previous.visitorKey || visitorPublished) &&
          (hasDataSyncId == previous.hasDataSyncId || dataSyncIdBackfilled)
  }
 +
-+/**
-+ */
 +fun SessionState.isDelegationInstallationOf(previous: SessionState): Boolean {
 +    val visitorPublished = !previous.hasVisitorData && hasVisitorData
 +    val dataSyncIdBackfilled = !previous.hasDataSyncId && hasDataSyncId

@@ -240,15 +240,6 @@ index db2dfd49..61439cd5 100644
          @Volatile
          var lastAccessMs: Long = System.currentTimeMillis()
  
-@@ -124,8 +173,6 @@ class MediaStore(
-         }
-     }
- 
--    /**
--     */
-     fun mint(
-         resource: PlaybackResource,
-         onAttestationFailure: (suspend () -> Unit)? = null,
 @@ -157,6 +204,11 @@ class MediaStore(
                      }
                  }
@@ -279,15 +270,6 @@ index db2dfd49..61439cd5 100644
          val payload = "v1|$id|${resource.videoId}|${expiresAtMs / 1000}"
          val token = "${b64(payload.encodeToByteArray())}.${b64(mac(payload))}"
          return Minted("/media/$token", expiresAtMs, entry)
-@@ -186,8 +235,6 @@ class MediaStore(
-         val entry: MediaEntry,
-     )
- 
--    /**
--     */
-     suspend fun awaitAttested(entry: MediaEntry): Boolean {
-         val deadline = System.currentTimeMillis() + ATTESTATION_WAIT_MS
-         while (System.currentTimeMillis() < deadline) {
 @@ -201,9 +248,31 @@ class MediaStore(
  
      suspend fun discard(entry: MediaEntry) {

@@ -58,22 +58,6 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
  delete mode 100644 shared/src/iosMain/kotlin/com/metrolist/shared/ui/settings/IosPlaylistImportSettings.kt
 
-diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index e50aee716..596f749e9 100644
---- a/shared/src/commonMain/composeResources/values/strings.xml
-+++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5444,6 +5444,11 @@
-     </plurals>
-     <string name="settings_storage_summary">%1$s used • %2$s free</string>
-     <string name="web_storage_database">Database</string>
-+    <string name="import_provider_spotify_desc_link">Paste a Spotify link</string>
-+    <string name="import_provider_apple_music_desc_link">Paste an Apple Music link</string>
-+    <string name="import_provider_deezer_desc_link">Paste a Deezer link</string>
-+    <string name="import_provider_tidal_desc_link">Paste a Tidal link</string>
-+    <string name="import_provider_amazon_desc_link">Paste an Amazon Music link</string>
-     <string name="web_storage_playlist_covers">Playlist covers</string>
-     <string name="web_storage_imported_font">Imported font</string>
-     <!-- Translators: Row label on the web Updates page for the build currently running. -->
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
 index 4dbf09213..fa42e7610 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
@@ -443,7 +427,7 @@ new file mode 100644
 index 000000000..90f1a6134
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
-@@ -0,0 +1,1107 @@
+@@ -0,0 +1,1102 @@
 +@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 +
 +package com.metrolist.shared.ui.settings
@@ -534,21 +518,16 @@ index 000000000..90f1a6134
 +import com.metrolist.shared.generated.resources.import_paste_youtube_link
 +import com.metrolist.shared.generated.resources.import_provider_amazon
 +import com.metrolist.shared.generated.resources.import_provider_amazon_desc
-+import com.metrolist.shared.generated.resources.import_provider_amazon_desc_link
 +import com.metrolist.shared.generated.resources.import_provider_apple_music
 +import com.metrolist.shared.generated.resources.import_provider_apple_music_desc
-+import com.metrolist.shared.generated.resources.import_provider_apple_music_desc_link
 +import com.metrolist.shared.generated.resources.import_provider_deezer
 +import com.metrolist.shared.generated.resources.import_provider_deezer_desc
-+import com.metrolist.shared.generated.resources.import_provider_deezer_desc_link
 +import com.metrolist.shared.generated.resources.import_provider_file
 +import com.metrolist.shared.generated.resources.import_provider_file_desc
 +import com.metrolist.shared.generated.resources.import_provider_spotify
 +import com.metrolist.shared.generated.resources.import_provider_spotify_desc
-+import com.metrolist.shared.generated.resources.import_provider_spotify_desc_link
 +import com.metrolist.shared.generated.resources.import_provider_tidal
 +import com.metrolist.shared.generated.resources.import_provider_tidal_desc
-+import com.metrolist.shared.generated.resources.import_provider_tidal_desc_link
 +import com.metrolist.shared.generated.resources.import_provider_youtube
 +import com.metrolist.shared.generated.resources.import_provider_youtube_desc
 +import com.metrolist.shared.generated.resources.import_source_text_file

@@ -82,7 +82,7 @@ new file mode 100644
 index 00000000..725129aa
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestationRace.kt
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,254 @@
 +package com.metrolist.proxy
 +
 +import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -300,8 +300,6 @@ index 00000000..725129aa
 +    return WaveResult(winner, rejected, failures)
 +}
 +
-+/**
-+ */
 +private suspend fun attempt(
 +    identity: PlaybackIdentity,
 +    cookie: String?,
@@ -517,7 +515,7 @@ new file mode 100644
 index 00000000..dc92ca5f
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,147 @@
 +package com.metrolist.proxy
 +
 +import com.metrolist.innertubex.InnerTube
@@ -653,8 +651,6 @@ index 00000000..dc92ca5f
 +        val _ = runCatching { tokenProvider?.invalidateAttestation() }
 +    }
 +
-+    /**
-+     */
 +    fun close() {
 +        if (!closed.compareAndSet(false, true)) return
 +        closeScope.launch {
@@ -730,7 +726,7 @@ index e4023639..5307a3e3 100644
  class ClientSession(
      val clientKey: String,
      initialLocale: MusicLocale,
-@@ -110,54 +87,61 @@ class ClientSession(
+@@ -110,54 +87,59 @@ class ClientSession(
              it.locale = YouTubeLocale(gl = locale.gl, hl = locale.hl)
          }
  
@@ -778,8 +774,6 @@ index e4023639..5307a3e3 100644
 +        if (old !== winner) retire(old)
 +    }
 +
-+    /**
-+     */
 +    fun retirePlaybackIdentity(identity: PlaybackIdentity) {
 +        if (playbackIdentity === identity) {
 +            playbackIdentity = newPlaybackIdentity()

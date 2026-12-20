@@ -214,7 +214,7 @@ index 8048d363..f3d4972d 100644
  actual fun Modifier.artworkBlur(
      radius: Dp,
      backgroundColor: Color,
-@@ -34,6 +39,90 @@ actual fun Modifier.artworkHorizontalProgressiveBlur(
+@@ -34,6 +39,88 @@ actual fun Modifier.artworkHorizontalProgressiveBlur(
      enabled: Boolean,
  ): Modifier = this
  
@@ -226,8 +226,6 @@ index 8048d363..f3d4972d 100644
 +    runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_VERTICAL_V_SKSL) }.getOrNull()
 +}
 +
-+/**
-+ */
 +private class WebProgressiveBlurEffect(
 +    effectH: RuntimeEffect,
 +    effectV: RuntimeEffect,

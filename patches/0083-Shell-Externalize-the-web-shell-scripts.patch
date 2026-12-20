@@ -95,7 +95,7 @@ index 360b6b7a..d7e3e58e 100644
 -@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal;font-display:swap}
 -@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
 -/* Material Web (labs/gb) system color tokens, baseline scheme.
--   Values from labs/gb/styles/color token sheets (md-sys-color). */
+-   Colour values from labs/gb/styles/color token sheets. */
 -:root{
 -  color-scheme:light dark;
 -  --md-sys-color-primary:light-dark(#6750a4,#d0bcff);
@@ -640,9 +640,9 @@ index 00000000..039ec9e7
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/shell.css
 @@ -0,0 +1,102 @@
-+/*
-+   'unsafe-inline' for the shell (patch 0110). Loaded
-+   under a build-versioned URL deploy stamps and the
++/* External stylesheet, so the CSP needs no
++   'unsafe-inline' for the shell. Loaded under a
++   build-versioned URL deploy stamps and the
 +   service worker precaches with the shell scripts,
 +   bundle, and Wasm. */
 +/* Bundled Google Sans Flex (SIL OFL 1.1, fonts/OFL.txt):
@@ -653,7 +653,7 @@ index 00000000..039ec9e7
 +@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal;font-display:swap}
 +@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
 +/*
-+   Values from labs/gb/styles/color token sheets (md-sys-color). */
++   Colour values from labs/gb/styles/color token sheets. */
 +:root{
 +  color-scheme:light dark;
 +  --md-sys-color-primary:light-dark(#6750a4,#d0bcff);

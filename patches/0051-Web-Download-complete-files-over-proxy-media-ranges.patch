@@ -358,7 +358,7 @@ index 1688c9f7..da474274 100644
  private var tokenCounter = 0
  
  private suspend fun awaitToken(token: String): String {
-@@ -110,48 +279,248 @@ private suspend fun awaitToken(token: String): String {
+@@ -110,48 +279,246 @@ private suspend fun awaitToken(token: String): String {
  
  private fun indexKey(songId: String): String = "metrolist.download.$songId"
  
@@ -577,8 +577,6 @@ index 1688c9f7..da474274 100644
 +        removed
 +    }
 +
-+/**
-+ */
 +suspend fun reconcileDownloads(database: MusicDatabase) {
 +    downloadMutex.withLock {
 +        val token = "list${tokenCounter++}"
