@@ -915,7 +915,7 @@ new file mode 100644
 index 00000000..5943384e
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,45 @@
 +package com.metrolist.shared.ui.theme
 +
 +import androidx.compose.runtime.Composable
@@ -952,7 +952,9 @@ index 00000000..5943384e
 +        if (tags.isEmpty()) {
 +            LocaleList(Locale("en"))
 +        } else {
-+            LocaleList(tags.map(::Locale))
++            LocaleList(tags.mapNotNull { tag ->
++                runCatching { Locale(tag.substringBefore('@')) }.getOrNull()
++            }.ifEmpty { listOf(Locale("en")) })
 +        }
 +    }
 +

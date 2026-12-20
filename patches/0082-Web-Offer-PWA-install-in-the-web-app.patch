@@ -16,9 +16,9 @@ The shell now captures beforeinstallprompt before
 the bundle boots and stashes it, and the app offers
 Install beside the update prompt, never stacked
 with it. iOS Safari instead gets the Share-sheet
-route as text. Standalone launches, a completed
-install, and dismissal all suppress the offer for
-30 days, so it never nags an installed user.
+route as text. Only a standalone launch, which
+proves the installed app is running, suppresses
+the offer; it never disappears or dismisses.
 
 Verified: :webApp:compileKotlinWasmJs passes on
 the build host, and the install-state logic passes
@@ -38,7 +38,7 @@ diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/
 index 0f4c38d7..1c731c7f 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -3293,6 +3293,10 @@
+@@ -3293,6 +3293,12 @@
      <!-- Updater -->
      <!-- Translators: Heading for available in the app updates. -->
      <string name="update_available_title">Update available</string>
@@ -46,6 +46,8 @@ index 0f4c38d7..1c731c7f 100644
 +    <string name="install_app_title">Install app</string>
 +    <!-- Translators: iOS Safari has no install prompt; this tells the user where Add to Home Screen lives. -->
 +    <string name="install_app_ios_hint">Install: Share, then Add to Home Screen</string>
++    <!-- Translators: No install prompt captured yet; this tells the user where the browser install action lives. -->
++    <string name="install_app_browser_hint">Install from your browser menu</string>
  
      <!-- Casting -->
      <!-- Translators: Label for cast in the connected-player controls and full player. -->
@@ -65,38 +67,33 @@ index 8ff3d463..452b8a33 100644
  import com.metrolist.shared.db.getDatabaseBuilder
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.back
-+import com.metrolist.shared.generated.resources.action_not_now
  import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
++import com.metrolist.shared.generated.resources.install_app_browser_hint
 +import com.metrolist.shared.generated.resources.install_app_ios_hint
 +import com.metrolist.shared.generated.resources.install_app_title
  import com.metrolist.shared.generated.resources.update_available_title
  import com.metrolist.shared.listentogether.ListenTogetherManager
  import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
-@@ -198,6 +202,55 @@ private external fun serviceWorkerUpdateReady(): Boolean
+@@ -198,6 +202,36 @@ private external fun serviceWorkerUpdateReady(): Boolean
  )
  private external fun applyServiceWorkerUpdate()
  
-+// 0: nothing to offer (installed, standalone, dismissed
-+// within 30 days, or no prompt). 1: a captured
-+// beforeinstallprompt waits. 2: iOS Safari, which never
-+// fires that event, so the app shows the Share-sheet
-+// route instead. Dismissal is shared by both offers.
++// 0: standalone, so the installed app is running.
++// 1: a captured beforeinstallprompt waits. 2: iOS
++// Safari, which never fires that event, so the app
++// shows the Share-sheet route. 3: no prompt captured
++// yet; the offer still shows, with browser-menu text.
 +@JsFun(
 +    """() => {
 +        if (window.matchMedia('(display-mode: standalone)').matches ||
 +            window.navigator.standalone) return 0;
-+        try {
-+            const dismissed = Number(
-+                localStorage.getItem('metrolist-install-dismissed') || 0);
-+            if (Date.now() - dismissed < 30 * 24 * 60 * 60 * 1000) return 0;
-+        } catch (e) {}
 +        if (window.__metrolistInstallPrompt) return 1;
 +        const ua = window.navigator.userAgent;
 +        const ios = /iPhone|iPad|iPod/.test(ua) ||
 +            (navigator.platform === 'MacIntel' &&
 +                navigator.maxTouchPoints > 1);
 +        if (ios && !/CriOS|FxiOS|EdgiOS/.test(ua)) return 2;
-+        return 0;
++        return 3;
 +    }""",
 +)
 +private external fun installPromptState(): Int
@@ -106,24 +103,10 @@ index 8ff3d463..452b8a33 100644
 +        const prompt = window.__metrolistInstallPrompt;
 +        if (!prompt) return;
 +        window.__metrolistInstallPrompt = null;
-+        try {
-+            localStorage.setItem(
-+                'metrolist-install-dismissed', String(Date.now()));
-+        } catch (e) {}
 +        prompt.prompt();
 +    }""",
 +)
 +private external fun promptInstall()
-+
-+@JsFun(
-+    """() => {
-+        try {
-+            localStorage.setItem(
-+                'metrolist-install-dismissed', String(Date.now()));
-+        } catch (e) {}
-+    }""",
-+)
-+private external fun dismissInstall()
 +
  @JsFun("() => window.location.hash || ''")
  private external fun locationHash(): JsString
@@ -145,7 +128,7 @@ index 8ff3d463..452b8a33 100644
          }
      }
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
-@@ -589,6 +645,35 @@ private fun WebApp() {
+@@ -589,6 +645,34 @@ private fun WebApp() {
              }
          },
      )
@@ -163,18 +146,17 @@ index 8ff3d463..452b8a33 100644
 +                    Text(stringResource(Res.string.install_app_title))
 +                }
 +            } else {
-+                Button(onClick = {
-+                    dismissInstall()
-+                    installState = 0
-+                }) {
-+                    Text(stringResource(Res.string.install_app_ios_hint))
++                Button(onClick = {}) {
++                    Text(
++                        stringResource(
++                            if (installState == 2) {
++                                Res.string.install_app_ios_hint
++                            } else {
++                                Res.string.install_app_browser_hint
++                            },
++                        ),
++                    )
 +                }
-+            }
-+            Button(onClick = {
-+                dismissInstall()
-+                installState = 0
-+            }) {
-+                Text(stringResource(Res.string.action_not_now))
 +            }
 +        }
 +    }
@@ -185,7 +167,7 @@ diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/
 index 1bf614c0..360b6b7a 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -31,6 +31,23 @@
+@@ -31,6 +31,22 @@
  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
  <script>window.__BUILD_HASH__="dev";</script>
@@ -203,8 +185,7 @@ index 1bf614c0..360b6b7a 100644
 +});
 +window.addEventListener('appinstalled',function(){
 +  window.__metrolistInstallPrompt=null;
-+  try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
-+});
+++});
 +</script>
  <style>
  /* Bundled Google Sans Flex (SIL OFL 1.1, fonts/OFL.txt):

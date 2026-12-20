@@ -135,7 +135,7 @@ index 62bd6051..c2e5de55 100644
 +        rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
          touchExplorationEnabled = false,
          resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
-         systemCountry = languageTag.substringAfter('-', "").uppercase(),
+         systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
 @@ -402,7 +411,13 @@ private fun WebApp() {
              routeFragment.value = fragment
              replaceFragment(fragment.toJsString())

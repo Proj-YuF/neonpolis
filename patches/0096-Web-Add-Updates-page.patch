@@ -51,8 +51,8 @@ index 734a7047..7a415623 100644
  import com.metrolist.shared.db.getDatabaseBuilder
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.back
--import com.metrolist.shared.generated.resources.action_not_now
  import com.metrolist.shared.generated.resources.feature_unsupported_on_platform
+-import com.metrolist.shared.generated.resources.install_app_browser_hint
 -import com.metrolist.shared.generated.resources.install_app_ios_hint
 -import com.metrolist.shared.generated.resources.install_app_title
 -import com.metrolist.shared.generated.resources.update_available_title
@@ -113,9 +113,9 @@ index 734a7047..7a415623 100644
 -)
 -private external fun applyServiceWorkerUpdate()
 -
- // 0: nothing to offer (installed, standalone, dismissed
- // within 30 days, or no prompt). 1: a captured
- // beforeinstallprompt waits. 2: iOS Safari, which never
+ // 0: standalone, so the installed app is running.
+ // 1: a captured beforeinstallprompt waits. 2: iOS
+ // Safari, which never fires that event, so the app
 @@ -474,15 +465,15 @@ private fun WebApp() {
              }
          }
@@ -135,7 +135,7 @@ index 734a7047..7a415623 100644
              installState = installPromptState()
          }
      }
-@@ -635,6 +626,21 @@ private fun WebApp() {
+@@ -635,6 +626,14 @@ private fun WebApp() {
              atRootDestination.value = isRoot
              replaceFragment(fragment.toJsString(), isRoot)
          },
@@ -144,20 +144,13 @@ index 734a7047..7a415623 100644
 +            WebUpdatesPage(
 +                state = updateState,
 +                installState = installState,
-+                onInstall = {
-+                    promptInstall()
-+                    installState = 0
-+                },
-+                onDismissInstall = {
-+                    dismissInstall()
-+                    installState = 0
-+                },
++                onInstall = { promptInstall() },
 +            )
 +        },
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
-@@ -655,44 +661,5 @@ private fun WebApp() {
+@@ -655,43 +661,5 @@ private fun WebApp() {
              }
          },
      )
@@ -175,18 +168,17 @@ index 734a7047..7a415623 100644
 -                    Text(stringResource(Res.string.install_app_title))
 -                }
 -            } else {
--                Button(onClick = {
--                    dismissInstall()
--                    installState = 0
--                }) {
--                    Text(stringResource(Res.string.install_app_ios_hint))
+-                Button(onClick = {}) {
+-                    Text(
+-                        stringResource(
+-                            if (installState == 2) {
+-                                Res.string.install_app_ios_hint
+-                            } else {
+-                                Res.string.install_app_browser_hint
+-                            },
+-                        ),
+-                    )
 -                }
--            }
--            Button(onClick = {
--                dismissInstall()
--                installState = 0
--            }) {
--                Text(stringResource(Res.string.action_not_now))
 -            }
 -        }
 -    }
@@ -207,7 +199,7 @@ new file mode 100644
 index 00000000..4141bcb2
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,351 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.web
@@ -248,8 +240,8 @@ index 00000000..4141bcb2
 +import androidx.compose.ui.unit.dp
 +import com.metrolist.shared.generated.resources.Res
 +import com.metrolist.shared.generated.resources.account_downloading_nightly_update
-+import com.metrolist.shared.generated.resources.action_not_now
 +import com.metrolist.shared.generated.resources.general
++import com.metrolist.shared.generated.resources.install_app_browser_hint
 +import com.metrolist.shared.generated.resources.install_app_ios_hint
 +import com.metrolist.shared.generated.resources.install_app_title
 +import com.metrolist.shared.generated.resources.settings_release_overview
@@ -331,7 +323,6 @@ index 00000000..4141bcb2
 +    state: WebUpdateState,
 +    installState: Int,
 +    onInstall: () -> Unit,
-+    onDismissInstall: () -> Unit,
 +) {
 +    var autoCheck by remember { mutableStateOf(Settings.shared.checkForUpdates) }
 +    Column(
@@ -441,18 +432,14 @@ index 00000000..4141bcb2
 +                WebSettingsItem(
 +                    title =
 +                        stringResource(
-+                            if (installState == 1) {
-+                                Res.string.install_app_title
-+                            } else {
-+                                Res.string.install_app_ios_hint
++                            when (installState) {
++                                1 -> Res.string.install_app_title
++                                2 -> Res.string.install_app_ios_hint
++                                else -> Res.string.install_app_browser_hint
 +                            },
 +                        ),
-+                    onClick = if (installState == 1) onInstall else onDismissInstall,
++                    onClick = if (installState == 1) onInstall else null,
 +                    isFirst = true,
-+                )
-+                WebSettingsItem(
-+                    title = stringResource(Res.string.action_not_now),
-+                    onClick = onDismissInstall,
 +                    isLast = true,
 +                )
 +            }

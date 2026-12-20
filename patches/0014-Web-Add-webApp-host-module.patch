@@ -478,7 +478,7 @@ index 00000000..c4568705
 +        },
 +        touchExplorationEnabled = false,
 +        resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
-+        systemCountry = languageTag.substringAfter('-', "").uppercase(),
++        systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
 +        systemLanguage = languageTag.substringBefore('-'),
 +        contentLanguageChoices = languageChoices,
 +        contentCountryChoices = countryChoices,
