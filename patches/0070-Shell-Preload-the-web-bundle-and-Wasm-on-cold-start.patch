@@ -21,25 +21,17 @@ download the modules a second time.
 
 Assisted-By: Meta
 ---
- webApp/src/wasmJsMain/resources/index.html | 10 ++++++++++
- 1 file changed, 10 insertions(+)
+ webApp/src/wasmJsMain/resources/index.html | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
 index ae3c64aa..f81a09b2 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -12,6 +12,16 @@
+@@ -12,6 +12,8 @@
  <meta property="og:description" content="Metrolist web player">
  <meta property="og:image" content="https://metrolist-web.yuri.foundation/icons/icon-512.png">
  <link rel="manifest" href="manifest.webmanifest">
-+     body and the Wasm modules are only discovered once it
-+     runs, so the largest downloads started last, in series.
-+     Preload the bundle here and let deploy stamp one Wasm
-+     preload per hashed module in dist (names are bundler
-+     output, unknown in source). No crossorigin on the Wasm
-+     preloads: both instantiateStreaming fetches use
-+     same-origin credentials, and an anonymous preload
-+     would not match them and would download twice. -->
 +<link rel="preload" href="metrolist.js?__v=dev" as="script" fetchpriority="high">
 +<!-- Deploy stamps Wasm preloads here. -->
  <link rel="preload" href="fonts/GoogleSansFlex-Regular.ttf" as="font" type="font/ttf" crossorigin>

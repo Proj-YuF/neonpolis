@@ -63,7 +63,7 @@ diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/
 index f03b9755..34f42d66 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -4,13 +4,13 @@
+@@ -4,11 +4,11 @@
  <meta charset="utf-8">
  <meta name="referrer" content="no-referrer">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -82,18 +82,13 @@ index f03b9755..34f42d66 100644
 +<meta property="og:description" content="neonpolis web player">
 +<meta property="og:image" content="https://neonpolis.yuri.foundation/icons/icon-512.png">
  <link rel="manifest" href="manifest.webmanifest">
-      body and the Wasm modules are only discovered once it
-      runs, so the largest downloads started last, in series.
-@@ -20,7 +20,7 @@
-      preloads: both instantiateStreaming fetches use
-      same-origin credentials, and an anonymous preload
-      would not match them and would download twice. -->
+@@ -15,4 +15,4 @@
 -<link rel="preload" href="metrolist.js?__v=dev" as="script" fetchpriority="high">
 +<link rel="preload" href="neonpolis.js?__v=dev" as="script" fetchpriority="high">
  <link rel="preload" href="shell.js?__v=dev" as="script">
  <!-- Deploy stamps Wasm preloads here. -->
  <link rel="preload" href="fonts/GoogleSansFlex-Regular.ttf" as="font" type="font/ttf" crossorigin>
-@@ -74,24 +74,24 @@
+@@ -55,24 +55,24 @@
    </div>
  </div>
  <div id="load-card" role="status" aria-live="polite">
