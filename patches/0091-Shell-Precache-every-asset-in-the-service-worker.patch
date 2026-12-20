@@ -1,0 +1,317 @@
+From 670d2bbdec3b90c33d2976df44c00f445574f9bc Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 19:47:29 +0000
+Subject: [PATCH 091/115] [Shell] Precache every asset in the service worker
+
+The worker precached only the shell, bundle, Wasm,
+fonts, and icons. composeResources, the sqlite worker
+and its modules, and the rest of the distribution were
+left to the runtime cache, which a first visit never
+populates because the worker registers after first
+boot. Going offline after one visit therefore stalled
+boot on the first string-resource or sqlite fetch: the
+site did not work offline at all.
+
+Deploy now stamps every dist asset into ASSET_URLS
+(the Pages config, version.txt, and the worker script
+itself excepted), and install precaches the whole list
+atomically, reusing the HTTP cache only for versioned
+and content-hashed URLs and fetching stable URLs
+versioned and no-store so no earlier build can enter
+this build's precache. Downloaded gstatic fonts also
+runtime-cache in a build-surviving cache, so a chosen
+quick font or glyph fallback still renders offline.
+
+This stacks as a new patch rather than folding into
+the earlier precache patch because later shell patches
+overlap the same hunks; fold at the next rebase.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/shell-head.js |  10 --
+ webApp/src/wasmJsMain/resources/shell.js      |  11 --
+ webApp/src/wasmJsMain/resources/sw.js         | 162 ++++++------------
+ 3 files changed, 50 insertions(+), 133 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+index 75efaa9b..33924c82 100644
+--- a/webApp/src/wasmJsMain/resources/shell-head.js
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -1,13 +1,3 @@
+-// Shell head script: loaded synchronously from the head of
+-// index.html, before the style sheet and long before the
+-// bundle, so the build hash, load totals, install-prompt
+-// capture, and update check are all in place while Wasm
+-// still loads. It is an external file, not an inline
+-// script, so the Content-Security-Policy needs no
+-// 'unsafe-inline' for scripts. Deploy stamps the build
+-// hash and load totals below and the build-versioned URL
+-// index.html loads this file under; the service worker
+-// precaches that exact URL (see sw.js BUNDLE_URLS).
+ window.__BUILD_HASH__="dev";
+ window.__LOAD_TOTALS__=null;
+ // Capture the install prompt before the bundle boots:
+diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
+index b7f18fca..8112e4e5 100644
+--- a/webApp/src/wasmJsMain/resources/shell.js
++++ b/webApp/src/wasmJsMain/resources/shell.js
+@@ -1,14 +1,3 @@
+-// Shell body script: loaded synchronously at the end of
+-// the body, after the skeleton and load-card markup it
+-// drives and before the bundle script. External, like
+-// shell-head.js, so script-src needs no 'unsafe-inline'.
+-// Deploy stamps the build-versioned URL index.html loads
+-// this file under; the service worker precaches that
+-// exact URL (see sw.js BUNDLE_URLS).
+-// Builds HomeLoadingPlaceholder geometry with its own formulas:
+-// chip widths, speedDialLayout (160dp target, min 3 cols BIG,
+-// rows 3/2/1 at 3/4/6 cols), landscape shelves at medium width
+-// or compact height, carousel tile from currentGridThumbnailHeight.
+ (function(){
+   var CHIPS=[72,96,64,88,76,104,68];
+   function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index df6cef3c..012f59f5 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -1,41 +1,9 @@
+-// Metrolist service worker.
+-//
+-// Cache classes (DESIGN PWA rules):
+-// - Versioned precache, cache-first: the HTML shell,
+-//   manifest, icons, the bundled default font, the shell
+-//   scripts and style sheet, and the bundle script plus
+-//   every Wasm module. Their file
+-//   names come from the bundler, so deploy stamps the
+-//   exact list into BUNDLE_URLS below. Precaching them
+-//   at install is what makes an update a background
+-//   download: a waiting worker has already fetched the
+-//   whole next build, so applying it reloads from Cache
+-//   Storage instead of downloading the bundle and Wasm
+-//   in the foreground. It also covers repeat visits
+-//   after the HTTP cache is evicted, which the runtime
+-//   cache alone did not: the worker registers after
+-//   first boot, so a first visit populated no runtime
+-//   entries at all, and the bundle is no-store.
+-// - Proxy API and media: network only, never cached. Auth
+-//   and session responses must not sit in Cache Storage.
+-// - Artwork: runtime cache-first with a bounded entry count.
+-// - Downloads: OPFS files served under /downloads/<file>
+-//   with byte-range support (spike 05: 206, Content-Range,
+-//   Accept-Ranges, content type from the file extension,
+-//   which the download writer chooses from the media type).
+-//   Playlist covers picked on web live in OPFS too and are
+-//   served the same way under /playlist-covers/<file>.
+-//
+-// Updates never interrupt playback or downloads: no blind
+-// skipWaiting. A waiting worker activates only when the page
+-// posts SKIP_WAITING after the user accepts the update
+-// prompt. First install claims clients so the first load is
+-// controlled without a reload.
+ 
+ const BUILD_HASH = "dev";
+ const PRECACHE = `metrolist-precache-${BUILD_HASH}`;
+ const RUNTIME = `metrolist-runtime-${BUILD_HASH}`;
+ const ARTWORK = "metrolist-artwork-v1";
++const FONTS = "metrolist-fonts-v1";
+ const PRECACHE_URLS = [
+   "/",
+   "/index.html",
+@@ -49,15 +17,8 @@ const PRECACHE_URLS = [
+   "/fonts/GoogleSansFlex-Bold.ttf",
+ ];
+ const ARTWORK_LIMIT = 300;
+-// Deploy stamps one entry per shell/bundle/Wasm file in
+-// dist: the shell scripts, the shell style sheet, and
+-// the bundle under their build-versioned URLs (the exact
+-// URLs the shell loads, so the precache match is exact)
+-// and each Wasm module under its plain hashed path.
+-// Empty in a dev build, where the runtime cache is the
+-// only bundle cache, as before.
+-const BUNDLE_URLS = [
+-  // Deploy stamps shell/bundle/Wasm precache URLs here.
++const ASSET_URLS = [
++  // Deploy stamps every dist asset precache URL here.
+ ];
+ 
+ const CONTENT_TYPES = {
+@@ -90,10 +51,8 @@ self.addEventListener("install", (event) => {
+ });
+ 
+ async function precacheAll(cache) {
+-  const jobs = [
+-    ...PRECACHE_URLS.map((u) => precacheShell(cache, u)),
+-    ...BUNDLE_URLS.map((u) => precacheBundle(cache, u)),
+-  ];
++  const urls = [...new Set([...PRECACHE_URLS, ...ASSET_URLS])];
++  const jobs = urls.map((u) => precacheAsset(cache, u));
+   // Settle every job before failing, so the caller's
+   // cache delete cannot race a put still in flight.
+   const results = await Promise.allSettled(jobs);
+@@ -101,64 +60,24 @@ async function precacheAll(cache) {
+   if (failed) throw failed.reason;
+ }
+ 
+-async function precacheShell(cache, u) {
+-  // Bypass the HTTP cache: precaching through it can pair
+-  // this build's shell with a previous build's resources
+-  // at the same stable URLs (the garbled-strings trap).
+-  // "reload" alone is not enough: it bypasses the browser
+-  // cache but not a shared edge cache, which has served
+-  // stable URLs stale and immutable across builds. Fetch
+-  // each precache URL under this build's versioned query,
+-  // like cacheFirst does for stable runtime URLs, and
+-  // store it under the original URL so matches stay exact.
++async function precacheAsset(cache, u) {
+   const url = new URL(u, self.location.origin);
+-  if (BUILD_HASH !== "dev") {
+-    url.searchParams.set("__v", BUILD_HASH);
+-  }
+-  const response = await fetch(url, {
+-    cache: "reload",
+-    referrerPolicy: "no-referrer",
+-  });
+-  if (!response.ok) {
+-    throw new Error(`precache ${u}: ${response.status}`);
++  const reusable = url.searchParams.has("__v") ||
++    url.pathname.endsWith(".wasm");
++  if (reusable) {
++    try {
++      const cached = await fetch(url, {
++        cache: "only-if-cached",
++        mode: "same-origin",
++        referrerPolicy: "no-referrer",
++      });
++      if (cached.ok && typeMatches(url, cached) &&
++          cached.headers.get("content-length") !== "0") {
++        await cache.put(u, cached);
++        return;
++      }
++    } catch (e) { /* not in the HTTP cache; fetch below */ }
+   }
+-  await cache.put(u, response);
+-}
+-
+-async function precacheBundle(cache, u) {
+-  const url = new URL(u, self.location.origin);
+-  const response = await fetchBundle(url);
+-  // Store under the exact URL the page requests: the
+-  // versioned bundle URL, the plain hashed Wasm path.
+-  // cacheFirst matches with ignoreSearch false, so any
+-  // other key would miss and re-download.
+-  await cache.put(u, response);
+-}
+-
+-async function fetchBundle(url) {
+-  // First install runs after first boot, which already
+-  // downloaded these files; reuse the HTTP cache copy
+-  // instead of downloading the Wasm a second time. Safe
+-  // per URL: the bundle key carries this build's hash
+-  // (and is no-store, so it simply misses), and a Wasm
+-  // file name is its bundler content hash. A poisoned
+-  // entry (HTML under a .wasm URL) fails typeMatches
+-  // and falls through to the network fetch.
+-  try {
+-    const cached = await fetch(url, {
+-      cache: "only-if-cached",
+-      mode: "same-origin",
+-      referrerPolicy: "no-referrer",
+-    });
+-    if (cached.ok && typeMatches(url, cached) &&
+-        cached.headers.get("content-length") !== "0") {
+-      return cached;
+-    }
+-  } catch (e) { /* not in the HTTP cache; fetch below */ }
+-  // Background update download: fetch past every cache
+-  // under this build's versioned query, so no earlier
+-  // build's HTTP or edge entry can enter this build's
+-  // precache, and at low priority so it does not compete
+   // with playback or API traffic on the current build.
+   const versioned = new URL(url);
+   if (BUILD_HASH !== "dev") {
+@@ -170,19 +89,22 @@ async function fetchBundle(url) {
+     referrerPolicy: "no-referrer",
+   });
+   if (!response.ok) {
+-    throw new Error(`precache ${url.pathname}: ${response.status}`);
++    throw new Error(`precache ${u}: ${response.status}`);
+   }
++  const critical = u === "/" ||
++    /\.(wasm|js|mjs|css|cvr|html|webmanifest|ttf|woff2|png|webp|json)$/
++      .test(url.pathname);
+   if (!typeMatches(url, response) ||
+-      response.headers.get("content-length") === "0") {
+-    throw new Error(`precache ${url.pathname}: bad content type`);
++      (critical && response.headers.get("content-length") === "0")) {
++    throw new Error(`precache ${u}: bad content type`);
+   }
+-  return response;
++  await cache.put(u, response);
+ }
+ 
+ self.addEventListener("activate", (event) => {
+   event.waitUntil(
+     (async () => {
+-      const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++      const keep = new Set([PRECACHE, RUNTIME, ARTWORK, FONTS]);
+       for (const name of await caches.keys()) {
+         if (name.startsWith("metrolist-") && !keep.has(name)) {
+           await caches.delete(name);
+@@ -195,12 +117,9 @@ self.addEventListener("activate", (event) => {
+ 
+ self.addEventListener("message", (event) => {
+   if (event.data && event.data.type === "SKIP_WAITING") {
+-    // Accepted update: purge every other build's caches
+-    // before activating, so the reload cannot pair this
+-    // build with stale resources. Artwork survives.
+     event.waitUntil(
+       (async () => {
+-        const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++        const keep = new Set([PRECACHE, RUNTIME, ARTWORK, FONTS]);
+         for (const name of await caches.keys()) {
+           if (name.startsWith("metrolist-") && !keep.has(name)) {
+             await caches.delete(name);
+@@ -236,13 +155,19 @@ self.addEventListener("fetch", (event) => {
+   }
+   if (isArtworkHost(url.hostname)) {
+     event.respondWith(artworkFirst(event.request));
++    return;
++  }
++  if (url.hostname === "fonts.gstatic.com") {
++    event.respondWith(fontFirst(event.request));
+   }
+ });
+ 
+ function typeMatches(url, response) {
+   const type = response.headers.get("content-type") || "";
+   if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
+-  if (url.pathname.endsWith(".js")) return type.includes("javascript");
++  if (url.pathname.endsWith(".js") ||
++      url.pathname.endsWith(".mjs")) return type.includes("javascript");
++  if (url.pathname.endsWith(".css")) return type.includes("text/css");
+   // Compose string resources are sliced by byte offset from the
+   // Wasm; an HTML body cached under a .cvr URL garbles every
+   // string it feeds.
+@@ -335,6 +260,19 @@ async function artworkFirst(request) {
+   return response;
+ }
+ 
++async function fontFirst(request) {
++  const cache = await caches.open(FONTS);
++  let cached = null;
++  try { cached = await cache.match(request); } catch (e) { cached = null; }
++  if (cached) return cached;
++  const response = await fetch(request, { referrerPolicy: "no-referrer" });
++  if (response.ok && request.method === "GET") {
++    try { await cache.put(request, response.clone()); }
++    catch (e) { /* caching is best-effort */ }
++  }
++  return response;
++}
++
+ async function serveOpfsFile(request, url, prefix, directory) {
+   const id = decodeURIComponent(url.pathname.slice(prefix.length));
+   if (!id || id.includes("/") || id.includes("..")) {
+-- 
+2.43.0
+

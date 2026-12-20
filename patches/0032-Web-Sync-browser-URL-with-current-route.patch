@@ -1,7 +1,7 @@
-From e5e9d1c013c138bb6b939a4ade7e7be9c6769c24 Mon Sep 17 00:00:00 2001
+From cf132b1f23c4c1bd50c4481a429038c229c40b86 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:35:24 +0000
-Subject: [PATCH 032/117] [Web] Sync browser URL with current route
+Subject: [PATCH 032/115] [Web] Sync browser URL with current route
 
 MobileApp reports its current route fragment, using the
 same paths the deep-link resolver accepts, with the
@@ -177,7 +177,7 @@ index c911bc28..ce081ea8 100644
      get() =
          when (this) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 9227b8e7..62bd6051 100644
+index ff2e3f70..9229b18b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -229,7 +229,7 @@ index 9227b8e7..62bd6051 100644
  @JsFun("() => navigator.language || ''")
  private external fun navigatorLanguage(): JsString
  
-@@ -311,19 +337,34 @@ private fun WebApp() {
+@@ -326,19 +352,34 @@ private fun WebApp() {
      // subtree as MobileApp's back handlers, which are enabled
      // only when the player sheet or a pushed route can pop.
      // No always-on root handler is registered, so browser
@@ -272,7 +272,7 @@ index 9227b8e7..62bd6051 100644
      }
      MobileApp(
          database = database,
-@@ -356,6 +397,11 @@ private fun WebApp() {
+@@ -371,6 +412,11 @@ private fun WebApp() {
              downloadSongs(songs)
          },
          onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },

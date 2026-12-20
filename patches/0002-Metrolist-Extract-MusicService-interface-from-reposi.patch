@@ -1,7 +1,7 @@
-From fd57e45725435bba897d5873d4b1c7a7f183bf04 Mon Sep 17 00:00:00 2001
+From e4705bcf7d434669bf55589f19bbf168eaaa1655 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:48:36 +0000
-Subject: [PATCH 002/117] [Metrolist] Extract MusicService interface from
+Subject: [PATCH 002/115] [Metrolist] Extract MusicService interface from
  repository
 
 Shared UI and state code call the concrete repository type,
@@ -45,7 +45,7 @@ Assisted-By: Meta
  .../com/metrolist/shared/api/MusicService.kt  | 499 ++++++++++++++++++
  .../metrolist/shared/api/PlaybackTracking.kt  |  49 ++
  .../com/metrolist/shared/api/PlaylistPage.kt  |   3 +-
- .../com/metrolist/shared/api/SessionState.kt  |  19 +
+ .../com/metrolist/shared/api/SessionState.kt  |  17 +
  .../metrolist/shared/api/YouTubeAiLabel.kt    |  94 ++--
  .../shared/api/YouTubeBrowseOperations.kt     |   6 +-
  .../shared/api/YouTubePlaybackTracking.kt     |  37 +-
@@ -83,7 +83,7 @@ Assisted-By: Meta
  .../shared/db/PlaylistMembershipRepairTest.kt |  16 +-
  .../shared/playback/IosPlaybackController.kt  |   4 +-
  .../benchmark/PlaybackBenchmarkRunner.kt      |  16 +-
- 50 files changed, 1100 insertions(+), 472 deletions(-)
+ 50 files changed, 1098 insertions(+), 472 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaybackTracking.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
@@ -965,7 +965,7 @@ index 4439dcab..21864ce5 100644
      val isOffline: Boolean = false,
      internal val continuation: PlaylistContinuation = PlaylistContinuation(),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
-index 55d8e6f7..9be4d48c 100644
+index 55d8e6f7..2366e1ee 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 @@ -42,3 +42,20 @@ fun SessionState.isContinuationOf(previous: SessionState): Boolean {

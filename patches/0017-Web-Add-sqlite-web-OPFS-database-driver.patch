@@ -1,7 +1,7 @@
-From 6b9d77516ec5b739b1ac17b925e34c86ef18c7a3 Mon Sep 17 00:00:00 2001
+From 0c1cf2c46235bc011f7e6977734b35cdf171701d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 017/117] [Web] Add sqlite-web OPFS database driver
+Subject: [PATCH 017/115] [Web] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -25,12 +25,12 @@ Assisted-By: Meta
  gradle/libs.versions.toml                     |   2 +
  shared/build.gradle.kts                       |   2 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  33 +-
- .../metrolist/shared/web/WebBackupFiles.kt    | 119 ++++
+ .../metrolist/shared/web/WebBackupFiles.kt    | 117 +++
  .../com/metrolist/shared/web/WebFileJs.kt     | 673 ++++++++++++++++++
  webApp/build.gradle.kts                       |  81 +++
  .../kotlin/com/metrolist/web/Main.kt          |   2 +
  .../src/wasmJsMain/resources/sqlite-worker.js | 328 +++++++++
- 8 files changed, 1233 insertions(+), 7 deletions(-)
+ 8 files changed, 1231 insertions(+), 7 deletions(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
  create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
@@ -112,7 +112,7 @@ index f7d0458c..073c1d22 100644
          .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 new file mode 100644
-index 00000000..c9d08436
+index 00000000..a23ef846
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 @@ -0,0 +1,117 @@
@@ -1006,7 +1006,7 @@ index 35a50f3f..b9c04eb8 100644
 +    dependsOn(fetchSqliteWasm)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 8ca924b6..4e72b7f7 100644
+index 888c7a34..6b0fe808 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -96,7 +96,9 @@ private external fun removeShell()

@@ -1,0 +1,326 @@
+From 0668dac0d6349b5ff37c2392f78f4ca6bbd9e85d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 12:28:34 -0500
+Subject: [PATCH 089/115] [Proxy] Carry upstream music API additions over the
+ proxy
+
+Upstream added hideAiLabeled browse filtering, episode
+played marking, playlist thumbnail refresh, a fresh
+library feedback token fetch, and session-pinned song
+votes. The seam carries each one: the proxy contract and
+server forward the browse flag, thumbnail, and token
+fetch, votes validate against the account session before
+sending, and episode marking stays unsupported on web
+with the rest of podcasts. SongVote becomes public
+because the interface now exposes it.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 23 +++++
+ .../com/metrolist/shared/api/SongVote.kt      |  2 +-
+ .../shared/api/proxy/ProxyContract.kt         | 13 +++
+ .../metrolist/shared/api/YouTubeRepository.kt |  3 +-
+ .../metrolist/shared/api/ProxyMusicService.kt | 84 ++++++++++++++++---
+ 5 files changed, 113 insertions(+), 12 deletions(-)
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 3af9c63f..1238f8aa 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -9,6 +9,7 @@ import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
+ import com.metrolist.shared.api.proxy.DislikeVideoRequest
+ import com.metrolist.shared.api.proxy.FetchAiLabelRequest
+ import com.metrolist.shared.api.proxy.FetchArtistThumbnailRequest
++import com.metrolist.shared.api.proxy.FetchPlaylistThumbnailRequest
+ import com.metrolist.shared.api.proxy.GetAlbumPlaybackPageRequest
+ import com.metrolist.shared.api.proxy.GetAlbumRequest
+ import com.metrolist.shared.api.proxy.GetAlbumVideoPageRequest
+@@ -30,6 +31,7 @@ import com.metrolist.shared.api.proxy.GetSongAlbumRequest
+ import com.metrolist.shared.api.proxy.GetSongMetadataRequest
+ import com.metrolist.shared.api.proxy.GetSongPlayerInformationRequest
+ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
++import com.metrolist.shared.api.proxy.GetSongLibraryFeedbackTokenRequest
+ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
+ import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
+ import com.metrolist.shared.api.proxy.LikeVideoRequest
+@@ -412,6 +414,7 @@ private suspend fun dispatchMusic(
+                         request.params,
+                         request.title,
+                         request.loadAllPages,
++                        request.hideAiLabeled,
+                     )
+                 },
+             )
+@@ -427,6 +430,7 @@ private suspend fun dispatchMusic(
+                         request.isPersonal,
+                         request.loadAllPages,
+                         request.visitorData,
++                        request.hideAiLabeled,
+                     )
+                 }
+             call.respond(HomeSectionsContinuationResponse(sections, continuation))
+@@ -531,6 +535,25 @@ private suspend fun dispatchMusic(
+             call.respond(ValueResponse(withCookie { repo.fetchArtistThumbnail(request.browseId) }))
+         }
+ 
++        "fetchPlaylistThumbnail" -> {
++            val request = receiveOrBad<FetchPlaylistThumbnailRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            call.respond(ValueResponse(withCookie { repo.fetchPlaylistThumbnail(request.playlistId) }))
++        }
++
++        "getSongLibraryFeedbackToken" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<GetSongLibraryFeedbackTokenRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(
++                ValueResponse(
++                    withCookie {
++                        repo.getSongLibraryFeedbackToken(request.videoId, request.saved, repo.sessionState())
++                    },
++                ),
++            )
++        }
++
+         "getPlaylistPageData" -> {
+             val request = receiveOrBad<GetPlaylistPageDataRequest>(call)
+             requireField(request.playlistId, "playlistId")
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
+index 0a544964..1aa04451 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
+@@ -3,4 +3,4 @@ package com.metrolist.shared.api
+ import kotlinx.serialization.Serializable
+ 
+ @Serializable
+-internal enum class SongVote { LIKE, DISLIKE, INDIFFERENT }
++enum class SongVote { LIKE, DISLIKE, INDIFFERENT }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+index 43ee243e..fbcf9c18 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -135,6 +135,7 @@ data class GetBrowsePageDataRequest(
+     val params: String? = null,
+     val title: String? = null,
+     val loadAllPages: Boolean = true,
++    val hideAiLabeled: Boolean = true,
+ )
+ 
+ @Serializable
+@@ -143,6 +144,7 @@ data class GetHomeSectionsContinuationRequest(
+     val isPersonal: Boolean = false,
+     val loadAllPages: Boolean = true,
+     val visitorData: String? = null,
++    val hideAiLabeled: Boolean = true,
+ )
+ 
+ @Serializable
+@@ -228,6 +230,17 @@ data class FetchArtistThumbnailRequest(
+     val browseId: String,
+ )
+ 
++@Serializable
++data class FetchPlaylistThumbnailRequest(
++    val playlistId: String,
++)
++
++@Serializable
++data class GetSongLibraryFeedbackTokenRequest(
++    val videoId: String,
++    val saved: Boolean,
++)
++
+ @Serializable
+ data class GetPlaylistPageDataRequest(
+     val playlistId: String,
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+index e06b811a..97d2f2ac 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+@@ -94,6 +94,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
+ import com.metrolist.shared.playlist.playlistMutation
+ import com.metrolist.shared.playlist.reconcilePlaylistAttempts
+ import com.metrolist.shared.settings.BlockedContent
++import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.youTubeLanguage
+ import com.metrolist.shared.utils.Logger
+@@ -1342,7 +1343,7 @@ class YouTubeRepository(
+ 
+     override suspend fun markEpisodePlayed(
+         feedbackToken: String,
+-        podcastId: String? = null,
++        podcastId: String?,
+     ): Result<Unit> =
+         try {
+             val token =
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index a4389623..cc765c6e 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -7,6 +7,7 @@ import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
+ import com.metrolist.shared.api.proxy.DislikeVideoRequest
+ import com.metrolist.shared.api.proxy.FetchAiLabelRequest
+ import com.metrolist.shared.api.proxy.FetchArtistThumbnailRequest
++import com.metrolist.shared.api.proxy.FetchPlaylistThumbnailRequest
+ import com.metrolist.shared.api.proxy.GetAlbumPlaybackPageRequest
+ import com.metrolist.shared.api.proxy.GetAlbumRequest
+ import com.metrolist.shared.api.proxy.GetAlbumVideoPageRequest
+@@ -28,6 +29,7 @@ import com.metrolist.shared.api.proxy.GetSongAlbumRequest
+ import com.metrolist.shared.api.proxy.GetSongMetadataRequest
+ import com.metrolist.shared.api.proxy.GetSongPlayerInformationRequest
+ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
++import com.metrolist.shared.api.proxy.GetSongLibraryFeedbackTokenRequest
+ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
+ import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
+ import com.metrolist.shared.api.proxy.LikeVideoRequest
+@@ -376,17 +378,20 @@ class ProxyMusicService(
+         params: String?,
+         title: String?,
+         loadAllPages: Boolean,
+-    ): BrowsePageData = post("getBrowsePageData", GetBrowsePageDataRequest(browseId, params, title, loadAllPages))
++        hideAiLabeled: Boolean,
++    ): BrowsePageData =
++        post("getBrowsePageData", GetBrowsePageDataRequest(browseId, params, title, loadAllPages, hideAiLabeled))
+ 
+     override suspend fun getHomeSectionsContinuation(
+         token: String,
+         isPersonal: Boolean,
+         loadAllPages: Boolean,
+         visitorData: String?,
++        hideAiLabeled: Boolean,
+     ): Pair<List<HomeSection>, String?> =
+         post<HomeSectionsContinuationResponse, GetHomeSectionsContinuationRequest>(
+             "getHomeSectionsContinuation",
+-            GetHomeSectionsContinuationRequest(token, isPersonal, loadAllPages, visitorData),
++            GetHomeSectionsContinuationRequest(token, isPersonal, loadAllPages, visitorData, hideAiLabeled),
+         ).let { it.sections to it.continuation }
+ 
+     override suspend fun getBrowseShelfContinuation(
+@@ -464,6 +469,26 @@ class ProxyMusicService(
+             throw error
+         }
+ 
++    override suspend fun fetchPlaylistThumbnail(playlistId: String): String? =
++        post<ValueResponse<String?>, FetchPlaylistThumbnailRequest>(
++            "fetchPlaylistThumbnail",
++            FetchPlaylistThumbnailRequest(playlistId),
++        ).value
++
++    override suspend fun getSongLibraryFeedbackToken(
++        videoId: String,
++        saved: Boolean,
++        session: SessionState,
++    ): String {
++        if (session != sessionFlow.value) throw CancellationException("YouTube session changed")
++        return checkNotNull(
++            post<ValueResponse<String>, GetSongLibraryFeedbackTokenRequest>(
++                "getSongLibraryFeedbackToken",
++                GetSongLibraryFeedbackTokenRequest(videoId, saved),
++            ).value,
++        ) { "Missing library feedback token" }
++    }
++
+     override suspend fun fetchArtistThumbnail(browseId: String): String? =
+         post<ValueResponse<String?>, FetchArtistThumbnailRequest>(
+             "fetchArtistThumbnail",
+@@ -783,6 +808,31 @@ class ProxyMusicService(
+             ).value
+         }
+ 
++    override fun songVoteSession(account: String): SongVoteSession? {
++        val settings = Settings.shared
++        if (settings.credentialsPending || !hasAuthenticatedSession ||
++            account != settings.likedSongsOrderAccount
++        ) {
++            return null
++        }
++        return SongVoteSession(sessionFlow.value)
++    }
++
++    override suspend fun sendSongVote(
++        videoId: String,
++        vote: SongVote,
++        session: SongVoteSession,
++    ): Boolean {
++        if (session.session != sessionFlow.value) {
++            throw CancellationException("YouTube session changed")
++        }
++        return when (vote) {
++            SongVote.LIKE -> likeVideo(videoId)
++            SongVote.DISLIKE -> dislikeVideo(videoId)
++            SongVote.INDIFFERENT -> unlikeVideo(videoId)
++        }
++    }
++
+     override suspend fun likeVideo(videoId: String): Boolean =
+         post<ValueResponse<Boolean>, LikeVideoRequest>(
+             "likeVideo",
+@@ -791,19 +841,28 @@ class ProxyMusicService(
+ 
+     override suspend fun likeVideos(
+         videoIds: List<String>,
++        requestSession: SongVoteSession?,
+         onLiked: suspend (String) -> Unit,
+     ): SongVoteBatchResult {
++        if (requestSession == null || !requestSession.session.isSignedIn) {
++            return SongVoteBatchResult(authenticated = false, succeededIds = emptyList())
++        }
+         val succeeded = mutableListOf<String>()
+         for (videoId in videoIds) {
+-            if (runCatching { likeVideo(videoId) }.getOrDefault(false)) {
+-                succeeded += videoId
++            val success =
++                try {
++                    sendSongVote(videoId, SongVote.LIKE, requestSession)
++                } catch (error: CancellationException) {
++                    throw error
++                } catch (_: Exception) {
++                    false
++                }
++            if (success) {
+                 onLiked(videoId)
++                succeeded += videoId
+             }
+         }
+-        return SongVoteBatchResult(
+-            authenticated = hasAuthenticatedSession,
+-            succeededIds = succeeded,
+-        )
++        return SongVoteBatchResult(authenticated = true, succeededIds = succeeded)
+     }
+ 
+     override suspend fun dislikeVideo(videoId: String): Boolean =
+@@ -938,6 +997,11 @@ class ProxyMusicService(
+ 
+     override suspend fun saveEpisode(episodeId: String): Boolean = false
+ 
++    override suspend fun markEpisodePlayed(
++        feedbackToken: String,
++        podcastId: String?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
++
+     override suspend fun setEpisodeSaved(
+         episodeId: String,
+         saved: Boolean,
+@@ -1040,7 +1104,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
+-    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++    ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addPlaylistBatchLocked(
+         playlistId: String,
+@@ -1048,7 +1112,7 @@ class ProxyMusicService(
+         allowDuplicate: Boolean,
+         notifyChange: Boolean,
+         session: PlaybackTrackingSession,
+-    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++    ): Result<List<String>> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
+ 
+     override suspend fun addToPlaylist(
+         playlistId: String,
+-- 
+2.43.0
+

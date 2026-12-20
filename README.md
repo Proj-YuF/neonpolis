@@ -27,10 +27,10 @@ package names, and other internal identifiers.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0117 (117 patch files,
+- The series runs to patch 0115 (115 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix and splitting lump
-  patches; the next free number is 0118), on the
+  patches; the next free number is 0116), on the
   e30e8da upstream pin. Every subject carries one
   category header: [Web], [Proxy], [Shell],
   [Metrolist], [Brand], or [Tests]. Documentation
@@ -48,10 +48,9 @@ package names, and other internal identifiers.
   the Updates and Downloads pages, keep downloads
   that error in playback, mint PO tokens on the
   client device in a sandboxed iframe on its own
-  origin (deploy/mint), supplied to the proxy ahead
-  of the server-minted identity race, which stays as
-  fallback until a real-device iframe mint is
-  confirmed, and rebrand the client to neonpolis
+  origin (deploy/mint), supplied to the proxy, which
+  never mints tokens itself, and rebrand the client
+  to neonpolis
   with the same logos. Canonical origin
   neonpolis.yuri.foundation, mint origin
   neonpolis-po.yuri.foundation, API origin
@@ -59,8 +58,8 @@ package names, and other internal identifiers.
   pre-rebrand hostnames redirecting to canonical.
   All three hosts exist; the mint site is deployed
   to its own Pages project (neonpolis-po), and
-  minting still falls back to the server race until
-  a real-device iframe mint is confirmed. Listen Together
+  device minting is the only attestation path: the
+  proxy carries no browser. Listen Together
   and Discord presence were
   removed outright: both were implemented but gated
   off and unavailable under web restrictions, so the
@@ -89,9 +88,9 @@ package names, and other internal identifiers.
   navigation that publishes local library and home
   content first, with downloaded deep links resolving
   from the database, and proxy resilience: idle
-  session and media-entry expiry, attestation
-  identity health bounds with orphan-proof browser
-  teardown, and one stream re-resolve on audio error
+  session and media-entry expiry, single-use supplied
+  attestation identities with bounded teardown, and
+  one stream re-resolve on audio error
   so an expired media token resumes instead of
   failing, and a lone song followed by its radio
   queue as suggested entries with chips and

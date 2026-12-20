@@ -1,7 +1,7 @@
-From 40d981b13e4f5ae4df42c93e8530d9b7e9026475 Mon Sep 17 00:00:00 2001
+From 192bd97d91c1037961c9cc8b33224642ee989e2a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH 025/117] [Shell] Check for updates via version.txt build hash
+Subject: [PATCH 025/115] [Shell] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,7 +22,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 4e72b7f7..0e86363a 100644
+index 6b0fe808..67710c58 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -116,12 +116,8 @@ private external fun serviceWorkerUpdateReady(): Boolean
@@ -41,7 +41,7 @@ index 4e72b7f7..0e86363a 100644
      }""",
  )
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index e9036e2f..2292221e 100644
+index c097599b..d5256708 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -14,6 +14,7 @@
@@ -52,7 +52,7 @@ index e9036e2f..2292221e 100644
  <style>
  /* Material Web (labs/gb) system color tokens, baseline scheme.
     Colour values from labs/gb/styles/color token sheets. */
-@@ -237,6 +238,59 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -241,6 +242,59 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
    };
  })();
  </script>

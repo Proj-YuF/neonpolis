@@ -1,0 +1,241 @@
+From 5ab8d4b7ee7280ded9f7ab9d7f4df665ded63c7b Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 00:37:22 +0000
+Subject: [PATCH 108/115] [Proxy] Parse playlist imports on proxy
+
+Provider playlist pages cannot be read directly by a browser.
+Add a bounded, rate-limited parser endpoint and its typed
+request and response contract. The client resolves and saves
+the resulting tracks.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  7 ++
+ .../metrolist/proxy/PlaylistImportProxy.kt    | 84 +++++++++++++++++++
+ .../proxy/PlaylistImportProxyTest.kt          | 55 ++++++++++++
+ .../shared/api/proxy/ProxyContract.kt         | 34 ++++++++
+ 4 files changed, 180 insertions(+)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 687e7f7d..3a3639ef 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -45,6 +45,7 @@ import com.metrolist.shared.api.proxy.LyricsRequest
+ import com.metrolist.shared.api.proxy.MarkEpisodePlayedRequest
+ import com.metrolist.shared.api.proxy.PlayerRequest
+ import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
++import com.metrolist.shared.api.proxy.PlaylistImportParseRequest
+ import com.metrolist.shared.api.proxy.PlaylistSongIdsRequest
+ import com.metrolist.shared.api.proxy.ResolveSongAlbumRequest
+ import com.metrolist.shared.api.proxy.SaveAlbumToLibraryRequest
+@@ -272,6 +273,12 @@ fun main() {
+                     call.respond(VisitorDataResponse(visitorData))
+                 }
+             }
++            post("/api/playlist-import/parse") {
++                guarded(call, "playlist-import/parse", RateClass.API, needsSession = false) {
++                    val request = receiveOrBad<PlaylistImportParseRequest>(call)
++                    call.respond(parsePlaylistImport(request))
++                }
++            }
+             post("/api/player") {
+                 guarded(call, "player", RateClass.PLAYER) { ctx ->
+                     val request = receiveOrBad<PlayerRequest>(call)
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
+new file mode 100644
+index 00000000..4a4d17dc
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
+@@ -0,0 +1,84 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.proxy.PlaylistImportParseRequest
++import com.metrolist.shared.api.proxy.PlaylistImportParseResponse
++import com.metrolist.shared.api.proxy.PlaylistImportTrackDto
++import com.metrolist.shared.playlistimport.ImportErrorKey
++import com.metrolist.shared.playlistimport.ImportException
++import com.metrolist.shared.playlistimport.ImportSourceType
++import com.metrolist.shared.playlistimport.PlaylistImportFallbackTitles
++import com.metrolist.shared.playlistimport.PlaylistImportManager
++import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
++import kotlinx.coroutines.CancellationException
++
++internal const val MAX_PLAYLIST_IMPORT_INPUT_CHARS: Int = 8_192
++
++private val PROVIDER_SOURCES =
++    setOf(
++        ImportSourceType.SPOTIFY,
++        ImportSourceType.APPLE_MUSIC,
++        ImportSourceType.DEEZER,
++        ImportSourceType.TIDAL,
++        ImportSourceType.AMAZON,
++    )
++
++suspend fun parsePlaylistImport(request: PlaylistImportParseRequest): PlaylistImportParseResponse {
++    val input = request.input.trim()
++    if (input.isEmpty()) {
++        return PlaylistImportParseResponse(errorKey = ImportErrorKey.EmptyInput.name)
++    }
++    if (input.length > MAX_PLAYLIST_IMPORT_INPUT_CHARS) {
++        throw badRequest("playlist import input too long")
++    }
++    if (UnifiedPlaylistImporter.detectSource(input) !in PROVIDER_SOURCES) {
++        throw badRequest("not a provider playlist link")
++    }
++    val fallbackTitles =
++        PlaylistImportFallbackTitles(
++            playlist = request.fallbackPlaylist,
++            importedPlaylist = request.fallbackImportedPlaylist,
++            album = request.fallbackAlbum,
++            track = request.fallbackTrack,
++        )
++    return try {
++        UnifiedPlaylistImporter.parseFromInput(input, fallbackTitles).fold(
++            onSuccess = { data ->
++                if (data.tracks.size > PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
++                    return@fold PlaylistImportParseResponse(
++                        errorKey = ImportErrorKey.TooManyTracks.name,
++                    )
++                }
++                PlaylistImportParseResponse(
++                    title = data.title,
++                    tracks =
++                        data.tracks.map { track ->
++                            PlaylistImportTrackDto(
++                                title = track.title,
++                                artist = track.artist,
++                                videoId = track.videoId,
++                                directReference = track.directReference,
++                                isResolvedLocalReference = track.isResolvedLocalReference,
++                                album = track.album,
++                                durationSeconds = track.durationSeconds,
++                                customTitle = track.customTitle,
++                            )
++                        },
++                    description = data.description,
++                    source = data.source,
++                    provider = data.provider?.name,
++                    sourcePlaylistCount = data.sourcePlaylistCount,
++                    sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
++                    coverUrl = data.coverUrl,
++                )
++            },
++            onFailure = { error ->
++                if (error is CancellationException) throw error
++                PlaylistImportParseResponse(
++                    errorKey = ((error as? ImportException)?.errorKey ?: ImportErrorKey.Generic).name,
++                )
++            },
++        )
++    } catch (error: CancellationException) {
++        throw error
++    }
++}
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
+new file mode 100644
+index 00000000..ac014d0c
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
+@@ -0,0 +1,55 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.proxy.PlaylistImportParseRequest
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.assertEquals
++import org.junit.Assert.fail
++import org.junit.Test
++
++class PlaylistImportProxyTest {
++    private fun request(input: String) =
++        PlaylistImportParseRequest(
++            input = input,
++            fallbackPlaylist = "Playlist",
++            fallbackImportedPlaylist = "Imported playlist",
++            fallbackAlbum = "Album",
++            fallbackTrack = "Track",
++        )
++
++    @Test
++    fun blankInputReportsEmptyInput() =
++        runBlocking {
++            assertEquals("EmptyInput", parsePlaylistImport(request("  ")).errorKey)
++        }
++
++    @Test
++    fun nonProviderInputIsRejectedWithoutAFetch() =
++        runBlocking {
++            for (input in
++                listOf(
++                    "Artist - Title",
++                    "https://music.youtube.com/playlist?list=PL1234567890",
++                    "https://example.com/playlist",
++                )) {
++                try {
++                    parsePlaylistImport(request(input))
++                    fail("expected a bad-request ProxyException for $input")
++                } catch (error: ProxyException) {
++                    assertEquals(400, error.status.value)
++                }
++            }
++        }
++
++    @Test
++    fun overlongInputIsRejected() =
++        runBlocking {
++            try {
++                parsePlaylistImport(
++                    request("https://open.spotify.com/playlist/" + "a".repeat(MAX_PLAYLIST_IMPORT_INPUT_CHARS)),
++                )
++                fail("expected a bad-request ProxyException")
++            } catch (error: ProxyException) {
++                assertEquals(400, error.status.value)
++            }
++        }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+index ef4df177..e024ff46 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -502,3 +502,37 @@ typealias SaveEpisodeResponse = ValueResponse<Boolean>
+ typealias MarkEpisodePlayedResponse = ValueResponse<Boolean>
+ typealias SetEpisodeSavedResponse = ValueResponse<String>
+ typealias GetNewPodcastEpisodesResponse = List<SongItem>
++
++@Serializable
++data class PlaylistImportParseRequest(
++    val input: String,
++    val fallbackPlaylist: String,
++    val fallbackImportedPlaylist: String,
++    val fallbackAlbum: String,
++    val fallbackTrack: String,
++)
++
++@Serializable
++data class PlaylistImportTrackDto(
++    val title: String,
++    val artist: String,
++    val videoId: String? = null,
++    val directReference: String? = null,
++    val isResolvedLocalReference: Boolean = false,
++    val album: String = "",
++    val durationSeconds: Long? = null,
++    val customTitle: String? = null,
++)
++
++@Serializable
++data class PlaylistImportParseResponse(
++    val title: String = "",
++    val tracks: List<PlaylistImportTrackDto> = emptyList(),
++    val description: String? = null,
++    val source: String = "",
++    val provider: String? = null,
++    val sourcePlaylistCount: Int = 1,
++    val sourceYouTubePlaylistId: String? = null,
++    val coverUrl: String? = null,
++    val errorKey: String? = null,
++)
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
-From 796fc1fc92003028ba76e6ea1171d270f026ea33 Mon Sep 17 00:00:00 2001
+From ffb693563517fcdce014d02bc55e922db0f3ea2a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
-Subject: [PATCH 006/117] [Metrolist] Remove transport imports from common code
+Subject: [PATCH 006/115] [Metrolist] Remove transport imports from common code
 
 Common code still imports the transport library for the
 global session hub, auth, lyrics, URL parsing, and the
@@ -64,7 +64,7 @@ Assisted-By: Meta
  .../metrolist/shared/api/lyrics/MlxParser.kt  |   2 +-
  .../shared/api/lyrics/YouTubeLyricsApi.kt     |   7 +-
  .../api/lyrics/YouTubeLyricsProvider.kt       |  10 +-
- .../api/lyrics/romanizer/LyricsRomanizer.kt   | 130 +++------------
+ .../api/lyrics/romanizer/LyricsRomanizer.kt   | 125 +++-----------
  .../com/metrolist/shared/auth/AuthManager.kt  |  69 +++-----
  .../com/metrolist/shared/auth/LiveSession.kt  |  15 ++
  .../metrolist/shared/auth/YouTubeSession.kt   |  36 +---
@@ -75,7 +75,7 @@ Assisted-By: Meta
  .../metrolist/shared/state/SongLikeState.kt   |  24 +--
  .../shared/ui/PageLoadErrorMessage.kt         |  11 +-
  .../metrolist/shared/ui/TokenLoginScreen.kt   |   4 +-
- .../ui/components/SwipeGestureHandler.kt      | 103 +-----------
+ .../ui/components/SwipeGestureHandler.kt      | 103 +----------
  .../metrolist/shared/ui/mobile/MobileApp.kt   |   6 +-
  .../ui/settings/DevtoolsEnabledSwitch.kt      |  11 +-
  .../metrolist/shared/utils/CookieStrings.kt   |  22 +++
@@ -94,7 +94,7 @@ Assisted-By: Meta
  .../metrolist/shared/api/ResponseDecoding.kt  |  16 ++
  .../metrolist/shared/api/YouTubeRepository.kt |  22 +--
  .../shared/api/YouTubeSessionState.kt         |   7 +-
- .../api/lyrics/romanizer/LyricsRomanizer.kt   | 155 ++++++++++++++++++
+ .../api/lyrics/romanizer/LyricsRomanizer.kt   | 160 ++++++++++++++++++
  .../com/metrolist/shared/auth/LiveSession.kt  |  78 +++++++++
  .../recognition/ShazamRecognitionClient.kt    |   2 +-
  .../shared/state/GlobalYouTubeBackend.kt      |  59 +++++++
@@ -102,7 +102,7 @@ Assisted-By: Meta
  .../ui/settings/ClientCapabilityChips.kt      |   0
  .../logging/MetrolistInnerTubeLogger.kt       |   0
  .../youtube/lyrics/InnerTubeLyricsApi.kt      |  19 ++-
- 60 files changed, 861 insertions(+), 544 deletions(-)
+ 60 files changed, 866 insertions(+), 539 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt
@@ -489,7 +489,7 @@ index 0c1ad839..f91fd916 100644
 -}
 -
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
-index 9be4d48c..e45fa7e0 100644
+index 2366e1ee..4b1a8a94 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 @@ -22,6 +22,8 @@ data class SessionState(
@@ -510,7 +510,7 @@ index 9be4d48c..e45fa7e0 100644
          (accountKey == previous.accountKey || dataSyncIdBackfilled) &&
          (delegatedSessionId == previous.delegatedSessionId || delegationInstalled) &&
          (visitorKey == previous.visitorKey || visitorPublished) &&
-@@ -56,6 +60,8 @@ fun SessionState.isDelegationInstallationOf(previous: SessionState): Boolean {
+@@ -54,6 +58,8 @@ fun SessionState.isDelegationInstallationOf(previous: SessionState): Boolean {
          useLoginForBrowse == previous.useLoginForBrowse &&
          regionOverrideActive == previous.regionOverrideActive &&
          signInKey == previous.signInKey &&
@@ -647,7 +647,7 @@ index ca7cf57e..966821b5 100644
              val timedLyricsArray = findTimedLyricsArray(browseResponse)
              if (timedLyricsArray != null) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
-index 6ea7c63a..12d273b7 100644
+index 6ea7c63a..4631e0e1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 @@ -6,74 +6,36 @@
@@ -680,12 +680,12 @@ index 6ea7c63a..12d273b7 100644
 -    private val httpClient by lazy { createHttpClient() }
 -    private val dictionaries by lazy { createGlyphmindDictionaries(glyphmindStorageDirectory(), httpClient) }
 -    private val stored by lazy { GlyphmindRomanizer(dictionaries) }
--
--    internal suspend fun prepareLanguageDetector(dictionaries: DictionaryPacks = this.dictionaries): Boolean =
--        withContext(Dispatchers.Default) { LanguageDetector.prepare(dictionaries) }
 +expect object LyricsRomanizer {
 +    internal suspend fun prepareLanguageDetector(): Boolean
  
+-    internal suspend fun prepareLanguageDetector(dictionaries: DictionaryPacks = this.dictionaries): Boolean =
+-        withContext(Dispatchers.Default) { LanguageDetector.prepare(dictionaries) }
+-
 -    private fun engine(): GlyphmindRomanizer =
 -        try {
 -            stored
@@ -737,7 +737,7 @@ index 6ea7c63a..12d273b7 100644
  
      suspend fun romanizeWords(
          fullText: String,
-@@ -82,73 +39,26 @@ object LyricsRomanizer {
+@@ -82,73 +44,26 @@ object LyricsRomanizer {
          enabledLanguages: Set<String>,
          cyrillicByLine: Boolean,
          dictionariesReady: Boolean,
@@ -2425,7 +2425,7 @@ index 0f923032..6c840f8e 100644
 +private fun identityKey(parts: List<String?>): String = Base64.encode(DeviceCrypto.sha256(Json.encodeToString(parts).encodeToByteArray()))
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 new file mode 100644
-index 00000000..cfa3a5cd
+index 00000000..b7993a29
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.kt
 @@ -0,0 +1,160 @@

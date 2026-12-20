@@ -1,0 +1,153 @@
+From bbefd2b35f25be2e5c3265d5df92ba939203757c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 22:10:03 +0000
+Subject: [PATCH 045/115] [Web] Keep the screen awake in the web player
+
+The keep-screen-on setting (Never, Player, Lyrics, or
+both) worked on Android and iOS, but the web player
+visibility effect was a no-op, so the display slept
+during playback and fullscreen lyrics.
+
+Implement the web actual with the Screen Wake Lock API
+under the same rule as the other platforms: expanded
+player, playing, and the mode allows the current
+lyrics state. The lock releases on pause, player
+collapse, setting change, or page hide, and
+re-acquires when the page becomes visible again while
+the rule still holds. A request that resolves after
+pause or hide is released at once instead of leaking.
+Browsers without navigator.wakeLock and requests the
+browser refuses degrade to no lock.
+
+Verified with a headless mock of the wake lock API:
+acquire, pause release, hide release, visible
+re-acquire, deferred acquire while hidden, refused
+request, pending-request races, system release, and
+unsupported browser. On the build host, shared and
+webApp wasmJs compile in a rootless Podman JDK 25
+container; the desktop compile failure in the copied
+tree (unresolved Listen Together proto import) is
+pre-existing there and untouched by this change.
+
+
+Assisted-By: Meta
+---
+ .../shared/ui/settings/IosSettingsHost.web.kt | 18 +++++-
+ .../com/metrolist/shared/web/WebInterop.kt    | 55 +++++++++++++++++++
+ 2 files changed, 71 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+index 6916c138..c9269864 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+@@ -1,12 +1,14 @@
+ package com.metrolist.shared.ui.settings
+ 
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.rememberCoroutineScope
+ import com.metrolist.shared.settings.MAX_FONT_IMPORT_BYTES
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.ui.theme.WebFontManager
+ import com.metrolist.shared.web.WebDiagnosticsLog
+ import com.metrolist.shared.web.downloadWebText
++import com.metrolist.shared.web.jsSetScreenWakeLock
+ import com.metrolist.shared.web.pickWebFile
+ import com.metrolist.shared.youtube.playback.PlaybackEventLog
+ import kotlinx.coroutines.CancellationException
+@@ -14,7 +16,8 @@ import kotlinx.coroutines.launch
+ 
+ // iOS settings host surface on web. App icons and language
+ // application stay no-ops; font import and log export run
+-// through the web file picker and anchor download.
++// through the web file picker and anchor download, and the
++// player visibility effect holds a screen wake lock.
+ 
+ @Composable
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
+@@ -28,7 +31,18 @@ actual fun IosPlayerVisibilityEffect(
+     lyricsVisible: Boolean,
+     lyricsFullscreenVisible: Boolean,
+     isPlaying: Boolean,
+-) = Unit
++) {
++    val keepAwake =
++        expandedPlayerVisible &&
++            Settings.shared.keepScreenOnMode.keepsAwake(
++                isPlaying = isPlaying,
++                lyricsVisible = lyricsVisible || lyricsFullscreenVisible,
++            )
++    DisposableEffect(keepAwake) {
++        jsSetScreenWakeLock(keepAwake)
++        onDispose { if (keepAwake) jsSetScreenWakeLock(false) }
++    }
++}
+ 
+ @Composable
+ actual fun rememberIosFontActions(
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+index ca89961b..fad0de66 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
+@@ -191,3 +191,58 @@ internal external fun jsObserveImeHeight(cb: (Double) -> Unit): JsAny
+ 
+ @JsFun("(unsubscribe) => unsubscribe()")
+ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
++
++/**
++ * Screen Wake Lock API: keeps the display awake while [want]
++ * holds, for the expanded player and fullscreen lyrics under
++ * the keep-screen-on setting. Feature-detected: browsers
++ * without navigator.wakeLock (older Safari, insecure
++ * contexts) and requests the browser refuses (hidden page,
++ * battery saver, permissions policy) degrade to no lock.
++ * The sentinel is released when the page hides or [want]
++ * clears, and re-acquired when the page becomes visible
++ * again while [want] still holds; a request that resolves
++ * after either is released at once instead of leaking.
++ */
++@JsFun(
++    """(want) => {
++      if (!navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
++      let state = window.__metrolistScreenWakeLock;
++      if (!state) {
++        state = { want: false, sentinel: null, pending: false };
++        window.__metrolistScreenWakeLock = state;
++        const acquire = () => {
++          if (!state.want || state.sentinel || state.pending) return;
++          if (document.visibilityState !== 'visible') return;
++          state.pending = true;
++          navigator.wakeLock.request('screen').then((sentinel) => {
++            state.pending = false;
++            if (!state.want || document.visibilityState !== 'visible') {
++              sentinel.release().catch(() => {});
++              return;
++            }
++            state.sentinel = sentinel;
++            sentinel.addEventListener('release', () => {
++              if (state.sentinel === sentinel) state.sentinel = null;
++            });
++          }).catch(() => { state.pending = false; });
++        };
++        const release = () => {
++          const sentinel = state.sentinel;
++          state.sentinel = null;
++          if (sentinel) sentinel.release().catch(() => {});
++        };
++        state.acquire = acquire;
++        state.release = release;
++        document.addEventListener('visibilitychange', () => {
++          if (document.visibilityState === 'visible') acquire();
++          else release();
++        });
++        window.addEventListener('pageshow', acquire);
++      }
++      state.want = want;
++      if (want) state.acquire();
++      else state.release();
++    }""",
++)
++internal external fun jsSetScreenWakeLock(want: Boolean)
+-- 
+2.43.0
+

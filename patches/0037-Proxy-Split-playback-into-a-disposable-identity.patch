@@ -1,0 +1,515 @@
+From f9a8e83448ee883c8467a6d7d7b7428e136cd2fb Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 20:18:27 +0000
+Subject: [PATCH 037/115] [Proxy] Split playback into a disposable identity
+
+Attested playback resolved under the client session's own
+extractor and stream resolver, sharing the browsing
+visitor. PO tokens are minted on the client device, so
+playback needs an identity of its own to carry supplied
+tokens without disturbing browsing.
+
+Split playback into a PlaybackIdentity: an isolated
+visitor, token provider, extractor, and stream resolver,
+isolated from the browsing session, with the account
+cookie installed only for the duration of a resolve.
+Resolve attested playback once under that identity in
+AttestedPlayback, serialized per session, and hand out
+the media path only when SABR answers protection status
+1; rejection fails with sabr_attestation_required and
+there is no progressive fallback. The proxy never mints
+tokens. Identity close steps are time-bounded so a hung
+step cannot leak the identity behind it.
+
+Assisted-By: Meta
+---
+ .../com/metrolist/proxy/AttestedPlayback.kt   | 102 +++++++++++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  64 ++------
+ .../com/metrolist/proxy/PlaybackIdentity.kt   | 141 ++++++++++++++++++
+ .../kotlin/com/metrolist/proxy/Sessions.kt    |  56 +------
+ 4 files changed, 263 insertions(+), 100 deletions(-)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
+new file mode 100644
+index 00000000..cbbdbd2c
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
+@@ -0,0 +1,102 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.youtube.playback.PlaybackResource
++import io.ktor.http.HttpStatusCode
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.sync.withLock
++
++/** An attested resolution: resource, media path, and expiry. */
++class AttestedStream(
++    val resource: PlaybackResource,
++    val mediaUrl: String,
++    val expiresAtMs: Long,
++)
++
++private sealed interface AttemptOutcome {
++    class Attested(val stream: AttestedStream) : AttemptOutcome
++
++    object Rejected : AttemptOutcome
++
++    class Failed(val error: Throwable) : AttemptOutcome
++}
++
++/**
++ * Resolve [videoId] to an attested SABR stream under the
++ * session playback identity. The proxy never mints PO
++ * tokens: when SABR rejects attestation, resolution fails
++ * clearly instead of serving an unattested stream. There
++ * is no progressive fallback.
++ */
++suspend fun resolveAttested(
++    session: ClientSession,
++    videoId: String,
++    cookie: String?,
++    media: MediaStore,
++    resolve: suspend (PlaybackIdentity) -> PlaybackResource,
++): AttestedStream =
++    session.playbackMutex.withLock {
++        val startedMs = System.currentTimeMillis()
++        val outcome = attempt(session.playbackIdentity, cookie, media, resolve)
++        when (outcome) {
++            is AttemptOutcome.Attested -> {
++                System.err.println(
++                    [proxy] attestation accepted video=$videoId " +
++                        "elapsedMs=${System.currentTimeMillis() - startedMs}",
++                )
++                outcome.stream
++            }
++
++            is AttemptOutcome.Rejected -> {
++                System.err.println(
++                    [proxy] attestation rejected video=$videoId " +
++                        "elapsedMs=${System.currentTimeMillis() - startedMs}",
++                )
++                throw ProxyException(
++                    HttpStatusCode.BadGateway,
++                    "sabr_attestation_required",
++                    retryable = true,
++                    message = "SABR attestation was rejected",
++                )
++            }
++
++            is AttemptOutcome.Failed -> throw outcome.error
++        }
++    }
++
++private suspend fun attempt(
++    identity: PlaybackIdentity,
++    cookie: String?,
++    media: MediaStore,
++    resolve: suspend (PlaybackIdentity) -> PlaybackResource,
++): AttemptOutcome =
++    try {
++        identity.tried = true
++        identity.withCookie(cookie) {
++            val resolved = resolve(identity)
++            val minted =
++                media.mint(resolved) {
++                    identity.invalidateAttestation()
++                }
++            if (media.awaitAttested(minted.entry)) {
++                AttemptOutcome.Attested(
++                    AttestedStream(
++                        resolved,
++                        minted.mediaUrl,
++                        minted.expiresAtMs,
++                    ),
++                )
++            } else {
++                media.discard(minted.entry)
++                AttemptOutcome.Rejected
++            }
++        }
++    } catch (error: CancellationException) {
++        throw error
++    } catch (error: Exception) {
++        val mapped = mapError(error)
++        if (mapped.code == "sabr_attestation_required") {
++            AttemptOutcome.Rejected
++        } else {
++            AttemptOutcome.Failed(error)
++        }
++    }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 069877c1..90561163 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -54,7 +54,6 @@ import com.metrolist.shared.model.LyricsWithProvider
+ import com.metrolist.shared.model.isVideoSong
+ import com.metrolist.shared.youtube.playback.AudioQuality
+ import com.metrolist.shared.youtube.playback.ContentHints
+-import com.metrolist.shared.youtube.playback.PlaybackResource
+ import com.metrolist.shared.youtube.playback.WebPlaybackResource
+ import io.ktor.http.ContentType
+ import io.ktor.http.HttpHeaders
+@@ -89,32 +88,6 @@ private const val CLIENT_HEADER = "X-Metrolist-Client"
+ private const val ACCESS_IDENTITY_HEADER = "Cf-Access-Authenticated-User-Email"
+ private const val COOKIE_HEADER = "X-Metrolist-Cookie"
+ 
+-// Request input bounds. The proxy is public and the rate
+-// limiter counts requests, not bytes, so an unbounded body
+-// or identity header would let one caller spend pod memory
+-// the buckets never charged for; a trickled body would
+-// also hold a player concurrency slot (taken before the
+-// body is read) for as long as it likes. Legitimate typed
+-// requests are small JSON documents: the largest carry a
+-// song record or a continuation token, far under the cap.
+-internal const val MAX_REQUEST_BODY_BYTES: Int = 1_048_576
+-internal const val MAX_CLIENT_HEADER_CHARS: Int = 128
+-internal const val MAX_COOKIE_HEADER_CHARS: Int = 32_768
+-internal const val MAX_VIDEO_IDS_PER_REQUEST: Int = 500
+-private const val BODY_READ_TIMEOUT_MS: Long = 30_000L
+-
+-// One Json configuration for responses and request
+-// decoding, so the two cannot drift apart.
+-private val proxyJson =
+-    Json {
+-        // AlbumItem has a type property; the default
+-        // polymorphic discriminator would collide.
+-        classDiscriminator = "kind"
+-        ignoreUnknownKeys = true
+-        explicitNulls = false
+-        encodeDefaults = true
+-    }
+-
+ private class RequestContext(
+     val clientKey: String,
+     val address: String,
+@@ -251,30 +224,17 @@ fun main() {
+                     val request = receiveOrBad<PlayerRequest>(call)
+                     requireField(request.videoId, "videoId")
+                     // Attested SABR only: resolve and collect
+-                    // once, and hand out the media path only
+-                    // when SABR answers protection status 1.
+-                    // Rejection fails clearly; there is no
+-                    // progressive fallback.
+-                    val (resource, mediaUrl, expiresAtMs) =
+-                        ctx.session.withCookie(ctx.cookie) {
+-                            val resolved = resolvePlayer(ctx.session, request)
+-                            val minted = media.mint(resolved)
+-                            if (!media.awaitAttested(minted.entry)) {
+-                                System.err.println(
+-                                    "[proxy] attestation rejected " +
+-                                        "video=${request.videoId}",
+-                                )
+-                                media.discard(minted.entry)
+-                                throw ProxyException(
+-                                    HttpStatusCode.BadGateway,
+-                                    "sabr_attestation_required",
+-                                    retryable = true,
+-                                    message =
+-                                        "SABR attestation was rejected",
+-                                )
+-                            }
+-                            Triple(resolved, minted.mediaUrl, minted.expiresAtMs)
++                    // once under the playback identity, and hand
++                    // out the media path only when SABR answers
++                    // protection status 1. Rejection fails
++                    // clearly; there is no progressive fallback.
++                    val attested =
++                        resolveAttested(ctx.session, request.videoId, ctx.cookie, media) { identity ->
++                            resolvePlayer(identity, request)
+                         }
++                    val resource = attested.resource
++                    val mediaUrl = attested.mediaUrl
++                    val expiresAtMs = attested.expiresAtMs
+                     call.respond(
+                         WebPlaybackResource(
+                             videoId = resource.videoId,
+@@ -853,7 +813,7 @@ private suspend fun fetchLyricsResults(
+ }
+ 
+ private suspend fun resolvePlayer(
+-    session: ClientSession,
++    identity: PlaybackIdentity,
+     request: PlayerRequest,
+ ) = run {
+     val quality =
+@@ -903,7 +863,7 @@ private suspend fun resolvePlayer(
+     // a cached resource carries the same rejected token, so a
+     // retry must re-resolve under a fresh identity with
+     // freshly supplied tokens.
+-    val resource = session.streamResolver.refresh(request.videoId, hints, quality)
++    val resource = identity.streamResolver.refresh(request.videoId, hints, quality)
+     System.err.println(
+         "[proxy] resolved video=${request.videoId} profile=${resource.profileId} " +
+             "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+new file mode 100644
+index 00000000..c1e6be08
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
+@@ -0,0 +1,141 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
++import com.metrolist.innertubex.cipher.YouTubeCipherService
++import com.metrolist.innertubex.extraction.InnerTubeExtractor
++import com.metrolist.innertubex.extraction.TokenProvider
++import com.metrolist.innertubex.extraction.YtConfigParserImpl
++import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
++import com.metrolist.innertubex.models.YouTubeLocale
++import com.metrolist.shared.api.musicvideo.MusicVideoResolver
++import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
++import com.metrolist.shared.youtube.playback.DefaultStreamResolver
++import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
++import com.metrolist.shared.youtube.strategy.ClientHealthTracker
++import io.ktor.client.HttpClient
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.withTimeoutOrNull
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import java.util.concurrent.atomic.AtomicBoolean
++
++/**
++ * One playback identity: an isolated visitor, token
++ * provider, extractor, and stream resolver, split out of
++ * the client session so attested playback resolves under
++ * its own identity. The identity's [InnerTube] is isolated
++ * from the session's browsing one: locale and account
++ * linkage are copied, the visitor starts fresh, and the
++ * account cookie is installed only for the duration of a
++ * resolve, never stored. Identities share the session HTTP
++ * client; closing an identity never closes it, and close
++ * steps are time-bounded so a hung step cannot leak the
++ * identity behind it.
++ */
++class PlaybackIdentity(
++    httpClient: HttpClient,
++    browsing: InnerTube,
++) {
++    val innerTube: InnerTube =
++        browsing.createIsolatedSession(includeAccount = true).also {
++            it.visitorData = null
++            it.cookie = null
++        }
++
++    // PO tokens are minted on the client device and supplied
++    // with the player request; the proxy never mints. Until
++    // supplied tokens are carried, the identity has no token
++    // provider and cannot resolve attested playback.
++    private val tokenProvider: TokenProvider? = null
++
++    private val playerConfigStore =
++        RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger)
++    private val cipherService = YouTubeCipherService(httpClient, playerConfigStore, MetrolistInnerTubeLogger)
++    private val configParser =
++        YtConfigParserImpl(
++            httpClient,
++            innerTube,
++            playerConfigStore,
++            MetrolistInnerTubeLogger,
++            cipherService = cipherService,
++        )
++    private val clientHealthTracker = ClientHealthTracker()
++    private val extractor =
++        InnerTubeExtractor(
++            configParser = configParser,
++            cipherService = cipherService,
++            innerTube = innerTube,
++            fallbackStrategy = ContentAwareFallbackStrategy(clientHealthTracker),
++            tokenProvider = tokenProvider,
++            clientHealthMonitor = clientHealthTracker,
++            logger = MetrolistInnerTubeLogger,
++        )
++
++    val streamResolver: DefaultStreamResolver =
++        DefaultStreamResolver(
++            extractor = extractor,
++            innerTube = innerTube,
++            tokenProvider = tokenProvider,
++            clientHealthTracker = clientHealthTracker,
++            playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
++            musicVideoResolver = MusicVideoResolver(),
++            localAudioSource = null,
++        )
++
++    @Volatile
++    var tried: Boolean = false
++
++    private val mutex = Mutex()
++    private val closed = AtomicBoolean(false)
++    private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++
++    suspend fun <T> withCookie(
++        cookie: String?,
++        block: suspend () -> T,
++    ): T =
++        mutex.withLock {
++            innerTube.cookie = cookie?.takeIf { it.isNotBlank() }
++            try {
++                block()
++            } finally {
++                innerTube.cookie = null
++            }
++        }
++
++    fun applyLocale(locale: YouTubeLocale) {
++        innerTube.locale = locale
++    }
++
++    suspend fun invalidateAttestation() {
++        val _ = runCatching { tokenProvider?.invalidateAttestation() }
++    }
++
++    fun close() {
++        if (!closed.compareAndSet(false, true)) return
++        closeScope.launch {
++            val _ = runCatching {
++                withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
++                    streamResolver.close()
++                }
++            }
++            val _ = runCatching {
++                withTimeoutOrNull(CLOSE_STEP_TIMEOUT_MS) {
++                    tokenProvider?.close()
++                }
++            }
++            val _ = runCatching { cipherService.dispose() }
++            val _ = runCatching { innerTube.close() }
++            closeScope.cancel()
++        }
++    }
++
++    private companion object {
++        const val CLOSE_STEP_TIMEOUT_MS = 5_000L
++    }
++}
++
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+index 74080e01..699176bc 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+@@ -1,11 +1,6 @@
+ package com.metrolist.proxy
+ 
+ import com.metrolist.innertubex.InnerTube
+-import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+-import com.metrolist.innertubex.cipher.YouTubeCipherService
+-import com.metrolist.innertubex.extraction.InnerTubeExtractor
+-import com.metrolist.innertubex.extraction.YtConfigParserImpl
+-import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
+ import com.metrolist.innertubex.models.YouTubeLocale
+ import com.metrolist.shared.BuildConfig
+ import com.metrolist.shared.api.MusicLocale
+@@ -14,16 +9,12 @@ import com.metrolist.shared.api.PlaylistSuggestions
+ import com.metrolist.shared.api.YouTubeRepository
+ import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
+ import com.metrolist.shared.api.lyrics.LyricsClient
+-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+ import com.metrolist.shared.api.proxy.PlaylistPageDto
+ import com.metrolist.shared.api.proxy.PlaylistSuggestionsDto
+ import com.metrolist.shared.state.youTubeLanguage
+ import com.metrolist.shared.youtube.di.sharedModule
+ import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+ import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
+-import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+-import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
+-import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+ import io.ktor.client.HttpClient
+ import io.ktor.client.engine.cio.CIO
+ import io.ktor.client.plugins.HttpTimeout
+@@ -55,16 +46,6 @@ fun systemLocale(): MusicLocale {
+     return MusicLocale(gl = locale.country, hl = locale.toLanguageTag())
+ }
+ 
+-/**
+- * One client's server-side session: its own HTTP client,
+- * transport session, repository, stream resolver, and lyrics
+- * client, wired by hand to mirror the non-web shared module
+- * ([sharedModule]) without a token provider. The account
+- * cookie is never stored: it arrives per request, is set
+- * under [mutex] for the duration of that request, and is
+- * cleared in a finally block. Visitor data and locale do
+- * persist for the life of the session.
+- */
+ class ClientSession(
+     val clientKey: String,
+     initialLocale: MusicLocale,
+@@ -105,36 +86,13 @@ class ClientSession(
+             it.locale = YouTubeLocale(gl = locale.gl, hl = locale.hl)
+         }
+ 
+-    private val playerConfigStore =
+-        RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger)
+-    private val cipherService = YouTubeCipherService(httpClient, playerConfigStore, MetrolistInnerTubeLogger)
+-    private val configParser =
+-        YtConfigParserImpl(httpClient, innerTube, playerConfigStore, MetrolistInnerTubeLogger, cipherService = cipherService)
+-    private val clientHealthTracker = ClientHealthTracker()
+-    private val extractor =
+-        InnerTubeExtractor(
+-            configParser = configParser,
+-            cipherService = cipherService,
+-            innerTube = innerTube,
+-            fallbackStrategy = ContentAwareFallbackStrategy(clientHealthTracker),
+-            tokenProvider = null,
+-            clientHealthMonitor = clientHealthTracker,
+-            logger = MetrolistInnerTubeLogger,
+-        )
++    val playbackMutex = Mutex()
+ 
+-    val streamResolver: DefaultStreamResolver =
+-        DefaultStreamResolver(
+-            extractor = extractor,
+-            innerTube = innerTube,
+-            tokenProvider = null,
+-            clientHealthTracker = clientHealthTracker,
+-            playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
+-            musicVideoResolver = MusicVideoResolver(),
+-            localAudioSource = null,
+-        )
++    val playbackIdentity: PlaybackIdentity =
++        PlaybackIdentity(httpClient, innerTube)
+ 
+     val repository: YouTubeRepository =
+-        YouTubeRepository(innerTube, streamResolverProvider = { streamResolver })
++        YouTubeRepository(innerTube, streamResolverProvider = { playbackIdentity.streamResolver })
+ 
+     val lyricsClient: LyricsClient =
+         LyricsClient(
+@@ -153,6 +111,7 @@ class ClientSession(
+         mutex.withLock {
+             locale = newLocale.effective()
+             innerTube.locale = YouTubeLocale(gl = locale.gl, hl = locale.hl)
++            playbackIdentity.applyLocale(YouTubeLocale(gl = locale.gl, hl = locale.hl))
+             innerTube.cookie = null
+         }
+     }
+@@ -172,13 +131,13 @@ class ClientSession(
+         }
+ 
+     fun close(scope: CoroutineScope) {
++        playbackIdentity.close()
+         scope.launch {
+-            val _ = runCatching { streamResolver.close() }
+-            val _ = runCatching { cipherService.dispose() }
+             val _ = runCatching { innerTube.close() }
+             val _ = runCatching { httpClient.close() }
+         }
+     }
++
+ }
+ 
+ /**
+@@ -317,3 +276,4 @@ fun PlaylistSuggestions.toDto(
+     )
+ 
+ private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
++
+-- 
+2.43.0
+

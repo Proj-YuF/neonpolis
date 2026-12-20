@@ -1,7 +1,7 @@
-From 5ae7117e00be29df07d0c3233aee9520dd791cc7 Mon Sep 17 00:00:00 2001
+From f519b02776c784d7a7528d953ba1e8d1f212f7ad Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH 028/117] [Web] Fix contributor avatars and URL-safe base64
+Subject: [PATCH 028/115] [Web] Fix contributor avatars and URL-safe base64
  decode
 
 Contributor avatars load from github.com/<handle>.png, whose
@@ -19,13 +19,13 @@ or without padding, at the lyrics and device-connect sites.
 
 Assisted-By: Meta
 ---
- .../shared/api/lyrics/KuGouLyricsProvider.kt  |  4 ++--
- .../shared/api/lyrics/LyprioLyricsProvider.kt |  4 ++--
+ .../shared/api/lyrics/KuGouLyricsProvider.kt  |  4 +--
+ .../shared/api/lyrics/LyprioLyricsProvider.kt |  4 +--
  .../shared/ui/screens/AboutContent.kt         |  2 +-
- .../metrolist/shared/utils/Base64Tolerant.kt  | 17 +++++++++++++++
- .../kotlin/com/metrolist/web/Main.kt          | 21 ++++++++++++++-----
- webApp/src/wasmJsMain/resources/sw.js         | 21 +++++++++++++++++++
- 6 files changed, 59 insertions(+), 10 deletions(-)
+ .../metrolist/shared/utils/Base64Tolerant.kt  | 21 +++++++++++
+ .../kotlin/com/metrolist/web/Main.kt          | 36 ++++++++++++++++---
+ webApp/src/wasmJsMain/resources/sw.js         | 21 +++++++++++
+ 6 files changed, 78 insertions(+), 10 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
@@ -101,7 +101,7 @@ index d45b0984..33950911 100644
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 new file mode 100644
-index 00000000..e835af19
+index 00000000..7553f1f8
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 @@ -0,0 +1,21 @@
@@ -127,7 +127,7 @@ index 00000000..e835af19
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 0e86363a..ad357ed9 100644
+index 67710c58..c23d3e40 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -52,6 +52,13 @@ import com.metrolist.shared.state.SongMetadataState

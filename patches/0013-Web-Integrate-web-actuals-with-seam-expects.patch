@@ -1,7 +1,7 @@
-From 39c619777fcaf4065aa136d6dfff5c023428277b Mon Sep 17 00:00:00 2001
+From fc75492f430fc1989c070e0f28be60664c738047 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:45:41 +0000
-Subject: [PATCH 013/117] [Web] Integrate web actuals with seam expects
+Subject: [PATCH 013/115] [Web] Integrate web actuals with seam expects
 
 The wasm skeleton's pre-rebase actuals guessed the seam
 expects, so several signatures and names no longer match
@@ -77,7 +77,7 @@ Assisted-By: Meta
  .../com/metrolist/shared/db/RecoverySql.kt    |  17 ++
  .../shared/db/UploadedLibrarySync.kt          |   2 +-
  .../network/ListenTogetherMessageCodec.kt     |  30 +---
- .../shared/platform/PlatformCapabilities.kt   |   4 +-
+ .../shared/platform/PlatformCapabilities.kt   |   2 +-
  .../metrolist/shared/playback/Crossfade.kt    |   3 +-
  .../playback/YouTubePlaybackReporter.kt       |   5 +-
  .../shared/playlist/PendingPlaylistAdds.kt    |   2 +-
@@ -111,7 +111,7 @@ Assisted-By: Meta
  .../shared/db/SongPlayTimeRecovery.kt         |   9 -
  .../network/ListenTogetherGzip.kt             |  34 ++++
  .../metrolist/shared/utils/IoDispatcher.kt    |   8 +
- .../shared/api/DirectMusicService.web.kt      |  31 ++--
+ .../shared/api/DirectMusicService.web.kt      |  30 ++--
  .../metrolist/shared/api/ProxyMusicService.kt | 165 ++++++++++--------
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  75 ++++++--
  .../metrolist/shared/auth/LiveSession.web.kt  |  14 ++
@@ -122,7 +122,7 @@ Assisted-By: Meta
  .../network/ListenTogetherMessageCodec.web.kt |  16 +-
  .../shared/network/HttpClientProvider.web.kt  |   2 -
  .../platform/PlatformCapabilities.web.kt      |  29 +--
- .../playback/TokenlessStreamRenewal.web.kt    |  33 ++--
+ .../playback/TokenlessStreamRenewal.web.kt    |  35 ++--
  .../playback/TransportThrowables.web.kt       |  13 ++
  .../shared/playback/VideoPlayer.web.kt        |   3 +-
  .../shared/settings/PlatformSettings.web.kt   |  21 +--
@@ -143,7 +143,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   2 +
  .../playback/PlaybackDiagnosticDetails.web.kt |   7 +
  .../playback/SabrBootstrapHandle.web.kt       |  22 +--
- 104 files changed, 788 insertions(+), 584 deletions(-)
+ 104 files changed, 784 insertions(+), 587 deletions(-)
  delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibrary.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/db/RecoverySql.kt
@@ -1216,12 +1216,10 @@ index 94a29e7b..b6401efd 100644
 -}
 +): ByteArray
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-index 30b35c99..cbf4048d 100644
+index 30b35c99..d79d9673 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -10,6 +10,6 @@ expect object PlatformCapabilities {
-     val devtoolsClients: Boolean
- }
+@@ -12,4 +12,4 @@ expect object PlatformCapabilities {
  
  class UnsupportedFeatureException(
      val feature: String,
@@ -2185,7 +2183,7 @@ index 00000000..02d74fba
 +
 +actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
-index 18c53813..2bb44972 100644
+index 18c53813..58e5c988 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 @@ -1,26 +1,24 @@
@@ -2969,7 +2967,7 @@ index 54234088..2fd807ec 100644
 +    actual val devtoolsClients: Boolean = false
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
-index c88c1e3e..9af543ba 100644
+index c88c1e3e..451dae29 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
 @@ -1,28 +1,15 @@
@@ -2987,17 +2985,17 @@ index c88c1e3e..9af543ba 100644
  package com.metrolist.shared.playback
  
 -import com.metrolist.shared.api.UnsupportedFeatureException
-+import com.metrolist.shared.platform.UnsupportedFeatureException
-+import com.metrolist.shared.youtube.playback.PlaybackResource
-+import io.ktor.client.HttpClient
- 
+-
 -/**
 - * No tokenless renewal catalog on web: stream renewal is the
 - * proxy's job, so the catalog is empty and SABR audio fetch
 - * is unsupported client-side.
 - */
 -actual val tokenlessRenewalCatalog: List<String> = emptyList()
--
++import com.metrolist.shared.platform.UnsupportedFeatureException
++import com.metrolist.shared.youtube.playback.PlaybackResource
++import io.ktor.client.HttpClient
+ 
 -actual val sabrAudioFetchSupported: Boolean = false
 +internal actual fun tokenlessProfileIds(): Set<String> = emptySet()
  
@@ -3192,7 +3190,7 @@ index d04e6327..0107a6d5 100644
  
  import androidx.compose.foundation.layout.Box
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
-index 1eb610e1..2c7d16fe 100644
+index 25c602e3..69c6e3f2 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 @@ -6,8 +6,7 @@ import androidx.compose.runtime.Composable
@@ -3247,7 +3245,7 @@ index 2ba9a1d4..40ead0df 100644
  
  internal actual fun statisticsFirstDayOfWeek(): DayOfWeek {
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 5943384e..a6a02e0a 100644
+index 2c9f8cde..1681c325 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -10,8 +10,7 @@ import com.metrolist.shared.web.jsNavigatorLanguages
@@ -3260,7 +3258,7 @@ index 5943384e..a6a02e0a 100644
  
  /**
   * Seed extraction from artwork is not wired on web yet; the
-@@ -39,5 +38,4 @@ internal actual fun systemLocaleList(): LocaleList =
+@@ -41,5 +40,4 @@ internal actual fun systemLocaleList(): LocaleList =
      }
  
  @Composable
@@ -3334,7 +3332,7 @@ index 47078c3a..4aa5a407 100644
 -    jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 +internal actual fun localeDecimalSeparator(): Char = jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-index 0985de92..fb33c484 100644
+index 89a9034d..c10b184b 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 @@ -29,6 +29,5 @@ actual object Logger {

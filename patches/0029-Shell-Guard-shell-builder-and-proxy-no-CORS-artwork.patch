@@ -1,7 +1,7 @@
-From 105dd24045b90cac0f3c4ac4da35cea6c253ea0e Mon Sep 17 00:00:00 2001
+From bfb8e3b2b7f54afe3c87cb7e5baa451fb813972b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:24:30 +0000
-Subject: [PATCH 029/117] [Shell] Guard shell builder and proxy no-CORS artwork
+Subject: [PATCH 029/115] [Shell] Guard shell builder and proxy no-CORS artwork
 
 The skeleton builder ran on resize after the first Compose
 frame removed the shell and threw on a null root. The load
@@ -22,10 +22,10 @@ Assisted-By: Meta
  2 files changed, 15 insertions(+), 21 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 58068b7f..6cc70601 100644
+index 724367b8..6a426dcc 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -162,6 +162,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -166,6 +166,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
      var tile=(cw-32-6*(tileCols-1))/tileCols;
      var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
      var root=document.getElementById('shell-content');
@@ -33,7 +33,7 @@ index 58068b7f..6cc70601 100644
      root.textContent='';
      var chips=document.createElement('div');chips.className='chips';
      CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
-@@ -214,7 +215,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -218,7 +219,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
    var el=function(id){return document.getElementById(id);};
    function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
    function render(){

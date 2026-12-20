@@ -1,7 +1,7 @@
-From 476d4209886e28317ded649cbcad5e3eaf30acd9 Mon Sep 17 00:00:00 2001
+From 5858e21028ca8de0e28904093bcd8304d1faaf2b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:17:54 +0000
-Subject: [PATCH 015/117] [Shell] Add service worker and OPFS downloads
+Subject: [PATCH 015/115] [Shell] Add service worker and OPFS downloads
 
 The service worker precaches the shell, manifest, and
 icons under a versioned cache, runtime-caches the
@@ -31,7 +31,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sw.js
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index c4568705..451bbe64 100644
+index 0f6a729d..2d328914 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -2,6 +2,7 @@

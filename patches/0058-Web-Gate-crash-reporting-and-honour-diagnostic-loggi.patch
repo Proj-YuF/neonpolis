@@ -1,0 +1,151 @@
+From 7ec014e15c8d4e84e2f1d25d42a9704f2fa309a9 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:37:16 +0000
+Subject: [PATCH 058/115] [Web] Gate crash reporting and honour diagnostic
+ logging
+
+The Privacy crash-reporting switch rendered live on web
+whenever the version string allowed it, but no Sentry
+client exists in the browser build, so it persisted a
+choice nothing read. Resume-on-Bluetooth-connect in
+Player settings was the same shape: browsers expose no
+Bluetooth audio-route event to resume from.
+
+Both become PlatformCapabilities (crashReporting,
+bluetoothResume), true off web and false on web, and their
+switches render disabled with the unsupported notice,
+matching the cast and screenshot-blocking gates.
+
+Diagnostic logging persisted but the web logger retained
+every line regardless, so the export held diagnostics the
+setting said not to save. The web diagnostics log now
+records only while the setting is on and exports empty
+while it is off, matching the iOS logger.
+
+Verified on the build host: see the series gate note in
+patches/README.md.
+
+Assisted-By: Meta
+---
+ .../shared/platform/PlatformCapabilities.kt          |  4 ++++
+ .../ui/settings/PlaybackSettingsRegistration.kt      | 12 ++++++++++--
+ .../ui/settings/PrivacySettingsRegistration.kt       | 12 ++++++++++--
+ .../shared/platform/PlatformCapabilities.kt          |  2 ++
+ .../shared/platform/PlatformCapabilities.web.kt      |  2 ++
+ .../com/metrolist/shared/web/WebDiagnosticsLog.kt    |  6 ++++--
+ 6 files changed, 32 insertions(+), 6 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index dc3988d7..24274080 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -24,6 +24,10 @@ expect object PlatformCapabilities {
+     val wrappedAudio: Boolean
+ 
+     val lyricsRomanization: Boolean
++
++    val crashReporting: Boolean
++
++    val bluetoothResume: Boolean
+ }
+ 
+ class UnsupportedFeatureException(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
+index 0b140f83..6c54d6d3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
+@@ -437,8 +437,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+                 switch(
+                     id = "resumeOnBluetoothConnect",
+                     title = stringResource(Res.string.resume_on_bluetooth_connect),
+-                    description = stringResource(Res.string.resume_on_bluetooth_connect_desc),
+-                    checked = settings.resumeOnBluetoothConnect,
++                    description =
++                        stringResource(
++                            if (PlatformCapabilities.bluetoothResume) {
++                                Res.string.resume_on_bluetooth_connect_desc
++                            } else {
++                                Res.string.feature_unsupported_on_platform
++                            },
++                        ),
++                    checked = settings.resumeOnBluetoothConnect && PlatformCapabilities.bluetoothResume,
++                    enabled = PlatformCapabilities.bluetoothResume,
+                 ) { settings.resumeOnBluetoothConnect = it }
+                 switch(
+                     id = "pauseOnMute",
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
+index f73e5f8f..cf120c6d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
+@@ -150,8 +150,16 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
+                 switch(
+                     id = "sentry",
+                     title = stringResource(Res.string.sentry_reporting),
+-                    description = stringResource(Res.string.sentry_reporting_desc),
+-                    checked = settings.sentryEnabled,
++                    description =
++                        stringResource(
++                            if (PlatformCapabilities.crashReporting) {
++                                Res.string.sentry_reporting_desc
++                            } else {
++                                Res.string.feature_unsupported_on_platform
++                            },
++                        ),
++                    checked = settings.sentryEnabled && PlatformCapabilities.crashReporting,
++                    enabled = PlatformCapabilities.crashReporting,
+                 ) {
+                     host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
+                 }
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index ba381a3a..9fae805b 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -15,4 +15,6 @@ actual object PlatformCapabilities {
+     actual val animatedCovers: Boolean = true
+     actual val wrappedAudio: Boolean = true
+     actual val lyricsRomanization: Boolean = true
++    actual val crashReporting: Boolean = true
++    actual val bluetoothResume: Boolean = true
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+index de506176..4290610d 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+@@ -21,4 +21,6 @@ actual object PlatformCapabilities {
+     actual val animatedCovers: Boolean = false
+     actual val wrappedAudio: Boolean = false
+     actual val lyricsRomanization: Boolean = false
++    actual val crashReporting: Boolean = false
++    actual val bluetoothResume: Boolean = false
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
+index 896fdfde..6adaf235 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
+@@ -1,9 +1,10 @@
+ package com.metrolist.shared.web
+ 
++import com.metrolist.shared.settings.Settings
++
+ /**
+  * In-memory tail of web log lines for the diagnostics export.
+  * The console remains the live sink; this only keeps enough
+- * history to attach to a bug report.
+  */
+ object WebDiagnosticsLog {
+     private const val MAX_LINES = 2_000
+@@ -11,9 +12,10 @@ object WebDiagnosticsLog {
+     private val lines = ArrayDeque<String>()
+ 
+     fun append(line: String) {
++        if (!Settings.shared.enableLogging) return
+         lines.addLast(line.take(MAX_LINE_CHARS))
+         while (lines.size > MAX_LINES) lines.removeFirst()
+     }
+ 
+-    fun exportText(): String = lines.joinToString("\n")
++    fun exportText(): String = if (Settings.shared.enableLogging) lines.joinToString("\n") else ""
+ }
+-- 
+2.43.0
+

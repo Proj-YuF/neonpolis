@@ -1,0 +1,206 @@
+From dc8eac0ae94909a91c7ec1b25bf1ec550d1ebb70 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 23:44:33 +0000
+Subject: [PATCH 107/115] [Web] Consume browser safe-area insets inside the
+ canvas
+
+Compose Multiplatform 1.13 can feed the CSS safe-area
+insets into the standard WindowInsets APIs, but only
+when enableBrowserWindowInsets is set. It was not, so
+every WindowInsets read in shared code was zero on web:
+the Settings back arrow and the Home title sat under
+the status bar, and player controls and the mini player
+were clipped by the home indicator and side corners,
+even though the same surfaces clear those insets on
+Android through TopAppBar, Scaffold, safeDrawing, and
+navigationBars padding.
+
+Enable browser window insets in the web host. The
+canvas stays unpadded at the layout viewport, so touch
+mapping is unchanged; insets are consumed per surface
+inside it. Two surfaces had no consumer to wake up:
+the mini-player slot, which now pads by the safe-area
+end inset beside a rail and both sides over a bottom
+bar, and the About column, whose Scaffold takes no
+window insets and which now pads horizontally.
+
+In fullscreen lyrics the canvas host was still pinned
+to 100dvw/100dvh, which can lag a rotation and leave
+the scene at the old orientation's height with a dead
+strip below it. In fullscreen the fullscreen box alone
+sizes the canvas, at 100% in either orientation, so the
+visible player and its gesture area cover the screen.
+
+The sheet drag also settles when a dismiss swipe
+reaches the sheet's bottom edge, instead of waiting
+for a pointer-up outside the canvas that may never
+arrive and left the sheet mid-drag with input blocked,
+and a drag cancelled after touch slop resumes its
+animation instead of leaving the sheet offset.
+
+Folding gate: this completes the inset handling that
+patches 0019, 0030, and 0032 started for the shell,
+bottom navigation, and keyboard, but it cannot fold
+into any of them cleanly, because later patches
+overlap the same Main.kt, MobileApp.kt, and shell.css
+hunks throughout the series. It stacks as its own
+patch and folds at the next rebase instead.
+
+
+Assisted-By: Meta
+---
+ .../shared/ui/components/BottomSheet.kt        | 18 +++++++++++++++++-
+ .../metrolist/shared/ui/mobile/MobileApp.kt    | 10 ++++++++++
+ .../metrolist/shared/ui/screens/AboutScreen.kt |  5 +++++
+ .../kotlin/com/metrolist/web/Main.kt           |  5 ++++-
+ webApp/src/wasmJsMain/resources/shell.css      | 13 +++++++++----
+ 5 files changed, 45 insertions(+), 6 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
+index c044e454..69a89de7 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
+@@ -82,6 +82,8 @@ import kotlinx.coroutines.launch
+ import kotlin.math.abs
+ import kotlin.math.pow
+ 
++private class SheetDragExitException : Exception()
++
+ private object HiddenSheetContentShape : Shape {
+     override fun createOutline(
+         size: Size,
+@@ -258,6 +260,7 @@ fun BottomSheet(
+                     val onDismiss = currentPrepareDismissal?.invoke()
+                     velocityTracker.resetTracking()
+                     var verticalGesture: Boolean? = null
++                    var movedInSlop = false
+                     val drag =
+                         awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
+                             if (verticalGesture == null) {
+@@ -269,9 +272,14 @@ fun BottomSheet(
+                                 keyboardController?.hide()
+                                 velocityTracker.addPointerInputChange(change)
+                                 change.consume()
++                                movedInSlop = true
+                                 state.dispatchRawDelta(overSlop.y)
+                             }
+-                        } ?: return@awaitEachGesture
++                        }
++                    if (drag == null) {
++                        if (movedInSlop) state.resumeAnimation()
++                        return@awaitEachGesture
++                    }
+                     state.isDragging = true
+                     var completed = false
+                     try {
+@@ -280,7 +288,15 @@ fun BottomSheet(
+                                 velocityTracker.addPointerInputChange(change)
+                                 state.dispatchRawDelta(change.positionChange().y)
+                                 change.consume()
++                                if (!state.isCollapsed &&
++                                    change.position.y > down.position.y &&
++                                    change.position.y >= size.height - mandatoryGestureBottom
++                                ) {
++                                    throw SheetDragExitException()
++                                }
+                             }
++                    } catch (_: SheetDragExitException) {
++                        completed = true
+                     } finally {
+                         state.isDragging = false
+                         if (!completed) state.resumeAnimation()
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index 0af87e61..447b089d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -1293,6 +1293,16 @@ fun MobileApp(
+                                         } else {
+                                             Modifier
+                                         },
++                                    ).then(
++                                        Modifier.windowInsetsPadding(
++                                            WindowInsets.safeDrawing.only(
++                                                if (adaptiveLayout.navigationSuiteType.isNavigationBar) {
++                                                    WindowInsetsSides.Horizontal
++                                                } else {
++                                                    WindowInsetsSides.End
++                                                },
++                                            ),
++                                        ),
+                                     ).padding(bottom = floatingContentInset)
+                                     .padding(bottom = if (isFloatingMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp)
+                                     .onGloballyPositioned { miniPlayerBounds = it.boundsInRoot() }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+index 040363b1..5b546096 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.WindowInsetsSides
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.only
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.safeDrawing
+ import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.Card
+@@ -217,6 +221,7 @@ fun AboutScreen(
+                 Modifier
+                     .fillMaxSize()
+                     .padding(paddingValues)
++                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                     .verticalScrollWithDrag(rememberScrollState())
+                     .padding(contentPadding)
+                     .padding(bottom = bottomInset),
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 4babe547..1e6ecb74 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -430,7 +430,10 @@ fun main() {
+     configureImageLoader()
+     startWebKoin()
+     applyPendingWebRestore {
+-        ComposeViewport(viewportContainerId = "root") {
++        ComposeViewport(
++            viewportContainerId = "root",
++            configure = { enableBrowserWindowInsets = true },
++        ) {
+             WebApp()
+         }
+     }
+diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
+index 03eb94f3..123cb60a 100644
+--- a/webApp/src/wasmJsMain/resources/shell.css
++++ b/webApp/src/wasmJsMain/resources/shell.css
+@@ -44,13 +44,18 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+    the layout viewport, leaving the root a stale-orientation
+    sized box with uncovered strips at the sides. Safe-area
+    padding therefore belongs to the loading shell below (plain
+-   DOM, removed at boot), not to the canvas root, until the
+-   insets can be consumed inside the canvas instead. */
++   DOM, removed at boot), not to the canvas root. The app
++   consumes the insets inside the canvas instead, through
++   Compose's browser window insets (Main.kt). */
+ #root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
+ /* ComposeViewport sizes its host element at 100%; pin it to the dynamic
+-   viewport so the canvas never extends under the system bars. */
++   viewport so the canvas tracks the layout viewport exactly. */
+ #root>compose-component{width:100dvw;height:100dvh}
+-/* Fullscreen lyrics: the fullscreen box is the screen. */
++/* In fullscreen, the fullscreen box
++   alone sizes the canvas there. The dvw/dvh pin above can lag
++   a rotation in fullscreen, leaving the scene at the old
++   orientation's height with a dead strip below it; 100% of
++   the fullscreen box is the screen in either orientation. */
+ #root:fullscreen,#root:-webkit-full-screen{width:100%;height:100%}
+ #root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
+ /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
+-- 
+2.43.0
+

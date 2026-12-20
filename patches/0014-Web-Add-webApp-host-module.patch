@@ -1,7 +1,7 @@
-From a66e557dd580e083f6ccd905d99824351b3ae655 Mon Sep 17 00:00:00 2001
+From fd513928b524073f5c0b484037fc88ae3acf60e9 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 014/117] [Web] Add webApp host module
+Subject: [PATCH 014/115] [Web] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -246,7 +246,7 @@ index 00000000..9a593afb
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 new file mode 100644
-index 00000000..c4568705
+index 00000000..0f6a729d
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -0,0 +1,254 @@

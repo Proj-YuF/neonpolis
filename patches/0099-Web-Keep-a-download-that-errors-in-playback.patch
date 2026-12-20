@@ -1,0 +1,401 @@
+From b2f380212e98110400a36488c27c67fd66377271 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:02:39 +0000
+Subject: [PATCH 099/115] [Web] Keep a download that errors in playback
+
+A downloaded song played from the Downloaded folder
+could disappear from it. The audio error path treated
+any playback error on the downloaded copy as proof the
+copy was invalid: it deleted the download index and
+the database record, then fell back to the stream. An
+audio-element error proves no such thing. The service
+worker may not control the page, media requests may
+bypass it, or the codec may hiccup, all with the OPFS
+file intact.
+
+Fall back to the stream once for that play and keep
+the download. Startup reconciliation, which checks
+the file against its record, stays the only authority
+that drops a download. Downloaded copies also play
+from an OPFS object URL now, at the normal, restored,
+and crossfade-preload load sites, instead of depending
+on service-worker media interception for the
+/downloads/ path; that path remains the fallback when
+an object URL cannot be made, and object URLs are
+revoked as elements move on. A crossfade swap also
+carries the download-source state to the incoming
+song, so its error fallback still applies.
+
+The behavior gate corrupts a downloaded file at the
+same length, plays it from the Downloaded folder, and
+requires the stream fallback with the index and file
+still present; it also requires the download to remain
+after successful offline playback.
+
+Not folded into the earlier download patch: replaying
+the overlapping playback patches to fold this small
+fix would churn the series for no behavioural gain.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/WebDownloads.kt  | 181 ++++++++++++++++++
+ .../metrolist/web/WebPlaybackController.kt    |  69 +++++--
+ 2 files changed, 236 insertions(+), 14 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+index caadea9f..d23226d6 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
+@@ -205,6 +205,187 @@ private external fun setDownloadControlJs(
+     action: JsString,
+ )
+ 
++@JsFun(
++    """(token, fileName) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                const dir = await root.getDirectoryHandle('downloads');
++                await dir.removeEntry(fileName);
++                window.__metrolistDl[token] = 'ok';
++            } catch (e) {
++                window.__metrolistDl[token] = (e && e.name === 'NotFoundError') ? 'ok' : 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startRemoveJs(
++    token: JsString,
++    fileName: JsString,
++)
++
++@JsFun(
++    """(token) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const estimate = await navigator.storage.estimate();
++                const persisted = navigator.storage.persisted
++                    ? await navigator.storage.persisted() : false;
++                window.__metrolistDl[token] = 'ok:' + (estimate.quota || 0) + ':' +
++                    (estimate.usage || 0) + ':' + (persisted ? '1' : '0');
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startEstimateJs(token: JsString)
++
++@JsFun(
++    """(token) => {
++        window.__metrolistDl = window.__metrolistDl || {};
++        (async () => {
++            try {
++                const lines = [];
++                try {
++                    const root = await navigator.storage.getDirectory();
++                    const dir = await root.getDirectoryHandle('downloads');
++                    for await (const entry of dir.values()) {
++                        if (entry.kind === 'file') {
++                            lines.push('F\t' + entry.name + '\t' + (await entry.getFile()).size);
++                        }
++                    }
++                } catch (e) {
++                    if (!e || e.name !== 'NotFoundError') throw e;
++                }
++                try {
++                    for (let i = 0; i < window.localStorage.length; i++) {
++                        const key = window.localStorage.key(i);
++                        if (key && key.startsWith('metrolist.download.')) {
++                            lines.push('I\t' + key.slice('metrolist.download.'.length) +
++                                '\t' + window.localStorage.getItem(key));
++                        }
++                    }
++                } catch (e) {}
++                window.__metrolistDl[token] = 'ok\n' + lines.join('\n');
++            } catch (e) {
++                window.__metrolistDl[token] = 'err:' + String(e);
++            }
++        })();
++    }""",
++)
++private external fun startListJs(token: JsString)
++
++@JsFun(
++    """(token) => {
++        const map = window.__metrolistDl || {};
++        const value = map[token];
++        if (value !== undefined) delete map[token];
++        return value === undefined ? null : value;
++    }""",
++)
++private external fun takeResultJs(token: JsString): JsString?
++
++@JsFun(
++    """(token) => {
++        const map = window.__metrolistDlProgress || {};
++        const value = map[token];
++        return value === undefined ? null : value;
++    }""",
++)
++private external fun peekProgressJs(token: JsString): JsString?
++
++@JsFun("(key) => { try { return window.localStorage.getItem(key); } catch (e) { return null; } }")
++private external fun localGet(key: JsString): JsString?
++
++@JsFun("(key, value) => { try { window.localStorage.setItem(key, value); } catch (e) {} }")
++private external fun localSet(
++    key: JsString,
++    value: JsString,
++)
++
++@JsFun("(key) => { try { window.localStorage.removeItem(key); } catch (e) {} }")
++private external fun localRemove(key: JsString)
++
++@JsFun("(message) => { try { console.warn(message); } catch (e) {} }")
++private external fun consoleWarnJs(message: JsString)
++
++internal fun consoleWarn(message: String) = consoleWarnJs(message.toJsString())
++
++private var tokenCounter = 0
++
++private suspend fun awaitToken(
++    token: String,
++    onProgress: ((downloadedBytes: Long, totalBytes: Long?) -> Unit)? = null,
++): String {
++    while (true) {
++        takeResultJs(token.toJsString())?.toString()?.let { return it }
++        if (onProgress != null) {
++            peekProgressJs(token.toJsString())?.toString()?.let { value ->
++                val parts = value.split(":")
++                val downloaded = parts.getOrNull(0)?.toLongOrNull() ?: 0L
++                val total = parts.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 }
++                onProgress(downloaded, total)
++            }
++        }
++        delay(200)
++    }
++}
++
++private fun indexKey(songId: String): String = "metrolist.download.$songId"
++
++fun forgetDownloadIndex(songId: String) {
++    localRemove(indexKey(songId).toJsString())
++}
++
++fun downloadedFileName(songId: String): String? =
++    localGet(indexKey(songId).toJsString())?.toString()?.takeIf(String::isNotBlank)
++
++@JsFun(
++    """(token, fileName) => {
++  const w = window;
++  w.__metrolistDl = w.__metrolistDl || {};
++  (async () => {
++    try {
++      const root = await navigator.storage.getDirectory();
++      const dir = await root.getDirectoryHandle('downloads');
++      const handle = await dir.getFileHandle(fileName);
++      const file = await handle.getFile();
++      const ext = fileName.split('.').pop().toLowerCase();
++      const type = {m4a: 'audio/mp4', mp4: 'audio/mp4', webm: 'audio/webm',
++        mp3: 'audio/mpeg', opus: 'audio/ogg', ogg: 'audio/ogg'}[ext] || file.type;
++      const blob = type && file.type !== type ? new Blob([file], {type}) : file;
++      w.__metrolistDl[token] = {done: URL.createObjectURL(blob)};
++    } catch (e) {
++      w.__metrolistDl[token] = {done: 'err:' + (e && e.message || e)};
++    }
++  })();
++}""",
++)
++private external fun startBlobUrlJs(
++    token: JsString,
++    fileName: JsString,
++)
++
++@JsFun("(url) => { try { URL.revokeObjectURL(url); } catch (e) {} }")
++external fun revokeBlobUrlJs(url: JsString)
++
++suspend fun downloadedBlobUrl(songId: String): String? {
++    val fileName = downloadedFileName(songId) ?: return null
++    val token = "blob${tokenCounter++}"
++    startBlobUrlJs(token.toJsString(), fileName.toJsString())
++    val result = awaitToken(token)
++    if (!result.startsWith("blob:")) {
++        consoleWarn("download $songId blob url failed: $result")
++        return null
++    }
++    return result
++}
++
++
++
+ /** A completed download: the OPFS file and what it holds. */
+ class DownloadedFile(
+     val fileName: String,
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 96974ef1..b7b3c033 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -270,6 +270,24 @@ class WebPlaybackController(
+     private var generation = 0L
+     private var sourceIsDownload = false
+     private var downloadFallbackTried = false
++    private var audioBlobUrl: String? = null
++    private var standbyBlobUrl: String? = null
++
++    private fun trackAudioBlobUrl(url: String?) {
++        val next = url?.takeIf { it.startsWith("blob:") }
++        if (audioBlobUrl != next) {
++            audioBlobUrl?.let { revokeBlobUrlJs(it.toJsString()) }
++            audioBlobUrl = next
++        }
++    }
++
++    private fun trackStandbyBlobUrl(url: String?) {
++        val next = url?.takeIf { it.startsWith("blob:") }
++        if (standbyBlobUrl != next) {
++            standbyBlobUrl?.let { revokeBlobUrlJs(it.toJsString()) }
++            standbyBlobUrl = next
++        }
++    }
+     // Whether this track already re-resolved its stream
+     // after an audio error (expired media token, evicted
+     // cache entry, proxy restart).
+@@ -581,12 +599,19 @@ class WebPlaybackController(
+         scope.launch {
+             val downloaded = downloadedFileName(song.id)
+             sourceIsDownload = downloaded != null
+-            val url = downloaded?.let { "/downloads/$it" } ?: resolveStream(song)
+-            if (playGeneration != generation) return@launch
++            val url =
++                downloaded?.let { downloadedBlobUrl(song.id) ?: "/downloads/$it" }
++                    ?: resolveStream(song)
++            if (playGeneration != generation) {
++                url?.takeIf { it.startsWith("blob:") }
++                    ?.let { revokeBlobUrlJs(it.toJsString()) }
++                return@launch
++            }
+             if (url.isNullOrBlank()) {
+                 mutableState.value = mutableState.value.copy(isLoading = false)
+                 return@launch
+             }
++            trackAudioBlobUrl(url)
+             audioLoad(audio, url.toJsString())
+             audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
+             audioSetPreservesPitch(audio, !Settings.shared.varispeed)
+@@ -606,6 +631,7 @@ class WebPlaybackController(
+ 
+     private fun cancelCrossfade() {
+         standbyAudio?.let { audioPause(it); audioClear(it) }
++        trackStandbyBlobUrl(null)
+         crossfadeTargetIndex = -1
+         crossfadePreloadedIndex = -1
+         crossfadeFadeMs = 0L
+@@ -646,13 +672,18 @@ class WebPlaybackController(
+             crossfadePreloadedIndex = nextIndex
+             scope.launch {
+                 val downloaded = downloadedFileName(next.id)
+-                val url = downloaded?.let { "/downloads/$it" } ?: resolveStream(next)
++                val url =
++                    downloaded?.let { downloadedBlobUrl(next.id) ?: "/downloads/$it" }
++                        ?: resolveStream(next)
+                 // resolveStream recorded the incoming loudness.
+                 incomingLoudnessDb = loudnessDb
+                 incomingPerceptualLoudnessDb = perceptualLoudnessDb
+                 if (crossfadePreloadedIndex != nextIndex || url.isNullOrBlank()) {
++                    url?.takeIf { it.startsWith("blob:") }
++                        ?.let { revokeBlobUrlJs(it.toJsString()) }
+                     return@launch
+                 }
++                trackStandbyBlobUrl(url)
+                 audioLoad(standby, url.toJsString())
+                 audioSetRate(standby, mutableState.value.playbackSpeed.toDouble())
+                 audioSetPreservesPitch(standby, !Settings.shared.varispeed)
+@@ -695,6 +726,11 @@ class WebPlaybackController(
+         standbyAudio = outgoing
+         audioPause(outgoing)
+         audioClear(outgoing)
++        trackAudioBlobUrl(standbyBlobUrl)
++        standbyBlobUrl = null
++        sourceIsDownload = downloadedFileName(next.id) != null
++        downloadFallbackTried = false
++        streamRetryTried = false
+         crossfadeTargetIndex = -1
+         crossfadePreloadedIndex = -1
+         crossfadeFadeMs = 0L
+@@ -1010,11 +1046,6 @@ class WebPlaybackController(
+         )
+     }
+ 
+-    // A downloaded copy can be missing or corrupt despite
+-    // its index entry (eviction between reconciliations, a
+-    // torn write). Drop the index entry so the next play
+-    // does not repeat the failure, and fall back to the
+-    // stream once. A stream error is usually an expired
+     // media token (paused past its lifetime, then resumed
+     // or seeked), an evicted proxy cache entry, or a
+     // proxy restart: re-resolve once for a fresh token and
+@@ -1026,12 +1057,13 @@ class WebPlaybackController(
+         if (sourceIsDownload && !downloadFallbackTried) {
+             downloadFallbackTried = true
+             sourceIsDownload = false
+-            forgetDownloadIndex(song.id)
++            consoleWarn(
++                "download ${song.id} playback error " +
++                    "${audioErrorCode(audio)}; streaming this play, " +
++                    "download kept",
++            )
+             mutableState.value = mutableState.value.copy(isLoading = true, isPlaying = false)
+             scope.launch {
+-                // The record must not keep claiming a copy
+-                // that cannot play.
+-                runCatching { forgetDownload(database, song.id) }
+                 val url = resolveStream(song)
+                 if (playGeneration != generation) return@launch
+                 if (url.isNullOrBlank()) {
+@@ -1042,6 +1074,7 @@ class WebPlaybackController(
+                     )
+                     return@launch
+                 }
++                trackAudioBlobUrl(url)
+                 audioLoad(audio, url.toJsString())
+                 audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
+                 audioPlay(audio)
+@@ -1264,8 +1297,14 @@ class WebPlaybackController(
+                 loudnessDb = null
+                 perceptualLoudnessDb = null
+             }
+-            val url = downloaded?.let { "/downloads/$it" } ?: resolveStream(song)
+-            if (playGeneration != generation) return@launch
++            val url =
++                downloaded?.let { downloadedBlobUrl(song.id) ?: "/downloads/$it" }
++                    ?: resolveStream(song)
++            if (playGeneration != generation) {
++                url?.takeIf { it.startsWith("blob:") }
++                    ?.let { revokeBlobUrlJs(it.toJsString()) }
++                return@launch
++            }
+             if (url.isNullOrBlank()) {
+                 val state = mutableState.value
+                 if (Settings.shared.autoSkipNextOnError &&
+@@ -1280,6 +1319,7 @@ class WebPlaybackController(
+                 }
+                 return@launch
+             }
++            trackAudioBlobUrl(url)
+             audioLoad(audio, url.toJsString())
+             audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
+             audioSetPreservesPitch(audio, !Settings.shared.varispeed)
+@@ -1335,6 +1375,7 @@ class WebPlaybackController(
+         generation++
+         sleepTimer.cancel()
+         audioClear(audio)
++        trackAudioBlobUrl(null)
+         mediaSessionClear()
+         mutablePosition.value = 0
+         val current = mutableState.value
+-- 
+2.43.0
+

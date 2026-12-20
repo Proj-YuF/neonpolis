@@ -1,7 +1,7 @@
-From 49ba668acc5f68d9918def05073598543e640c4d Mon Sep 17 00:00:00 2001
+From aa7b653442ea87ea5c640f27a03eccde980d08bf Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:17 +0000
-Subject: [PATCH 023/117] [Shell] Match the loading shell to the app layout
+Subject: [PATCH 023/115] [Shell] Match the loading shell to the app layout
 
 The HTML shell was a generic mobile skeleton at every
 size: five list rows, a four-pill bottom nav (the app
@@ -29,11 +29,11 @@ The Compose host tracks the dynamic viewport size.
 
 Assisted-By: Meta
 ---
- webApp/src/wasmJsMain/resources/index.html |  292 +++++++++++-----------------
+ webApp/src/wasmJsMain/resources/index.html | 292 +++++++++------------
  1 file changed, 117 insertions(+), 175 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 3895440e..e9036e2f 100644
+index 3895440e..c097599b 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -2,7 +2,8 @@
@@ -205,7 +205,7 @@ index 3895440e..e9036e2f 100644
  </div>
  <noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
  <script>
-@@ -77,7 +156,6 @@
+@@ -77,7 +160,6 @@
      var tile=(cw-32-6*(tileCols-1))/tileCols;
      var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
      var root=document.getElementById('shell-content');
@@ -213,7 +213,7 @@ index 3895440e..e9036e2f 100644
      root.textContent='';
      var chips=document.createElement('div');chips.className='chips';
      CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
-@@ -130,7 +208,7 @@
+@@ -130,7 +212,7 @@
    var el=function(id){return document.getElementById(id);};
    function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
    function render(){
@@ -222,7 +222,7 @@ index 3895440e..e9036e2f 100644
      el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
      el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
      el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
-@@ -159,146 +237,6 @@
+@@ -159,146 +241,6 @@
    };
  })();
  </script>
