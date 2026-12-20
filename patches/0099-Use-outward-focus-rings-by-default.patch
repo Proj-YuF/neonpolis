@@ -1,0 +1,164 @@
+From 01490fbaf719047fed3e6bc28d10df51c6e92803 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 04:09:06 +0000
+Subject: [PATCH] Use outward focus rings by default
+
+Material Web outward ring for most targets, inward kept for segmented settings rows and TV.
+
+Assisted-By: Meta
+---
+ .../shared/ui/components/FocusOutline.kt      | 37 +++++++++++++------
+ .../ListenTogetherSettingsComponents.kt       |  2 +-
+ .../ui/settings/SharedSettingsScreen.kt       |  4 +-
+ .../com/metrolist/shared/ui/tv/TvFocus.kt     |  2 +-
+ 4 files changed, 30 insertions(+), 15 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
+index 90445c4..a276096 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
+@@ -64,7 +64,7 @@ fun FocusOutlineProvider(
+ }
+ 
+ /**
+- * The inward Material Web focus ring: [borderWidth] (3dp by
++ * The Material Web focus ring, outward by default: [borderWidth] (3dp by
+  * default) in [color] at rest, growing to 8dp and shrinking back
+  * over the 600ms long4 duration with the emphasized easing when
+  * focus arrives. Both strokes stay inside the target so scroll
+@@ -78,6 +78,7 @@ fun Modifier.focusOutline(
+     color: Color = MaterialTheme.colorScheme.secondary,
+     borderWidth: Dp = 3.dp,
+     focused: Boolean? = null,
++    outward: Boolean = true,
+ ): Modifier {
+     val colors = MaterialTheme.colorScheme
+     val contrastColor =
+@@ -107,7 +108,7 @@ fun Modifier.focusOutline(
+             }
+         }
+     val inputModeManager = LocalInputModeManager.current
+-    return then(FocusOutlineElement(shape, color, contrastColor, borderWidth, focused, inputModeManager))
++    return then(FocusOutlineElement(shape, color, contrastColor, borderWidth, focused, inputModeManager, outward))
+ }
+ 
+ private data class FocusOutlineElement(
+@@ -117,8 +118,9 @@ private data class FocusOutlineElement(
+     val borderWidth: Dp,
+     val focused: Boolean?,
+     val inputModeManager: InputModeManager,
++    val outward: Boolean,
+ ) : ModifierNodeElement<FocusOutlineNode>() {
+-    override fun create(): FocusOutlineNode = FocusOutlineNode(shape, color, contrastColor, borderWidth, focused, inputModeManager)
++    override fun create(): FocusOutlineNode = FocusOutlineNode(shape, color, contrastColor, borderWidth, focused, inputModeManager, outward)
+ 
+     override fun update(node: FocusOutlineNode) {
+         val changed =
+@@ -127,7 +129,8 @@ private data class FocusOutlineElement(
+                 node.contrastColor != contrastColor ||
+                 node.borderWidth != borderWidth ||
+                 node.focused != focused ||
+-                node.inputModeManager != inputModeManager
++                node.inputModeManager != inputModeManager ||
++                node.outward != outward
+         val wasFocused = node.focused
+         node.shape = shape
+         node.color = color
+@@ -135,6 +138,7 @@ private data class FocusOutlineElement(
+         node.borderWidth = borderWidth
+         node.focused = focused
+         node.inputModeManager = inputModeManager
++        node.outward = outward
+         if (wasFocused != focused) node.onFocusedOverrideChanged()
+         if (changed) node.invalidateDraw()
+     }
+@@ -151,6 +155,7 @@ private class FocusOutlineNode(
+     var borderWidth: Dp,
+     var focused: Boolean?,
+     var inputModeManager: InputModeManager,
++    var outward: Boolean,
+ ) : Modifier.Node(),
+     FocusEventModifierNode,
+     DrawModifierNode {
+@@ -210,13 +215,23 @@ private class FocusOutlineNode(
+         if ((focused ?: targetFocused) && inputModeManager.inputMode == InputMode.Keyboard) {
+             val width = ringWidth.value.dp.toPx()
+             if (width <= 0f) return
+-            // Keep both strokes inside the target so scroll containers cannot clip the ring.
+-            val outerWidth = width + 2.dp.toPx()
+-            if (size.minDimension <= outerWidth) return
+-            inset(outerWidth / 2) {
+-                val outline = shape.createOutline(size, layoutDirection, this)
+-                drawOutline(outline, contrastColor, style = Stroke(outerWidth))
+-                drawOutline(outline, color, style = Stroke(width))
++            if (outward) {
++                // Material Web outward ring: inner edge 2dp
++                // outside the target, growing outward.
++                inset(-(2.dp.toPx() + width / 2)) {
++                    val outline = shape.createOutline(size, layoutDirection, this)
++                    drawOutline(outline, color, style = Stroke(width))
++                }
++            } else {
++                // Inward variant for segmented rows and TV,
++                // where an outward ring would clip or collide.
++                val outerWidth = width + 2.dp.toPx()
++                if (size.minDimension <= outerWidth) return
++                inset(outerWidth / 2) {
++                    val outline = shape.createOutline(size, layoutDirection, this)
++                    drawOutline(outline, contrastColor, style = Stroke(outerWidth))
++                    drawOutline(outline, color, style = Stroke(width))
++                }
+             }
+         }
+     }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
+index fa42e76..4928c98 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
+@@ -173,7 +173,7 @@ private fun SettingsSubScreenItemRow(
+                 .padding(horizontal = horizontalPadding)
+                 .clip(shape)
+                 .background(backgroundColor)
+-                .focusOutline(shape)
++                .focusOutline(shape, outward = false)
+                 .clickable(
+                     interactionSource = interactionSource,
+                     enabled = item.enabled && item.onClick != null,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+index b15b0b2..35b397b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+@@ -1036,7 +1036,7 @@ internal fun SettingsNavigationRow(
+                 .then(focusModifier(shape))
+                 .clip(shape)
+                 .background(containerColor)
+-                .focusOutline(shape)
++                .focusOutline(shape, outward = false)
+                 .clickable(interactionSource = interactionSource, indication = softRippleIndication(shape = shape), onClick = onClick)
+                 .padding(horizontal = 16.dp, vertical = 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+@@ -1204,7 +1204,7 @@ private fun SettingsItemRow(
+                     .heightIn(min = 72.dp)
+                     .clip(shape)
+                     .background(background)
+-                    .focusOutline(shape)
++                    .focusOutline(shape, outward = false)
+                     .then(
+                         if (item.control == SettingsControl.SWITCH && item.checked != null) {
+                             Modifier.toggleable(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+index 03c8c9e..717c0fd 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+@@ -66,7 +66,7 @@ fun Modifier.tvFocusHighlight(
+             }
+         }.zIndex(if (isFocused) 1f else 0f)
+         .scale(if (isFocused) scale else 1f)
+-        .focusOutline(shape, color, borderWidth)
++        .focusOutline(shape, color, borderWidth, outward = false)
+         .clip(shape)
+ }
+ 
+-- 
+2.43.0
+
