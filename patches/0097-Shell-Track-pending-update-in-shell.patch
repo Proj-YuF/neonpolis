@@ -38,9 +38,8 @@ diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMa
 index 3eb1b386..0093ad8b 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
-@@ -61,10 +61,6 @@ window.addEventListener('appinstalled',function(){
+@@ -61,9 +61,5 @@ window.addEventListener('appinstalled',function(){
    window.__metrolistInstallPrompt=null;
-   try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
  });
 -// Update check: /version.txt carries the deployed build hash
 -// and is always fetched past every cache. A mismatch asks the

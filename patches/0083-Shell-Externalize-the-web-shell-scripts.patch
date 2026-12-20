@@ -65,7 +65,7 @@ index 360b6b7a..d7e3e58e 100644
  <!-- Deploy stamps Wasm preloads here. -->
  <link rel="preload" href="fonts/GoogleSansFlex-Regular.ttf" as="font" type="font/ttf" crossorigin>
  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-@@ -22,123 +23,8 @@
+@@ -22,122 +23,8 @@
  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
@@ -84,7 +84,6 @@ index 360b6b7a..d7e3e58e 100644
 -});
 -window.addEventListener('appinstalled',function(){
 -  window.__metrolistInstallPrompt=null;
--  try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
 -});
 -</script>
 -<style>
@@ -471,7 +470,7 @@ new file mode 100644
 index 00000000..763d7a6d
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,163 @@
 +// Shell head script: loaded synchronously from the head of
 +// index.html, before the style sheet and long before the
 +// bundle, so the build hash, load totals, install-prompt
@@ -497,7 +496,6 @@ index 00000000..763d7a6d
 +});
 +window.addEventListener('appinstalled',function(){
 +  window.__metrolistInstallPrompt=null;
-+  try{localStorage.setItem('metrolist-install-dismissed',String(Date.now()));}catch(e){}
 +});
 +// Update check: /version.txt carries the deployed build hash
 +// and is always fetched past every cache. A mismatch asks the
