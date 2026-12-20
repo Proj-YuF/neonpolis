@@ -30,7 +30,7 @@ indication; plain clickables, selectables, and
 toggleables get the soft ripple everywhere.
 
 Keyboard focus on a clickable draws the Material Web
-focus ring 2dp outward: 3dp secondary at rest, growing
+focus ring inward by default: 3dp secondary at rest, growing
 to 8dp then shrinking back over the 600ms long4 duration
 with emphasized easing. The focusOutline modifier is the
 inward variant in place: same ring and timing, both
@@ -119,7 +119,7 @@ index 972c0ffa..7335d0e1 100644
 +                ringColor = ringColor,
 +                ringContrastColor = if (enabled) contrastColor else null,
 +                shape = RoundedCornerShape(12.dp),
-+                focusRing = if (enabled) SoftFocusRing.Inward else SoftFocusRing.Outward,
++                focusRing = SoftFocusRing.Inward,
 +                enablePress = true,
 +                enableHover = true,
 +                pressedAlpha = PRESSED_ALPHA,
@@ -135,7 +135,7 @@ index 972c0ffa..7335d0e1 100644
 +    color: Color = MaterialTheme.colorScheme.secondary,
      borderWidth: Dp = 3.dp,
      focused: Boolean? = null,
-+    outward: Boolean = true,
++    outward: Boolean = false,
  ): Modifier {
      val colors = MaterialTheme.colorScheme
      val contrastColor =
