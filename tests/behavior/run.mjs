@@ -1187,8 +1187,8 @@ const browserChecks = [
       await sleep(2000);
       // Rotate: portrait window, portrait insets.
       // setViewportSize refuses a fullscreen window, so resize
-      // the window itself through CDP; fall back to a device
-      // metrics override where the window will not resize.
+      // the window itself through CDP, then update the emulated
+      // device metrics, which can remain fixed after a window resize.
       await setInsets({ top: 24, right: 0, bottom: 20, left: 0 });
       try {
         const { windowId } = await cdp.send("Browser.getWindowForTarget");
@@ -1196,10 +1196,11 @@ const browserChecks = [
           bounds: { width: PORT.width, height: PORT.height,
             windowState: "normal" } });
       } catch {
-        await cdp.send("Emulation.setDeviceMetricsOverride", {
-          width: PORT.width, height: PORT.height,
-          deviceScaleFactor: 2, mobile: true });
+        // Headless browsers may not support window resizing.
       }
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: PORT.width, height: PORT.height,
+        deviceScaleFactor: 2, mobile: true });
       await sleep(4000); // rotation settle, inset re-read
       const geo = await p.evaluate(() => {
         const root = document.getElementById("root");
