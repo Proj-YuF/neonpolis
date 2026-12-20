@@ -443,7 +443,7 @@ new file mode 100644
 index 000000000..90f1a6134
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
-@@ -0,0 +1,1108 @@
+@@ -0,0 +1,1107 @@
 +@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 +
 +package com.metrolist.shared.ui.settings
@@ -614,7 +614,6 @@ index 000000000..90f1a6134
 +@Suppress("FunctionName")
 +fun PlaylistImportProviderRows(
 +    enabled: Boolean = true,
-+    linkOnlyDescriptions: Boolean = false,
 +    onSelect: (PlaylistImportProvider) -> Unit,
 +) {
 +    val items = PlaylistImportProvider.entries.map { provider ->
