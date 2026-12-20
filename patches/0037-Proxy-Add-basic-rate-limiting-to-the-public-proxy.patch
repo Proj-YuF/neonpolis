@@ -17,7 +17,7 @@ concurrency caps for player resolution (the expensive
 path: headless Chrome token minting with bounded
 attestation retries), and a generous bucket for media
 range requests. Defaults are API 120/minute burst 60
-per address and client, player 12/6, media 600/300,
+per address and client, player 24/12, media 600/300,
 with global buckets above each; every limit is
 environment-overridable and zero disables a bucket.
 Rejections answer a retryable 429 rate_limited with
@@ -447,9 +447,9 @@ index 00000000..35c6bfcb
 +    val apiPerAddress: BucketLimit = BucketLimit(120, 60),
 +    val apiPerClient: BucketLimit = BucketLimit(120, 60),
 +    val apiGlobal: BucketLimit = BucketLimit(600, 300),
-+    val playerPerAddress: BucketLimit = BucketLimit(12, 6),
-+    val playerPerClient: BucketLimit = BucketLimit(12, 6),
-+    val playerGlobal: BucketLimit = BucketLimit(60, 30),
++    val playerPerAddress: BucketLimit = BucketLimit(24, 12),
++    val playerPerClient: BucketLimit = BucketLimit(24, 12),
++    val playerGlobal: BucketLimit = BucketLimit(120, 60),
 +    val mediaPerAddress: BucketLimit = BucketLimit(600, 300),
 +    val mediaGlobal: BucketLimit = BucketLimit(3000, 1500),
 +    val playerConcurrencyGlobal: Int = 4,
