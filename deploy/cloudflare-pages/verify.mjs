@@ -181,10 +181,10 @@ if (!readFileSync(join(dist, "index.html"), "utf8")
 // top-level Wasm module must be preloaded from the head, or
 // the modules are discovered only once the bundle script at
 // the end of the body runs and the largest downloads start
-// last, in series. The Wasm preloads must not carry
-// crossorigin: both instantiateStreaming fetches use
-// same-origin credentials, and an anonymous preload would
-// miss and download each module a second time.
+// last, in series. The Wasm preloads must carry
+// crossorigin: the instantiateStreaming fetches are
+// anonymous, and a credentialed preload would miss and
+// download each module a second time.
 const distHtml = readFileSync(join(dist, "index.html"), "utf8");
 for (const [label, html, version] of [
     ["live", homeHtml, liveVersion],
@@ -198,9 +198,9 @@ for (const [label, html, version] of [
     const tag = `<link rel="preload" href="${rel}" as="fetch" type="application/wasm"`;
     if (!html.includes(tag))
       fail(`${label} index.html does not preload ${rel}`);
-    else if (html.slice(html.indexOf(tag)).split(">")[0]
+    else if (!html.slice(html.indexOf(tag)).split(">")[0]
         .includes("crossorigin"))
-      fail(`${label} ${rel} preload carries crossorigin (would double-download)`);
+      fail(`${label} ${rel} preload lacks crossorigin (credentials mismatch)`);
   }
 }
 console.log("ok cold-start preloads for bundle and Wasm");

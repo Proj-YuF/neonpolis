@@ -14,10 +14,9 @@ Preload the versioned bundle in the head, and leave a
 placeholder deploy replaces with one fetch preload per
 hashed Wasm module in dist, largest first, so all of
 them start with the shell parse instead. The Wasm
-preloads carry no crossorigin attribute: both
-instantiateStreaming fetches use same-origin
-credentials, and an anonymous preload would miss and
-download the modules a second time.
+preloads carry crossorigin: the instantiateStreaming
+fetches are anonymous, and a credentialed preload
+would miss and download the modules a second time.
 
 Assisted-By: Meta
 ---

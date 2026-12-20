@@ -144,7 +144,7 @@ index 0e86363a..ad357ed9 100644
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
  import com.metrolist.shared.youtube.extraction.models.toContentHints
-@@ -191,11 +198,15 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+@@ -191,11 +198,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
  @OptIn(ExperimentalCoilApi::class)
  private fun configureImageLoader() {
      SingletonImageLoader.setSafe { context: PlatformContext ->
@@ -159,7 +159,22 @@ index 0e86363a..ad357ed9 100644
 +                .Builder(context)
 +                .components {
 +                    add(ArtworkSizingInterceptor { loader })
-+                    add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
++                    add(
++                        KtorNetworkFetcherFactory(
++                            httpClient = {
++                                io.ktor.client.HttpClient {
++                                    install(
++                                        io.ktor.client.plugins.api.createClientPlugin("StripCacheControl") {
++                                            onRequest { request, _ ->
++                                                request.headers.remove(io.ktor.http.HttpHeaders.CacheControl)
++                                            }
++                                        },
++                                    )
++                                }
++                            },
++                            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
++                        ),
++                    )
 +                }.build()
 +        loader
      }

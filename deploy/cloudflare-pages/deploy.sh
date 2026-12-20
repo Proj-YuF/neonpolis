@@ -169,14 +169,14 @@ if n!=1:
 # cold-start downloads behind it. No crossorigin attribute:
 # both instantiateStreaming fetches use same-origin
 # credentials, and an anonymous preload would not match
-# them and would download each module a second time.
+# them; crossorigin matches the anonymous fetch.
 wasms=sorted(dist.glob('*.wasm'),
              key=lambda p:-p.stat().st_size)
 if not wasms:
     sys.exit('dist has no Wasm module to preload')
 preloads='\n'.join(
     '<link rel="preload" href="%s" as="fetch" '
-    'type="application/wasm" fetchpriority="high">'%w.name
+    'type="application/wasm" crossorigin fetchpriority="high">'%w.name
     for w in wasms)
 placeholder='<!-- Deploy stamps Wasm preloads here. -->'
 if s.count(placeholder)!=1:
