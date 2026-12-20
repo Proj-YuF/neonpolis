@@ -1380,6 +1380,18 @@ const browserChecks = [
       await tap(0.5, 300 / VIEW.height); // Downloaded tile
       await sleep(4000);
       await shot("downloads-offline-list");
+      // Regression: offline ... menu and Song details used
+      // to throw uncaught from LaunchedEffect and freeze
+      // the canvas behind the modal. Open the menu, then
+      // prove the app still navigates afterwards.
+      await tap(0.92, 740 / VIEW.height); // track ... menu
+      await sleep(4000);
+      await shot("downloads-offline-menu");
+      await page.evaluate(() => { location.hash = "#library"; });
+      assert(await waitHash("#library", 5000),
+        "app froze after offline downloads menu");
+      await tap(0.5, 300 / VIEW.height); // Downloaded tile
+      await sleep(4000);
       await tap(0.5, 740 / VIEW.height); // downloaded song row
       const offline = await waitPlaying(60000);
       assert(offline && (offline.src.startsWith("blob:") ||

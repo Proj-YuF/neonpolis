@@ -1,0 +1,576 @@
+From 359009fafdee775a29836de22d22e93c281b76ef Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 03:54:35 +0000
+Subject: [PATCH] Fix soft ripple, backup page, offline freezes
+
+Ripple radius was diameter-sized, gradient solid stop clipped away, solid fill. Halve diameter, constant solid stop, pressed alpha 0.12.
+
+Backup page mirrors Android grouped setting rows with web actions.
+
+Nullable proxy reads never throw offline; uncaught LaunchedEffect exceptions froze composition behind modal. Guard song details and album resolution.
+
+Assisted-By: Meta
+---
+ .../shared/ui/components/SoftRipple.kt        |  10 +-
+ .../ListenTogetherSettingsComponents.kt       |   9 +-
+ .../com/metrolist/shared/ui/menu/SongAlbum.kt |   2 +-
+ .../shared/ui/menu/SongDetailsContent.kt      |   6 +-
+ .../shared/ui/settings/BackupRestorePage.kt   | 255 +++++++++---------
+ .../ui/settings/PlaylistImportSettings.kt     |   2 +-
+ .../metrolist/shared/api/ProxyMusicService.kt |  63 +++--
+ .../com/metrolist/web/WebSettingsPages.kt     |   5 +-
+ 8 files changed, 194 insertions(+), 158 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+index 4c7f474..1396513 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+@@ -133,7 +133,7 @@ fun softRippleIndication(
+     }
+ }
+ 
+-internal const val PRESSED_ALPHA = 0.1f
++internal const val PRESSED_ALPHA = 0.12f
+ 
+ internal data class SoftRippleIndicationFactory(
+     /** Null, or an unspecified colour, means the content colour at the site. */
+@@ -317,7 +317,11 @@ private class SoftRippleNode(
+         val maxDim = size.maxDimension
+         val softEdge = max(0.35f * maxDim, 75.dp.toPx())
+         val diagonal = sqrt(size.width * size.width + size.height * size.height)
+-        val radius = lerp(0.2f * maxDim, diagonal + 10.dp.toPx() + softEdge, progress)
++        // Material Web sizes are the ripple box diameter; the
++        // gradient closest-side radius is half of it.
++        val initialDiameter = 0.2f * maxDim
++        val diameter = lerp(initialDiameter, diagonal + 10.dp.toPx() + softEdge, progress)
++        val radius = diameter / 2f
+         if (radius <= 0f) return
+         val origin = Offset(ripple.origin.x * size.width, ripple.origin.y * size.height)
+         val rippleCenter =
+@@ -326,7 +330,7 @@ private class SoftRippleNode(
+                 lerp(origin.y, center.y, progress),
+             )
+         // Solid until max(100% - 70dp, 65%), transparent at 100%.
+-        val solidStop = max(0.65f, 1f - 70.dp.toPx() / radius)
++        val solidStop = max(0.65f, 1f - 70.dp.toPx() / (initialDiameter / 2f))
+         val solid = color.copy(alpha = alpha)
+         drawCircle(
+             brush =
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
+index 4dbf092..fa42e76 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
+@@ -106,7 +106,7 @@ fun SettingsSubScreen(
+ }
+ 
+ @Composable
+-internal fun SettingsSubScreenGroup(
++fun SettingsSubScreenGroup(
+     title: String? = null,
+     content: @Composable () -> Unit,
+ ) {
+@@ -124,7 +124,7 @@ internal fun SettingsSubScreenGroup(
+ }
+ 
+ @Composable
+-internal fun SettingsSubScreenGroup(
++fun SettingsSubScreenGroup(
+     title: String? = null,
+     items: List<SettingsSubScreenItem>,
+     horizontalPadding: Dp = 16.dp,
+@@ -176,7 +176,7 @@ private fun SettingsSubScreenItemRow(
+                 .focusOutline(shape)
+                 .clickable(
+                     interactionSource = interactionSource,
+-                    enabled = item.onClick != null,
++                    enabled = item.enabled && item.onClick != null,
+                     onClick = { item.onClick?.invoke() },
+                 ).padding(horizontal = 16.dp, vertical = 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+@@ -205,7 +205,8 @@ private fun SettingsSubScreenItemRow(
+     }
+ }
+ 
+-internal data class SettingsSubScreenItem(
++data class SettingsSubScreenItem(
++    val enabled: Boolean = true,
+     val title: String,
+     val description: String? = null,
+     val leadingContent: (@Composable () -> Unit)? = null,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
+index f5cf21a..5674115 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
+@@ -13,7 +13,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
+ fun rememberSongWithAlbum(song: SongItem): SongItem {
+     var album by remember(song.id, song.album) { mutableStateOf(song.album) }
+     LaunchedEffect(song.id, song.album) {
+-        album = GlobalYouTubeRepository.instance.resolveSongAlbum(song)
++        album = runCatching { GlobalYouTubeRepository.instance.resolveSongAlbum(song) }.getOrNull() ?: song.album
+     }
+     return if (album == song.album) song else song.copy(album = album)
+ }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+index f277498..11fee64 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+@@ -143,7 +143,7 @@ fun SongDetailsContent(
+         LaunchedEffect(song.id) {
+             if (!song.isLocal) {
+                 try {
+-                    playerInformation = GlobalYouTubeRepository.instance.getSongPlayerInformation(song.id)
++                    playerInformation = runCatching { GlobalYouTubeRepository.instance.getSongPlayerInformation(song.id) }.getOrNull()
+                 } finally {
+                     playerInformationLoading = false
+                 }
+@@ -152,7 +152,7 @@ fun SongDetailsContent(
+         LaunchedEffect(song.id) {
+             if (!song.isLocal) {
+                 try {
+-                    votes = ReturnYouTubeDislike.votes(song.id)
++                    votes = runCatching { ReturnYouTubeDislike.votes(song.id) }.getOrNull()
+                 } finally {
+                     votesLoading = false
+                 }
+@@ -162,7 +162,7 @@ fun SongDetailsContent(
+             if (!song.isLocal) {
+                 watchInformationLoading = true
+                 try {
+-                    watchInformation = GlobalYouTubeRepository.instance.getSongWatchInformation(song.id, languageTag)
++                    watchInformation = runCatching { GlobalYouTubeRepository.instance.getSongWatchInformation(song.id, languageTag) }.getOrNull()
+                 } finally {
+                     watchInformationLoading = false
+                 }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+index 3515cee..b3256d0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+@@ -41,7 +41,10 @@ import com.metrolist.shared.generated.resources.automatic_backup
+ import com.metrolist.shared.generated.resources.automatic_backup_daily
+ import com.metrolist.shared.generated.resources.automatic_backup_description
+ import com.metrolist.shared.generated.resources.automatic_backup_frequency
++import com.metrolist.shared.generated.resources.action_backup
++import com.metrolist.shared.generated.resources.action_restore
+ import com.metrolist.shared.generated.resources.automatic_backup_location
++import com.metrolist.shared.generated.resources.backup_restore_title
+ import com.metrolist.shared.generated.resources.automatic_backup_monthly
+ import com.metrolist.shared.generated.resources.automatic_backup_weekly
+ import com.metrolist.shared.generated.resources.backup_create_failed
+@@ -69,6 +72,8 @@ import com.metrolist.shared.generated.resources.restore_failed
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.ui.components.AlertDialog
+ import com.metrolist.shared.ui.components.PopupVisibility
++import com.metrolist.shared.ui.listentogether.SettingsSubScreenGroup
++import com.metrolist.shared.ui.listentogether.SettingsSubScreenItem
+ import kotlinx.coroutines.delay
+ import org.jetbrains.compose.resources.stringResource
+ 
+@@ -109,148 +114,150 @@ fun BackupRestorePage(
+         }
+     }
+ 
+-    Column(
+-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+-        verticalArrangement = Arrangement.spacedBy(16.dp),
+-    ) {
+-        Text(stringResource(Res.string.backup_sensitive_title), style = MaterialTheme.typography.titleMedium)
+-        Text(stringResource(Res.string.backup_sensitive_message), style = MaterialTheme.typography.bodyMedium)
+-        Text(stringResource(Res.string.backup_restore_export_desc), style = MaterialTheme.typography.bodyMedium)
++    // Mirrors the Android BackupRestoreScreen structure:
++    // grouped setting rows, web actions behind them.
++    Column(modifier = modifier.fillMaxWidth()) {
+         if (showAutoBackup) {
+-            Text(stringResource(Res.string.automatic_backup), style = MaterialTheme.typography.titleMedium)
+-            Text(stringResource(Res.string.automatic_backup_location), style = MaterialTheme.typography.bodyMedium)
+-            Row(
+-                modifier =
+-                    Modifier.fillMaxWidth().toggleable(
+-                        value = settings.autoBackupEnabled,
+-                        role = Role.Switch,
+-                        onValueChange = {
+-                            settings.autoBackupEnabled = it
+-                            onAutoBackupSettingsChanged()
+-                        },
++            SettingsSubScreenGroup(
++                title = stringResource(Res.string.automatic_backup),
++                items =
++                    listOf(
++                        SettingsSubScreenItem(
++                            title = stringResource(Res.string.automatic_backup),
++                            description = stringResource(Res.string.automatic_backup_description),
++                            trailingContent = {
++                                Switch(checked = settings.autoBackupEnabled, onCheckedChange = null)
++                            },
++                            onClick = {
++                                settings.autoBackupEnabled = !settings.autoBackupEnabled
++                                onAutoBackupSettingsChanged()
++                            },
++                        ),
+                     ),
+-                verticalAlignment = Alignment.CenterVertically,
+-            ) {
+-                Text(stringResource(Res.string.automatic_backup_description), modifier = Modifier.weight(1f))
+-                Switch(checked = settings.autoBackupEnabled, onCheckedChange = null)
+-            }
++            )
++            Text(
++                stringResource(Res.string.automatic_backup_location),
++                style = MaterialTheme.typography.bodySmall,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
++            )
+             if (settings.autoBackupEnabled) {
+-                Text(stringResource(Res.string.automatic_backup_frequency), style = MaterialTheme.typography.titleSmall)
+-                AutoBackupFrequency.entries.forEach { frequency ->
+-                    Row(
+-                        modifier =
+-                            Modifier.fillMaxWidth().selectable(
+-                                selected = autoBackupFrequency == frequency,
+-                                role = Role.RadioButton,
++                SettingsSubScreenGroup(
++                    title = stringResource(Res.string.automatic_backup_frequency),
++                    items =
++                        AutoBackupFrequency.entries.map { frequency ->
++                            SettingsSubScreenItem(
++                                title =
++                                    stringResource(
++                                        when (frequency) {
++                                            AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
++                                            AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
++                                            AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
++                                        },
++                                    ),
++                                trailingContent = {
++                                    RadioButton(selected = autoBackupFrequency == frequency, onClick = null)
++                                },
+                                 onClick = {
+                                     settings.autoBackupFrequency = frequency.name
+                                     onAutoBackupSettingsChanged()
+                                 },
+-                            ),
+-                        verticalAlignment = Alignment.CenterVertically,
+-                    ) {
+-                        RadioButton(selected = autoBackupFrequency == frequency, onClick = null)
+-                        Spacer(Modifier.width(8.dp))
+-                        Text(
+-                            stringResource(
+-                                when (frequency) {
+-                                    AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
+-                                    AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
+-                                    AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
+-                                },
+-                            ),
+-                        )
+-                    }
+-                }
++                            )
++                        },
++                )
+             }
+         }
+-        Button(
+-            onClick = {
+-                shareBackupAfterWarning = false
+-                showBackupWarning = true
+-            },
+-            modifier = Modifier.fillMaxWidth(),
+-            enabled = status != BackupRestoreStatus.BUSY,
+-            shapes = ButtonDefaults.shapes(),
+-        ) {
+-            Text(stringResource(Res.string.create_backup))
++        if (status == BackupRestoreStatus.BUSY) {
++            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+         }
+-        onShareBackup?.let {
+-            Text(stringResource(Res.string.backup_share_desc), style = MaterialTheme.typography.bodyMedium)
+-            Button(
+-                onClick = {
+-                    shareBackupAfterWarning = true
+-                    showBackupWarning = true
+-                },
+-                modifier = Modifier.fillMaxWidth(),
+-                enabled = status != BackupRestoreStatus.BUSY,
+-                shapes = ButtonDefaults.shapes(),
+-            ) {
+-                Text(stringResource(Res.string.backup_share_title))
+-            }
+-        }
+-        Text(stringResource(Res.string.backup_restore_import_desc), style = MaterialTheme.typography.bodyMedium)
+-        status?.let {
+-            if (it == BackupRestoreStatus.BUSY) {
+-                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+-            }
+-            val message =
+-                when (it) {
+-                    BackupRestoreStatus.BUSY -> {
+-                        stringResource(Res.string.backup_restore_busy)
+-                    }
+-
+-                    BackupRestoreStatus.BACKUP_CREATED -> {
+-                        stringResource(Res.string.backup_create_success)
+-                    }
+-
+-                    BackupRestoreStatus.BACKUP_FAILED -> {
+-                        stringResource(Res.string.backup_create_failed)
+-                    }
+-
+-                    BackupRestoreStatus.RESTORE_FAILED -> {
+-                        stringResource(
+-                            when ((failure as? BackupValidationException)?.reason) {
+-                                BackupValidationFailure.UNSUPPORTED_FORMAT -> Res.string.backup_unsupported_format
+-                                BackupValidationFailure.UNSUPPORTED_DATABASE -> Res.string.backup_unsupported_database
+-                                BackupValidationFailure.TOO_LARGE -> Res.string.backup_too_large
+-                                BackupValidationFailure.INVALID_DATA -> Res.string.backup_invalid_data
+-                                null -> Res.string.restore_failed
++        SettingsSubScreenGroup(
++            title = stringResource(Res.string.backup_restore_title),
++            items =
++                listOfNotNull(
++                    SettingsSubScreenItem(
++                        title = stringResource(Res.string.action_backup),
++                        description =
++                            if (status == BackupRestoreStatus.BUSY) {
++                                stringResource(Res.string.backup_restore_busy)
++                            } else {
++                                stringResource(Res.string.backup_restore_export_desc)
++                            },
++                        enabled = status != BackupRestoreStatus.BUSY,
++                        onClick = {
++                            shareBackupAfterWarning = false
++                            showBackupWarning = true
++                        },
++                    ),
++                    onShareBackup?.let {
++                        SettingsSubScreenItem(
++                            title = stringResource(Res.string.backup_share_title),
++                            description =
++                                if (status == BackupRestoreStatus.BUSY) {
++                                    stringResource(Res.string.backup_restore_busy)
++                                } else {
++                                    stringResource(Res.string.backup_share_desc)
++                                },
++                            enabled = status != BackupRestoreStatus.BUSY,
++                            onClick = {
++                                shareBackupAfterWarning = true
++                                showBackupWarning = true
+                             },
+                         )
+-                    }
+-                }
++                    },
++                    SettingsSubScreenItem(
++                        title = stringResource(Res.string.action_restore),
++                        description =
++                            if (status == BackupRestoreStatus.BUSY) {
++                                stringResource(Res.string.backup_restore_busy)
++                            } else {
++                                stringResource(Res.string.backup_restore_import_desc)
++                            },
++                        enabled = status != BackupRestoreStatus.BUSY,
++                        onClick = { showRestoreWarning = true },
++                    ),
++                    onImportForeign?.let { importForeign ->
++                        SettingsSubScreenItem(
++                            title = stringResource(Res.string.foreign_import_title),
++                            description =
++                                foreignImportStatus ?: if (status == BackupRestoreStatus.BUSY) {
++                                    stringResource(Res.string.backup_restore_busy)
++                                } else {
++                                    stringResource(Res.string.foreign_import_desc)
++                                },
++                            enabled = status != BackupRestoreStatus.BUSY,
++                            onClick = importForeign,
++                        )
++                    },
++                ),
++        )
++        status?.takeIf { it != BackupRestoreStatus.BUSY }?.let {
+             Text(
+-                message,
+-                color =
++                text =
+                     when (it) {
+-                        BackupRestoreStatus.BUSY -> MaterialTheme.colorScheme.onSurfaceVariant
+-                        BackupRestoreStatus.BACKUP_CREATED -> MaterialTheme.colorScheme.primary
+-                        else -> MaterialTheme.colorScheme.error
++                        BackupRestoreStatus.BACKUP_CREATED -> stringResource(Res.string.backup_create_success)
++                        BackupRestoreStatus.BACKUP_FAILED -> stringResource(Res.string.backup_create_failed)
++                        BackupRestoreStatus.RESTORE_FAILED ->
++                            stringResource(
++                                when ((failure as? BackupValidationException)?.reason) {
++                                    BackupValidationFailure.UNSUPPORTED_FORMAT -> Res.string.backup_unsupported_format
++                                    BackupValidationFailure.UNSUPPORTED_DATABASE -> Res.string.backup_unsupported_database
++                                    BackupValidationFailure.TOO_LARGE -> Res.string.backup_too_large
++                                    BackupValidationFailure.INVALID_DATA -> Res.string.backup_invalid_data
++                                    null -> Res.string.restore_failed
++                                },
++                            )
++                        BackupRestoreStatus.BUSY -> stringResource(Res.string.backup_restore_busy)
++                    },
++                color =
++                    if (it == BackupRestoreStatus.BACKUP_CREATED) {
++                        MaterialTheme.colorScheme.primary
++                    } else {
++                        MaterialTheme.colorScheme.error
+                     },
+                 style = MaterialTheme.typography.bodyMedium,
++                modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
+             )
+         }
+-        Button(
+-            onClick = { showRestoreWarning = true },
+-            modifier = Modifier.fillMaxWidth(),
+-            enabled = status != BackupRestoreStatus.BUSY,
+-            shapes = ButtonDefaults.shapes(),
+-        ) {
+-            Text(stringResource(Res.string.restore_backup))
+-        }
+-        onImportForeign?.let { importForeign ->
+-            Text(stringResource(Res.string.foreign_import_desc), style = MaterialTheme.typography.bodyMedium)
+-            foreignImportStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+-            Button(
+-                onClick = importForeign,
+-                modifier = Modifier.fillMaxWidth(),
+-                enabled = status != BackupRestoreStatus.BUSY,
+-                shapes = ButtonDefaults.shapes(),
+-            ) {
+-                Text(stringResource(Res.string.foreign_import_title))
+-            }
+-        }
+     }
+ 
+     PopupVisibility(visible = showRestoreWarning) {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
+index 4f16860..36c500f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
+@@ -153,7 +153,7 @@ fun PlaylistImportProviderRows(
+     onSelect: (PlaylistImportProvider) -> Unit,
+ ) {
+     Column(
+-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
++        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+         verticalArrangement = Arrangement.spacedBy(4.dp),
+     ) {
+         PlaylistImportProvider.entries.forEach { provider ->
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 11a36c1..0a76c38 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -349,6 +349,19 @@ class ProxyMusicService(
+             }
+         }
+ 
++    // Nullable reads never throw: upstream UI calls them from
++    // LaunchedEffect assuming null on failure, and an uncaught
++    // offline exception kills the whole composition, freezing
++    // the canvas behind a modal scrim.
++    private suspend fun <T> nullableRead(block: suspend () -> T?): T? =
++        try {
++            block()
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            null
++        }
++
+     private fun unsupported(feature: String): Nothing = throw UnsupportedFeatureException("$feature is not available on the web yet.")
+ 
+     private fun PlaylistPageDto.toPlaylistPage(): PlaylistPage =
+@@ -548,10 +561,12 @@ class ProxyMusicService(
+         loadAllPages: Boolean,
+         applyContentFilters: Boolean,
+     ): AlbumPage? =
+-        post<ValueResponse<AlbumPage?>, GetAlbumRequest>(
+-            "getAlbum",
+-            GetAlbumRequest(albumId, loadAllPages, applyContentFilters),
+-        ).value
++        nullableRead {
++            post<ValueResponse<AlbumPage?>, GetAlbumRequest>(
++                "getAlbum",
++                GetAlbumRequest(albumId, loadAllPages, applyContentFilters),
++            ).value
++        }
+ 
+     override fun getAlbumPages(
+         albumId: String,
+@@ -786,16 +801,20 @@ class ProxyMusicService(
+         )
+ 
+     override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
+-        post<ValueResponse<AlbumTiny?>, ResolveSongAlbumRequest>(
+-            "resolveSongAlbum",
+-            ResolveSongAlbumRequest(song),
+-        ).value
++        nullableRead {
++            post<ValueResponse<AlbumTiny?>, ResolveSongAlbumRequest>(
++                "resolveSongAlbum",
++                ResolveSongAlbumRequest(song),
++            ).value
++        }
+ 
+     override suspend fun getSongAlbum(videoId: String): AlbumTiny? =
+-        post<ValueResponse<AlbumTiny?>, GetSongAlbumRequest>(
+-            "getSongAlbum",
+-            GetSongAlbumRequest(videoId),
+-        ).value
++        nullableRead {
++            post<ValueResponse<AlbumTiny?>, GetSongAlbumRequest>(
++                "getSongAlbum",
++                GetSongAlbumRequest(videoId),
++            ).value
++        }
+ 
+     // Visitor issued by the proxy for device minting, reused
+     // across tracks: mint acceptance is a per-visitor
+@@ -891,19 +910,23 @@ class ProxyMusicService(
+         postPath("/api/lyrics/getLyricsResults", request)
+ 
+     override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
+-        post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
+-            "getSongPlayerInformation",
+-            GetSongPlayerInformationRequest(videoId),
+-        ).value
++        nullableRead {
++            post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
++                "getSongPlayerInformation",
++                GetSongPlayerInformationRequest(videoId),
++            ).value
++        }
+ 
+     override suspend fun getSongWatchInformation(
+         videoId: String,
+         languageTag: String,
+     ): SongWatchInformation? =
+-        post<ValueResponse<SongWatchInformation?>, GetSongWatchInformationRequest>(
+-            "getSongWatchInformation",
+-            GetSongWatchInformationRequest(videoId, languageTag),
+-        ).value
++        nullableRead {
++            post<ValueResponse<SongWatchInformation?>, GetSongWatchInformationRequest>(
++                "getSongWatchInformation",
++                GetSongWatchInformationRequest(videoId, languageTag),
++            ).value
++        }
+ 
+     override fun songVoteSession(account: String): SongVoteSession? {
+         val settings = Settings.shared
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+index 6b8f259..acc07fc 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+@@ -595,8 +595,9 @@ fun WebBackupRestoreSettingsPage(database: MusicDatabase) {
+             )
+             Text(
+                 stringResource(Res.string.playlist_imports_title),
+-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+-                style = MaterialTheme.typography.titleMedium,
++                modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
++                style = MaterialTheme.typography.titleSmall,
++                color = MaterialTheme.colorScheme.primary,
+             )
+             PlaylistImportProviderRows(enabled = !busy, linkOnlyDescriptions = true) { selected ->
+                 importerProvider = selected
+-- 
+2.43.0
+
