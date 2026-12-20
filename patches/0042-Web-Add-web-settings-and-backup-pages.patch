@@ -253,7 +253,7 @@ index 2c7d16fe..3f424a8b 100644
 +// through the web file picker and anchor download.
  
  @Composable
- actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
 @@ -19,7 +30,6 @@ actual fun IosPlayerVisibilityEffect(
      isPlaying: Boolean,
  ) = Unit

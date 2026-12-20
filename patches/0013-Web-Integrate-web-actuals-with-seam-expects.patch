@@ -3204,8 +3204,8 @@ index 1eb610e1..2c7d16fe 100644
  
  @Composable
 -actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions =
--    IosAppIconActions(emptyList()) {}
-+actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+-    IosAppIconActions(emptyList(), selectedIconLabel = null) {}
++actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
  
  @Composable
  actual fun IosAppearanceProvider(content: @Composable () -> Unit) = content()
@@ -3346,8 +3346,8 @@ index 0985de92..fb33c484 100644
      ) = jsConsoleError("$tag: $message${throwable.suffix()}".toJs())
  
 -    private fun Throwable?.suffix(): String =
--        this?.let { "\n${it::class.simpleName}: ${it.message}" }.orEmpty()
-+    private fun Throwable?.suffix(): String = this?.let { "\n${it::class.simpleName}: ${it.message}" }.orEmpty()
+-        this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
++    private fun Throwable?.suffix(): String = this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt
 index de6c38cb..a22ff66e 100644

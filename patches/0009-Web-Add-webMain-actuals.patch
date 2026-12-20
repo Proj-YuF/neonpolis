@@ -45,44 +45,46 @@ unreachable over SSH, and builds do not run locally.
 Assisted-By: Meta
 
 ---
- .../shared/backup/PrismPreferencesXml.web.kt  |  15 ++
- .../com/metrolist/shared/cast/Cast.web.kt     |  15 ++
- .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
- .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
- .../shared/deviceconnect/DeviceConnect.web.kt |  98 ++++++++++++
- .../shared/discord/DiscordPlatform.web.kt     |  27 ++++
- .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
- .../shared/network/HttpClientProvider.web.kt  |  35 +++++
- .../platform/PlatformCapabilities.web.kt      |  30 ++++
- .../playback/TokenlessStreamRenewal.web.kt    |  28 ++++
- .../shared/playback/VideoPlayer.web.kt        |  46 ++++++
- .../shared/settings/PlatformSettings.web.kt   | 113 ++++++++++++++
- .../shared/state/ContentRegionLocale.web.kt   |  21 +++
- .../ui/components/SwipeGestureHandler.web.kt  |  32 ++++
- .../shared/ui/components/TrackMarquee.web.kt  |  17 +++
- .../shared/ui/crash/CrashScreenshots.web.kt   |   6 +
- .../shared/ui/haptics/HapticFeedback.web.kt   |  20 +++
- .../shared/ui/mobile/MobileVideo.web.kt       |  31 ++++
- .../shared/ui/settings/IosSettingsHost.web.kt |  42 +++++
- .../ui/statistics/StatisticsFormatter.web.kt  |  38 +++++
- .../com/metrolist/shared/ui/theme/WebTheme.kt |  43 ++++++
- .../shared/ui/utils/AppDiagnostics.web.kt     |  14 ++
- .../shared/ui/utils/BlurCompat.web.kt         |  45 ++++++
- .../shared/ui/utils/Clipboard.web.kt          |   8 +
- .../shared/ui/wrapped/WrappedAudio.web.kt     |  38 +++++
- .../shared/utils/BlockScreenshots.web.kt      |   6 +
- .../shared/utils/LocaleNumberFormat.web.kt    |   7 +
- .../com/metrolist/shared/utils/Logger.web.kt  |  34 +++++
- .../shared/utils/PlatformCrypto.web.kt        |  94 ++++++++++++
- .../shared/utils/PlatformUtils.web.kt         |  42 +++++
- .../shared/utils/SearchNormalization.web.kt   |  10 ++
- .../shared/utils/SystemCountry.web.kt         |  13 ++
- .../shared/utils/WebCookieUtils.web.kt        |   3 +
- .../com/metrolist/shared/web/WebInterop.kt    | 143 ++++++++++++++++++
- .../extraction/models/ProgressiveAudio.web.kt |   3 +
- .../playback/PlaybackLogPlatform.web.kt       |  13 ++
- .../playback/SabrBootstrapHandle.web.kt       |  20 +++
- 37 files changed, 1205 insertions(+)
+ .../shared/backup/PrismPreferencesXml.web.kt       |   15 ++
+ .../kotlin/com/metrolist/shared/cast/Cast.web.kt   |   15 ++
+ .../com/metrolist/shared/db/HistoryDate.web.kt     |    7 +
+ .../com/metrolist/shared/db/MusicDatabase.web.kt   |   19 +++
+ .../shared/deviceconnect/DeviceConnect.web.kt      |   98 ++++++++++++++
+ .../shared/discord/DiscordPlatform.web.kt          |   27 ++++
+ .../network/ListenTogetherMessageCodec.web.kt      |   29 ++++
+ .../shared/network/HttpClientProvider.web.kt       |   35 +++++
+ .../shared/platform/PlatformCapabilities.web.kt    |   30 ++++
+ .../shared/playback/TokenlessStreamRenewal.web.kt  |   28 ++++
+ .../metrolist/shared/playback/VideoPlayer.web.kt   |   46 ++++++
+ .../shared/settings/PlatformSettings.web.kt        |  113 ++++++++++++++++
+ .../shared/state/ContentRegionLocale.web.kt        |   21 +++
+ .../ui/components/SwipeGestureHandler.web.kt       |   32 ++++
+ .../shared/ui/components/TrackMarquee.web.kt       |   17 ++
+ .../shared/ui/crash/CrashScreenshots.web.kt        |    6 +
+ .../shared/ui/haptics/HapticFeedback.web.kt        |   20 +++
+ .../metrolist/shared/ui/mobile/MobileVideo.web.kt  |   31 ++++
+ .../shared/ui/settings/IosSettingsHost.web.kt      |   42 ++++++
+ .../ui/statistics/StatisticsFormatter.web.kt       |   38 +++++
+ .../com/metrolist/shared/ui/theme/WebTheme.kt      |   45 ++++++
+ .../shared/ui/utils/AppDiagnostics.web.kt          |   14 ++
+ .../metrolist/shared/ui/utils/BlurCompat.web.kt    |   45 ++++++
+ .../com/metrolist/shared/ui/utils/Clipboard.web.kt |    8 +
+ .../shared/ui/wrapped/WrappedAudio.web.kt          |   38 +++++
+ .../metrolist/shared/utils/BlockScreenshots.web.kt |    6 +
+ .../shared/utils/LocaleNumberFormat.web.kt         |    7 +
+ .../com/metrolist/shared/utils/Logger.web.kt       |   34 +++++
+ .../metrolist/shared/utils/PlatformCrypto.web.kt   |   94 +++++++++++++
+ .../metrolist/shared/utils/PlatformUtils.web.kt    |   42 ++++++
+ .../shared/utils/SearchNormalization.web.kt        |   10 +
+ .../metrolist/shared/utils/SystemCountry.web.kt    |   13 ++
+ .../metrolist/shared/utils/WebCookieUtils.web.kt   |    3
+ .../kotlin/com/metrolist/shared/web/WebInterop.kt  |  143 ++++++++++++++++++++
+ .../extraction/models/ProgressiveAudio.web.kt      |    3
+ .../youtube/playback/PlaybackLogPlatform.web.kt    |   13 ++
+ .../youtube/playback/SabrBootstrapHandle.web.kt    |   20 +++
+ .../shared/remoteapi/RemoteApiServer.web.kt        |   21 +++
+ .../ui/components/lyrics/LyricsDisplaySync.web.kt  |   14 ++
+ 39 files changed, 1242 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
@@ -120,6 +122,8 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/extraction/models/ProgressiveAudio.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
 new file mode 100644
@@ -833,7 +837,7 @@ index 00000000..1eb610e1
 +
 +@Composable
 +actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions =
-+    IosAppIconActions(emptyList()) {}
++    IosAppIconActions(emptyList(), selectedIconLabel = null) {}
 +
 +@Composable
 +actual fun IosAppearanceProvider(content: @Composable () -> Unit) = content()
@@ -1153,7 +1157,7 @@ index 00000000..0985de92
 +    ) = jsConsoleError("$tag: $message${throwable.suffix()}".toJs())
 +
 +    private fun Throwable?.suffix(): String =
-+        this?.let { "\n${it::class.simpleName}: ${it.message}" }.orEmpty()
++        this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformCrypto.web.kt
 new file mode 100644
@@ -1550,6 +1554,53 @@ index 00000000..79643c8a
 +actual class SabrBootstrapHandle actual constructor() {
 +    actual fun close() = Unit
 +}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+new file mode 100644
+index 00000000..3999483f
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
+@@ -0,0 +1,21 @@
++/*
++ * Metrolist Project (C) 2026
++ * Licensed under GPL-3.0 | See git history for contributors
++ */
++
++package com.metrolist.shared.remoteapi
++
++actual val remoteApiSupported: Boolean = false
++
++actual class RemoteApiServer {
++    actual fun start(
++        port: Int,
++        allowNetwork: Boolean,
++        onFailure: (Throwable) -> Unit,
++        handler: suspend (ApiRequest) -> ApiResponse,
++    ): Int = throw UnsupportedOperationException("The remote API is not available on the web")
++
++    actual fun stop() = Unit
++}
++
++actual fun remoteApiNetworkAddresses(): List<String> = emptyList()
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
+new file mode 100644
+index 00000000..2aa1abd0
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
+@@ -0,0 +1,14 @@
++/*
++ * Metrolist Project (C) 2026
++ * Licensed under GPL-3.0 | See git history for contributors
++ */
++
++package com.metrolist.shared.ui.components.lyrics
++
++import androidx.compose.runtime.Composable
++
++@Composable
++internal actual fun rememberLyricsPresentationLeadProvider(
++    active: Boolean,
++    continuous: Boolean,
++): LyricsPresentationLeadProvider = ZeroLyricsPresentationLeadProvider
 -- 
 2.43.0
 

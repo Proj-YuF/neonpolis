@@ -64,7 +64,7 @@ index 3f424a8b..da7820d9 100644
 +// player visibility effect holds a screen wake lock.
  
  @Composable
- actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
 @@ -28,7 +31,18 @@ actual fun IosPlayerVisibilityEffect(
      lyricsVisible: Boolean,
      lyricsFullscreenVisible: Boolean,

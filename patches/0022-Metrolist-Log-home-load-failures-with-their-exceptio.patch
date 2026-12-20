@@ -13,16 +13,12 @@ outside.
 
 homeRequestResult now logs the request name and the
 exception before returning the failure, and loadHomeData
-logs the exception it converts to the error state. The
-web Logger now appends the full stack trace instead of
-only the exception type and message, matching what a
-browser console is for.
+logs the exception it converts to the error state.
 
 Assisted-By: Meta
 ---
- .../kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt     | 2 ++
- .../src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt | 2 +-
- 2 files changed, 3 insertions(+), 1 deletion(-)
+ .../metrolist/shared/viewmodels/HomeViewModel.kt   |    2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 index 33460870..e6fe9f07 100644
@@ -44,17 +40,6 @@ index 33460870..e6fe9f07 100644
                          val errorMessage = e.toYouTubeRequestError()
                          quickPicksRebuildMutex.withLock {
                              if (generation != contentLoadGeneration ||
-diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-index fb33c484..c10b184b 100644
---- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-+++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-@@ -29,5 +29,5 @@ actual object Logger {
-         throwable: Throwable?,
-     ) = jsConsoleError("$tag: $message${throwable.suffix()}".toJs())
- 
--    private fun Throwable?.suffix(): String = this?.let { "\n${it::class.simpleName}: ${it.message}" }.orEmpty()
-+    private fun Throwable?.suffix(): String = this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
- }
 -- 
 2.43.0
 

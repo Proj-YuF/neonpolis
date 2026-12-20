@@ -148,7 +148,7 @@ index bf6b18c6..6dfc60d2 100644
  // web file picker and anchor download, and the player
 @@ -32,8 +66,73 @@ import org.jetbrains.compose.resources.stringResource
  @Composable
- actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
  
 +@OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
  @Composable

@@ -165,7 +165,7 @@ index da7820d9..bf6b18c6 100644
 +// visibility effect holds a screen wake lock.
  
  @Composable
- actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList()) {}
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
 @@ -54,7 +64,42 @@ actual fun rememberIosFontActions(
  ): List<SettingsHostAction> {
      val scope = rememberCoroutineScope()
