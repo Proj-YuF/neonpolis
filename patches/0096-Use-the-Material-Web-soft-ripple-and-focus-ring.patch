@@ -1,0 +1,1449 @@
+From 50ea2a366e1a2f1489e332590a0b8602b6ecc06d Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 00:43:05 +0000
+Subject: [PATCH 96/96] Use the Material Web soft ripple and focus ring
+
+Press feedback was the stock Compose ripple, hover and
+focus feedback varied by component, and the focus outline
+was a static double stroke. Material Web defines the
+interaction layer this client should match: a soft-edged
+press ripple, flat hover state layer, and a focus ring
+that grows then settles.
+
+Add a soft ripple Indication with the Material Web
+numbers: radial gradient solid to max(100% - 70dp, 65%)
+and transparent at the edge, growing from the press point
+to the centre over 450ms standard easing, fading in over
+105ms, held at least 225ms, fading out over 375ms, from
+0.2 of the larger dimension to the diagonal plus 10dp
+plus a soft edge of max(0.35 of the larger dimension,
+75dp). Hover and drag state layers fade over 15ms. The
+ripple colour is the content colour at each site.
+
+Install the indication from the theme roots and nested
+MaterialTheme subtrees, swap every explicit ripple() call
+site to it with the shape that site already clips to, and
+replace the player primary button's custom ripple with
+it, keeping its hover and focus feedback inside the
+button clip. Material3 components keep their internal
+indication; plain clickables, selectables, and
+toggleables get the soft ripple everywhere.
+
+Keyboard focus on a clickable draws the Material Web
+focus ring 2dp outward: 3dp secondary at rest, growing
+to 8dp then shrinking back over the 600ms long4 duration
+with emphasized easing. The focusOutline modifier is the
+inward variant in place: same ring and timing, both
+strokes inside the target with the existing contrast
+logic, keyboard input only, secondary by default. TV
+focus keeps its scale, bring-into-view, and inward ring
+through the same modifier, and the Android TV indication
+keeps the inward contrast ring.
+
+Assisted-By: Meta
+---
+ .../ui/screens/settings/SettingsComponents.kt |   6 +-
+ .../com/metrolist/desktop/ui/theme/Theme.kt   |   3 +-
+ .../shared/ui/components/AccountMenu.kt       |   9 +-
+ .../shared/ui/components/FocusOutline.kt      | 172 +++----
+ .../ui/components/PlayerControlRipple.kt      | 142 ------
+ .../shared/ui/components/PlayerControls.kt    |  34 +-
+ .../shared/ui/components/SoftRipple.kt        | 422 ++++++++++++++++++
+ .../ui/navigation/FloatingNavigationBar.kt    |   4 +-
+ .../shared/ui/player/PlayerBottomControls.kt  |   2 +-
+ .../shared/ui/player/PlayerScreen.kt          |  13 +-
+ .../metrolist/shared/ui/player/QueueScreen.kt |  77 ++--
+ .../shared/ui/screens/StatisticsScreen.kt     |   4 +-
+ .../shared/ui/settings/DiscordRpcEditing.kt   |   4 +-
+ .../ui/settings/SettingsFeatureControls.kt    |   4 +-
+ .../ui/settings/SharedSettingsScreen.kt       |   8 +-
+ .../metrolist/shared/ui/theme/CommonTheme.kt  |   3 +-
+ .../com/metrolist/shared/ui/theme/Theme.kt    |   3 +-
+ .../com/metrolist/shared/ui/tv/TvFocus.kt     |   2 +-
+ 18 files changed, 621 insertions(+), 291 deletions(-)
+ delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt
+index 897aa5ed..d09c49d8 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt
+@@ -31,7 +31,6 @@ import androidx.compose.material3.ProvideTextStyle
+ import androidx.compose.material3.Switch
+ import androidx.compose.material3.SwitchDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
+@@ -44,6 +43,7 @@ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+ import com.metrolist.shared.ui.settings.settingsRowContainerColor
+ import com.metrolist.shared.ui.utils.segmentedGroupShape
+@@ -130,13 +130,13 @@ private fun Material3SettingsItemRow(
+                             enabled = item.enabled && item.onClick != null,
+                             role = Role.Switch,
+                             interactionSource = interactionSource,
+-                            indication = ripple(),
++                            indication = softRippleIndication(shape = shape),
+                             onValueChange = { item.onClick?.invoke() },
+                         )
+                     } else {
+                         Modifier.clickable(
+                             interactionSource = interactionSource,
+-                            indication = ripple(),
++                            indication = softRippleIndication(shape = shape),
+                             enabled = item.enabled && item.onClick != null,
+                             onClick = { item.onClick?.invoke() },
+                         )
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
+index b3153658..a366c444 100755
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
+@@ -20,6 +20,7 @@ import com.metrolist.desktop.utils.DesktopFontManager
+ import com.metrolist.desktop.utils.MatugenColors
+ import com.metrolist.shared.settings.FontOption
+ import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.ui.components.SoftRippleProvider
+ import com.metrolist.shared.ui.theme.MetrolistTypography
+ import com.metrolist.shared.ui.theme.currentAppLocaleList
+ import kotlinx.coroutines.Dispatchers
+@@ -98,7 +99,7 @@ fun MetrolistTheme(
+             shapes = MaterialTheme.shapes,
+             typography = AppTypography(),
+             motionScheme = MotionScheme.expressive(),
+-            content = content,
++            content = { SoftRippleProvider(content) },
+         )
+     }
+ }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
+index f015ce2e..a73b06b4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
+@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+@@ -274,7 +273,11 @@ internal fun AccountMenuContent(
+                         .then(focusModifier(tokenShape))
+                         .clip(tokenShape)
+                         .background(colorScheme.surfaceContainer)
+-                        .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
++                        .clickable(
++                            interactionSource = tokenInteraction,
++                            indication = softRippleIndication(shape = tokenShape),
++                            role = Role.Button,
++                        ) {
+                             onDismiss(onTokenLogin)
+                         }.padding(horizontal = 16.dp, vertical = 12.dp),
+                 horizontalArrangement = Arrangement.spacedBy(12.dp),
+@@ -495,7 +498,7 @@ private fun AccountMenuHero(
+                 .then(focusModifier(heroShape))
+                 .clip(heroShape)
+                 .background(colorScheme.surfaceContainer)
+-                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
++                .clickable(interactionSource = interactionSource, indication = softRippleIndication(shape = heroShape), onClick = onClick)
+                 .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (isSignedIn) 4.dp else 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
+index 972c0ffa..90445c4b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
+@@ -1,31 +1,26 @@
+ package com.metrolist.shared.ui.components
+ 
+-import androidx.compose.foundation.IndicationNodeFactory
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.LocalIndication
+-import androidx.compose.foundation.interaction.FocusInteraction
+-import androidx.compose.foundation.interaction.InteractionSource
+-import androidx.compose.foundation.interaction.PressInteraction
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+-import androidx.compose.runtime.State
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberUpdatedState
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.focus.FocusEventModifierNode
+ import androidx.compose.ui.focus.FocusState
+-import androidx.compose.ui.geometry.CornerRadius
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.Shape
+ import androidx.compose.ui.graphics.drawOutline
+ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+-import androidx.compose.ui.graphics.drawscope.DrawScope
+ import androidx.compose.ui.graphics.drawscope.Stroke
+ import androidx.compose.ui.graphics.drawscope.inset
+ import androidx.compose.ui.input.InputMode
+ import androidx.compose.ui.input.InputModeManager
+-import androidx.compose.ui.node.DelegatableNode
+ import androidx.compose.ui.node.DrawModifierNode
+ import androidx.compose.ui.node.ModifierNodeElement
+ import androidx.compose.ui.node.invalidateDraw
+@@ -34,34 +29,53 @@ import androidx.compose.ui.platform.LocalInputModeManager
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import com.metrolist.shared.ui.theme.contrastRatio
++import kotlinx.coroutines.Job
+ import kotlinx.coroutines.launch
+ 
++/**
++ * Installs the soft ripple indication. On TV ([enabled]) the
++ * focus ring is the inward variant, inside the target so scroll
++ * containers cannot clip it, with a contrast stroke; elsewhere
++ * the ring sits 2dp outward, as in Material Web.
++ */
+ @Composable
+ fun FocusOutlineProvider(
+     enabled: Boolean,
+     content: @Composable () -> Unit,
+ ) {
+-    val fallback = LocalIndication.current
+     val colors = MaterialTheme.colorScheme
+-    val inputModeManager = LocalInputModeManager.current
+     // Retain focus interactions while artwork theme colors animate.
+-    val color = rememberUpdatedState(colors.primary)
+-    val contrastColor = rememberUpdatedState(colors.onPrimary)
++    val ringColor = rememberUpdatedState(colors.secondary)
++    val contrastColor = rememberUpdatedState(colors.onSecondary)
+     val indication =
+-        remember(enabled, fallback, inputModeManager) {
+-            if (enabled) {
+-                FocusOutlineIndication(color, contrastColor, inputModeManager)
+-            } else {
+-                fallback
+-            }
++        remember(enabled) {
++            SoftRippleIndicationFactory(
++                color = null,
++                ringColor = ringColor,
++                ringContrastColor = if (enabled) contrastColor else null,
++                shape = RoundedCornerShape(12.dp),
++                focusRing = if (enabled) SoftFocusRing.Inward else SoftFocusRing.Outward,
++                enablePress = true,
++                enableHover = true,
++                pressedAlpha = PRESSED_ALPHA,
++            )
+         }
+     CompositionLocalProvider(LocalIndication provides indication, content = content)
+ }
+ 
++/**
++ * The inward Material Web focus ring: [borderWidth] (3dp by
++ * default) in [color] at rest, growing to 8dp and shrinking back
++ * over the 600ms long4 duration with the emphasized easing when
++ * focus arrives. Both strokes stay inside the target so scroll
++ * containers cannot clip the ring, the outer stroke is a contrast
++ * colour, and the ring shows for keyboard input only, so touch
++ * and mouse focus stay ring-free while TV and Tab focus show it.
++ */
+ @Composable
+ fun Modifier.focusOutline(
+     shape: Shape = RoundedCornerShape(12.dp),
+-    color: Color = MaterialTheme.colorScheme.primary,
++    color: Color = MaterialTheme.colorScheme.secondary,
+     borderWidth: Dp = 3.dp,
+     focused: Boolean? = null,
+ ): Modifier {
+@@ -76,6 +90,14 @@ fun Modifier.focusOutline(
+                 colors.primary
+             }
+ 
++            colors.secondary -> {
++                colors.onSecondary
++            }
++
++            colors.onSecondary -> {
++                colors.secondary
++            }
++
+             else -> {
+                 if (contrastRatio(color, colors.primary) > contrastRatio(color, colors.onPrimary)) {
+                     colors.primary
+@@ -106,12 +128,14 @@ private data class FocusOutlineElement(
+                 node.borderWidth != borderWidth ||
+                 node.focused != focused ||
+                 node.inputModeManager != inputModeManager
++        val wasFocused = node.focused
+         node.shape = shape
+         node.color = color
+         node.contrastColor = contrastColor
+         node.borderWidth = borderWidth
+         node.focused = focused
+         node.inputModeManager = inputModeManager
++        if (wasFocused != focused) node.onFocusedOverrideChanged()
+         if (changed) node.invalidateDraw()
+     }
+ 
+@@ -131,87 +155,71 @@ private class FocusOutlineNode(
+     FocusEventModifierNode,
+     DrawModifierNode {
+     private var targetFocused = false
++    private val ringWidth = Animatable(0f)
++    private var ringJob: Job? = null
++
++    private val restWidth: Float
++        get() = borderWidth.coerceAtLeast(3.dp).value
++
++    override fun onAttach() {
++        if (focused == true) startRing()
++    }
++
++    override fun onDetach() {
++        ringJob?.cancel()
++        ringJob = null
++    }
+ 
+     override fun onFocusEvent(focusState: FocusState) {
+         val isFocused = focusState.isFocused
+         if (targetFocused != isFocused) {
+             targetFocused = isFocused
++            if (focused == null) {
++                if (isFocused) startRing() else stopRing()
++            }
+             invalidateDraw()
+         }
+     }
+ 
+-    override fun ContentDrawScope.draw() {
+-        drawContent()
+-        if ((focused ?: targetFocused) && inputModeManager.inputMode == InputMode.Keyboard) {
+-            drawFocusOutline(shape, color, contrastColor, borderWidth)
+-        }
++    fun onFocusedOverrideChanged() {
++        if (!isAttached) return
++        if (focused == true) startRing() else stopRing()
+     }
+-}
+ 
+-private fun DrawScope.drawFocusOutline(
+-    shape: Shape,
+-    color: Color,
+-    contrastColor: Color,
+-    borderWidth: Dp = 3.dp,
+-) {
+-    // Keep both strokes inside the target so scroll containers cannot clip the ring.
+-    val width = borderWidth.coerceAtLeast(3.dp).toPx()
+-    val outerWidth = width + 2.dp.toPx()
+-    if (size.minDimension <= outerWidth) return
+-    inset(outerWidth / 2) {
+-        val outline = shape.createOutline(size, layoutDirection, this)
+-        drawOutline(outline, contrastColor, style = Stroke(outerWidth))
+-        drawOutline(outline, color, style = Stroke(width))
+-    }
+-}
+-
+-private data class FocusOutlineIndication(
+-    val color: State<Color>,
+-    val contrastColor: State<Color>,
+-    val inputModeManager: InputModeManager,
+-) : IndicationNodeFactory {
+-    override fun create(interactionSource: InteractionSource): DelegatableNode =
+-        FocusOutlineIndicationNode(interactionSource, color, contrastColor, inputModeManager)
+-}
+-
+-private class FocusOutlineIndicationNode(
+-    private val interactionSource: InteractionSource,
+-    private val color: State<Color>,
+-    private val contrastColor: State<Color>,
+-    private val inputModeManager: InputModeManager,
+-) : Modifier.Node(),
+-    DrawModifierNode {
+-    private val focusInteractions = mutableSetOf<FocusInteraction.Focus>()
+-    private val pressInteractions = mutableSetOf<PressInteraction.Press>()
+-    private val shape = RoundedCornerShape(12.dp)
+-
+-    override fun onAttach() {
+-        coroutineScope.launch {
+-            interactionSource.interactions.collect { interaction ->
+-                when (interaction) {
+-                    is FocusInteraction.Focus -> focusInteractions += interaction
+-                    is FocusInteraction.Unfocus -> focusInteractions -= interaction.focus
+-                    is PressInteraction.Press -> pressInteractions += interaction
+-                    is PressInteraction.Release -> pressInteractions -= interaction.press
+-                    is PressInteraction.Cancel -> pressInteractions -= interaction.press
+-                }
+-                invalidateDraw()
++    private fun startRing() {
++        ringJob?.cancel()
++        ringJob =
++            coroutineScope.launch {
++                ringWidth.snapTo(0f)
++                // Grow takes a quarter of long4, shrink the rest.
++                ringWidth.animateTo(maxOf(8f, restWidth), tween(150, easing = EmphasizedEasing))
++                ringWidth.animateTo(restWidth, tween(450, easing = EmphasizedEasing))
+             }
+-        }
+     }
+ 
+-    override fun onDetach() {
+-        focusInteractions.clear()
+-        pressInteractions.clear()
++    private fun stopRing() {
++        ringJob?.cancel()
++        ringJob = null
++        if (isAttached) {
++            coroutineScope.launch { ringWidth.snapTo(0f) }
++        }
+     }
+ 
+     override fun ContentDrawScope.draw() {
+         drawContent()
+-        if (pressInteractions.isNotEmpty()) {
+-            drawRoundRect(color.value.copy(alpha = 0.18f), cornerRadius = CornerRadius(12.dp.toPx()))
+-        }
+-        if (focusInteractions.isNotEmpty() && inputModeManager.inputMode == InputMode.Keyboard) {
+-            drawFocusOutline(shape, color.value, contrastColor.value)
++        if ((focused ?: targetFocused) && inputModeManager.inputMode == InputMode.Keyboard) {
++            val width = ringWidth.value.dp.toPx()
++            if (width <= 0f) return
++            // Keep both strokes inside the target so scroll containers cannot clip the ring.
++            val outerWidth = width + 2.dp.toPx()
++            if (size.minDimension <= outerWidth) return
++            inset(outerWidth / 2) {
++                val outline = shape.createOutline(size, layoutDirection, this)
++                drawOutline(outline, contrastColor, style = Stroke(outerWidth))
++                drawOutline(outline, color, style = Stroke(width))
++            }
+         }
+     }
+ }
++
++private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
+deleted file mode 100644
+index 21227fb4..00000000
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
++++ /dev/null
+@@ -1,142 +0,0 @@
+-/*
+- * Copyright 2019 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.metrolist.shared.ui.components
+-
+-import androidx.compose.animation.core.Animatable
+-import androidx.compose.animation.core.FastOutSlowInEasing
+-import androidx.compose.animation.core.LinearEasing
+-import androidx.compose.animation.core.tween
+-import androidx.compose.foundation.IndicationNodeFactory
+-import androidx.compose.foundation.interaction.InteractionSource
+-import androidx.compose.foundation.interaction.PressInteraction
+-import androidx.compose.runtime.State
+-import androidx.compose.runtime.mutableStateMapOf
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.geometry.Offset
+-import androidx.compose.ui.geometry.isSpecified
+-import androidx.compose.ui.graphics.Color
+-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+-import androidx.compose.ui.node.DelegatableNode
+-import androidx.compose.ui.node.DrawModifierNode
+-import androidx.compose.ui.node.LayoutAwareModifierNode
+-import androidx.compose.ui.unit.IntSize
+-import androidx.compose.ui.unit.dp
+-import androidx.compose.ui.util.lerp
+-import kotlinx.coroutines.CompletableDeferred
+-import kotlinx.coroutines.coroutineScope
+-import kotlinx.coroutines.launch
+-
+-// Adapted from Compose Material RippleAnimation, retaining its press timing and radius calculation.
+-internal data class PlayerControlRipple(
+-    val color: State<Color>,
+-    val pressedAlpha: Float,
+-) : IndicationNodeFactory {
+-    override fun create(interactionSource: InteractionSource): DelegatableNode =
+-        PlayerControlRippleNode(interactionSource, color, pressedAlpha)
+-}
+-
+-private class PlayerControlRippleNode(
+-    private val interactionSource: InteractionSource,
+-    private val color: State<Color>,
+-    private val pressedAlpha: Float,
+-) : Modifier.Node(),
+-    DrawModifierNode,
+-    LayoutAwareModifierNode {
+-    private val ripples = mutableStateMapOf<PressInteraction.Press, PlayerPressRipple>()
+-    private var measuredSize = IntSize.Zero
+-
+-    override fun onRemeasured(size: IntSize) {
+-        measuredSize = size
+-    }
+-
+-    override fun onAttach() {
+-        coroutineScope.launch {
+-            interactionSource.interactions.collect { interaction ->
+-                when (interaction) {
+-                    is PressInteraction.Press -> {
+-                        if (measuredSize.width <= 0 || measuredSize.height <= 0) return@collect
+-                        ripples.values.forEach { it.release.complete(Unit) }
+-                        val origin =
+-                            if (interaction.pressPosition.isSpecified) {
+-                                Offset(
+-                                    interaction.pressPosition.x / measuredSize.width,
+-                                    interaction.pressPosition.y / measuredSize.height,
+-                                )
+-                            } else {
+-                                Offset(0.5f, 0.5f)
+-                            }
+-                        val ripple = PlayerPressRipple(origin)
+-                        ripples[interaction] = ripple
+-                        launch {
+-                            try {
+-                                ripple.animate()
+-                            } finally {
+-                                ripples.remove(interaction)
+-                            }
+-                        }
+-                    }
+-
+-                    is PressInteraction.Release -> {
+-                        ripples[interaction.press]?.release?.complete(Unit)
+-                    }
+-
+-                    is PressInteraction.Cancel -> {
+-                        ripples[interaction.press]?.release?.complete(Unit)
+-                    }
+-                }
+-            }
+-        }
+-    }
+-
+-    override fun onDetach() {
+-        ripples.clear()
+-    }
+-
+-    override fun ContentDrawScope.draw() {
+-        drawContent()
+-        ripples.values.forEach { ripple ->
+-            // Material's cached geometry cannot follow the button's animated width.
+-            val origin = Offset(ripple.origin.x * size.width, ripple.origin.y * size.height)
+-            val progress = ripple.progress.value
+-            val rippleCenter = Offset(lerp(origin.x, center.x, progress), lerp(origin.y, center.y, progress))
+-            val endRadius = Offset(size.width, size.height).getDistance() / 2f + 10.dp.toPx()
+-            drawCircle(
+-                color = color.value,
+-                radius = lerp(size.maxDimension * 0.3f, endRadius, progress),
+-                center = rippleCenter,
+-                alpha = pressedAlpha * ripple.alpha.value,
+-            )
+-        }
+-    }
+-}
+-
+-private class PlayerPressRipple(
+-    val origin: Offset,
+-) {
+-    val alpha = Animatable(0f)
+-    val progress = Animatable(0f)
+-    val release = CompletableDeferred<Unit>()
+-
+-    suspend fun animate() {
+-        coroutineScope {
+-            launch { alpha.animateTo(1f, tween(75, easing = LinearEasing)) }
+-            launch { progress.animateTo(1f, tween(225, easing = FastOutSlowInEasing)) }
+-        }
+-        release.await()
+-        alpha.animateTo(0f, tween(150, easing = LinearEasing))
+-    }
+-}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+index ed6cfa50..f21cfaa1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+@@ -45,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RippleDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.ProvidedValue
+@@ -298,6 +297,7 @@ fun PlayerControlColors(
+             },
+     ) {
+         CompositionLocalProvider(
++            rememberSoftIndicationValue(),
+             LocalPlayerDarkBackdrop provides darkBackdrop,
+             *values,
+             content = content,
+@@ -754,7 +754,33 @@ private fun PlayerPrimaryControlButton(
+     val rippleAlpha = configuration?.rippleAlpha ?: RippleDefaults.RippleAlpha
+     val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+     val rippleColor = rememberUpdatedState(configuration?.color?.takeOrElse { contentColor } ?: contentColor)
+-    val indication = remember(rippleAlpha.pressedAlpha) { PlayerControlRipple(rippleColor, rippleAlpha.pressedAlpha) }
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    val indication =
++        remember(shapes.shape, rippleAlpha.pressedAlpha) {
++            SoftRippleIndicationFactory(
++                color = rippleColor,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = shapes.shape,
++                focusRing = SoftFocusRing.None,
++                enablePress = true,
++                enableHover = false,
++                pressedAlpha = rippleAlpha.pressedAlpha,
++            )
++        }
++    val hoverFocusIndication =
++        remember(shapes.shape) {
++            SoftRippleIndicationFactory(
++                color = rippleColor,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = shapes.shape,
++                focusRing = SoftFocusRing.Inward,
++                enablePress = false,
++                enableHover = true,
++                pressedAlpha = rippleAlpha.pressedAlpha,
++            )
++        }
+     CompositionLocalProvider(LocalRippleConfiguration provides null) {
+         FilledTonalButton(
+             onClick = onClick,
+@@ -771,7 +797,7 @@ private fun PlayerPrimaryControlButton(
+                     modifier =
+                         Modifier
+                             .fillMaxSize()
+-                            .indication(interactionSource, ripple(focusRingShape = shapes.shape, enablePressIndication = false))
++                            .indication(interactionSource, hoverFocusIndication)
+                             .then(if (configuration != null) Modifier.indication(interactionSource, indication) else Modifier),
+                     horizontalArrangement = Arrangement.Center,
+                     verticalAlignment = Alignment.CenterVertically,
+@@ -880,7 +906,7 @@ fun PlayerLikeShareButtons(
+                                     .combinedClickable(
+                                         hapticFeedbackEnabled = false,
+                                         interactionSource = shareInteractionSource,
+-                                        indication = ripple(),
++                                        indication = softRippleIndication(shape = shareShape),
+                                         onClick = { handleShareClick() },
+                                         onLongClick = onAltShareClick?.let { { handleAltShareClick() } },
+                                     ).tvFocusHighlight(shareShape, scale = 1f)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+new file mode 100644
+index 00000000..4c7f4745
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+@@ -0,0 +1,422 @@
++package com.metrolist.shared.ui.components
++
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Indication
++import androidx.compose.foundation.IndicationNodeFactory
++import androidx.compose.foundation.LocalIndication
++import androidx.compose.foundation.interaction.DragInteraction
++import androidx.compose.foundation.interaction.FocusInteraction
++import androidx.compose.foundation.interaction.HoverInteraction
++import androidx.compose.foundation.interaction.InteractionSource
++import androidx.compose.foundation.interaction.PressInteraction
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.LocalContentColor
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.ProvidedValue
++import androidx.compose.runtime.State
++import androidx.compose.runtime.mutableStateMapOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.isSpecified
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.drawOutline
++import androidx.compose.ui.graphics.drawscope.ContentDrawScope
++import androidx.compose.ui.graphics.drawscope.DrawScope
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.graphics.drawscope.inset
++import androidx.compose.ui.graphics.isSpecified
++import androidx.compose.ui.input.InputMode
++import androidx.compose.ui.input.InputModeManager
++import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
++import androidx.compose.ui.node.DelegatableNode
++import androidx.compose.ui.node.DrawModifierNode
++import androidx.compose.ui.node.LayoutAwareModifierNode
++import androidx.compose.ui.node.currentValueOf
++import androidx.compose.ui.node.invalidateDraw
++import androidx.compose.ui.platform.LocalInputModeManager
++import androidx.compose.ui.unit.IntSize
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.util.lerp
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
++import kotlin.math.max
++import kotlin.math.sqrt
++import kotlin.time.TimeSource
++
++/**
++ * Material Web ripple and focus ring, as a Compose [Indication].
++ *
++ * Press: a soft-edged radial gradient grows from the press point
++ * towards the centre over 450ms with the standard easing, fades
++ * in over 105ms, stays at least 225ms, and fades out over 375ms.
++ * Hover and drag are flat state layers fading over 15ms. Keyboard
++ * focus draws the Material Web focus ring: 3dp at rest in the
++ * secondary colour, growing to 8dp then shrinking back over the
++ * 600ms long4 duration with the emphasized easing, offset 2dp
++ * outward (or inward where an ancestor clips the outside).
++ *
++ * The ripple colour is the content colour at the indication site,
++ * so each component ripples in its own content colour, unless an
++ * explicit colour is given.
++ */
++enum class SoftFocusRing {
++    Outward,
++    Inward,
++    None,
++}
++
++@Composable
++fun SoftRippleProvider(content: @Composable () -> Unit) {
++    CompositionLocalProvider(rememberSoftIndicationValue(), content = content)
++}
++
++/**
++ * The soft indication as a provided value, for merging into an
++ * existing [CompositionLocalProvider] inside a nested
++ * MaterialTheme, which would otherwise restore the stock
++ * indication for its subtree.
++ */
++@Composable
++fun rememberSoftIndicationValue(): ProvidedValue<*> {
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    val indication =
++        remember {
++            SoftRippleIndicationFactory(
++                color = null,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = RoundedCornerShape(12.dp),
++                focusRing = SoftFocusRing.Outward,
++                enablePress = true,
++                enableHover = true,
++                pressedAlpha = PRESSED_ALPHA,
++            )
++        }
++    return LocalIndication provides indication
++}
++
++@Composable
++fun softRippleIndication(
++    color: Color = Color.Unspecified,
++    shape: Shape = RoundedCornerShape(12.dp),
++    focusRing: SoftFocusRing = SoftFocusRing.Outward,
++    enablePress: Boolean = true,
++    enableHover: Boolean = true,
++    pressedAlpha: Float = PRESSED_ALPHA,
++): Indication {
++    val colorState = rememberUpdatedState(color)
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    return remember(shape, focusRing, enablePress, enableHover, pressedAlpha) {
++        SoftRippleIndicationFactory(
++            color = colorState,
++            ringColor = ringColor,
++            ringContrastColor = null,
++            shape = shape,
++            focusRing = focusRing,
++            enablePress = enablePress,
++            enableHover = enableHover,
++            pressedAlpha = pressedAlpha,
++        )
++    }
++}
++
++internal const val PRESSED_ALPHA = 0.1f
++
++internal data class SoftRippleIndicationFactory(
++    /** Null, or an unspecified colour, means the content colour at the site. */
++    val color: State<Color>?,
++    val ringColor: State<Color>,
++    /** When set, the inward ring gets a contrast stroke outside the ring stroke. */
++    val ringContrastColor: State<Color>?,
++    val shape: Shape,
++    val focusRing: SoftFocusRing,
++    val enablePress: Boolean,
++    val enableHover: Boolean,
++    val pressedAlpha: Float,
++) : IndicationNodeFactory {
++    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftRippleNode(interactionSource, this)
++}
++
++private class SoftRippleNode(
++    private val interactionSource: InteractionSource,
++    private val factory: SoftRippleIndicationFactory,
++) : Modifier.Node(),
++    DrawModifierNode,
++    LayoutAwareModifierNode,
++    CompositionLocalConsumerModifierNode {
++    private val ripples = mutableStateMapOf<PressInteraction.Press, SoftPressRipple>()
++    private val hoverInteractions = mutableSetOf<HoverInteraction.Enter>()
++    private val dragInteractions = mutableSetOf<DragInteraction.Start>()
++    private val focusInteractions = mutableSetOf<FocusInteraction.Focus>()
++    private val hoverAlpha = Animatable(0f)
++    private val dragAlpha = Animatable(0f)
++    private val ringWidth = Animatable(0f)
++    private var ringJob: Job? = null
++    private var measuredSize = IntSize.Zero
++
++    override fun onRemeasured(size: IntSize) {
++        measuredSize = size
++    }
++
++    override fun onAttach() {
++        coroutineScope.launch {
++            interactionSource.interactions.collect { interaction ->
++                when (interaction) {
++                    is PressInteraction.Press -> {
++                        if (factory.enablePress) startRipple(interaction)
++                    }
++
++                    is PressInteraction.Release -> {
++                        ripples[interaction.press]?.release?.complete(Unit)
++                    }
++
++                    is PressInteraction.Cancel -> {
++                        ripples[interaction.press]?.release?.complete(Unit)
++                    }
++
++                    is HoverInteraction.Enter -> {
++                        if (factory.enableHover) {
++                            hoverInteractions += interaction
++                            launch { hoverAlpha.animateTo(HOVER_ALPHA, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is HoverInteraction.Exit -> {
++                        hoverInteractions -= interaction.enter
++                        if (hoverInteractions.isEmpty()) {
++                            launch { hoverAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is DragInteraction.Start -> {
++                        dragInteractions += interaction
++                        launch { dragAlpha.animateTo(DRAGGED_ALPHA, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                    }
++
++                    is DragInteraction.Stop -> {
++                        dragInteractions -= interaction.start
++                        if (dragInteractions.isEmpty()) {
++                            launch { dragAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is DragInteraction.Cancel -> {
++                        dragInteractions -= interaction.start
++                        if (dragInteractions.isEmpty()) {
++                            launch { dragAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is FocusInteraction.Focus -> {
++                        val first = focusInteractions.isEmpty()
++                        focusInteractions += interaction
++                        if (first && factory.focusRing != SoftFocusRing.None) startRing()
++                    }
++
++                    is FocusInteraction.Unfocus -> {
++                        focusInteractions -= interaction.focus
++                        if (focusInteractions.isEmpty()) {
++                            ringJob?.cancel()
++                            ringJob = null
++                            launch { ringWidth.snapTo(0f) }
++                        }
++                    }
++                }
++                invalidateDraw()
++            }
++        }
++    }
++
++    override fun onDetach() {
++        ripples.clear()
++        hoverInteractions.clear()
++        dragInteractions.clear()
++        focusInteractions.clear()
++        ringJob?.cancel()
++        ringJob = null
++    }
++
++    private fun startRipple(press: PressInteraction.Press) {
++        // Normalized origin, so the ripple follows a target whose
++        // size animates while pressed, as the player button's does.
++        val origin =
++            if (press.pressPosition.isSpecified && measuredSize.width > 0 && measuredSize.height > 0) {
++                Offset(
++                    press.pressPosition.x / measuredSize.width,
++                    press.pressPosition.y / measuredSize.height,
++                )
++            } else {
++                Offset(0.5f, 0.5f)
++            }
++        val ripple = SoftPressRipple(origin)
++        ripples[press] = ripple
++        coroutineScope.launch {
++            try {
++                ripple.animate()
++            } finally {
++                ripples.remove(press)
++            }
++        }
++    }
++
++    private fun startRing() {
++        ringJob?.cancel()
++        ringJob =
++            coroutineScope.launch {
++                ringWidth.snapTo(0f)
++                // Grow takes a quarter of long4, shrink the rest.
++                ringWidth.animateTo(RING_ACTIVE_WIDTH, tween(RING_GROW_MS, easing = EmphasizedEasing))
++                ringWidth.animateTo(RING_WIDTH, tween(RING_SHRINK_MS, easing = EmphasizedEasing))
++            }
++    }
++
++    override fun ContentDrawScope.draw() {
++        drawContent()
++        val explicit = factory.color?.value
++        val color =
++            if (explicit != null && explicit.isSpecified) {
++                explicit
++            } else {
++                this@SoftRippleNode.currentValueOf<Color>(LocalContentColor)
++            }
++        clipRect {
++            val stateAlpha = max(hoverAlpha.value, dragAlpha.value)
++            if (stateAlpha > 0f) {
++                drawRect(color = color, alpha = stateAlpha)
++            }
++            ripples.values.forEach { ripple -> drawRipple(ripple, color) }
++        }
++        if (focusInteractions.isNotEmpty() &&
++            factory.focusRing != SoftFocusRing.None &&
++            this@SoftRippleNode.currentValueOf<InputModeManager>(LocalInputModeManager).inputMode == InputMode.Keyboard
++        ) {
++            drawRing()
++        }
++    }
++
++    private fun DrawScope.drawRipple(
++        ripple: SoftPressRipple,
++        color: Color,
++    ) {
++        val progress = ripple.progress.value
++        val alpha = factory.pressedAlpha * ripple.alpha.value
++        if (alpha <= 0f) return
++        val maxDim = size.maxDimension
++        val softEdge = max(0.35f * maxDim, 75.dp.toPx())
++        val diagonal = sqrt(size.width * size.width + size.height * size.height)
++        val radius = lerp(0.2f * maxDim, diagonal + 10.dp.toPx() + softEdge, progress)
++        if (radius <= 0f) return
++        val origin = Offset(ripple.origin.x * size.width, ripple.origin.y * size.height)
++        val rippleCenter =
++            Offset(
++                lerp(origin.x, center.x, progress),
++                lerp(origin.y, center.y, progress),
++            )
++        // Solid until max(100% - 70dp, 65%), transparent at 100%.
++        val solidStop = max(0.65f, 1f - 70.dp.toPx() / radius)
++        val solid = color.copy(alpha = alpha)
++        drawCircle(
++            brush =
++                Brush.radialGradient(
++                    colorStops =
++                        arrayOf(
++                            0f to solid,
++                            solidStop to solid,
++                            1f to solid.copy(alpha = 0f),
++                        ),
++                    center = rippleCenter,
++                    radius = radius,
++                ),
++            radius = radius,
++            center = rippleCenter,
++        )
++    }
++
++    private fun ContentDrawScope.drawRing() {
++        val width = ringWidth.value.dp.toPx()
++        if (width <= 0f) return
++        val ringColor = factory.ringColor.value
++        when (factory.focusRing) {
++            SoftFocusRing.Outward -> {
++                // Inner edge stays 2dp outside the target as the
++                // ring grows and shrinks.
++                inset(-(2.dp.toPx() + width / 2)) {
++                    val outline = factory.shape.createOutline(size, layoutDirection, this)
++                    drawOutline(outline, ringColor, style = Stroke(width))
++                }
++            }
++
++            SoftFocusRing.Inward -> {
++                val contrast = factory.ringContrastColor?.value
++                if (contrast != null) {
++                    // Both strokes inside the target, so scroll
++                    // containers cannot clip the ring.
++                    val outerWidth = width + 2.dp.toPx()
++                    if (size.minDimension <= outerWidth) return
++                    inset(outerWidth / 2) {
++                        val outline = factory.shape.createOutline(size, layoutDirection, this)
++                        drawOutline(outline, contrast, style = Stroke(outerWidth))
++                        drawOutline(outline, ringColor, style = Stroke(width))
++                    }
++                } else {
++                    inset(width / 2) {
++                        val outline = factory.shape.createOutline(size, layoutDirection, this)
++                        drawOutline(outline, ringColor, style = Stroke(width))
++                    }
++                }
++            }
++
++            SoftFocusRing.None -> {
++                Unit
++            }
++        }
++    }
++}
++
++private class SoftPressRipple(
++    val origin: Offset,
++) {
++    val alpha = Animatable(0f)
++    val progress = Animatable(0f)
++    val release = CompletableDeferred<Unit>()
++
++    suspend fun animate() {
++        val start = TimeSource.Monotonic.markNow()
++        coroutineScope {
++            launch { progress.animateTo(1f, tween(PRESS_GROW_MS, easing = StandardEasing)) }
++            launch { alpha.animateTo(1f, tween(PRESS_FADE_IN_MS, easing = LinearEasing)) }
++            release.await()
++            val remaining = MINIMUM_PRESS_MS - start.elapsedNow().inWholeMilliseconds
++            if (remaining > 0) delay(remaining)
++            alpha.animateTo(0f, tween(PRESS_FADE_OUT_MS, easing = LinearEasing))
++        }
++    }
++}
++
++private const val PRESS_GROW_MS = 450
++private const val MINIMUM_PRESS_MS = 225
++private const val PRESS_FADE_IN_MS = 105
++private const val PRESS_FADE_OUT_MS = 375
++private const val STATE_LAYER_MS = 15
++private const val HOVER_ALPHA = 0.08f
++private const val DRAGGED_ALPHA = 0.16f
++private const val RING_WIDTH = 3f
++private const val RING_ACTIVE_WIDTH = 8f
++private const val RING_GROW_MS = 150
++private const val RING_SHRINK_MS = 450
++
++private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
++private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
+index f49f0552..146e7c69 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
+@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ShortNavigationBarDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.compositionLocalOf
+ import androidx.compose.runtime.getValue
+@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import com.metrolist.shared.ui.components.focusOutline
++import com.metrolist.shared.ui.components.softRippleIndication
+ 
+ val LocalFloatingNavBar = compositionLocalOf { false }
+ 
+@@ -181,7 +181,7 @@ private fun <T> FloatingNavigationItem(
+                     onClick = onClick,
+                     role = Role.Tab,
+                     interactionSource = remember { MutableInteractionSource() },
+-                    indication = ripple(),
++                    indication = softRippleIndication(shape = CircleShape),
+                 ).padding(horizontal = 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+         horizontalArrangement = Arrangement.Center,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
+index 5d8814a2..d78d8c89 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
+@@ -80,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
+ @Composable
+ internal fun Modifier.focusedPlayerBorder(
+     shape: Shape,
+-    color: Color = MaterialTheme.colorScheme.primary,
++    color: Color = MaterialTheme.colorScheme.secondary,
+     borderWidth: Dp = 3.dp,
+ ): Modifier = focusOutline(shape, color, borderWidth)
+ 
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+index 1fa3154a..04cd14cc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+@@ -258,6 +258,7 @@ import com.metrolist.shared.ui.components.playerInactiveControlContainerColor
+ import com.metrolist.shared.ui.components.playerOnAccentContentColor
+ import com.metrolist.shared.ui.components.previousArtworkUrl
+ import com.metrolist.shared.ui.components.rememberBottomSheetState
++import com.metrolist.shared.ui.components.rememberSoftIndicationValue
+ import com.metrolist.shared.ui.components.rememberTrackMarquee
+ import com.metrolist.shared.ui.components.sheetBackContent
+ import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
+@@ -3329,7 +3330,10 @@ fun PlayerScreen(
+                                 },
+                             ) {
+                                 MaterialTheme(colorScheme = playerAppColorScheme) {
+-                                    CompositionLocalProvider(LocalPlayerAppColorScheme provides playerAppColorScheme) {
++                                    CompositionLocalProvider(
++                                        rememberSoftIndicationValue(),
++                                        LocalPlayerAppColorScheme provides playerAppColorScheme,
++                                    ) {
+                                         Surface(
+                                             modifier =
+                                                 Modifier.fillMaxSize().blockInput(!queueSheetState.acceptsInput),
+@@ -3428,7 +3432,10 @@ fun PlayerScreen(
+                                 ),
+                         ) {
+                             MaterialTheme(colorScheme = playerAppColorScheme) {
+-                                CompositionLocalProvider(LocalPlayerAppColorScheme provides playerAppColorScheme) {
++                                CompositionLocalProvider(
++                                    rememberSoftIndicationValue(),
++                                    LocalPlayerAppColorScheme provides playerAppColorScheme,
++                                ) {
+                                     BottomSheet(
+                                         state = queueSheetState,
+                                         backHandlerEnabled = isPlayerBackHandlerEnabled,
+@@ -3474,7 +3481,7 @@ fun PlayerScreen(
+                     }
+ 
+                     MaterialTheme(colorScheme = playerAppColorScheme) {
+-                        CompositionLocalProvider(LocalPlayerAppColorScheme provides playerAppColorScheme) {
++                        CompositionLocalProvider(rememberSoftIndicationValue(), LocalPlayerAppColorScheme provides playerAppColorScheme) {
+                             PopupVisibility(visible = showPlayerMenu) {
+                                 platform.PlayerMenu(
+                                     viewModel = viewModel,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
+index 3cdc3d43..d0cb2d95 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
+@@ -163,6 +163,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+ import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
+ import com.metrolist.shared.ui.components.PlayerMenuAction
+ import com.metrolist.shared.ui.components.ReorderMenu
++import com.metrolist.shared.ui.components.SoftRippleProvider
+ import com.metrolist.shared.ui.components.animateCurrentSongColors
+ import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
+ import com.metrolist.shared.ui.components.currentSongSemantics
+@@ -1990,44 +1991,46 @@ fun QueueScreen(
+         if (track != null && song != null) {
+             val appColorScheme = LocalPlayerAppColorScheme.current ?: MaterialTheme.colorScheme
+             MaterialTheme(colorScheme = appColorScheme) {
+-                platform.QueueMenu(
+-                    song = song.copy(thumbnail = track.thumbnailUrl ?: song.thumbnail),
+-                    isLiked = track.isLiked,
+-                    onDismiss = { trackMenuEntryKey = null },
+-                    onRemoveFromQueue =
+-                        if (track.canRemove && canControlPlayback) {
+-                            { showRemovalUndo(viewModel.removeQueueEntry(menuEntryKey)) }
+-                        } else {
+-                            null
++                SoftRippleProvider {
++                    platform.QueueMenu(
++                        song = song.copy(thumbnail = track.thumbnailUrl ?: song.thumbnail),
++                        isLiked = track.isLiked,
++                        onDismiss = { trackMenuEntryKey = null },
++                        onRemoveFromQueue =
++                            if (track.canRemove && canControlPlayback) {
++                                { showRemovalUndo(viewModel.removeQueueEntry(menuEntryKey)) }
++                            } else {
++                                null
++                            },
++                        onPlayNext = {
++                            viewModel.playNextQueueEntry(menuEntryKey)
+                         },
+-                    onPlayNext = {
+-                        viewModel.playNextQueueEntry(menuEntryKey)
+-                    },
+-                    onStartRadio = {
+-                        viewModel.startRadio(song)
+-                    },
+-                    onAddToQueue = {
+-                        viewModel.addQueueEntry(menuEntryKey)
+-                    },
+-                    onLike = {
+-                        viewModel.toggleLikeQueueEntry(menuEntryKey)
+-                    },
+-                    onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+-                    onGoToArtist = onNavigateToArtist,
+-                    onShare = {
+-                        viewModel.shareSong(song)
+-                    },
+-                    onAltShare = {
+-                        viewModel.copySongLink(song)
+-                    },
+-                    onDownload = {
+-                        downloadQueueSongs(setOf(menuEntryKey))
+-                    },
+-                    onNavigateToListenTogether = {
+-                        platform.prepareListenTogetherQueueImport(song.title, listOf(song))
+-                        onNavigateToListenTogether()
+-                    },
+-                )
++                        onStartRadio = {
++                            viewModel.startRadio(song)
++                        },
++                        onAddToQueue = {
++                            viewModel.addQueueEntry(menuEntryKey)
++                        },
++                        onLike = {
++                            viewModel.toggleLikeQueueEntry(menuEntryKey)
++                        },
++                        onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
++                        onGoToArtist = onNavigateToArtist,
++                        onShare = {
++                            viewModel.shareSong(song)
++                        },
++                        onAltShare = {
++                            viewModel.copySongLink(song)
++                        },
++                        onDownload = {
++                            downloadQueueSongs(setOf(menuEntryKey))
++                        },
++                        onNavigateToListenTogether = {
++                            platform.prepareListenTogetherQueueImport(song.title, listOf(song))
++                            onNavigateToListenTogether()
++                        },
++                    )
++                }
+             }
+         } else {
+             trackMenuEntryKey = null
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+index 08cfeddc..330c6f6b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+@@ -66,7 +66,6 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+ import androidx.compose.material3.carousel.rememberCarouselState
+ import androidx.compose.material3.pulltorefresh.pullToRefresh
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+@@ -154,6 +153,7 @@ import com.metrolist.shared.ui.components.ScrollingFabState
+ import com.metrolist.shared.ui.components.images.AsyncImage
+ import com.metrolist.shared.ui.components.isAiLabeled
+ import com.metrolist.shared.ui.components.rememberScrollingFabState
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.components.withStaticCorners
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+ import com.metrolist.shared.ui.menu.artworkMenuActions
+@@ -859,7 +859,7 @@ fun StatisticsDetailScreen(
+                             .combinedClickable(
+                                 enabled = !isLoading && item.isClickable,
+                                 interactionSource = interactions,
+-                                indication = ripple(),
++                                indication = softRippleIndication(shape = shape),
+                                 onClick = {
+                                     pendingPlay.cancel()
+                                     (onItemClick ?: onPlayItem)?.invoke(item)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
+index d0c89fae..7fb6dd66 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
+@@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+@@ -102,6 +101,7 @@ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.ui.components.focusOutline
+ import com.metrolist.shared.ui.components.images.AsyncImage
+ import com.metrolist.shared.ui.components.singleLineMarquee
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+ import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+ import com.metrolist.shared.utils.MetrolistClock
+@@ -632,7 +632,7 @@ internal fun DiscordTemplateEditorRow(
+                 .clickable(
+                     enabled = enabled,
+                     interactionSource = interactionSource,
+-                    indication = ripple(),
++                    indication = softRippleIndication(shape = RoundedCornerShape(12.dp)),
+                     onClick = onClick,
+                 ).padding(horizontal = 16.dp, vertical = 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
+index d987adcf..0d2758e9 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
+@@ -50,7 +50,6 @@ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+@@ -88,6 +87,7 @@ import com.metrolist.shared.ui.components.ReorderMenu
+ import com.metrolist.shared.ui.components.focusOutline
+ import com.metrolist.shared.ui.components.singleLineMarquee
+ import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.haptics.HapticEvent
+ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+@@ -647,7 +647,7 @@ fun SettingsMainSwitch(
+                     enabled = enabled,
+                     role = Role.Switch,
+                     interactionSource = interactionSource,
+-                    indication = ripple(),
++                    indication = softRippleIndication(shape = CircleShape),
+                     onValueChange = {
+                         haptics.toggle(it)
+                         onCheckedChange(it)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+index 0c887d7d..b15b0b24 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
+@@ -61,7 +61,6 @@ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.TopAppBarScrollBehavior
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.LaunchedEffect
+@@ -112,6 +111,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
+ import com.metrolist.shared.ui.components.SwipeBackLayout
+ import com.metrolist.shared.ui.components.focusOutline
+ import com.metrolist.shared.ui.components.singleLineMarquee
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.equalizer.MetroEqScreen
+ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+@@ -1037,7 +1037,7 @@ internal fun SettingsNavigationRow(
+                 .clip(shape)
+                 .background(containerColor)
+                 .focusOutline(shape)
+-                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
++                .clickable(interactionSource = interactionSource, indication = softRippleIndication(shape = shape), onClick = onClick)
+                 .padding(horizontal = 16.dp, vertical = 16.dp),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+@@ -1212,7 +1212,7 @@ private fun SettingsItemRow(
+                                 enabled = interactive,
+                                 role = Role.Switch,
+                                 interactionSource = interactionSource,
+-                                indication = ripple(),
++                                indication = softRippleIndication(shape = shape),
+                                 onValueChange = {
+                                     haptics.toggle(it)
+                                     item.onCheckedChange?.invoke(it)
+@@ -1223,7 +1223,7 @@ private fun SettingsItemRow(
+                             Modifier.clickable(
+                                 enabled = interactive,
+                                 interactionSource = interactionSource,
+-                                indication = ripple(),
++                                indication = softRippleIndication(shape = shape),
+                                 onClick =
+                                     if (item.control == SettingsControl.CHOICE) {
+                                         { choiceMenuExpanded = true }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
+index 7013e04a..ef49bf2f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
+@@ -33,6 +33,7 @@ import com.materialkolor.material3.dynamicColorScheme
+ import com.materialkolor.score.Score
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.settings.ThemePaletteStyle
++import com.metrolist.shared.ui.components.SoftRippleProvider
+ import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
+ import com.metrolist.shared.ui.settings.IosAppearanceProvider
+ import com.metrolist.shared.utils.Logger
+@@ -123,7 +124,7 @@ fun MetrolistTheme(
+                 typography = MetrolistTypography(),
+                 shapes = MetrolistShapes,
+                 motionScheme = motionScheme,
+-                content = { MetrolistHapticsProvider(content) },
++                content = { SoftRippleProvider { MetrolistHapticsProvider(content) } },
+             )
+         }
+     }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/Theme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/Theme.kt
+index 392331f5..8c0bbbbd 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/Theme.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/Theme.kt
+@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.graphics.Color
++import com.metrolist.shared.ui.components.SoftRippleProvider
+ import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
+ 
+ private val LightColors =
+@@ -52,6 +53,6 @@ fun MetrolistTheme(
+         colorScheme = animateColorScheme(colors, motionScheme),
+         motionScheme = motionScheme,
+         typography = Typography(),
+-        content = { MetrolistHapticsProvider(content) },
++        content = { SoftRippleProvider { MetrolistHapticsProvider(content) } },
+     )
+ }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+index 46712cdb..03c8c9e1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
+@@ -49,7 +49,7 @@ fun Modifier.tvFocusHighlight(
+     scale: Float = 1f,
+     bringIntoView: Boolean = true,
+     borderWidth: Dp = 3.dp,
+-    color: Color = MaterialTheme.colorScheme.primary,
++    color: Color = MaterialTheme.colorScheme.secondary,
+ ): Modifier {
+     if (!LocalIsTv.current) return focusOutline(shape, color, borderWidth)
+ 
+-- 
+2.43.0
+
