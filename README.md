@@ -33,8 +33,7 @@ package names, and other internal identifiers.
   e30e8da upstream pin. Every subject carries one
   category header: [Web], [Proxy], [Shell],
   [Metrolist], [Brand], or [Tests]. Documentation
-  lives in this repository, not in patches; proxy
-  operator docs are in docs/proxy.md. The newest
+  lives in this repository, not in patches. The newest
   patches carry podcasts over the proxy, offer the
   source code by email on the web About page, consume
   browser safe-area insets inside the canvas, restore
