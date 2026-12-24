@@ -1,7 +1,7 @@
-From fd513928b524073f5c0b484037fc88ae3acf60e9 Mon Sep 17 00:00:00 2001
+From 1689d127d7cd655f630841f753136a63abf6e54b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 014/115] [Web] Add webApp host module
+Subject: [PATCH 014/130] [Web] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -83,7 +83,7 @@ index 4c390023..ddd2ba30 100644
  }
  
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index c2387b88..22914a43 100644
+index c3d22e1f..ca24dd04 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -54,6 +54,7 @@ if (useLocalInnerTubeX) {
@@ -95,7 +95,7 @@ index c2387b88..22914a43 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index e7bd90d5..54c9b36a 100644
+index 4e080316..87205aa5 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -31,6 +31,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
@@ -114,7 +114,7 @@ index e7bd90d5..54c9b36a 100644
  import com.metrolist.shared.model.ItemsPage
  import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.PodcastItem
-@@ -681,6 +683,15 @@ class ProxyMusicService(
+@@ -682,6 +684,15 @@ class ProxyMusicService(
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
  

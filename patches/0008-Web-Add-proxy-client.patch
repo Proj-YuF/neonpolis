@@ -1,7 +1,7 @@
-From 27ab7747bd2fbc38d083845f60ecdcd0b96ed137 Mon Sep 17 00:00:00 2001
+From 86d06c2fc99c36c17194da7a7a1df0818d59e4a9 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 008/115] [Web] Add proxy client
+Subject: [PATCH 008/130] [Web] Add proxy client
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 965 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 966 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1024 insertions(+)
+ 4 files changed, 1025 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -89,10 +89,10 @@ index 00000000..18c53813
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 00000000..33806d31
+index 00000000..9e50dbe5
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,965 @@
+@@ -0,0 +1,966 @@
 +package com.metrolist.shared.api
 +
 +import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
@@ -159,6 +159,7 @@ index 00000000..33806d31
 +import com.metrolist.shared.model.PodcastItem
 +import com.metrolist.shared.model.PodcastPage
 +import com.metrolist.shared.model.RadioQueuePage
++import com.metrolist.shared.model.SearchContinuation
 +import com.metrolist.shared.model.SearchFilter
 +import com.metrolist.shared.model.SearchResultPage
 +import com.metrolist.shared.model.SearchSuggestions
@@ -447,7 +448,7 @@ index 00000000..33806d31
 +    override suspend fun searchFiltered(
 +        query: String,
 +        filter: SearchFilter,
-+        continuation: String?,
++        continuation: SearchContinuation?,
 +        recordSearchHistory: Boolean,
 +        allowOfflineFallback: Boolean,
 +        applyContentFilters: Boolean,

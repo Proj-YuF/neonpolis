@@ -1,7 +1,7 @@
-From cbceb447c049d93a07e9c3b3131707c48c9a5f69 Mon Sep 17 00:00:00 2001
+From 6af5c323eba72ecbd2d882836f945613018dddea Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:36 +0000
-Subject: [PATCH 096/115] [Web] Add Downloads navigation
+Subject: [PATCH 096/130] [Web] Add Downloads navigation
 
 Downloads on web were a custom popup hanging off the top
 app bar indicator: counts, rows, retry, dismiss, and
@@ -41,10 +41,10 @@ Assisted-By: Meta
  3 files changed, 33 insertions(+), 6 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 70138387..0af87e61 100644
+index 2170f5fb..da2edffe 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -400,10 +400,9 @@ fun MobileApp(
+@@ -409,10 +409,9 @@ fun MobileApp(
      onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
      initialSettingsPage: SettingsPageId? = null,
      initialTab: String? = null,
@@ -58,7 +58,7 @@ index 70138387..0af87e61 100644
      // A pending app update, as the Android host computes
      // it from its update manager: badges the profile
      // picture with the exclamation and names the pending
-@@ -1143,7 +1142,7 @@ fun MobileApp(
+@@ -1154,7 +1153,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -67,7 +67,7 @@ index 70138387..0af87e61 100644
                                      if (Settings.shared.devtoolsUnlocked) {
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
-@@ -1610,6 +1609,10 @@ fun MobileApp(
+@@ -1656,6 +1655,10 @@ fun MobileApp(
                                  }
                              }
  
@@ -78,7 +78,7 @@ index 70138387..0af87e61 100644
                              MobileRoute.History -> {
                                  MobileHistoryScreen(
                                      bottomContentPadding = playerContentPadding,
-@@ -2030,6 +2033,10 @@ fun MobileApp(
+@@ -2076,6 +2079,10 @@ fun MobileApp(
                              is MobileRoute.SongCollection -> {
                                  MobileSongCollectionScreen(
                                      bottomContentPadding = playerContentPadding,
@@ -89,7 +89,7 @@ index 70138387..0af87e61 100644
                                      onDownload = downloadSongs,
                                      onRemoveDownloads = removeDownloads,
                                      onAddToPlaylist = playlistWorkflow::select,
-@@ -2111,6 +2118,10 @@ fun MobileApp(
+@@ -2157,6 +2164,10 @@ fun MobileApp(
                                  } else if (route.id.isLikedMusicPlaylistId()) {
                                      MobileSongCollectionScreen(
                                          bottomContentPadding = playerContentPadding,

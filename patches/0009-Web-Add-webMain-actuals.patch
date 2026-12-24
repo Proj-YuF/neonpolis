@@ -1,7 +1,7 @@
-From f0fc4a5cf1376f7bc1b5f6ebf0116b9fdc9b20ff Mon Sep 17 00:00:00 2001
+From 673027373d669750f9e2c84ed42c2f3d8ed68ca7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 009/115] [Web] Add webMain actuals
+Subject: [PATCH 009/130] [Web] Add webMain actuals
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -50,7 +50,7 @@ Assisted-By: Meta
  .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
  .../shared/deviceconnect/DeviceConnect.web.kt |  98 ++++++++++++
- .../shared/discord/DiscordPlatform.web.kt     |  27 ++++
+ .../shared/discord/DiscordPlatform.web.kt     |  12 ++
  .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
  .../shared/network/HttpClientProvider.web.kt  |  35 +++++
  .../platform/PlatformCapabilities.web.kt      |  30 ++++
@@ -58,11 +58,13 @@ Assisted-By: Meta
  .../shared/playback/VideoPlayer.web.kt        |  46 ++++++
  .../shared/remoteapi/RemoteApiServer.web.kt   |  21 +++
  .../shared/settings/PlatformSettings.web.kt   | 113 ++++++++++++++
+ .../settings/PlayerCollapseButtonDefault.kt   |   3 +
  .../shared/state/ContentRegionLocale.web.kt   |  21 +++
  .../ui/components/SwipeGestureHandler.web.kt  |  32 ++++
  .../shared/ui/components/TrackMarquee.web.kt  |  17 +++
  .../lyrics/LyricsDisplaySync.web.kt           |  14 ++
  .../shared/ui/crash/CrashScreenshots.web.kt   |   6 +
+ .../shared/ui/crash/CrashTime.web.kt          |  22 +++
  .../shared/ui/haptics/HapticFeedback.web.kt   |  20 +++
  .../shared/ui/mobile/MobileVideo.web.kt       |  31 ++++
  .../shared/ui/settings/IosSettingsHost.web.kt |  42 +++++
@@ -84,7 +86,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   3 +
  .../playback/PlaybackLogPlatform.web.kt       |  13 ++
  .../playback/SabrBootstrapHandle.web.kt       |  20 +++
- 39 files changed, 1242 insertions(+)
+ 41 files changed, 1252 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
@@ -98,11 +100,13 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playback/VideoPlayer.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/components/TrackMarquee.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsDisplaySync.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshots.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashTime.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
@@ -311,32 +315,17 @@ index 00000000..c3121678
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
 new file mode 100644
-index 00000000..2268350e
+index 00000000..155224ea
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,12 @@
 +package com.metrolist.shared.discord
 +
 +import com.metrolist.shared.utils.openUrl
-+import com.metrolist.shared.web.jsNavigatorLanguage
 +import com.metrolist.shared.web.jsNavigatorPlatform
-+import com.metrolist.shared.web.jsUserAgent
-+
-+actual fun getSystemLocale(): String = jsNavigatorLanguage().toString()
 +
 +actual val platformOs: String
 +    get() = jsNavigatorPlatform().toString().ifBlank { "Web" }
-+
-+actual val platformBrowser: String = "Web"
-+
-+actual val platformDevice: String = "Metrolist Web"
-+
-+actual val platformOsVersion: String = ""
-+
-+actual val platformOsSdkVersion: String = ""
-+
-+actual val platformUserAgent: String
-+    get() = jsUserAgent().toString()
 +
 +actual fun openDiscordUrl(
 +    url: String,
@@ -686,6 +675,15 @@ index 00000000..ff206ff2
 +internal actual fun defaultMinimizeToTrayOnClose(): Boolean = false
 +
 +internal actual fun isDesktopMac(): Boolean = false
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt
+new file mode 100644
+index 00000000..c81edc94
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt
+@@ -0,0 +1,3 @@
++package com.metrolist.shared.settings
++
++internal actual val defaultShowPlayerCollapseButton: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
 new file mode 100644
 index 00000000..cb19ac9b
@@ -806,6 +804,34 @@ index 00000000..31c53edd
 +
 +@Composable
 +internal actual fun ObserveCrashScreenshots(onScreenshot: () -> Unit) = Unit
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashTime.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashTime.web.kt
+new file mode 100644
+index 00000000..668711a3
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/crash/CrashTime.web.kt
+@@ -0,0 +1,22 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.shared.ui.crash
++
++import kotlin.js.JsString
++
++@JsFun(
++    """(epochMs, includeDate) => {
++        const options = { timeStyle: 'short' };
++        if (includeDate) { options.dateStyle = 'medium'; }
++        return new Intl.DateTimeFormat(undefined, options).format(new Date(epochMs));
++    }""",
++)
++private external fun jsFormatCrashTime(
++    epochMs: Double,
++    includeDate: Boolean,
++): JsString
++
++internal actual fun formatCrashTime(
++    timestamp: Long,
++    includeDate: Boolean,
++): String = jsFormatCrashTime(timestamp.toDouble(), includeDate).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
 new file mode 100644
 index 00000000..85ecf81e

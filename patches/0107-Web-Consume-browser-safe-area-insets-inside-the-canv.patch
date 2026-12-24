@@ -1,8 +1,7 @@
-From dc8eac0ae94909a91c7ec1b25bf1ec550d1ebb70 Mon Sep 17 00:00:00 2001
+From 9379c64d6ebe8ea83f5b79ac3fdad70d38209c9a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:33 +0000
-Subject: [PATCH 107/115] [Web] Consume browser safe-area insets inside the
- canvas
+Subject: [PATCH 107/130] [Web] Consume browser safe-area insets inside the canvas
 
 Compose Multiplatform 1.13 can feed the CSS safe-area
 insets into the standard WindowInsets APIs, but only
@@ -57,10 +56,10 @@ Assisted-By: Meta
  5 files changed, 45 insertions(+), 6 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-index c044e454..69a89de7 100644
+index 5eb5d8ce..6d52060c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-@@ -82,6 +82,8 @@ import kotlinx.coroutines.launch
+@@ -81,6 +81,8 @@ import kotlinx.coroutines.launch
  import kotlin.math.abs
  import kotlin.math.pow
  
@@ -69,7 +68,7 @@ index c044e454..69a89de7 100644
  private object HiddenSheetContentShape : Shape {
      override fun createOutline(
          size: Size,
-@@ -258,6 +260,7 @@ fun BottomSheet(
+@@ -257,6 +259,7 @@ fun BottomSheet(
                      val onDismiss = currentPrepareDismissal?.invoke()
                      velocityTracker.resetTracking()
                      var verticalGesture: Boolean? = null
@@ -77,7 +76,7 @@ index c044e454..69a89de7 100644
                      val drag =
                          awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
                              if (verticalGesture == null) {
-@@ -269,9 +272,14 @@ fun BottomSheet(
+@@ -268,9 +271,14 @@ fun BottomSheet(
                                  keyboardController?.hide()
                                  velocityTracker.addPointerInputChange(change)
                                  change.consume()
@@ -93,7 +92,7 @@ index c044e454..69a89de7 100644
                      state.isDragging = true
                      var completed = false
                      try {
-@@ -280,7 +288,15 @@ fun BottomSheet(
+@@ -279,7 +287,15 @@ fun BottomSheet(
                                  velocityTracker.addPointerInputChange(change)
                                  state.dispatchRawDelta(change.positionChange().y)
                                  change.consume()
@@ -110,10 +109,10 @@ index c044e454..69a89de7 100644
                          state.isDragging = false
                          if (!completed) state.resumeAnimation()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 0af87e61..447b089d 100644
+index da2edffe..d5c618f2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -1293,6 +1293,16 @@ fun MobileApp(
+@@ -1304,6 +1304,16 @@ fun MobileApp(
                                          } else {
                                              Modifier
                                          },

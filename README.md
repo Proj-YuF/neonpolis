@@ -27,11 +27,11 @@ package names, and other internal identifiers.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0115 (115 patch files,
+- The series runs to patch 0130 (130 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix and splitting lump
-  patches; the next free number is 0116), on the
-  e30e8da upstream pin. Every subject carries one
+  patches; the next free number is 0131), on the
+  2aee50cc upstream pin. Every subject carries one
   category header: [Web], [Proxy], [Shell],
   [Metrolist], [Brand], or [Tests]. Documentation
   lives in this repository, not in patches. The newest
@@ -152,7 +152,7 @@ package names, and other internal identifiers.
 
 These are recorded, not vendored. Clone them separately.
 
-- Metrolist: e30e8da765715f746dbe9710d81bbb345a2ee782
+- Metrolist: 2aee50ccd2d797bf6d29ed9959a780c45cabfd47
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex

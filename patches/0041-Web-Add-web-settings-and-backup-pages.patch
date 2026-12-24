@@ -1,7 +1,7 @@
-From dad92de1ef15e095f593b0f5fb9123c0e0454c28 Mon Sep 17 00:00:00 2001
+From 201c54e771bbdb351a2e9ec4929dad157d49c1c9 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 041/115] [Web] Add web settings and backup pages
+Subject: [PATCH 041/130] [Web] Add web settings and backup pages
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -74,10 +74,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index b8ebe404..07c0257f 100644
+index 1c742ab5..719e7469 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5429,6 +5429,9 @@
+@@ -5439,6 +5439,9 @@
          <item quantity="other">Importing %1$s from %2$d playlists. The import will run in the background and notify you when finished.</item>
      </plurals>
      <string name="settings_storage_summary">%1$s used • %2$s free</string>
@@ -101,10 +101,10 @@ index 92e84413..6d43d218 100644
  const val BACKUP_MANIFEST_ENTRY = "backup.json"
  const val BACKUP_DATABASE_ENTRY = "song.db"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index fd30b7e8..98df75bb 100644
+index 69d7c05c..025b4a01 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -366,6 +366,7 @@ fun MobileApp(
+@@ -376,6 +376,7 @@ fun MobileApp(
      onDownloadPlaylist: suspend (String) -> Int,
      onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
      iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
@@ -112,7 +112,7 @@ index fd30b7e8..98df75bb 100644
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
-@@ -1596,6 +1597,7 @@ fun MobileApp(
+@@ -1643,6 +1644,7 @@ fun MobileApp(
                                                      description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                  ),
                                              ),

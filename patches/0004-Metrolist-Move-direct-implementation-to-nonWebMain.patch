@@ -1,7 +1,7 @@
-From 82e609691e741e3cf8601373a88d440eefc68230 Mon Sep 17 00:00:00 2001
+From 613e90af6f2f029cdf6cb1753de08221ecd8b165 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH 004/115] [Metrolist] Move direct implementation to nonWebMain
+Subject: [PATCH 004/130] [Metrolist] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -37,7 +37,7 @@ behind stubs or the service surface in later patches.
 
 Assisted-By: Meta
 ---
- shared/build.gradle.kts                       | 18 +++++--
+ shared/build.gradle.kts                       | 19 ++++++--
  .../shared/db/PlaylistMembershipRepairTest.kt |  8 +++-
  .../shared/api/BrowseContinuationPager.kt     |  0
  .../com/metrolist/shared/api/SongVotes.kt     |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 77 insertions(+), 6 deletions(-)
+ 48 files changed, 78 insertions(+), 6 deletions(-)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt (100%)
@@ -134,18 +134,18 @@ Assisted-By: Meta
  rename shared/src/{commonTest => nonWebTest}/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt (100%)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 6a9d8dfa..50fee29a 100644
+index 85696e38..1833f1e1 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
-@@ -362,7 +362,6 @@ kotlin {
+@@ -383,7 +383,6 @@ kotlin {
          getByName("commonMain") {
              dependencies {
-                 implementation("com.github.nyxiereal.glyphmind:glyphmind:0.2.0")
+                 implementation("com.github.nyxiereal.glyphmind:glyphmind:0.3.0")
 -                api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
                  api(libs.runtime)
                  api(libs.foundation)
                  api(libs.androidx.navigationevent.compose)
-@@ -418,9 +417,13 @@ kotlin {
+@@ -439,9 +438,13 @@ kotlin {
                  implementation(libs.multiplatform.settings.test)
              }
          }
@@ -160,7 +160,7 @@ index 6a9d8dfa..50fee29a 100644
              }
          getByName("androidHostTest") {
              dependsOn(jvmSharedTest)
-@@ -433,9 +436,16 @@ kotlin {
+@@ -454,15 +457,23 @@ kotlin {
                  implementation(libs.androidx.test.runner)
              }
          }
@@ -178,7 +178,14 @@ index 6a9d8dfa..50fee29a 100644
                  dependencies {
                      implementation(project(":listenTogetherProto"))
                      compileOnly(libs.sentry)
-@@ -472,7 +482,7 @@ kotlin {
+                     implementation(libs.ktor.client.logging)
+                     implementation(libs.ktor.client.cio)
+                     implementation(libs.okhttp)
++                    implementation(libs.datastore)
+                 }
+             }
+         getByName("androidMain") {
+@@ -493,7 +504,7 @@ kotlin {
          // Desktop and iOS both render through Skia.
          val skikoMain =
              create("skikoMain") {
@@ -348,10 +355,10 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index ca0763b8..4566e10b 100644
+index c26e4ee6..1b22c5ba 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -100,6 +100,7 @@ import com.metrolist.shared.state.youTubeLanguage
+@@ -102,6 +102,7 @@ import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
  import com.metrolist.shared.youtube.logging.YtLogger
@@ -359,7 +366,7 @@ index ca0763b8..4566e10b 100644
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-@@ -187,6 +188,7 @@ class YouTubeRepository(
+@@ -189,6 +190,7 @@ class YouTubeRepository(
      }
  
      private val playlistMembership = YouTubePlaylistMembership(nowMs)
@@ -367,7 +374,7 @@ index ca0763b8..4566e10b 100644
      private val playlistEdits =
          YouTubePlaylistEdits(
              innerTube,
-@@ -2793,6 +2795,11 @@ class YouTubeRepository(
+@@ -2796,6 +2798,11 @@ class YouTubeRepository(
  
      override suspend fun getSongMetadata(videoId: String): SongItem? = getSongsMetadata(listOf(videoId)).firstOrNull()
  

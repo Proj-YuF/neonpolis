@@ -1,7 +1,7 @@
-From 5b3d0fdf70ebf089113186d657d4581fcad5efdc Mon Sep 17 00:00:00 2001
+From 1a145729609814868842d130246de5e4f867348c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 007/115] [Web] Add wasmJs target and proxy contract
+Subject: [PATCH 007/130] [Web] Add wasmJs target and proxy contract
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -49,31 +49,31 @@ Assisted-By: Meta
  .../shared/api/MusicServiceModels.kt          |   3 +
  .../shared/api/UnsupportedFeatureException.kt |  13 +
  .../api/musicvideo/MusicVideoCounterpart.kt   |   1 +
- .../shared/api/proxy/ProxyContract.kt         | 354 ++++++++++++++++++
+ .../shared/api/proxy/ProxyContract.kt         | 355 ++++++++++++++++++
  .../com/metrolist/shared/model/ItemsPage.kt   |   3 +
  .../com/metrolist/shared/model/Models.kt      |   1 +
  .../metrolist/shared/model/RadioQueuePage.kt  |   3 +
- 9 files changed, 399 insertions(+), 7 deletions(-)
+ 9 files changed, 400 insertions(+), 7 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 4c830a82..66f05679 100644
+index 2405d2ed..ab73e80f 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
  sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
- sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-alpha04" }
+ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-rc01" }
  ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 +ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 3719c70b..93678d3a 100644
+index e27beecb..4ae0182e 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
-@@ -331,6 +331,10 @@ kotlin {
+@@ -352,6 +352,10 @@ kotlin {
          compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
      }
  
@@ -84,7 +84,7 @@ index 3719c70b..93678d3a 100644
      listOf(
          iosArm64(),
          iosSimulatorArm64(),
-@@ -478,10 +482,9 @@ kotlin {
+@@ -500,10 +504,9 @@ kotlin {
                  implementation(libs.media3.okhttp)
              }
          }
@@ -96,7 +96,7 @@ index 3719c70b..93678d3a 100644
              }
          getByName("desktopMain") {
              dependsOn(jvmSharedMain)
-@@ -511,6 +514,7 @@ kotlin {
+@@ -533,6 +536,7 @@ kotlin {
          }
          getByName("iosMain") {
              dependsOn(skikoMain)
@@ -104,8 +104,8 @@ index 3719c70b..93678d3a 100644
              dependencies {
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
                      exclude(group = "org.jetbrains.skiko", module = "skiko")
-@@ -520,6 +524,19 @@ kotlin {
-                 implementation("no.synth:kmp-zip:2.1.0")
+@@ -542,6 +546,19 @@ kotlin {
+                 implementation("no.synth:kmp-zip:3.0.0")
              }
          }
 +        val webMain =
@@ -124,7 +124,7 @@ index 3719c70b..93678d3a 100644
      }
  
      targets.all {
-@@ -774,11 +791,6 @@ val generateBuildConfig =
+@@ -868,11 +885,6 @@ val generateBuildConfig =
                  """
                  package com.metrolist.shared
  
@@ -136,7 +136,7 @@ index 3719c70b..93678d3a 100644
                  object BuildConfig {
                      const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                      const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
-@@ -808,6 +820,7 @@ dependencies {
+@@ -901,6 +913,7 @@ dependencies {
      add("kspDesktop", libs.room.compiler)
      add("kspIosArm64", libs.room.compiler)
      add("kspIosSimulatorArm64", libs.room.compiler)
@@ -145,13 +145,13 @@ index 3719c70b..93678d3a 100644
  
  class RoomSchemaArgProvider(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index cd5cdf20..96d569e5 100644
+index a9292466..9de4768c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
- import com.metrolist.shared.model.toSongItem
+ import com.metrolist.shared.model.playableSongs
 +import kotlinx.serialization.Serializable
  
  
@@ -205,15 +205,16 @@ index 9cf2585e..d3aba27f 100644
      val targetVideoId: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 new file mode 100644
-index 00000000..70bc6a76
+index 00000000..d2ad07bb
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,355 @@
 +package com.metrolist.shared.api.proxy
 +
 +import com.metrolist.shared.api.MusicLocale
 +import com.metrolist.shared.api.SessionState
 +import com.metrolist.shared.model.AccountInfo
++import com.metrolist.shared.model.SearchContinuation
 +import com.metrolist.shared.model.SearchFilter
 +import com.metrolist.shared.model.SongItem
 +import com.metrolist.shared.model.YTItem
@@ -378,7 +379,7 @@ index 00000000..70bc6a76
 +data class SearchFilteredRequest(
 +    val query: String,
 +    val filter: SearchFilter,
-+    val continuation: String? = null,
++    val continuation: SearchContinuation? = null,
 +    val recordSearchHistory: Boolean = false,
 +    val allowOfflineFallback: Boolean = true,
 +    val applyContentFilters: Boolean = true,
@@ -578,10 +579,10 @@ index 1ba01a83..3307a88c 100644
      val items: List<T>,
      val continuation: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index 47053b52..1e09c9dd 100644
+index 0e75ff99..f8d9a62b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -336,6 +336,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+@@ -346,6 +346,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
                  (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
          }
  

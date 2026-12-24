@@ -1,0 +1,438 @@
+From 3a881fe835395df9f7d2b97a2b4c39d42939bdb8 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:24:47 -0600
+Subject: [PATCH 122/130] [Metrolist] Soft ripple for cards
+
+The Material3 Card onClick overload draws the stock
+Compose ripple internally through Surface and ignores
+LocalIndication. Add same-name wrappers for Card,
+ElevatedCard and OutlinedCard that disable the stock
+ripple for their subtree (LocalRippleConfiguration
+provides null) and overlay the Material Web soft ripple
+with the card's own shape and content colour, sharing the
+interaction source. The container overloads pass through;
+most cards in use are containers around clickable rows.
+Call sites change only their import.
+
+This patch is one surface family and can be dropped on its
+own; dropping it restores stock ripple on cards only.
+
+Assisted-By: Meta
+
+---
+ .../ui/components/AppIconSelectorDialog.kt    |   2 +-
+ .../metrolist/android/ui/menu/PlayerMenu.kt   |   2 +-
+ .../ui/screens/PodcastLibraryScreen.kt        |   2 +-
+ .../android/ui/screens/RecognitionScreen.kt   |   2 +-
+ .../metrolist/desktop/ui/components/TopBar.kt |   2 +-
+ .../screens/settings/BackupRestoreSettings.kt |   2 +-
+ .../screens/settings/IntegrationsOverlay.kt   |   2 +-
+ .../ui/screens/settings/SettingsOverlay.kt    |   2 +-
+ .../shared/ui/components/AccountPicker.kt     |   2 +-
+ .../ui/components/Material3MenuGroup.kt       |   2 +-
+ .../ui/components/PlayerMenuComponents.kt     |   2 +-
+ .../ui/components/softripple/SoftCards.kt     | 179 ++++++++++++++++++
+ .../ui/listentogether/ListenTogetherScreen.kt |   2 +-
+ .../shared/ui/menu/SongDetailsContent.kt      |   2 +-
+ .../shared/ui/screens/AboutScreen.kt          |   2 +-
+ .../shared/ui/screens/PodcastContent.kt       |   2 +-
+ .../shared/ui/screens/StatisticsScreen.kt     |   2 +-
+ 17 files changed, 195 insertions(+), 16 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftCards.kt
+
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
+index b67c9dbf..11b872ba 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
+@@ -35,7 +35,7 @@ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import com.metrolist.shared.ui.components.softripple.Button
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
+index 6e40e63a..43c17f92 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
+@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+index 0756998a..406ca734 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuGroup
+ import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+index 83ddafdd..24364184 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+@@ -56,7 +56,7 @@ import androidx.compose.foundation.verticalScroll
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.ExperimentalMaterial3Api
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+index 53cb6025..f0586f3a 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+@@ -55,7 +55,7 @@ import androidx.compose.foundation.text.input.selectAll
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import androidx.compose.foundation.window.WindowDraggableArea
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.DropdownMenu
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
+index f15d2a0d..58c0f076 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
+@@ -19,7 +19,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.selection.selectable
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/IntegrationsOverlay.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/IntegrationsOverlay.kt
+index 7eefd04c..d4ea056f 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/IntegrationsOverlay.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/IntegrationsOverlay.kt
+@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.runtime.Composable
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsOverlay.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsOverlay.kt
+index 411ddbf8..78eb32b9 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsOverlay.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsOverlay.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
+index f9e5b48a..a9810353 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
+@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.MaterialTheme
+ import com.metrolist.shared.ui.components.softripple.RadioButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
+index b4efce80..bd5ae3dc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardColors
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerMenuComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerMenuComponents.kt
+index e93dbf13..83dfbf6d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerMenuComponents.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerMenuComponents.kt
+@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftCards.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftCards.kt
+new file mode 100644
+index 00000000..62af07e7
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftCards.kt
+@@ -0,0 +1,179 @@
++package com.metrolist.shared.ui.components.softripple
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.indication
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.material3.CardColors
++import androidx.compose.material3.CardDefaults
++import androidx.compose.material3.CardElevation
++import androidx.compose.material3.LocalRippleConfiguration
++
++import androidx.compose.material3.Card as M3Card
++import androidx.compose.material3.ElevatedCard as M3ElevatedCard
++import androidx.compose.material3.OutlinedCard as M3OutlinedCard
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Shape
++import com.metrolist.shared.ui.components.softRippleIndication
++
++/**
++ * Soft-ripple replacements for the Material3 card family. Only the
++ * onClick overloads press; the container overloads pass through so call
++ * sites change only their import. See SoftButtons.kt for the mechanism;
++ * dropping this patch restores stock ripple on cards only.
++ */
++
++@Composable
++fun Card(
++    modifier: Modifier = Modifier,
++    shape: Shape = CardDefaults.shape,
++    colors: CardColors = CardDefaults.cardColors(),
++    elevation: CardElevation = CardDefaults.cardElevation(),
++    border: BorderStroke? = null,
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    M3Card(
++        modifier = modifier,
++        shape = shape,
++        colors = colors,
++        elevation = elevation,
++            border = border,
++        content = content,
++    )
++}
++
++@Composable
++fun Card(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = CardDefaults.shape,
++    colors: CardColors = CardDefaults.cardColors(),
++    elevation: CardElevation = CardDefaults.cardElevation(),
++    border: BorderStroke? = null,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3Card(
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            shape = shape,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun ElevatedCard(
++    modifier: Modifier = Modifier,
++    shape: Shape = CardDefaults.elevatedShape,
++    colors: CardColors = CardDefaults.elevatedCardColors(),
++    elevation: CardElevation = CardDefaults.elevatedCardElevation(),
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    M3ElevatedCard(
++        modifier = modifier,
++        shape = shape,
++        colors = colors,
++        elevation = elevation,
++        content = content,
++    )
++}
++
++@Composable
++fun ElevatedCard(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = CardDefaults.elevatedShape,
++    colors: CardColors = CardDefaults.elevatedCardColors(),
++    elevation: CardElevation = CardDefaults.elevatedCardElevation(),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ElevatedCard(
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            shape = shape,
++            colors = colors,
++            elevation = elevation,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun OutlinedCard(
++    modifier: Modifier = Modifier,
++    shape: Shape = CardDefaults.outlinedShape,
++    colors: CardColors = CardDefaults.outlinedCardColors(),
++    elevation: CardElevation = CardDefaults.outlinedCardElevation(),
++    border: BorderStroke = CardDefaults.outlinedCardBorder(),
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    M3OutlinedCard(
++        modifier = modifier,
++        shape = shape,
++        colors = colors,
++        elevation = elevation,
++            border = border,
++        content = content,
++    )
++}
++
++@Composable
++fun OutlinedCard(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = CardDefaults.outlinedShape,
++    colors: CardColors = CardDefaults.outlinedCardColors(),
++    elevation: CardElevation = CardDefaults.outlinedCardElevation(),
++    border: BorderStroke = CardDefaults.outlinedCardBorder(enabled),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable ColumnScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3OutlinedCard(
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            shape = shape,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+index a0767275..a7d9396b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+@@ -54,7 +54,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonColors
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+index 579e2f88..4402fdc0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+index 0942ca10..07c71891 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3Api
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+index 1f11e103..9a06008f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+@@ -30,7 +30,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuGroup
+ import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+index 54bcc191..9cb8b6e5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+@@ -40,7 +40,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.Card
++import com.metrolist.shared.ui.components.softripple.Card
+ import androidx.compose.material3.CardDefaults
+ import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
-From 6bfbddcd911df2c94e7ecea82ad1da7a7291ce84 Mon Sep 17 00:00:00 2001
+From b70b52a7a929e402e11db3acb59099cfccfcf899 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:43:05 +0000
-Subject: [PATCH 115/115] [Metrolist] Apply soft ripple at call sites
+Subject: [PATCH 115/130] [Metrolist] Apply soft ripple at call sites
 
 Press feedback was the stock Compose ripple, hover and
 focus feedback varied by component, and the focus outline
@@ -45,11 +45,12 @@ Assisted-By: Meta
 ---
  .../ui/screens/settings/SettingsComponents.kt |  6 +-
  .../com/metrolist/desktop/ui/theme/Theme.kt   |  3 +-
- .../shared/ui/components/AccountMenu.kt       |  9 ++-
+ .../shared/ui/components/AccountMenu.kt       |  5 +-
+ .../shared/ui/crash/CrashComponents.kt        |  4 +-
  .../ListenTogetherSettingsComponents.kt       |  2 +-
  .../ui/navigation/FloatingNavigationBar.kt    |  4 +-
  .../shared/ui/player/PlayerBottomControls.kt  |  2 +-
- .../shared/ui/player/PlayerScreen.kt          | 13 +++-
+ .../shared/ui/player/PlayerScreen.kt          |  9 ++-
  .../metrolist/shared/ui/player/QueueScreen.kt | 77 ++++++++++---------
  .../shared/ui/screens/StatisticsScreen.kt     |  4 +-
  .../shared/ui/settings/DiscordRpcEditing.kt   |  4 +-
@@ -57,7 +58,7 @@ Assisted-By: Meta
  .../ui/settings/SharedSettingsScreen.kt       | 12 +--
  .../metrolist/shared/ui/theme/CommonTheme.kt  |  3 +-
  .../com/metrolist/shared/ui/theme/Theme.kt    |  3 +-
- 14 files changed, 81 insertions(+), 65 deletions(-)
+ 15 files changed, 76 insertions(+), 66 deletions(-)
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/SettingsComponents.kt
 index 897aa5ed..d09c49d8 100644
@@ -117,7 +118,7 @@ index b3153658..a366c444 100755
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
-index f015ce2e..a73b06b4 100644
+index 9d111b67..190cac8a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
 @@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialShapes
@@ -128,28 +129,53 @@ index f015ce2e..a73b06b4 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
-@@ -274,7 +273,11 @@ internal fun AccountMenuContent(
-                         .then(focusModifier(tokenShape))
-                         .clip(tokenShape)
+@@ -278,7 +277,7 @@ internal fun AccountMenuContent(
                          .background(colorScheme.surfaceContainer)
--                        .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
-+                        .clickable(
-+                            interactionSource = tokenInteraction,
+                         .clickable(
+                             interactionSource = tokenInteraction,
+-                            indication = ripple(enableFocusIndication = false),
 +                            indication = softRippleIndication(shape = tokenShape),
-+                            role = Role.Button,
-+                        ) {
+                             role = Role.Button,
+                         ) {
                              onDismiss(onTokenLogin)
-                         }.padding(horizontal = 16.dp, vertical = 12.dp),
-                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-@@ -495,7 +498,7 @@ private fun AccountMenuHero(
-                 .then(focusModifier(heroShape))
+@@ -504,7 +503,7 @@ private fun AccountMenuHero(
                  .clip(heroShape)
                  .background(colorScheme.surfaceContainer)
--                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+                 .tvRowActions()
+-                .clickable(interactionSource = interactionSource, indication = ripple(enableFocusIndication = false), onClick = onClick)
 +                .clickable(interactionSource = interactionSource, indication = softRippleIndication(shape = heroShape), onClick = onClick)
                  .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (isSignedIn) 4.dp else 16.dp),
          verticalAlignment = Alignment.CenterVertically,
      ) {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashComponents.kt
+index 6b49f49e..80f9a868 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashComponents.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashComponents.kt
+@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.getValue
+@@ -63,6 +62,7 @@ import com.metrolist.shared.crash.summary
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.crash_app_version
+ import com.metrolist.shared.ui.components.focusOutline
++import com.metrolist.shared.ui.components.softRippleIndication
+ import com.metrolist.shared.ui.components.materialFocusOutline
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+ import com.metrolist.shared.ui.settings.settingsRowContainerColor
+@@ -145,7 +145,7 @@ internal fun CrashRow(
+                     } else {
+                         Modifier.focusOutline(shape).clickable(
+                             interactionSource = interactionSource,
+-                            indication = ripple(enableFocusIndication = false),
++                            indication = softRippleIndication(shape = shape),
+                             onClickLabel = item.onClickLabel,
+                             role = Role.Button,
+                             onClick = click,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
 index fa42e761..4928c984 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherSettingsComponents.kt
@@ -164,7 +190,7 @@ index fa42e761..4928c984 100644
                      interactionSource = interactionSource,
                      enabled = item.enabled && item.onClick != null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
-index f49f0552..146e7c69 100644
+index c0db689a..146e7c69 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt
 @@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
@@ -187,7 +213,7 @@ index f49f0552..146e7c69 100644
                      onClick = onClick,
                      role = Role.Tab,
                      interactionSource = remember { MutableInteractionSource() },
--                    indication = ripple(),
+-                    indication = ripple(enableFocusIndication = false),
 +                    indication = softRippleIndication(shape = CircleShape),
                  ).padding(horizontal = 16.dp),
          verticalAlignment = Alignment.CenterVertically,
@@ -206,30 +232,26 @@ index 5d8814a2..d78d8c89 100644
  ): Modifier = focusOutline(shape, color, borderWidth)
  
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 25bbc9f5..6ee1def6 100644
+index a3546480..62b3696a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -258,6 +258,7 @@ import com.metrolist.shared.ui.components.playerInactiveControlContainerColor
- import com.metrolist.shared.ui.components.playerOnAccentContentColor
+@@ -261,6 +261,7 @@ import com.metrolist.shared.ui.components.playerOnAccentContentColor
  import com.metrolist.shared.ui.components.previousArtworkUrl
+ import com.metrolist.shared.ui.components.previousTrackFromSwipe
  import com.metrolist.shared.ui.components.rememberBottomSheetState
 +import com.metrolist.shared.ui.components.rememberSoftIndicationValue
  import com.metrolist.shared.ui.components.rememberTrackMarquee
  import com.metrolist.shared.ui.components.sheetBackContent
  import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
-@@ -3323,7 +3324,10 @@ fun PlayerScreen(
-                                 },
-                             ) {
-                                 MaterialTheme(colorScheme = playerAppColorScheme) {
--                                    CompositionLocalProvider(LocalPlayerAppColorScheme provides playerAppColorScheme) {
-+                                    CompositionLocalProvider(
+@@ -3392,6 +3393,7 @@ fun PlayerScreen(
+                                     val queueBackdropIsDark =
+                                         rememberUpdatedState(playerAppColorScheme.surfaceContainerLow.luminance() < 0.5f)
+                                     CompositionLocalProvider(
 +                                        rememberSoftIndicationValue(),
-+                                        LocalPlayerAppColorScheme provides playerAppColorScheme,
-+                                    ) {
-                                         Surface(
-                                             modifier =
-                                                 Modifier.fillMaxSize().blockInput(!queueSheetState.acceptsInput),
-@@ -3422,7 +3426,10 @@ fun PlayerScreen(
+                                         LocalPlayerAppColorScheme provides playerAppColorScheme,
+                                         LocalPlayerBackdropIsDark provides queueBackdropIsDark,
+                                     ) {
+@@ -3481,7 +3483,10 @@ fun PlayerScreen(
                                  ),
                          ) {
                              MaterialTheme(colorScheme = playerAppColorScheme) {
@@ -241,7 +263,7 @@ index 25bbc9f5..6ee1def6 100644
                                      BottomSheet(
                                          state = queueSheetState,
                                          backHandlerEnabled = isPlayerBackHandlerEnabled,
-@@ -3468,7 +3475,7 @@ fun PlayerScreen(
+@@ -3527,7 +3532,7 @@ fun PlayerScreen(
                      }
  
                      MaterialTheme(colorScheme = playerAppColorScheme) {
@@ -251,18 +273,18 @@ index 25bbc9f5..6ee1def6 100644
                                  platform.PlayerMenu(
                                      viewModel = viewModel,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-index 3cdc3d43..d0cb2d95 100644
+index 93e79061..d049522c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-@@ -163,6 +163,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
- import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
+@@ -161,6 +161,7 @@ import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
  import com.metrolist.shared.ui.components.PlayerMenuAction
  import com.metrolist.shared.ui.components.ReorderMenu
+ import com.metrolist.shared.ui.components.aiLabeledIds
 +import com.metrolist.shared.ui.components.SoftRippleProvider
  import com.metrolist.shared.ui.components.animateCurrentSongColors
  import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
  import com.metrolist.shared.ui.components.currentSongSemantics
-@@ -1990,44 +1991,46 @@ fun QueueScreen(
+@@ -2000,44 +2001,46 @@ fun QueueScreen(
          if (track != null && song != null) {
              val appColorScheme = LocalPlayerAppColorScheme.current ?: MaterialTheme.colorScheme
              MaterialTheme(colorScheme = appColorScheme) {
@@ -347,7 +369,7 @@ index 3cdc3d43..d0cb2d95 100644
          } else {
              trackMenuEntryKey = null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
-index 08cfeddc..330c6f6b 100644
+index 17700775..f4f3fb72 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 @@ -66,7 +66,6 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
@@ -358,7 +380,7 @@ index 08cfeddc..330c6f6b 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
-@@ -154,6 +153,7 @@ import com.metrolist.shared.ui.components.ScrollingFabState
+@@ -156,6 +155,7 @@ import com.metrolist.shared.ui.components.focusOutline
  import com.metrolist.shared.ui.components.images.AsyncImage
  import com.metrolist.shared.ui.components.isAiLabeled
  import com.metrolist.shared.ui.components.rememberScrollingFabState
@@ -366,17 +388,17 @@ index 08cfeddc..330c6f6b 100644
  import com.metrolist.shared.ui.components.withStaticCorners
  import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.menu.artworkMenuActions
-@@ -859,7 +859,7 @@ fun StatisticsDetailScreen(
+@@ -868,7 +868,7 @@ fun StatisticsDetailScreen(
                              .combinedClickable(
                                  enabled = !isLoading && item.isClickable,
                                  interactionSource = interactions,
--                                indication = ripple(),
+-                                indication = ripple(enableFocusIndication = false),
 +                                indication = softRippleIndication(shape = shape),
                                  onClick = {
                                      pendingPlay.cancel()
                                      (onItemClick ?: onPlayItem)?.invoke(item)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
-index d0c89fae..7fb6dd66 100644
+index a7c6ebfe..0156557c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
 @@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
@@ -387,7 +409,7 @@ index d0c89fae..7fb6dd66 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Alignment
-@@ -102,6 +101,7 @@ import com.metrolist.shared.settings.Settings
+@@ -103,6 +102,7 @@ import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.ui.components.focusOutline
  import com.metrolist.shared.ui.components.images.AsyncImage
  import com.metrolist.shared.ui.components.singleLineMarquee
@@ -395,17 +417,17 @@ index d0c89fae..7fb6dd66 100644
  import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.icons.MetrolistIconsBrand
  import com.metrolist.shared.utils.MetrolistClock
-@@ -632,7 +632,7 @@ internal fun DiscordTemplateEditorRow(
+@@ -629,7 +629,7 @@ internal fun DiscordTemplateEditorRow(
                  .clickable(
                      enabled = enabled,
                      interactionSource = interactionSource,
--                    indication = ripple(),
+-                    indication = ripple(enableFocusIndication = false),
 +                    indication = softRippleIndication(shape = RoundedCornerShape(12.dp)),
                      onClick = onClick,
                  ).padding(horizontal = 16.dp, vertical = 16.dp),
          verticalAlignment = Alignment.CenterVertically,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
-index d987adcf..0d2758e9 100644
+index 66f0457c..cc88625f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
 @@ -50,7 +50,6 @@ import androidx.compose.material3.SliderDefaults
@@ -424,17 +446,17 @@ index d987adcf..0d2758e9 100644
  import com.metrolist.shared.ui.haptics.HapticEvent
  import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
  import com.metrolist.shared.ui.icons.MetrolistIcons
-@@ -647,7 +647,7 @@ fun SettingsMainSwitch(
+@@ -616,7 +616,7 @@ fun SettingsMainSwitch(
                      enabled = enabled,
                      role = Role.Switch,
                      interactionSource = interactionSource,
--                    indication = ripple(),
+-                    indication = ripple(enableFocusIndication = false),
 +                    indication = softRippleIndication(shape = CircleShape),
                      onValueChange = {
                          haptics.toggle(it)
                          onCheckedChange(it)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
-index 2f6916b6..ff7e3502 100644
+index 413b36a4..c605d775 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 @@ -61,7 +61,6 @@ import androidx.compose.material3.TopAppBarDefaults
@@ -445,7 +467,7 @@ index 2f6916b6..ff7e3502 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.LaunchedEffect
-@@ -112,6 +111,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
+@@ -113,6 +112,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
  import com.metrolist.shared.ui.components.SwipeBackLayout
  import com.metrolist.shared.ui.components.focusOutline
  import com.metrolist.shared.ui.components.singleLineMarquee
@@ -453,18 +475,18 @@ index 2f6916b6..ff7e3502 100644
  import com.metrolist.shared.ui.equalizer.MetroEqScreen
  import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
  import com.metrolist.shared.ui.icons.MetrolistIcons
-@@ -1032,8 +1032,8 @@ internal fun SettingsNavigationRow(
+@@ -1039,8 +1039,8 @@ internal fun SettingsNavigationRow(
                  .then(focusModifier(shape))
                  .clip(shape)
                  .background(containerColor)
 -                .focusOutline(shape)
--                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+-                .clickable(interactionSource = interactionSource, indication = ripple(enableFocusIndication = false), onClick = onClick)
 +                .focusOutline(shape, outward = false)
 +                .clickable(interactionSource = interactionSource, indication = softRippleIndication(shape = shape), onClick = onClick)
                  .padding(horizontal = 16.dp, vertical = 16.dp),
          verticalAlignment = Alignment.CenterVertically,
      ) {
-@@ -1200,7 +1200,7 @@ private fun SettingsItemRow(
+@@ -1207,7 +1207,7 @@ private fun SettingsItemRow(
                      .heightIn(min = 72.dp)
                      .clip(shape)
                      .background(background)
@@ -473,29 +495,29 @@ index 2f6916b6..ff7e3502 100644
                      .then(
                          if (item.control == SettingsControl.SWITCH && item.checked != null) {
                              Modifier.toggleable(
-@@ -1208,7 +1208,7 @@ private fun SettingsItemRow(
+@@ -1215,7 +1215,7 @@ private fun SettingsItemRow(
                                  enabled = interactive,
                                  role = Role.Switch,
                                  interactionSource = interactionSource,
--                                indication = ripple(),
+-                                indication = ripple(enableFocusIndication = false),
 +                                indication = softRippleIndication(shape = shape),
                                  onValueChange = {
                                      haptics.toggle(it)
                                      item.onCheckedChange?.invoke(it)
-@@ -1219,7 +1219,7 @@ private fun SettingsItemRow(
+@@ -1226,7 +1226,7 @@ private fun SettingsItemRow(
                              Modifier.clickable(
                                  enabled = interactive,
                                  interactionSource = interactionSource,
--                                indication = ripple(),
+-                                indication = ripple(enableFocusIndication = false),
 +                                indication = softRippleIndication(shape = shape),
                                  onClick =
                                      if (item.control == SettingsControl.CHOICE) {
                                          { choiceMenuExpanded = true }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-index f7970803..eb8acbc4 100644
+index 3d0e4124..d8da07b8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-@@ -33,6 +33,7 @@ import com.materialkolor.material3.dynamicColorScheme
+@@ -35,6 +35,7 @@ import com.materialkolor.material3.dynamicColorScheme
  import com.materialkolor.score.Score
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.settings.ThemePaletteStyle
@@ -503,7 +525,7 @@ index f7970803..eb8acbc4 100644
  import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
  import com.metrolist.shared.ui.settings.IosAppearanceProvider
  import com.metrolist.shared.utils.Logger
-@@ -119,7 +120,7 @@ fun MetrolistTheme(
+@@ -124,7 +125,7 @@ fun MetrolistTheme(
                  typography = MetrolistTypography(),
                  shapes = MetrolistShapes,
                  motionScheme = motionScheme,

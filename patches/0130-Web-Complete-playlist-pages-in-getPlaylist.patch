@@ -1,0 +1,147 @@
+From 2b649de1ec483b4abc8465f4a9dadf774d6ab829 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 01:54:03 +0000
+Subject: [PATCH 130/130] [Web] Complete playlist pages in getPlaylist
+
+ProxyMusicService.getPlaylist returned the first playlist
+page alone, which holds at most 100 songs, so downloading
+a longer playlist on web queued only the first 100. The
+direct repository completes the page; do the same here by
+following continuations through completePlaylistPage, with
+the same offline-fallback check.
+
+Whole-playlist callers (download, import, queue) all go
+through getPlaylist, so this fixes each of them. A
+regression test covers a 250-song playlist whose first
+page holds 100.
+
+Assisted-By: Meta
+
+---
+ .../com/metrolist/shared/api/PlaylistPage.kt  | 14 +++++
+ .../api/PlaylistDownloadPaginationTest.kt     | 62 +++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt |  9 ++-
+ 3 files changed, 83 insertions(+), 2 deletions(-)
+ create mode 100644 shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
+index f328160e..6ccdfbb9 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
+@@ -76,6 +76,20 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
+     )
+ }
+ 
++/**
++ * Sections for a whole playlist: the first page holds at most 100 songs, so
++ * whole-playlist callers (download, import, queue) must follow continuations
++ * through [complete] instead of using the first page alone.
++ */
++internal suspend fun completePlaylistSections(
++    initial: PlaylistPage,
++    allowOfflineFallback: Boolean,
++    complete: suspend (PlaylistPage) -> PlaylistPage,
++): Map<String, List<YTItem>> {
++    check(!initial.isOffline || allowOfflineFallback) { "Playlist is only available offline" }
++    return complete(initial).sections
++}
++
+ fun shouldLoadPlaylistPage(
+     lastVisibleSongIndex: Int,
+     loadedSongCount: Int,
+diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
+new file mode 100644
+index 00000000..4ce7f502
+--- /dev/null
++++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
+@@ -0,0 +1,62 @@
++package com.metrolist.shared.api
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.shared.model.SongItem
++import kotlinx.coroutines.runBlocking
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
++
++class PlaylistDownloadPaginationTest {
++    private fun song(index: Int) =
++        SongItem(
++            id = "song$index",
++            title = "Song $index",
++            thumbnail = null,
++            artists = emptyList(),
++            album = null,
++        )
++
++    private fun page(
++        songs: List<SongItem>,
++        pending: List<ContinuationBranch> = emptyList(),
++        isOffline: Boolean = false,
++    ) = PlaylistPage(
++        sections = mapOf("Tracks" to songs),
++        pending = pending,
++        seen = emptySet(),
++        sessionState = InnerTube.SessionSnapshot().toSessionState(false),
++        isOffline = isOffline,
++    )
++
++    @Test
++    fun wholePlaylistSectionsFollowContinuationsPastTheFirstHundred() =
++        runBlocking {
++            val firstPage = page((1..100).map(::song), pending = listOf(ContinuationBranch("more")))
++            var completedFrom: PlaylistPage? = null
++
++            val sections =
++                completePlaylistSections(firstPage, allowOfflineFallback = true) { initial ->
++                    completedFrom = initial
++                    page((1..250).map(::song))
++                }
++
++            assertEquals(firstPage, completedFrom)
++            assertEquals(250, sections.playlistSongs().size)
++            assertEquals("song250", sections.playlistSongs().last().id)
++        }
++
++    @Test
++    fun offlineFirstPageNeedsFallbackPermission() =
++        runBlocking {
++            val firstPage = page(listOf(song(1)), isOffline = true)
++
++            assertFailsWith<IllegalStateException> {
++                completePlaylistSections(firstPage, allowOfflineFallback = false) { it }
++            }
++            assertEquals(
++                1,
++                completePlaylistSections(firstPage, allowOfflineFallback = true) { it }.playlistSongs().size,
++            )
++        }
++}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 57442b56..93d513df 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -562,13 +562,18 @@ class ProxyMusicService(
+         playlistId: String,
+         applyContentFilters: Boolean,
+         allowOfflineFallback: Boolean,
+-    ): Map<String, List<YTItem>> = getPlaylistPageData(playlistId, applyContentFilters).sections
++    ): Map<String, List<YTItem>> = getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback).getOrDefault(emptyMap())
+ 
+     override suspend fun getPlaylistResult(
+         playlistId: String,
+         applyContentFilters: Boolean,
+         allowOfflineFallback: Boolean,
+-    ): Result<Map<String, List<YTItem>>> = runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
++    ): Result<Map<String, List<YTItem>>> =
++        runCatching {
++            completePlaylistSections(getPlaylistPageData(playlistId, applyContentFilters), allowOfflineFallback) { initial ->
++                completePlaylistPage(initial, applyContentFilters)
++            }
++        }
+ 
+     override suspend fun getPlaylistSuggestions(
+         playlistId: String,
+-- 
+2.43.0
+

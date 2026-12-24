@@ -1,7 +1,7 @@
-From dcb8246f4392ca9241e97371e51d349ce179f861 Mon Sep 17 00:00:00 2001
+From b30425d221886afff9f460b963405cb8fe63a562 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:52:03 +0000
-Subject: [PATCH 046/115] [Web] Add fullscreen lyrics view on web
+Subject: [PATCH 046/130] [Web] Add fullscreen lyrics view on web
 
 Expanded lyrics were fullscreen only inside the app: the
 browser chrome stayed, wide windows had no landscape
@@ -42,10 +42,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 98df75bb..9fc25d5a 100644
+index 025b4a01..80d3adb0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2330,6 +2330,11 @@ fun MobileApp(
+@@ -2377,6 +2377,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -56,7 +56,7 @@ index 98df75bb..9fc25d5a 100644
 +                                supportsLandscapeOverlayControls = true,
                                  useTwoPanesOnLargePortrait = true,
                                  onClose = { setPlayerVisible(false) },
-                                 onOpenLyricsSettings = {
+                                 onOpenLyricsSettings = { page ->
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt
 new file mode 100644
 index 00000000..018ccc62
@@ -75,10 +75,10 @@ index 00000000..018ccc62
 +    onExit: () -> Unit,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index e655ce4e..367c2cbb 100644
+index 51ea4ff6..82fb628b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1469,6 +1469,14 @@ fun PlayerScreen(
+@@ -1524,6 +1524,14 @@ fun PlayerScreen(
                      viewModel.setLyricsExpanded(false)
                  }
              }

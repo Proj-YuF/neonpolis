@@ -1,8 +1,7 @@
-From 44ea3d81c68d6816d5ffa0ccbbe8d50ea3a6fddb Mon Sep 17 00:00:00 2001
+From addcee28bcba3d79628bb3c25720277af7664a91 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:17 +0000
-Subject: [PATCH 022/115] [Metrolist] Log home load failures with their
- exception
+Subject: [PATCH 022/130] [Metrolist] Log home load failures with their exception
 
 Home showed its error state with no exception anywhere
 in the console: homeRequestResult logged "completed" in
@@ -21,10 +20,10 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 33460870..e6fe9f07 100644
+index 75015ec4..b8f29d53 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-@@ -238,6 +238,7 @@ internal suspend fun <T> homeRequestResult(
+@@ -240,6 +240,7 @@ internal suspend fun <T> homeRequestResult(
          } catch (error: CancellationException) {
              throw error
          } catch (error: Exception) {
@@ -32,7 +31,7 @@ index 33460870..e6fe9f07 100644
              Result.failure(error)
          } finally {
              Logger.d(HOME_LOG_TAG, "$requestName completed elapsedMs=${startedAt.elapsedNow().inWholeMilliseconds}")
-@@ -1126,6 +1127,7 @@ class HomeViewModel(
+@@ -1139,6 +1140,7 @@ class HomeViewModel(
                              )
                          }
                      } catch (e: Exception) {

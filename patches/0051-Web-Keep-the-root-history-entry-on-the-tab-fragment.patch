@@ -1,7 +1,7 @@
-From ddfc4cc5ee20ea4214be9a2710eb0aa098bb0719 Mon Sep 17 00:00:00 2001
+From eb368fa7d2be70087cd34c1cfd3bbd619e1d5bdc Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:49:58 +0000
-Subject: [PATCH 051/115] [Web] Keep the root history entry on the tab fragment
+Subject: [PATCH 051/130] [Web] Keep the root history entry on the tab fragment
 
 Opening an artist or album notified its fragment before
 the hierarchical navigation binding pushed its current
@@ -23,10 +23,10 @@ Assisted-By: Meta
  2 files changed, 10 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index dba46dc5..5ec2a8ab 100644
+index 0e02231a..f29513e5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -374,7 +374,7 @@ fun MobileApp(
+@@ -384,7 +384,7 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -35,7 +35,7 @@ index dba46dc5..5ec2a8ab 100644
      initialSettingsPage: SettingsPageId? = null,
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
-@@ -535,6 +535,7 @@ fun MobileApp(
+@@ -545,6 +545,7 @@ fun MobileApp(
              } else {
                  (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
              },

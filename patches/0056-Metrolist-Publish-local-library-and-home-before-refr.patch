@@ -1,8 +1,7 @@
-From 7cdebbc46f7383ca59b12cd2994b12339a03ddfd Mon Sep 17 00:00:00 2001
+From ddca0bfb778e9796f1ab79ffb21e0840511afacd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:59:57 +0000
-Subject: [PATCH 056/115] [Metrolist] Publish local library and home before
- refresh
+Subject: [PATCH 056/130] [Metrolist] Publish local library and home before refresh
 
 Library local content only loaded while the library
 was on screen, and the session refresh that runs at
@@ -39,10 +38,10 @@ Assisted-By: Meta
  2 files changed, 38 insertions(+), 8 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index afffdf97..a15e46aa 100644
+index ff848547..09724a2f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-@@ -365,7 +365,8 @@ class HomeViewModel(
+@@ -367,7 +367,8 @@ class HomeViewModel(
              val cacheStart = TimeSource.Monotonic.markNow()
              val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
              if (restoredState != null && restoreGeneration == contentLoadGeneration &&
@@ -52,7 +51,7 @@ index afffdf97..a15e46aa 100644
              ) {
                  val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                  speedDialRecommendationItems =
-@@ -622,7 +623,7 @@ class HomeViewModel(
+@@ -624,7 +625,7 @@ class HomeViewModel(
                      .map { it.sessionKey }
                      .distinctUntilChanged()
                      .collect { session ->
@@ -61,7 +60,7 @@ index afffdf97..a15e46aa 100644
                              chipContentCache = emptyMap()
                              chipUpdatedAt = emptyMap()
                              cachedAllContent = null
-@@ -2293,7 +2294,11 @@ internal fun cachedHomeStateForSession(
+@@ -2340,7 +2341,11 @@ internal fun cachedHomeStateForSession(
      state: HomeViewModel.HomeUiState,
      contentLocaleSignature: String,
      sessionKey: String,

@@ -1,8 +1,7 @@
-From 2a61f14781d0abf5a8167ef876929943b8d9bd7c Mon Sep 17 00:00:00 2001
+From 4f74f66b0dc7989e78fd0704c723764967b6856e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:31:27 +0000
-Subject: [PATCH 069/115] [Web] Seed the initial tab from the URL fragment on
- web
+Subject: [PATCH 069/130] [Web] Seed the initial tab from the URL fragment on web
 
 A cold #library deep link booted the home tab, which
 notified its fragment and rewrote the URL to #home,
@@ -31,10 +30,10 @@ Assisted-By: Meta
  2 files changed, 26 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 64d1eeed..e17da742 100644
+index cd6484c1..60ea9443 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -377,6 +377,7 @@ fun MobileApp(
+@@ -386,6 +386,7 @@ fun MobileApp(
      oauthCallbackUrls: Flow<String> = emptyFlow(),
      onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
      initialSettingsPage: SettingsPageId? = null,
@@ -42,7 +41,7 @@ index 64d1eeed..e17da742 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -495,10 +496,16 @@ fun MobileApp(
+@@ -504,10 +505,16 @@ fun MobileApp(
              if (isEmpty()) add(MobileRoute.EasterEgg)
          }
      val defaultTab =
@@ -63,7 +62,7 @@ index 64d1eeed..e17da742 100644
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
      val selectedTabState = remember { mutableStateOf(defaultTab) }
      var selectedTab by selectedTabState
-@@ -508,7 +515,9 @@ fun MobileApp(
+@@ -517,7 +524,9 @@ fun MobileApp(
              mutableStateListOf<MobileRouteEntry>().apply {
                  if (initialSettingsPage != null) {
                      add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))

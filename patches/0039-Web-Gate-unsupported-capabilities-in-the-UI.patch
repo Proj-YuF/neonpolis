@@ -1,7 +1,7 @@
-From b9b5612ed0a6b1a390c3efff753ab0a1c88b8026 Mon Sep 17 00:00:00 2001
+From b679f67565263cd21c2b34f8c53ae804b8f4d79d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:47:21 +0000
-Subject: [PATCH 039/115] [Web] Gate unsupported capabilities in the UI
+Subject: [PATCH 039/130] [Web] Gate unsupported capabilities in the UI
 
 PlatformCapabilities only covered account, client SABR,
 playback tracking, and devtools, so post-MVP surfaces
@@ -87,7 +87,7 @@ index db16303c..3831a722 100644
          // The service answers unknown IDs with all-zero counts.
          if (votes.deleted || votes.viewCount <= 0) return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
-index a9410a99..2b33c8c0 100644
+index d724dcdb..15cb68ad 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 @@ -54,6 +54,7 @@ import com.metrolist.shared.listentogether.network.createListenTogetherMessageCo
@@ -98,7 +98,7 @@ index a9410a99..2b33c8c0 100644
  import com.metrolist.shared.settings.ContentUndoHints
  import com.metrolist.shared.settings.ContentUndoPage
  import com.metrolist.shared.settings.Settings
-@@ -435,7 +436,7 @@ class ListenTogetherManager(
+@@ -455,7 +456,7 @@ class ListenTogetherManager(
      }
  
      fun setEnabled(enabled: Boolean) {
@@ -107,7 +107,7 @@ index a9410a99..2b33c8c0 100644
          if (!enabled) disconnectIntegration()
      }
  
-@@ -456,7 +457,7 @@ class ListenTogetherManager(
+@@ -476,7 +477,7 @@ class ListenTogetherManager(
      }
  
      fun connect() {
@@ -116,7 +116,7 @@ index a9410a99..2b33c8c0 100644
              socket != null || (!hasPendingRoomRequest && !hasPersistedSession && !_isInRoom.value)
          ) {
              return
-@@ -560,7 +561,7 @@ class ListenTogetherManager(
+@@ -580,7 +581,7 @@ class ListenTogetherManager(
          val username = overrideUsername?.trim() ?: _username.value
          val requestGeneration =
              synchronized(participationLock) {
@@ -125,7 +125,7 @@ index a9410a99..2b33c8c0 100644
                  if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                  if (overrideUsername != null) setUsername(username)
                  pendingAction = PendingAction.Create
-@@ -580,7 +581,7 @@ class ListenTogetherManager(
+@@ -600,7 +601,7 @@ class ListenTogetherManager(
          val username = overrideUsername?.trim() ?: _username.value
          val requestGeneration =
              synchronized(participationLock) {
@@ -162,7 +162,7 @@ index d79d9673..dc3988d7 100644
  
  class UnsupportedFeatureException(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-index 1710a394..b7f5c51c 100644
+index 869d8540..9bb18e8c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 @@ -132,6 +132,7 @@ import com.metrolist.shared.generated.resources.clear
@@ -181,7 +181,7 @@ index 1710a394..b7f5c51c 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.ui.components.AlertDialog
  import com.metrolist.shared.ui.components.Dialog
-@@ -303,6 +305,11 @@ fun ListenTogetherScreen(
+@@ -306,6 +308,11 @@ fun ListenTogetherScreen(
      onDebugUpload: (() -> Unit)? = null,
      initialRoomCode: String? = null,
  ) {
@@ -193,7 +193,7 @@ index 1710a394..b7f5c51c 100644
      if (!Settings.shared.listenTogetherEnabled) {
          LaunchedEffect(Unit) { onNavigateBack?.invoke() }
          return
-@@ -468,6 +475,11 @@ fun ListenTogetherSettingsScreen(
+@@ -471,6 +478,11 @@ fun ListenTogetherSettingsScreen(
      onNavigateToLogs: () -> Unit,
      bottomInset: Dp = 0.dp,
  ) {
@@ -205,7 +205,7 @@ index 1710a394..b7f5c51c 100644
      if (manager == null) {
          ListenTogetherUnavailable(onNavigateBack, bottomInset)
          return
-@@ -530,8 +542,16 @@ internal fun listenTogetherSettingsPage(
+@@ -533,8 +545,16 @@ internal fun listenTogetherSettingsPage(
              mainSwitch(
                  id = "listenTogetherEnabled",
                  title = stringResource(Res.string.listen_together),
@@ -224,7 +224,7 @@ index 1710a394..b7f5c51c 100644
                  onCheckedChange = manager::setEnabled,
              )
          }
-@@ -2481,6 +2501,7 @@ private fun ListenTogetherTextDialog(
+@@ -2487,6 +2507,7 @@ private fun ListenTogetherTextDialog(
  private fun ListenTogetherUnavailable(
      onNavigateBack: (() -> Unit)?,
      bottomInset: Dp,
@@ -232,7 +232,7 @@ index 1710a394..b7f5c51c 100644
  ) {
      SettingsSubScreen(
          title = stringResource(Res.string.listen_together),
-@@ -2488,7 +2509,16 @@ private fun ListenTogetherUnavailable(
+@@ -2494,7 +2515,16 @@ private fun ListenTogetherUnavailable(
          bottomInset = bottomInset,
      ) {
          SettingsSubScreenGroup {
@@ -264,10 +264,10 @@ index f5cf21ab..56741151 100644
      return if (album == song.album) song else song.copy(album = album)
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
-index f277498d..11fee64d 100644
+index ab1e0d55..579e2f88 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
-@@ -143,7 +143,7 @@ fun SongDetailsContent(
+@@ -144,7 +144,7 @@ fun SongDetailsContent(
          LaunchedEffect(song.id) {
              if (!song.isLocal) {
                  try {
@@ -276,7 +276,7 @@ index f277498d..11fee64d 100644
                  } finally {
                      playerInformationLoading = false
                  }
-@@ -152,7 +152,7 @@ fun SongDetailsContent(
+@@ -153,7 +153,7 @@ fun SongDetailsContent(
          LaunchedEffect(song.id) {
              if (!song.isLocal) {
                  try {
@@ -285,7 +285,7 @@ index f277498d..11fee64d 100644
                  } finally {
                      votesLoading = false
                  }
-@@ -162,7 +162,7 @@ fun SongDetailsContent(
+@@ -163,7 +163,7 @@ fun SongDetailsContent(
              if (!song.isLocal) {
                  watchInformationLoading = true
                  try {
@@ -295,7 +295,7 @@ index f277498d..11fee64d 100644
                      watchInformationLoading = false
                  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
-index 3aa70557..06e03ab7 100644
+index c88eb64f..94ca654e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
 @@ -33,6 +33,7 @@ import com.metrolist.shared.generated.resources.unavailable
@@ -306,7 +306,7 @@ index 3aa70557..06e03ab7 100644
  import com.metrolist.shared.playback.LocalPlayerSession
  import com.metrolist.shared.settings.BlockedContent
  import com.metrolist.shared.settings.Settings
-@@ -81,7 +82,7 @@ internal class MobilePlayerPlatform(
+@@ -82,7 +83,7 @@ internal class MobilePlayerPlatform(
      @Composable
      override fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? = shareLyrics(viewModel)
  
@@ -316,7 +316,7 @@ index 3aa70557..06e03ab7 100644
  
      @Composable
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 746446d2..3db2c4bc 100644
+index 294f0586..7e378191 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -327,7 +327,7 @@ index 746446d2..3db2c4bc 100644
  import com.metrolist.shared.settings.AndroidRefreshRateMode
  import com.metrolist.shared.settings.AnimatedCoverResolution
  import com.metrolist.shared.settings.AppLayout
-@@ -441,13 +442,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -444,13 +445,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      title = stringResource(Res.string.appearance_play_videos_in_mini_player),
                      description =
                          stringResource(
@@ -346,7 +346,7 @@ index 746446d2..3db2c4bc 100644
                      checked = settings.playVideosInMiniPlayer,
                  ) { settings.playVideosInMiniPlayer = it }
              }
-@@ -705,16 +706,30 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -715,16 +716,30 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      id = "showPlayerCastButton",
                      title = stringResource(Res.string.show_player_cast_button),
                      checked = settings.showPlayerCastButton,
@@ -381,7 +381,7 @@ index 746446d2..3db2c4bc 100644
                  ) { settings.showPlayerVideoButton = it }
  
                  choice(
-@@ -874,8 +889,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -884,8 +899,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                  switch(
                      id = "animatedCovers",
                      title = stringResource(Res.string.enable_animated_covers),
@@ -400,7 +400,7 @@ index 746446d2..3db2c4bc 100644
                  ) { settings.enableAnimatedCovers = it }
                  if (host.platform != SettingsPlatform.DESKTOP) {
                      switch(
-@@ -892,14 +915,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -902,14 +925,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
                      choices = resolutionChoices,
                      selectedChoiceId = settings.animatedCoverResolution.name,
@@ -419,7 +419,7 @@ index 746446d2..3db2c4bc 100644
              ) {
                  custom(
                      id = "canvasContentOrder",
-@@ -1110,8 +1135,16 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
+@@ -1120,8 +1145,16 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
      switch(
          id = "musicVideoPlaybackEnabled",
          title = stringResource(Res.string.play_music_videos),
@@ -438,7 +438,7 @@ index 746446d2..3db2c4bc 100644
      ) { enabled ->
          settings.musicVideoPlaybackEnabled = enabled
          host.onSettingChanged(SettingsChangeEffect.VIDEO_PLAYBACK, enabled)
-@@ -1123,7 +1156,7 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
+@@ -1133,7 +1166,7 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
          valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
          choices = musicVideoQualityChoices,
          selectedChoiceId = settings.musicVideoQuality.name,
@@ -448,7 +448,7 @@ index 746446d2..3db2c4bc 100644
          runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
              settings.musicVideoQuality = it
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
-index dfd2c7f2..5fb08c9b 100644
+index edd26500..26a52f22 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
 @@ -23,6 +23,7 @@ import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
@@ -505,7 +505,7 @@ index dfd2c7f2..5fb08c9b 100644
                  id = "deviceConnectName",
                  title = stringResource(Res.string.device_connect_name_label),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
-index 9170fdee..6a9e3302 100644
+index e87bf34d..08627e20 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
 @@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
@@ -550,7 +550,7 @@ index 9170fdee..6a9e3302 100644
                  romanizationLanguages.forEach { (language, checked) ->
                      switch(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-index b2dd2686..0b140f83 100644
+index c3da30cb..e224a2f0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 @@ -15,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
@@ -581,7 +581,7 @@ index b2dd2686..0b140f83 100644
                  settings.castEnabled = it
              }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
-index 5f741fc0..f73e5f8f 100644
+index ee55ceea..0962a6b8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
 @@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.type
@@ -592,7 +592,7 @@ index 5f741fc0..f73e5f8f 100644
  import com.metrolist.shared.settings.BlockedContent
  import com.metrolist.shared.settings.HiddenHomeItems
  import com.metrolist.shared.settings.HiddenLibraryItemKey
-@@ -129,15 +130,18 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
+@@ -128,15 +129,18 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                          ),
                      description =
                          stringResource(
@@ -619,7 +619,7 @@ index 5f741fc0..f73e5f8f 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index d8cd7005..e1dbf21f 100644
+index e00458ea..61d94dd8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 @@ -74,6 +74,7 @@ import com.metrolist.shared.generated.resources.*
@@ -639,7 +639,7 @@ index d8cd7005..e1dbf21f 100644
          NavigationBackHandler(onBack = { showListenTogether = false })
          MobileListenTogetherScreen(
              manager = host.listenTogetherManager,
-@@ -786,13 +787,21 @@ private fun buildIntegrationsRegistry(
+@@ -787,13 +788,21 @@ private fun buildIntegrationsRegistry(
      if (remoteApiSupported) {
          builder.remoteApiPage(host.onCopyText, host.onCopySensitiveText, host.onRequestLocalNetworkAccess, host.onMessage)
      }
@@ -663,7 +663,7 @@ index d8cd7005..e1dbf21f 100644
              ),
              MetrolistIcons.Outlined.Headphones,
              SettingsTone.BLUE,
-@@ -837,7 +846,7 @@ private fun buildIntegrationsRegistry(
+@@ -838,7 +847,7 @@ private fun buildIntegrationsRegistry(
              SettingsPageId.SCROBBLING,
              SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
              SettingsPageId.REMOTE_API.takeIf { remoteApiSupported },

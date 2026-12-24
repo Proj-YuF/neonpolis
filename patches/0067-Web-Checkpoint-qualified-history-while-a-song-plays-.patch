@@ -1,8 +1,8 @@
-From 23021c704a04a15a99a631fbe2a005c094d76e8c Mon Sep 17 00:00:00 2001
+From e9e7e23c4b5e4d4245749b79b6fa57f2e4f97536 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:08:52 +0000
-Subject: [PATCH 067/115] [Web] Checkpoint qualified history while a song plays
- on web
+Subject: [PATCH 067/130] [Web] Checkpoint qualified history while a song plays on
+ web
 
 Local listen history was recorded only when playback
 advanced to another song or stopped. Closing the tab
@@ -45,7 +45,7 @@ index 8c2a62fc..e170d7ef 100644
      suspend fun insert(snapshot: HistorySnapshot)
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index fd6e86df..fb503b51 100644
+index 9180bac8..5b8593d8 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -224,6 +224,8 @@ private data class WebQueueCheckpoint(
@@ -205,7 +205,7 @@ index fd6e86df..fb503b51 100644
                  audioSeek(audio, 0.0)
                  audioPlay(audio)
              }
-@@ -1180,9 +1208,8 @@ class WebPlaybackController(
+@@ -1183,9 +1211,8 @@ class WebPlaybackController(
                  audioPaused(audio) &&
                  !current.isLoading
          cancelCrossfade()

@@ -1,8 +1,7 @@
-From 5d7c5e748d0b05d4a45b8e47fb938a5fdc3623c8 Mon Sep 17 00:00:00 2001
+From ad09fd88fe38d35bcdea63df6f51c88fe45c5d09 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
-Subject: [PATCH 034/115] [Proxy] Remove progressive fallback from proxy
- playback
+Subject: [PATCH 034/130] [Proxy] Remove progressive fallback from proxy playback
 
 Progressive fallback was not authorized. Attested SABR is
 the only playback path in the proxy, and PO tokens are
@@ -71,7 +70,7 @@ index 00000000..aa31b0f3
 +EXPOSE 8080
 +ENTRYPOINT ["/app/bin/proxy"]
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index aff2dba6..32c2311d 100644
+index 6e86afeb..ed243d0e 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -54,6 +54,7 @@ import com.metrolist.shared.model.LyricsWithProvider
@@ -125,7 +124,7 @@ index aff2dba6..32c2311d 100644
                      call.respond(
                          WebPlaybackResource(
                              videoId = resource.videoId,
-@@ -758,20 +780,32 @@ private suspend fun resolvePlayer(
+@@ -760,20 +782,32 @@ private suspend fun resolvePlayer(
                  throw badRequest("unknown formatPreference")
              }
          }
@@ -168,7 +167,7 @@ index aff2dba6..32c2311d 100644
      val isHls =
          resource.sabrBootstrap == null &&
              (
-@@ -785,5 +819,16 @@ private suspend fun resolvePlayer(
+@@ -787,5 +821,16 @@ private suspend fun resolvePlayer(
              message = "HLS streams are not supported by this proxy",
          )
      }
@@ -589,10 +588,10 @@ index 1c419720..e719f59a 100644
 -    }
  }
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-index c4f765f2..02ea89a8 100644
+index 71f51a1f..41f4da5b 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-@@ -1222,7 +1222,6 @@ class DefaultStreamResolver(
+@@ -1242,7 +1242,6 @@ class DefaultStreamResolver(
          val videoBootstrap = sabrVideoBootstrap?.let { it.copy(poToken = it.poToken ?: audioBootstrap?.poToken) }
          val tokenSupplier =
              (audioBootstrap ?: videoBootstrap)
@@ -601,10 +600,10 @@ index c4f765f2..02ea89a8 100644
          val durationSeconds = finiteDurationSeconds ?: sourceDurationSeconds?.takeIf { it > 0L }
          val isHls =
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-index 45d306ca..fda7ad36 100644
+index 0167dbe3..1443d514 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-@@ -26,7 +26,7 @@ internal fun sabrStreamingTokenSupplier(
+@@ -28,7 +28,7 @@ internal fun sabrStreamingTokenSupplier(
      innerTube: InnerTube,
      provider: TokenProvider?,
  ): (suspend () -> ByteArray?)? {

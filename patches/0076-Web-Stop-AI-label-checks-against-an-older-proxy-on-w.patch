@@ -1,8 +1,7 @@
-From 8230a343cdd67ec13fe3be14bd381f81683fd42f Mon Sep 17 00:00:00 2001
+From a7e591b5a85bd6f8435d2d47b142cec959138106 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:59 +0000
-Subject: [PATCH 076/115] [Web] Stop AI-label checks against an older proxy on
- web
+Subject: [PATCH 076/130] [Web] Stop AI-label checks against an older proxy on web
 
 The live proxy predates the fetchAiLabel operation and
 answers it with unsupported. The caller retries a failed
@@ -27,10 +26,10 @@ Assisted-By: Meta
  1 file changed, 18 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index c502c6d0..59c3a439 100644
+index e8e161fa..b7ae77af 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -662,11 +662,24 @@ class ProxyMusicService(
+@@ -663,11 +663,24 @@ class ProxyMusicService(
              GetSongMetadataRequest(videoId),
          ).value
  

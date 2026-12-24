@@ -1,8 +1,7 @@
-From f1355eb95a9898549947d5ca3a800a1db135d315 Mon Sep 17 00:00:00 2001
+From c967adac66c129964a8eeb8b8c1d6fc52be60f8a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:54:29 +0000
-Subject: [PATCH 033/115] [Metrolist] Keep bottom navigation clear of system
- bars
+Subject: [PATCH 033/130] [Metrolist] Keep bottom navigation clear of system bars
 
 The slim navigation bar applied window-inset padding
 inside its fixed 56dp height, so on edge-to-edge
@@ -17,10 +16,10 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/AdaptiveNavigationScaffold.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/AdaptiveNavigationScaffold.kt
-index 1d8df976..20d8dd11 100644
+index 8a0c5d42..1343cf91 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/AdaptiveNavigationScaffold.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/AdaptiveNavigationScaffold.kt
-@@ -716,8 +716,8 @@ private fun <T> SlimNavigationBarContent(
+@@ -644,8 +644,8 @@ private fun <T> SlimNavigationBarContent(
          modifier =
              Modifier
                  .background(containerColor)

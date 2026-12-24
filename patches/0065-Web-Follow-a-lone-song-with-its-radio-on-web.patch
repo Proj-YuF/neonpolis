@@ -1,7 +1,7 @@
-From 2e999822049c673b958320aee4fd79155f48080a Mon Sep 17 00:00:00 2001
+From 4a87888ff6b6950ea71d7e26dfa9a5839bf2cb0f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:14:00 +0000
-Subject: [PATCH 065/115] [Web] Follow a lone song with its radio on web
+Subject: [PATCH 065/130] [Web] Follow a lone song with its radio on web
 
 The web player played a lone song as a one-item queue.
 Auto-load-more appended one radio page to the queue
@@ -42,11 +42,11 @@ compile in one run with the development distribution.
 
 Assisted-By: Meta
 ---
- .../metrolist/web/WebPlaybackController.kt    | 359 ++++++++++++++++--
- 1 file changed, 321 insertions(+), 38 deletions(-)
+ .../metrolist/web/WebPlaybackController.kt    | 362 ++++++++++++++++--
+ 1 file changed, 324 insertions(+), 38 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index b99a62e9..fd6e86df 100644
+index b99a62e9..9180bac8 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -11,11 +11,15 @@ import com.metrolist.shared.db.localUtcOffsetMinutes
@@ -154,12 +154,7 @@ index b99a62e9..fd6e86df 100644
 +    }
 +
 +    private fun radioRecommendations(songs: List<SongItem>): List<SongItem> {
-         val current = mutableState.value
--        val song = current.currentSong ?: return
--        if (current.repeatMode == RepeatMode.ALL) return
--        if (current.queue.lastIndex - current.currentQueueIndex > 2) return
--        if (autoLoadMoreSeedId == song.id) return
--        autoLoadMoreSeedId = song.id
++        val current = mutableState.value
 +        val excluded = (current.queue + current.suggestedTracks)
 +            .mapTo(mutableSetOf()) { it.id } +
 +            setOfNotNull(radioSeedId, current.currentSong?.id)
@@ -276,7 +271,12 @@ index b99a62e9..fd6e86df 100644
 +    }
 +
 +    private fun promoteSuggested(song: SongItem) {
-+        val current = mutableState.value
+         val current = mutableState.value
+-        val song = current.currentSong ?: return
+-        if (current.repeatMode == RepeatMode.ALL) return
+-        if (current.queue.lastIndex - current.currentQueueIndex > 2) return
+-        if (autoLoadMoreSeedId == song.id) return
+-        autoLoadMoreSeedId = song.id
 +        if (current.suggestedTracks.none { it.id == song.id }) return
 +        originalQueue = originalQueue + song
 +        mutableState.value = current.copy(
@@ -372,7 +372,7 @@ index b99a62e9..fd6e86df 100644
          // Persistent shuffle: a new queue inherits the shuffle
          // state instead of resetting it.
          val shuffled =
-@@ -888,8 +1086,57 @@ class WebPlaybackController(
+@@ -888,8 +1086,60 @@ class WebPlaybackController(
              queue = displayQueue,
              currentQueueIndex = if (shuffled) 0 else index,
              isShuffled = shuffled,
@@ -381,8 +381,8 @@ index b99a62e9..fd6e86df 100644
 +            queueChips = emptyList(),
 +            isQueueLoading = false,
 +            canExtendQueue = false,
-+        )
-+        playIndex(if (shuffled) 0 else index)
+         )
+         playIndex(if (shuffled) 0 else index)
 +        if (effectiveQueue.size <= 1 && song.startsRadio) bootstrapRadio(song.id)
 +    }
 +
@@ -416,12 +416,15 @@ index b99a62e9..fd6e86df 100644
 +            queueChips = emptyList(),
 +            isQueueLoading = false,
 +            canExtendQueue = false,
-         )
-         playIndex(if (shuffled) 0 else index)
++        )
++        playIndex(if (shuffled) 0 else index)
 +        if (playable.size > 1 && song.startsRadio) bootstrapRadio(song.id)
 +    }
 +
-+    override fun playQueueIndex(index: Int) {
++    override fun playQueueIndex(
++        index: Int,
++        backward: Boolean,
++    ) {
 +        if (index in mutableState.value.queue.indices) playIndex(index)
 +    }
 +
@@ -430,7 +433,7 @@ index b99a62e9..fd6e86df 100644
      }
  
      override fun shuffleQueue(
-@@ -897,17 +1144,27 @@ class WebPlaybackController(
+@@ -897,17 +1147,27 @@ class WebPlaybackController(
          queueTitle: String?,
          songsOnly: Boolean,
      ) {
@@ -461,7 +464,7 @@ index b99a62e9..fd6e86df 100644
      }
  
      private fun playIndex(
-@@ -1020,6 +1277,7 @@ class WebPlaybackController(
+@@ -1020,6 +1280,7 @@ class WebPlaybackController(
      private fun stop() {
          cancelCrossfade()
          flushHistory()
@@ -469,7 +472,7 @@ index b99a62e9..fd6e86df 100644
          generation++
          sleepTimer.cancel()
          audioClear(audio)
-@@ -1045,8 +1303,9 @@ class WebPlaybackController(
+@@ -1045,8 +1306,9 @@ class WebPlaybackController(
          val current = mutableState.value
          when {
              current.currentQueueIndex < current.queue.lastIndex -> playIndex(current.currentQueueIndex + 1)
@@ -481,7 +484,7 @@ index b99a62e9..fd6e86df 100644
          }
      }
  
-@@ -1072,11 +1331,27 @@ class WebPlaybackController(
+@@ -1072,11 +1334,27 @@ class WebPlaybackController(
      }
  
      override fun startRadio(song: SongItem) {
@@ -513,7 +516,7 @@ index b99a62e9..fd6e86df 100644
      }
  
      override fun playNext(songs: List<SongItem>) {
-@@ -1091,6 +1366,9 @@ class WebPlaybackController(
+@@ -1091,6 +1369,9 @@ class WebPlaybackController(
          originalQueue = originalQueue + additions
          mutableState.value = current.copy(
              queue = current.queue.toMutableList().apply { addAll(insertAt, additions) },
@@ -523,7 +526,7 @@ index b99a62e9..fd6e86df 100644
          )
      }
  
-@@ -1103,7 +1381,12 @@ class WebPlaybackController(
+@@ -1103,7 +1384,12 @@ class WebPlaybackController(
          val additions = dedupeAdditions(current.queue, songs)
          if (additions.isEmpty()) return
          originalQueue = originalQueue + additions

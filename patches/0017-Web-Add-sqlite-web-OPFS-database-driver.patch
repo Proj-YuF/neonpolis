@@ -1,7 +1,7 @@
-From 0c1cf2c46235bc011f7e6977734b35cdf171701d Mon Sep 17 00:00:00 2001
+From 3fa31cb7c5acc3f9f50bd22b5d45842be989a7d5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 017/115] [Web] Add sqlite-web OPFS database driver
+Subject: [PATCH 017/130] [Web] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -24,35 +24,35 @@ Assisted-By: Meta
 ---
  gradle/libs.versions.toml                     |   2 +
  shared/build.gradle.kts                       |   2 +
- .../metrolist/shared/db/MusicDatabase.web.kt  |  33 +-
+ .../metrolist/shared/db/MusicDatabase.web.kt  |  35 +-
  .../metrolist/shared/web/WebBackupFiles.kt    | 117 +++
  .../com/metrolist/shared/web/WebFileJs.kt     | 673 ++++++++++++++++++
  webApp/build.gradle.kts                       |  81 +++
  .../kotlin/com/metrolist/web/Main.kt          |   2 +
  .../src/wasmJsMain/resources/sqlite-worker.js | 328 +++++++++
- 8 files changed, 1231 insertions(+), 7 deletions(-)
+ 8 files changed, 1233 insertions(+), 7 deletions(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
  create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index e9374336..fc1498f3 100644
+index 1b25bd71..3af9b72c 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
  sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
  sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
- sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-alpha04" }
+ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-rc01" }
 +sqlite-web = { module = "androidx.sqlite:sqlite-web", version = "2.7.1" }
 +kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.5.0" }
  ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
  ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 93678d3a..1caac771 100644
+index 4ae0182e..b125e1d1 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
-@@ -528,6 +528,8 @@ kotlin {
+@@ -550,6 +550,8 @@ kotlin {
              maybeCreate("webMain").apply {
                  dependsOn(skikoMain)
                  dependencies {
@@ -62,10 +62,10 @@ index 93678d3a..1caac771 100644
                      implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
                          exclude(group = "org.jetbrains.skiko", module = "skiko")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
-index f7d0458c..073c1d22 100644
+index f7d0458c..32fa34bc 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
-@@ -1,18 +1,37 @@
+@@ -1,18 +1,39 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
  package com.metrolist.shared.db
@@ -110,6 +110,8 @@ index f7d0458c..073c1d22 100644
 +        .setDriver(WebWorkerSQLiteDriver(createSqliteWorker()))
 +        .setQueryCoroutineContext(Dispatchers.Default)
          .addMigrations(*DATABASE_MIGRATIONS)
++
++internal actual fun Throwable.isDatabaseReadFailure(): Boolean = false
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 new file mode 100644
 index 00000000..a23ef846

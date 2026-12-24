@@ -1,7 +1,7 @@
-From 289d5f8c7184be0b6f230633493e7dee92e64894 Mon Sep 17 00:00:00 2001
+From dad0023a8dff57b9c7c35d7131814cca28b9994a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:22:04 -0500
-Subject: [PATCH 086/115] [Web] Add quick font downloads to the web Fonts page
+Subject: [PATCH 086/130] [Web] Add quick font downloads to the web Fonts page
 
 The web Fonts page was a stub next to the Android host:
 only the bundled Google Sans Flex and the system family,
@@ -44,10 +44,10 @@ Assisted-By: Meta
  5 files changed, 211 insertions(+), 47 deletions(-)
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 77811b1a..9a0963a4 100644
+index f6825b10..208bc8df 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -1142,6 +1142,8 @@
+@@ -1138,6 +1138,8 @@
      <string name="app_font_bundled">Bundled · Tap to use</string>
      <!-- Translators: Supporting text beneath a font option that is not active. -->
      <string name="app_font_tap_to_use">Tap to use</string>

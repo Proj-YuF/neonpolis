@@ -1,7 +1,7 @@
-From a3658a54ee5fe63bc3bc6d5f317b559941f7ae6c Mon Sep 17 00:00:00 2001
+From da876297946b69993f27d84887eae63f64d381b7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:04:00 +0000
-Subject: [PATCH 084/115] [Web] Run the lyrics progressive blur on web
+Subject: [PATCH 084/130] [Web] Run the lyrics progressive blur on web
 
 Progressive blur was identity on web: the actual
 returned the modifier unchanged and the lyrics view
@@ -55,10 +55,10 @@ index c8b140d4..d2eb6493 100644
  actual fun Modifier.queueVerticalBlur(
      blurHeight: Dp,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
-index 74965c05..e13d83d3 100755
+index 55df84b7..198edb4f 100755
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
-@@ -136,7 +136,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
+@@ -135,7 +135,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
  import com.metrolist.shared.ui.utils.DragScrollableColumn
  import com.metrolist.shared.ui.utils.artworkVerticalProgressiveBlur
  import com.metrolist.shared.ui.utils.fadingEdge
@@ -67,7 +67,7 @@ index 74965c05..e13d83d3 100755
  import com.metrolist.shared.utils.isDesktop
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.delay
-@@ -692,7 +692,7 @@ fun LyricsView(
+@@ -724,7 +724,7 @@ fun LyricsView(
          val targetBlurBottomStartFraction =
              (bottomBlurStartPx / viewportHeightPx.coerceAtLeast(1f)).coerceIn(0.5f, 1f)
          val progressiveBlurEnabled =

@@ -1,7 +1,7 @@
-From b7454029dbadd69cde6a6d1beeb56c842496b3c6 Mon Sep 17 00:00:00 2001
+From 3581e951bb279713a8cd074bfec9afd3e2af7ffa Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:45:13 +0000
-Subject: [PATCH 026/115] [Web] Add form factor override to Appearance
+Subject: [PATCH 026/130] [Web] Add form factor override to Appearance
 
 Appearance gains Auto, Touch, Desktop, TV and Automotive. Auto infers from Client Hints with a matchMedia fallback on web, and the choice switches layout at runtime through AdaptiveFormFactor.
 
@@ -52,10 +52,10 @@ index 6e79f997..faac5d27 100644
 +    <string name="form_factor_automotive">Automotive</string>
  </resources>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 267e56bf..b8ebe404 100644
+index 33478158..1c742ab5 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5274,6 +5274,12 @@
+@@ -5283,6 +5283,12 @@
      <!-- Translators: Supporting text beneath the multiline song titles switch in appearance settings. -->
      <string name="multiline_song_titles_description">Allow long song titles in lists to wrap up to 3 lines instead of truncating</string>
      <string name="force_bottom_navbar">Force bottom navigation bar</string>
@@ -69,10 +69,10 @@ index 267e56bf..b8ebe404 100644
      <string name="density_huge">Huge (175%)</string>
      <string name="density_extra_large">Extra large (150%)</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-index f2c32a1e..eb7f56fc 100644
+index da79819c..87c326b0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-@@ -59,6 +59,7 @@ val DensityScaleKey = "density_scale_factor"
+@@ -66,6 +66,7 @@ val DensityScaleKey = "density_scale_factor"
  val EnableLandscapeScalingKey = "enableLandscapeScaling"
  val MultilineSongTitlesKey = "multilineSongTitles"
  val ForceBottomNavBarKey = "forceBottomNavBar"
@@ -100,10 +100,10 @@ index 0dd90af6..2b6f1b2d 100644
      NOTHING,
      CONTINUE,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 47c29352..d4540aa3 100644
+index 502840d4..8f7dac1b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -111,6 +111,7 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
+@@ -113,6 +113,7 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
  import com.metrolist.shared.constants.FloatingNavBarKey
  import com.metrolist.shared.constants.FloatingTopBarKey
  import com.metrolist.shared.constants.ForceBottomNavBarKey
@@ -111,7 +111,7 @@ index 47c29352..d4540aa3 100644
  import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
  import com.metrolist.shared.constants.GitHubNTransformEnabledKey
  import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
-@@ -493,6 +494,7 @@ class Settings(
+@@ -500,6 +501,7 @@ class Settings(
      var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
      var multilineSongTitles by preference(MultilineSongTitlesKey, false)
      var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
@@ -120,10 +120,10 @@ index 47c29352..d4540aa3 100644
      var floatingNavBar by preference(FloatingNavBarKey, false)
      var floatingTopBar by preference(FloatingTopBarKey, false)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 11cef74e..2df17e59 100644
+index 96882a5c..a7dcd660 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -240,6 +240,8 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
+@@ -244,6 +244,8 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
  import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
  import com.metrolist.shared.ui.menu.settingsPage
  import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -132,7 +132,7 @@ index 11cef74e..2df17e59 100644
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
  import com.metrolist.shared.ui.navigation.LocalContentObscured
-@@ -822,9 +824,10 @@ fun MobileApp(
+@@ -832,9 +834,10 @@ fun MobileApp(
          }
      }
  
@@ -144,7 +144,7 @@ index 11cef74e..2df17e59 100644
              forceBottomNavBar = Settings.shared.forceBottomNavBar,
              slimNavBar = Settings.shared.slimNavBar,
          )
-@@ -891,6 +894,7 @@ fun MobileApp(
+@@ -901,6 +904,7 @@ fun MobileApp(
              DeviceConnectPairingHost(deviceState, manager::approvePairing, manager::rejectPairing)
          }
          NavigationContentProvider(
@@ -182,7 +182,7 @@ index 739a2a8f..3a7afa9d 100644
      if (hasPointer && formFactor == AdaptiveFormFactor.TOUCH && widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED) {
          copy(formFactor = AdaptiveFormFactor.DESKTOP)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 2216eaec..746446d2 100644
+index f3ac4bda..294f0586 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.settings.AndroidRefreshRateMode
@@ -193,7 +193,7 @@ index 2216eaec..746446d2 100644
  import com.metrolist.shared.settings.LibraryGridColumnsRange
  import com.metrolist.shared.settings.MiniPlayerType
  import com.metrolist.shared.settings.MusicVideoQuality
-@@ -261,6 +262,22 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -255,6 +256,22 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      selectedChoiceId = selectedDensity.name,
                      description = stringResource(Res.string.settings_interface_density_summary),
                  ) { settings.densityScaleFactor = DensityScale.valueOf(it).value }

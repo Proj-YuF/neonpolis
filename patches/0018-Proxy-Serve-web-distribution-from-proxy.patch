@@ -1,7 +1,7 @@
-From 56c2f5b53fa083c233878f2c6898907e1ee83211 Mon Sep 17 00:00:00 2001
+From 4fee78869ba54621298a93b6c484db132418b894 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:30:49 +0000
-Subject: [PATCH 018/115] [Proxy] Serve web distribution from proxy
+Subject: [PATCH 018/130] [Proxy] Serve web distribution from proxy
 
 One deployment serves the PWA and the typed API
 same-origin. The proxy hosts the web distribution from
@@ -45,7 +45,7 @@ index 83ac2dfd..97a80392 100644
 +    }
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index ccb20be6..2a9ca1b0 100644
+index 4f727108..d2d21ad5 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -60,6 +60,7 @@ import io.ktor.serialization.ContentConvertException

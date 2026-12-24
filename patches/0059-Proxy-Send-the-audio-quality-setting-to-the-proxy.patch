@@ -1,7 +1,7 @@
-From c847f7831d2127f3884def5e13968ad7ace0a06d Mon Sep 17 00:00:00 2001
+From f6aad8446ddf0269b3ba8bf1348cc90cce04a962 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:52 +0000
-Subject: [PATCH 059/115] [Proxy] Send the audio-quality setting to the proxy
+Subject: [PATCH 059/130] [Proxy] Send the audio-quality setting to the proxy
 
 Player audio quality persisted on web but resolution
 hardcoded quality auto in an AAC container, so Low and
@@ -20,19 +20,19 @@ patches/README.md.
 
 Assisted-By: Meta
 ---
- .../main/kotlin/com/metrolist/proxy/Main.kt   |  68 +++++++-----
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  64 +++++++----
  .../metrolist/proxy/LyricsProvidersTest.kt    | 102 ++++++++++++++++++
  .../metrolist/shared/api/ProxyMusicService.kt |  16 ++-
  .../shared/api/lyrics/ProxyLyricsFetcher.kt   |   1 +
  .../com/metrolist/shared/web/WebInterop.kt    |   5 +
- 5 files changed, 164 insertions(+), 28 deletions(-)
+ 5 files changed, 163 insertions(+), 25 deletions(-)
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/LyricsProvidersTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 90561163..177b7865 100644
+index b382dfba..0a1ff46a 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -716,15 +716,26 @@ private suspend fun dispatchMusic(
+@@ -716,7 +716,7 @@ private suspend fun dispatchMusic(
      }
  }
  
@@ -41,10 +41,8 @@ index 90561163..177b7865 100644
      val order = request.order.ifEmpty { LyricsProvider.userConfigurable }
      val enabled =
          request.enabledProviders.ifEmpty { LyricsProvider.userConfigurable }.toSet()
--    return LyricsProvider.automaticFetchOrder(
--        LyricsProvider.preferredProvidersForFetch(order, enabled, request.captionsEnabled),
--    )
-+    return LyricsProvider.preferredProvidersForFetch(order, enabled, request.captionsEnabled)
+@@ -727,6 +727,19 @@ private fun lyricsProviders(request: LyricsRequest): List<LyricsProvider> {
+     return if (userEnabled.isEmpty()) fallbacks else (userEnabled + fallbacks).distinct()
  }
  
 +internal suspend fun <T> explicitLyricsOrEmpty(
@@ -63,7 +61,7 @@ index 90561163..177b7865 100644
  private suspend fun fetchLyrics(
      session: ClientSession,
      request: LyricsRequest,
-@@ -733,15 +744,17 @@ private suspend fun fetchLyrics(
+@@ -735,15 +748,17 @@ private suspend fun fetchLyrics(
      val artist = song.artists.joinToString(", ") { it.name }
      val durationMs = song.duration?.times(1000)
      if (request.provider != LyricsProvider.AUTO) {
@@ -90,7 +88,7 @@ index 90561163..177b7865 100644
      }
      var best: LyricsWithProvider? = null
      var failure: Exception? = null
-@@ -781,15 +794,17 @@ private suspend fun fetchLyricsResults(
+@@ -783,15 +798,17 @@ private suspend fun fetchLyricsResults(
      val artist = song.artists.joinToString(", ") { it.name }
      val durationMs = song.duration?.times(1000)
      if (request.provider != LyricsProvider.AUTO) {
@@ -117,7 +115,7 @@ index 90561163..177b7865 100644
      }
      val results = mutableListOf<LyricsWithProvider>()
      for (provider in lyricsProviders(request)) {
-@@ -823,10 +838,11 @@ private suspend fun resolvePlayer(
+@@ -825,10 +842,11 @@ private suspend fun resolvePlayer(
              }
  
              "opus", "webm" -> {
@@ -242,10 +240,10 @@ index 00000000..4246c420
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 36b79925..c6e627ed 100644
+index dce023b7..cf691e1a 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -75,7 +75,9 @@ import com.metrolist.shared.model.SearchSummaryPage
+@@ -76,7 +76,9 @@ import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
  import com.metrolist.shared.platform.UnsupportedFeatureException
@@ -255,7 +253,7 @@ index 36b79925..c6e627ed 100644
  import com.metrolist.shared.web.jsNavigatorLanguage
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
  import io.ktor.client.HttpClient
-@@ -683,11 +685,21 @@ class ProxyMusicService(
+@@ -684,11 +686,21 @@ class ProxyMusicService(
              ).value
          }
  

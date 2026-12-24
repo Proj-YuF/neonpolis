@@ -1,7 +1,7 @@
-From 2b3a0e7fdaadc96a96322fa3f6cace5e02d1348d Mon Sep 17 00:00:00 2001
+From 78306ef66afa623cda9a8f86c959c645e7fddefe Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 100/115] [Proxy] Accept supplied PO tokens
+Subject: [PATCH 100/130] [Proxy] Accept supplied PO tokens
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -124,7 +124,7 @@ index cbbdbd2c..ede6c702 100644
              }
  
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 1238f8aa..75ba3bd7 100644
+index 72ad0384..3c239aea 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -51,6 +51,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
@@ -182,7 +182,7 @@ index 1238f8aa..75ba3bd7 100644
                              resolvePlayer(identity, request)
                          }
                      val resource = attested.resource
-@@ -907,8 +931,17 @@ private suspend fun resolvePlayer(
+@@ -911,8 +935,17 @@ private suspend fun resolvePlayer(
      // demands a page-bound PO token part-way through many tracks
      // (protection status 2 after roughly the first megabyte).
      // There is no progressive or direct-URL fallback: without

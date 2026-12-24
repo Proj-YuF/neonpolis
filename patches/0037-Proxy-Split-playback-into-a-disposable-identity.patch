@@ -1,7 +1,7 @@
-From f9a8e83448ee883c8467a6d7d7b7428e136cd2fb Mon Sep 17 00:00:00 2001
+From ac029866d80d802b7193c783501bb9c7edde61da Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:18:27 +0000
-Subject: [PATCH 037/115] [Proxy] Split playback into a disposable identity
+Subject: [PATCH 037/130] [Proxy] Split playback into a disposable identity
 
 Attested playback resolved under the client session's own
 extractor and stream resolver, sharing the browsing
@@ -140,7 +140,7 @@ index 00000000..cbbdbd2c
 +        }
 +    }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 069877c1..90561163 100644
+index a5453d42..b382dfba 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -54,7 +54,6 @@ import com.metrolist.shared.model.LyricsWithProvider
@@ -225,7 +225,7 @@ index 069877c1..90561163 100644
                      call.respond(
                          WebPlaybackResource(
                              videoId = resource.videoId,
-@@ -853,7 +813,7 @@ private suspend fun fetchLyricsResults(
+@@ -855,7 +815,7 @@ private suspend fun fetchLyricsResults(
  }
  
  private suspend fun resolvePlayer(
@@ -234,7 +234,7 @@ index 069877c1..90561163 100644
      request: PlayerRequest,
  ) = run {
      val quality =
-@@ -903,7 +863,7 @@ private suspend fun resolvePlayer(
+@@ -905,7 +865,7 @@ private suspend fun resolvePlayer(
      // a cached resource carries the same rejected token, so a
      // retry must re-resolve under a fresh identity with
      // freshly supplied tokens.

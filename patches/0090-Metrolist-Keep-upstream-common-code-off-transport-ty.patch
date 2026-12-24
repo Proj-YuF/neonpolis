@@ -1,8 +1,7 @@
-From 0394069c30d83566f1d24267e930d97c7c21d8c3 Mon Sep 17 00:00:00 2001
+From d4ec3d6c2a3430dc850e3929c3a1089f6be05569 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 090/115] [Metrolist] Keep upstream common code off transport
- types
+Subject: [PATCH 090/130] [Metrolist] Keep upstream common code off transport types
 
 Upstream common code reached for the direct repository,
 and the playlist parser. RemoteApi takes the
@@ -39,7 +38,7 @@ index 8457c462..b432da86 100644
  ) {
      private val importManager = PlaylistImportManager(database, repository)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
-index bdcd9496..04c01627 100644
+index cb76a487..35b2d7c5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 @@ -16,7 +16,6 @@ import coil3.request.ImageResult
@@ -60,10 +59,10 @@ index bdcd9496..04c01627 100644
                      val failure = result
                      return sizedRequest.refreshArtwork { sizedRequest.refreshPlaylistCover(playlistId, failure) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
-index 70d724fc..af4b5348 100644
+index 80a0d76b..ce655730 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
-@@ -244,3 +244,8 @@ internal fun videoArtworkFallbackUrl(url: String): String? {
+@@ -235,3 +235,8 @@ internal fun videoArtworkFallbackUrl(url: String): String? {
      // hqdefault and sddefault bake letterboxing into the image; mqdefault keeps the bar-free frame.
      return url.replaceRange(path.range, "${path.groupValues[1]}mqdefault${path.groupValues[3]}")
  }

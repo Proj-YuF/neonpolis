@@ -1,7 +1,7 @@
-From b2f380212e98110400a36488c27c67fd66377271 Mon Sep 17 00:00:00 2001
+From e5e1b666aca0f4e82fa4a19aa9cc87225fa72b8b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:39 +0000
-Subject: [PATCH 099/115] [Web] Keep a download that errors in playback
+Subject: [PATCH 099/130] [Web] Keep a download that errors in playback
 
 A downloaded song played from the Downloaded folder
 could disappear from it. The audio error path treated
@@ -235,7 +235,7 @@ index caadea9f..d23226d6 100644
  class DownloadedFile(
      val fileName: String,
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 96974ef1..b7b3c033 100644
+index 054b59fc..ce08b02a 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -270,6 +270,24 @@ class WebPlaybackController(
@@ -363,7 +363,7 @@ index 96974ef1..b7b3c033 100644
                  audioLoad(audio, url.toJsString())
                  audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
                  audioPlay(audio)
-@@ -1264,8 +1297,14 @@ class WebPlaybackController(
+@@ -1267,8 +1300,14 @@ class WebPlaybackController(
                  loudnessDb = null
                  perceptualLoudnessDb = null
              }
@@ -380,7 +380,7 @@ index 96974ef1..b7b3c033 100644
              if (url.isNullOrBlank()) {
                  val state = mutableState.value
                  if (Settings.shared.autoSkipNextOnError &&
-@@ -1280,6 +1319,7 @@ class WebPlaybackController(
+@@ -1283,6 +1322,7 @@ class WebPlaybackController(
                  }
                  return@launch
              }
@@ -388,7 +388,7 @@ index 96974ef1..b7b3c033 100644
              audioLoad(audio, url.toJsString())
              audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
              audioSetPreservesPitch(audio, !Settings.shared.varispeed)
-@@ -1335,6 +1375,7 @@ class WebPlaybackController(
+@@ -1338,6 +1378,7 @@ class WebPlaybackController(
          generation++
          sleepTimer.cancel()
          audioClear(audio)

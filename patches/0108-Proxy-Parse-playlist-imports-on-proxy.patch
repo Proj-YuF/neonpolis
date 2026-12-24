@@ -1,7 +1,7 @@
-From 5ab8d4b7ee7280ded9f7ab9d7f4df665ded63c7b Mon Sep 17 00:00:00 2001
+From fa7c54659ecc40ea60de186ca335ea13ff00463b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 108/115] [Proxy] Parse playlist imports on proxy
+Subject: [PATCH 108/130] [Proxy] Parse playlist imports on proxy
 
 Provider playlist pages cannot be read directly by a browser.
 Add a bounded, rate-limited parser endpoint and its typed
@@ -19,7 +19,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 687e7f7d..3a3639ef 100644
+index d4a5ee44..b86a60f8 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -45,6 +45,7 @@ import com.metrolist.shared.api.proxy.LyricsRequest
@@ -195,10 +195,10 @@ index 00000000..ac014d0c
 +        }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index ef4df177..e024ff46 100644
+index 4f64234c..d0285c8b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-@@ -502,3 +502,37 @@ typealias SaveEpisodeResponse = ValueResponse<Boolean>
+@@ -503,3 +503,37 @@ typealias SaveEpisodeResponse = ValueResponse<Boolean>
  typealias MarkEpisodePlayedResponse = ValueResponse<Boolean>
  typealias SetEpisodeSavedResponse = ValueResponse<String>
  typealias GetNewPodcastEpisodesResponse = List<SongItem>

@@ -1,7 +1,7 @@
-From bba7f987ffe72b5441e9ba6600324ddced7e1ccf Mon Sep 17 00:00:00 2001
+From dd10762e648cf547eeb5b56977a9b3eb1702ebbf Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 110/115] [Web] Restore backup import UI
+Subject: [PATCH 110/130] [Web] Restore backup import UI
 
 The web backup page was a reimplementation that kept only
 create and restore. Android's screen also shares the
@@ -50,10 +50,10 @@ Assisted-By: Meta
 ---
  .../ListenTogetherSettingsComponents.kt       |    9 +-
  .../shared/ui/settings/BackupRestorePage.kt   |  246 ++--
- .../ui/settings/PlaylistImportSettings.kt     | 1102 +++++++++++++++++
+ .../ui/settings/PlaylistImportSettings.kt     | 1117 +++++++++++++++++
  .../metrolist/shared/MainViewController.kt    |    6 +-
- .../ui/settings/IosPlaylistImportSettings.kt  |  549 --------
- 5 files changed, 1248 insertions(+), 664 deletions(-)
+ .../ui/settings/IosPlaylistImportSettings.kt  |  560 ---------
+ 5 files changed, 1263 insertions(+), 675 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
  delete mode 100644 shared/src/iosMain/kotlin/com/metrolist/shared/ui/settings/IosPlaylistImportSettings.kt
 
@@ -423,10 +423,10 @@ index f69d6523..9047ee68 100644
                          },
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
 new file mode 100644
-index 00000000..0b96aee5
+index 00000000..12ccd3ac
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
-@@ -0,0 +1,1102 @@
+@@ -0,0 +1,1117 @@
 +@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 +
 +package com.metrolist.shared.ui.settings
@@ -516,17 +516,12 @@ index 00000000..0b96aee5
 +import com.metrolist.shared.generated.resources.import_paste_tidal_prompt
 +import com.metrolist.shared.generated.resources.import_paste_youtube_link
 +import com.metrolist.shared.generated.resources.import_provider_amazon
-+import com.metrolist.shared.generated.resources.import_provider_amazon_desc
 +import com.metrolist.shared.generated.resources.import_provider_apple_music
-+import com.metrolist.shared.generated.resources.import_provider_apple_music_desc
 +import com.metrolist.shared.generated.resources.import_provider_deezer
-+import com.metrolist.shared.generated.resources.import_provider_deezer_desc
 +import com.metrolist.shared.generated.resources.import_provider_file
 +import com.metrolist.shared.generated.resources.import_provider_file_desc
 +import com.metrolist.shared.generated.resources.import_provider_spotify
-+import com.metrolist.shared.generated.resources.import_provider_spotify_desc
 +import com.metrolist.shared.generated.resources.import_provider_tidal
-+import com.metrolist.shared.generated.resources.import_provider_tidal_desc
 +import com.metrolist.shared.generated.resources.import_provider_youtube
 +import com.metrolist.shared.generated.resources.import_provider_youtube_desc
 +import com.metrolist.shared.generated.resources.import_source_text_file
@@ -546,6 +541,7 @@ index 00000000..0b96aee5
 +import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 +import com.metrolist.shared.generated.resources.track
 +import com.metrolist.shared.generated.resources.youtube_music
++import com.metrolist.shared.musiclink.PendingPlaylistImport
 +import com.metrolist.shared.playlistimport.CsvPlaylist
 +import com.metrolist.shared.playlistimport.ImportErrorKey
 +import com.metrolist.shared.playlistimport.ImportException
@@ -605,12 +601,12 @@ index 00000000..0b96aee5
 +            PlaylistImportProvider.FILE -> Res.string.import_provider_file
 +        })
 +        val description = stringResource(when (provider) {
-+            PlaylistImportProvider.SPOTIFY -> Res.string.import_provider_spotify_desc
-+            PlaylistImportProvider.APPLE_MUSIC -> Res.string.import_provider_apple_music_desc
++            PlaylistImportProvider.SPOTIFY -> Res.string.import_paste_spotify_link
++            PlaylistImportProvider.APPLE_MUSIC -> Res.string.import_paste_apple_music_link
 +            PlaylistImportProvider.YOUTUBE -> Res.string.import_provider_youtube_desc
-+            PlaylistImportProvider.DEEZER -> Res.string.import_provider_deezer_desc
-+            PlaylistImportProvider.TIDAL -> Res.string.import_provider_tidal_desc
-+            PlaylistImportProvider.AMAZON -> Res.string.import_provider_amazon_desc
++            PlaylistImportProvider.DEEZER -> Res.string.import_paste_deezer_link
++            PlaylistImportProvider.TIDAL -> Res.string.import_paste_tidal_prompt
++            PlaylistImportProvider.AMAZON -> Res.string.import_paste_amazon_prompt
 +            PlaylistImportProvider.FILE -> Res.string.import_provider_file_desc
 +        })
 +        SettingsSubScreenItem(title = title, description = description, enabled = enabled, onClick = { onSelect(provider) })
@@ -691,12 +687,12 @@ index 00000000..0b96aee5
 +        PlaylistImportProvider.FILE -> Res.string.import_paste_youtube_hint
 +    })
 +    val providerDescription = stringResource(when (selectedProvider) {
-+        PlaylistImportProvider.SPOTIFY -> Res.string.import_provider_spotify_desc
-+        PlaylistImportProvider.APPLE_MUSIC -> Res.string.import_provider_apple_music_desc
++        PlaylistImportProvider.SPOTIFY -> Res.string.import_paste_spotify_link
++        PlaylistImportProvider.APPLE_MUSIC -> Res.string.import_paste_apple_music_link
 +        PlaylistImportProvider.YOUTUBE -> Res.string.import_provider_youtube_desc
-+        PlaylistImportProvider.DEEZER -> Res.string.import_provider_deezer_desc
-+        PlaylistImportProvider.TIDAL -> Res.string.import_provider_tidal_desc
-+        PlaylistImportProvider.AMAZON -> Res.string.import_provider_amazon_desc
++        PlaylistImportProvider.DEEZER -> Res.string.import_paste_deezer_link
++        PlaylistImportProvider.TIDAL -> Res.string.import_paste_tidal_prompt
++        PlaylistImportProvider.AMAZON -> Res.string.import_paste_amazon_prompt
 +        PlaylistImportProvider.FILE -> Res.string.import_provider_file_desc
 +    })
 +    val scope = rememberCoroutineScope()
@@ -813,6 +809,16 @@ index 00000000..0b96aee5
 +                    if (operation === currentJob) operation = null
 +                }
 +            }
++    }
++
++    val pendingPlaylistLink by PendingPlaylistImport.url.collectAsState()
++    LaunchedEffect(pendingPlaylistLink, operation) {
++        if (pendingPlaylistLink == null || operation != null) return@LaunchedEffect
++        PendingPlaylistImport.take()?.let {
++            input = it
++            showInput = false
++            loadPlaylist()
++        }
 +    }
 +
 +    fun startImport(
@@ -1179,6 +1185,15 @@ index 00000000..0b96aee5
 +            }
 +    }
 +
++    val pendingPlaylistLink by PendingPlaylistImport.url.collectAsState()
++    LaunchedEffect(pendingPlaylistLink, operation) {
++        if (pendingPlaylistLink == null || operation != null) return@LaunchedEffect
++        PendingPlaylistImport.take()?.let {
++            input = it
++            loadPlaylist()
++        }
++    }
++
 +    fun startImport(
 +        target: PlaylistImportManager.Destination,
 +        skipDuplicateCheck: Boolean = false,
@@ -1530,13 +1545,13 @@ index 00000000..0b96aee5
 +    }
 +}
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
-index 3f0a1538..aabef338 100644
+index 2837b2ac..2c3161f7 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
-@@ -101,11 +101,12 @@ import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
- import com.metrolist.shared.ui.onboarding.IosOnboarding
+@@ -108,11 +108,12 @@ import com.metrolist.shared.ui.onboarding.IosOnboarding
  import com.metrolist.shared.ui.settings.BackupRestorePage
  import com.metrolist.shared.ui.settings.BackupRestoreStatus
+ import com.metrolist.shared.ui.settings.IosAppearanceProvider
 +import com.metrolist.shared.ui.settings.IosKeepScreenOnEffect
  import com.metrolist.shared.ui.settings.IosNativeFiles
 -import com.metrolist.shared.ui.settings.IosPlaylistImportSettings
@@ -1547,7 +1562,7 @@ index 3f0a1538..aabef338 100644
  import com.metrolist.shared.ui.settings.SettingsChoice
  import com.metrolist.shared.ui.settings.SettingsPageId
  import com.metrolist.shared.ui.theme.IosDensityProvider
-@@ -668,10 +669,11 @@ private fun MetrolistIOSContent() {
+@@ -688,10 +689,11 @@ private fun MetrolistIOSContent() {
                                          TextButton(onClick = { showPlaylistImporter = false }, shapes = ButtonDefaults.shapes()) {
                                              Text(stringResource(Res.string.back))
                                          }
@@ -1562,10 +1577,10 @@ index 3f0a1538..aabef338 100644
                                          BackupRestorePage(
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/settings/IosPlaylistImportSettings.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/settings/IosPlaylistImportSettings.kt
 deleted file mode 100644
-index 8004f3aa..00000000
+index 07517d60..00000000
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/settings/IosPlaylistImportSettings.kt
 +++ /dev/null
-@@ -1,549 +0,0 @@
+@@ -1,560 +0,0 @@
 -@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 -
 -package com.metrolist.shared.ui.settings
@@ -1589,6 +1604,7 @@ index 8004f3aa..00000000
 -import androidx.compose.material3.TextButton
 -import androidx.compose.runtime.Composable
 -import androidx.compose.runtime.DisposableEffect
+-import androidx.compose.runtime.LaunchedEffect
 -import androidx.compose.runtime.collectAsState
 -import androidx.compose.runtime.getValue
 -import androidx.compose.runtime.mutableStateOf
@@ -1641,6 +1657,7 @@ index 8004f3aa..00000000
 -import com.metrolist.shared.generated.resources.playlist_url
 -import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 -import com.metrolist.shared.generated.resources.track
+-import com.metrolist.shared.musiclink.PendingPlaylistImport
 -import com.metrolist.shared.playlistimport.CsvPlaylist
 -import com.metrolist.shared.playlistimport.ImportErrorKey
 -import com.metrolist.shared.playlistimport.ImportException
@@ -1771,6 +1788,15 @@ index 8004f3aa..00000000
 -                    if (operation === currentJob) operation = null
 -                }
 -            }
+-    }
+-
+-    val pendingPlaylistLink by PendingPlaylistImport.url.collectAsState()
+-    LaunchedEffect(pendingPlaylistLink, operation) {
+-        if (pendingPlaylistLink == null || operation != null) return@LaunchedEffect
+-        PendingPlaylistImport.take()?.let {
+-            input = it
+-            loadPlaylist()
+-        }
 -    }
 -
 -    fun startImport(

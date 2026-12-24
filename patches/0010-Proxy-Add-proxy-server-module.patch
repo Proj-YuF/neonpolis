@@ -1,7 +1,7 @@
-From 40955e6e5747e2f2cfd0d5530a009f1d0d7e2bf4 Mon Sep 17 00:00:00 2001
+From aadf5beba96220680eae86578cb8d78c0c0615b4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 010/115] [Proxy] Add proxy server module
+Subject: [PATCH 010/130] [Proxy] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -51,11 +51,11 @@ Assisted-By: Meta
  gradle/libs.versions.toml                     |   3 +
  proxy/build.gradle.kts                        |  61 ++
  .../main/kotlin/com/metrolist/proxy/Errors.kt | 200 +++++
- .../main/kotlin/com/metrolist/proxy/Main.kt   | 767 ++++++++++++++++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 769 ++++++++++++++++++
  .../main/kotlin/com/metrolist/proxy/Media.kt  | 578 +++++++++++++
  .../kotlin/com/metrolist/proxy/Sessions.kt    | 319 ++++++++
  settings.gradle.kts                           |   1 +
- 8 files changed, 1930 insertions(+)
+ 8 files changed, 1932 insertions(+)
  create mode 100644 proxy/build.gradle.kts
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
@@ -75,7 +75,7 @@ index 5f844cdd..4c390023 100644
      alias(libs.plugins.kotlin.serialization) apply false
      alias(libs.plugins.android.application) apply false
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 66f05679..827855e7 100644
+index ab73e80f..655ba2d1 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
@@ -370,10 +370,10 @@ index 00000000..4cbef755
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 new file mode 100644
-index 00000000..6f7f774f
+index 00000000..d665c597
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-@@ -0,0 +1,767 @@
+@@ -0,0 +1,769 @@
 +package com.metrolist.proxy
 +
 +import com.metrolist.shared.api.PlaylistPage
@@ -991,9 +991,11 @@ index 00000000..6f7f774f
 +    val order = request.order.ifEmpty { LyricsProvider.userConfigurable }
 +    val enabled =
 +        request.enabledProviders.ifEmpty { LyricsProvider.userConfigurable }.toSet()
-+    return LyricsProvider.automaticFetchOrder(
-+        LyricsProvider.preferredProvidersForFetch(order, enabled, request.captionsEnabled),
-+    )
++    val userEnabled = order.filter { it in enabled }
++    val fallbacks =
++        listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE)
++            .filter { it != LyricsProvider.YOUTUBESUBTITLE || request.captionsEnabled }
++    return if (userEnabled.isEmpty()) fallbacks else (userEnabled + fallbacks).distinct()
 +}
 +
 +private suspend fun fetchLyrics(
@@ -1027,7 +1029,7 @@ index 00000000..6f7f774f
 +                    song.id,
 +                    provider,
 +                    song.isVideoSong,
-+                    singleAttempt = provider in LyricsProvider.lyprioFallbacks,
++                    singleAttempt = provider in LyricsProvider.singleAttemptProviders,
 +                ) ?: continue
 +            if (result.lyrics.isBlank()) continue
 +            if (best == null) best = result
@@ -2051,7 +2053,7 @@ index 00000000..74080e01
 +
 +private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index 6e2196bb..c2387b88 100644
+index f4549ae4..c3d22e1f 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {
