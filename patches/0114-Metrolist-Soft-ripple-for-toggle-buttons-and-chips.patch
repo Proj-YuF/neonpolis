@@ -1,0 +1,253 @@
+From d1f6f1c44046157b73bad1dac3a3a98967fa6b18 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:24:17 -0600
+Subject: [PATCH 114/130] [Metrolist] Soft ripple for toggle buttons and chips
+
+Material3 ToggleButton draws the stock Compose ripple
+internally and ignores LocalIndication; it is also the
+surface behind the expressive filter chips, and there are
+no Material3 chips in use. Add a same-name wrapper that
+disables the stock ripple for its subtree
+(LocalRippleConfiguration provides null) and overlays the
+Material Web soft ripple with the checked or unchecked
+shape and content colour, sharing the interaction source.
+Call sites change only their import. ButtonGroup and
+SplitButtonLayout are containers whose inner buttons are
+covered by the button and toggle families.
+
+This patch is one surface family and can be dropped on its
+own; dropping it restores stock ripple on toggle buttons
+and chips only.
+
+Assisted-By: Meta
+
+---
+ .../android/ui/screens/RecognitionScreen.kt   |  2 +-
+ .../shared/ui/components/ChipShelf.kt         |  2 +-
+ .../ui/components/PlaylistHeaderActions.kt    |  2 +-
+ .../shared/ui/components/SegmentedToggle.kt   |  2 +-
+ .../ui/components/StaticPlayerButtonShapes.kt |  2 +-
+ .../softripple/SoftToggleButtons.kt           | 75 +++++++++++++++++++
+ .../ui/listentogether/ListenTogetherScreen.kt |  2 +-
+ .../shared/ui/player/PlayerLayout.kt          |  2 +-
+ .../shared/ui/player/PlayerScreen.kt          |  2 +-
+ .../shared/ui/screens/LibraryContent.kt       |  2 +-
+ .../shared/ui/screens/StatisticsScreen.kt     |  2 +-
+ 11 files changed, 85 insertions(+), 10 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
+
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+index 51d03d5b..83ddafdd 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+@@ -69,7 +69,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import com.metrolist.shared.ui.components.softripple.TextButton
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonColors
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.material3.ToggleButtonShapes
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
+index f24d408a..53d276b0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
+@@ -14,7 +14,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+index 23473f1a..af3e9769 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+@@ -22,7 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
+index 981f7dcc..776a1255 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
+@@ -10,7 +10,7 @@ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
+index b6f2d5d8..6edd7605 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
+@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.material3.ToggleButtonShapes
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
+new file mode 100644
+index 00000000..c250fb02
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
+@@ -0,0 +1,75 @@
++package com.metrolist.shared.ui.components.softripple
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.indication
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.material3.LocalRippleConfiguration
++import androidx.compose.material3.ToggleButton as M3ToggleButton
++import androidx.compose.material3.ToggleButtonColors
++import androidx.compose.material3.ToggleButtonDefaults
++import androidx.compose.material3.ToggleButtonElevation
++import androidx.compose.material3.ToggleButtonShapes
++import androidx.compose.material3.ToggleButtonSize
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import com.metrolist.shared.ui.components.softRippleIndication
++
++/**
++ * Soft-ripple replacement for Material3 ToggleButton, which is also the
++ * surface behind the expressive filter chips. ButtonGroup and
++ * SplitButtonLayout are containers; the buttons inside them are wrapped by
++ * the button and toggle families. See SoftButtons.kt for the mechanism;
++ * dropping this patch restores stock ripple on toggle buttons and chips
++ * only.
++ */
++
++@Composable
++fun ToggleButton(
++    checked: Boolean,
++    onCheckedChange: (Boolean) -> Unit,
++    modifier: Modifier = Modifier,
++    buttonSize: ToggleButtonSize = ToggleButtonDefaults.size,
++    enabled: Boolean = true,
++    icon: @Composable (() -> Unit)? = null,
++    shapes: ToggleButtonShapes = ToggleButtonDefaults.shapesFor(buttonSize),
++    colors: ToggleButtonColors = ToggleButtonDefaults.colors(),
++    elevation: ToggleButtonElevation? = ToggleButtonDefaults.elevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues =
++        ToggleButtonDefaults.contentPaddingFor(buttonSize, hasStartIcon = icon != null),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color =
++                when {
++                    !enabled -> colors.disabledContentColor
++                    checked -> colors.checkedContentColor
++                    else -> colors.contentColor
++                },
++            shape = if (checked) shapes.checkedShape else shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ToggleButton(
++            checked = checked,
++            onCheckedChange = onCheckedChange,
++            modifier = modifier.indication(source, indication),
++            buttonSize = buttonSize,
++            enabled = enabled,
++            icon = icon,
++            shapes = shapes,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+index 9dede928..6f0afcb1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+@@ -75,7 +75,7 @@ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import com.metrolist.shared.ui.components.softripple.TextButton
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.material3.ToggleButtonShapes
+ import androidx.compose.material3.TopAppBar
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+index e752063c..f78a80c3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+@@ -62,7 +62,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+index 817aacf5..ac58c58a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+@@ -89,7 +89,7 @@ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+index 4a709013..18e3cd0e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+@@ -43,7 +43,7 @@ import androidx.compose.material3.SplitButtonDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import com.metrolist.shared.ui.components.softripple.TextButton
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.Immutable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+index 02d72704..54bcc191 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+@@ -58,7 +58,7 @@ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ToggleButton
++import com.metrolist.shared.ui.components.softripple.ToggleButton
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.carousel.CarouselDefaults
+ import androidx.compose.material3.carousel.CarouselState
+-- 
+2.43.0
+
+

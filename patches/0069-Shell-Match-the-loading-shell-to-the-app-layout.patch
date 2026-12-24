@@ -1,0 +1,237 @@
+From b8b9c9809de8f21573bfab91546e9d6fbfe0384c Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:15:17 +0000
+Subject: [PATCH 069/130] [Shell] Match the loading shell to the app layout
+
+The HTML shell was a generic mobile skeleton at every
+size: five list rows, a four-pill bottom nav (the app
+has three tabs), no chip row, banner, or grid, and the
+same stretched layout on desktop with no rail. It also
+sized with fixed positioning only, so mobile browser
+chrome and the on-screen keyboard could break it, and
+pull-to-refresh could fight the app.
+
+The shell now mirrors the home layout. Compact: header,
+48px chip row with 32px pills, a radius-24
+primary-container banner card, a 50px section header, a
+three-column tile grid, a 66px mini-player pill, and a
+56px bottom nav with three items. From 600px a 96px
+navigation rail replaces the bottom nav; from 840px
+content padding widens and the grid densifies; from
+1200px the rail expands to 220px. Content is capped at
+1200px and centred, with no bottom nav on desktop.
+
+Sizing uses dvw/dvh, the viewport meta adds
+interactive-widget=resizes-content beside
+viewport-fit=cover, overscroll-behavior is none on the
+whole shell, and edge UI pads by the safe-area insets.
+The Compose host tracks the dynamic viewport size.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/index.html | 153 ++++++++++++++++-----
+ 1 file changed, 118 insertions(+), 35 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index de90b26b..cf09dcda 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -2,7 +2,8 @@
+ <html lang="en">
+ <head>
+ <meta charset="utf-8">
+-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
++<meta name="referrer" content="no-referrer">
++<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+ <title>Metrolist</title>
+ <meta name="description" content="Metrolist web player">
+ <link rel="manifest" href="manifest.webmanifest">
+@@ -36,46 +37,128 @@ window.addEventListener('appinstalled',function(){
+ });
+ </script>
+ <style>
+-:root{color-scheme:light dark;--bg:#fef7ff;--surface:#f3edf7;--bar:#e8def8;--line:#cac4d0;--accent:#6750a4}
+-@media(prefers-color-scheme:dark){:root{--bg:#141218;--surface:#211f26;--bar:#2b2930;--line:#49454f;--accent:#d0bcff}}
+-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg)}
+-#root{position:fixed;inset:0}
+-#shell{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:1}
+-#shell .top{height:64px;display:flex;align-items:center;gap:16px;padding:0 20px}
+-#shell .dot{width:36px;height:36px;border-radius:50%;background:var(--bar)}
+-#shell .pill{height:20px;width:180px;border-radius:10px;background:var(--bar)}
+-#shell .rows{flex:1;padding:12px 20px;display:flex;flex-direction:column;gap:18px;overflow:hidden}
+-#shell .row{display:flex;gap:16px;align-items:center}
+-#shell .thumb{width:56px;height:56px;border-radius:12px;background:var(--surface);flex:none}
+-#shell .lines{flex:1;display:flex;flex-direction:column;gap:10px}
+-#shell .line{height:14px;border-radius:7px;background:var(--surface)}
+-#shell .line.short{width:45%}
+-#shell .mini{height:72px;margin:0 12px 12px;border-radius:16px;background:var(--surface);display:flex;align-items:center;gap:16px;padding:0 16px}
+-#shell .nav{height:64px;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center}
+-#shell .nav i{width:44px;height:32px;border-radius:16px;background:var(--surface)}
+-#shell .spin{position:absolute;inset:0;margin:auto;width:48px;height:48px;animation:rot 1.4s linear infinite}
+-#shell .spin circle{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:90 60;animation:dash 1.4s ease-in-out infinite}
+-@keyframes rot{to{transform:rotate(360deg)}}
+-@keyframes dash{0%{stroke-dasharray:1 150;stroke-dashoffset:0}50%{stroke-dasharray:90 150;stroke-dashoffset:-35}100%{stroke-dasharray:90 150;stroke-dashoffset:-124}}
+-@media(prefers-reduced-motion:reduce){#shell .spin,#shell .spin circle{animation:none}}
++/* Material Web (labs/gb) system color tokens, baseline scheme.
++   Colour values from labs/gb/styles/color token sheets. */
++:root{
++  color-scheme:light dark;
++  --md-sys-color-primary:light-dark(#6750a4,#d0bcff);
++  --md-sys-color-primary-container:light-dark(#eaddff,#4f378b);
++  --md-sys-color-on-primary-container:light-dark(#21005d,#eaddff);
++  --md-sys-color-secondary-container:light-dark(#e8def8,#4a4458);
++  --md-sys-color-on-secondary-container:light-dark(#1d192b,#e8def8);
++  --md-sys-color-surface:light-dark(#fef7ff,#141218);
++  --md-sys-color-surface-bright:light-dark(#fef7ff,#3b383e);
++  --md-sys-color-surface-container:light-dark(#f3edf7,#211f26);
++  --md-sys-color-surface-container-highest:light-dark(#e6e0e9,#36343b);
++  --md-sys-color-on-surface:light-dark(#1d1b20,#e6e0e9);
++  --md-sys-color-on-surface-variant:light-dark(#49454f,#cac4d0);
++  --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
++}
++*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
++html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
++#root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
++/* ComposeViewport sizes its host element at 100%; pin it to the dynamic
++   viewport so the canvas never extends under the system bars. */
++#root>compose-component{width:100dvw;height:100dvh}
++/* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
++#shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:Roboto,system-ui,sans-serif}
++#shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}
++#shell .rail .menu{width:48px;height:48px;margin:4px 0;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
++#shell .rail .items{display:flex;flex-direction:column;gap:12px;margin-top:8px}
++#shell .rail .item{display:flex;flex-direction:column;align-items:center;gap:4px}
++#shell .rail .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
++#shell .rail .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
++#shell .rail .lab{width:36px;height:12px;border-radius:6px;background:var(--md-sys-color-surface-container-highest)}
++#shell .main{flex:1;min-width:0;display:flex;flex-direction:column;padding-right:env(safe-area-inset-right,0px)}
++#shell .top{height:calc(64px + env(safe-area-inset-top,0px));flex:none;display:flex;align-items:center;background:var(--md-sys-color-surface-container);padding:env(safe-area-inset-top,0px) 4px 0 16px}
++#shell .top .title{font-size:22px;line-height:28px;font-weight:500;color:var(--md-sys-color-on-surface)}
++#shell .top .acts{margin-left:auto;display:flex}
++#shell .top .act{width:48px;height:48px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
++#shell .scroll{flex:1;min-height:0;overflow:hidden}
++#shell .content{width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
++#shell .block{background:var(--md-sys-color-surface-container-highest);flex:none;position:relative;overflow:hidden}
++#shell .block::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--md-sys-color-surface) 45%,transparent) 50%,transparent 70%);transform:translateX(-100%);animation:shimmer 1.6s infinite}
++@keyframes shimmer{to{transform:translateX(100%)}}
++@media(prefers-reduced-motion:reduce){#shell .block::after{animation:none}}
++#shell .chips{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding-left:18px;overflow:hidden}
++#shell .chips .block{height:32px;border-radius:16px}
++#shell .shelf{padding:0 16px 16px;overflow:hidden}
++#shell .shelf.carousel{padding-right:0}
++#shell .stitle{height:50px;display:flex;align-items:center}
++#shell .stitle .block{width:168px;height:22px;border-radius:8px}
++#shell .row{display:flex;gap:6px}
++#shell .row+.row{margin-top:6px}
++#shell .tile{border-radius:12px;aspect-ratio:1}
++#shell .spacer30{height:30px}
++#shell .citem{display:flex;flex-direction:column;gap:6px;flex:none}
++#shell .citem .tile{width:100%}
++#shell .citem .l1{width:85%;height:14px;border-radius:7px;margin-top:2px}
++#shell .citem .l2{width:55%;height:12px;border-radius:6px}
++#shell .nav{height:calc(56px + env(safe-area-inset-bottom,0px));flex:none;background:var(--md-sys-color-surface);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
++#shell .nav .item{flex:1;display:flex;justify-content:center;padding-top:12px}
++#shell .nav .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
++#shell .nav .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
++#shell svg{width:24px;height:24px;fill:currentColor}
++
++#load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:Roboto,system-ui,sans-serif;transition:opacity .3s ease}
++#load-card.fade{opacity:0;pointer-events:none}
++#load-card .t{font-size:16px;line-height:24px;font-weight:500}
++#load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
++#load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
++#load-card .fill{height:100%;width:0;border-radius:2px;background:var(--md-sys-color-primary);transition:width .2s ease}
++#load-card .err{display:none;margin-top:12px;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface)}
++#load-card.stalled .err{display:block}
++#load-card button{margin-top:8px;border:0;border-radius:20px;padding:10px 24px;background:var(--md-sys-color-primary);color:var(--md-sys-color-surface-bright);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer}
++@media(prefers-reduced-motion:reduce){#load-card,#load-card .fill{transition:none}}
++@media(min-width:600px){
++  #shell .rail{display:flex}
++  #shell .nav{display:none}
++}
++@media(min-width:840px){
++  #shell .content{max-width:1400px;gap:16px}
++  #shell .shelf{padding:0 24px 24px}
++  #shell .shelf.carousel{padding-right:0}
++  #shell .stitle{height:60px}
++  #shell .carousel .row{gap:12px}
++}
+ </style>
+ <script src="shell-head.js?__v=dev"></script>
+ <link rel="stylesheet" href="shell.css?__v=dev">
+ </head>
+ <body>
+ <div id="root"></div>
++<!-- Shell icons: Material Symbols Rounded SVGs from fonts.google.com (Apache-2.0), vendored inline. -->
+ <div id="shell" aria-hidden="true">
+-  <div class="top"><div class="dot"></div><div class="pill"></div></div>
+-  <div class="rows">
+-    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
+-    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
+-    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
+-    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
+-    <div class="row"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
++  <div class="rail">
++    <div class="menu"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-240q-17 0-28.5-11.5T120-280q0-17 11.5-28.5T160-320h640q17 0 28.5 11.5T840-280q0 17-11.5 28.5T800-240H160Zm0-200q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h640q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440H160Zm0-200q-17 0-28.5-11.5T120-680q0-17 11.5-28.5T160-720h640q17 0 28.5 11.5T840-680q0 17-11.5 28.5T800-640H160Z"/></svg></div>
++    <div class="items">
++      <div class="item sel"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-200v-360q0-19 8.5-36t23.5-28l240-180q21-16 48-16t48 16l240 180q15 11 23.5 28t8.5 36v360q0 33-23.5 56.5T720-120H600q-17 0-28.5-11.5T560-160v-200q0-17-11.5-28.5T520-400h-80q-17 0-28.5 11.5T400-360v200q0 17-11.5 28.5T360-120H240q-33 0-56.5-23.5T160-200Z"/></svg></div><div class="lab"></div></div>
++      <div class="item"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M380-320q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l224 224q11 11 11 28t-11 28q-11 11-28 11t-28-11L532-372q-30 24-69 38t-83 14Zm0-80q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg></div><div class="lab"></div></div>
++      <div class="item"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M500-360q42 0 71-29t29-71v-220h80q17 0 28.5-11.5T720-720q0-17-11.5-28.5T680-760h-80q-17 0-28.5 11.5T560-720v180q-13-10-28-15t-32-5q-42 0-71 29t-29 71q0 42 29 71t71 29ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z"/></svg></div><div class="lab"></div></div>
++    </div>
+   </div>
+-  <svg class="spin" viewBox="0 0 50 50"><circle cx="25" cy="25" r="20"></circle></svg>
+-  <div class="mini"><div class="thumb"></div><div class="lines"><div class="line"></div><div class="line short"></div></div></div>
+-  <div class="nav"><i></i><i></i><i></i><i></i></div>
++  <div class="main">
++    <div class="top">
++      <div class="title">Home</div>
++      <div class="acts">
++        <div class="act"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M40-272q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v32q0 33-23.5 56.5T600-160H120q-33 0-56.5-23.5T40-240v-32Zm800 112H738q11-18 16.5-38.5T760-240v-40q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v40q0 33-23.5 56.5T840-160ZM247-527q-47-47-47-113t47-113q47-47 113-47t113 47q47 47 47 113t-47 113q-47 47-113 47t-113-47Zm466 0q-47 47-113 47-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113q0 66-47 113ZM120-240h480v-32q0-11-5.5-20T580-306q-54-27-109-40.5T360-360q-56 0-111 13.5T140-306q-9 5-14.5 14t-5.5 20v32Zm296.5-343.5Q440-607 440-640t-23.5-56.5Q393-720 360-720t-56.5 23.5Q280-673 280-640t23.5 56.5Q327-560 360-560t56.5-23.5ZM360-240Zm0-400Z"/></svg></div>
++        <div class="act"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M234-276q51-39 114-61.5T480-360q69 0 132 22.5T726-276q35-41 54.5-93T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 59 19.5 111t54.5 93Zm146.5-204.5Q340-521 340-580t40.5-99.5Q421-720 480-720t99.5 40.5Q620-639 620-580t-40.5 99.5Q539-440 480-440t-99.5-40.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm100-95.5q47-15.5 86-44.5-39-29-86-44.5T480-280q-53 0-100 15.5T294-220q39 29 86 44.5T480-160q53 0 100-15.5ZM523-537q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm-43-43Zm0 360Z"/></svg></div>
++      </div>
++    </div>
++    <div class="scroll"><div class="content" id="shell-content"></div></div>
++    <div class="nav">
++      <div class="item sel"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-200v-360q0-19 8.5-36t23.5-28l240-180q21-16 48-16t48 16l240 180q15 11 23.5 28t8.5 36v360q0 33-23.5 56.5T720-120H600q-17 0-28.5-11.5T560-160v-200q0-17-11.5-28.5T520-400h-80q-17 0-28.5 11.5T400-360v200q0 17-11.5 28.5T360-120H240q-33 0-56.5-23.5T160-200Z"/></svg></div></div>
++      <div class="item"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M380-320q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l224 224q11 11 11 28t-11 28q-11 11-28 11t-28-11L532-372q-30 24-69 38t-83 14Zm0-80q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg></div></div>
++      <div class="item"><div class="ind"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M500-360q42 0 71-29t29-71v-220h80q17 0 28.5-11.5T720-720q0-17-11.5-28.5T680-760h-80q-17 0-28.5 11.5T560-720v180q-13-10-28-15t-32-5q-42 0-71 29t-29 71q0 42 29 71t71 29ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z"/></svg></div></div>
++    </div>
++  </div>
++</div>
++<div id="load-card" role="status" aria-live="polite">
++  <div class="t">Loading Metrolist</div>
++  <div class="row"><span id="lc-time">0.0s</span><span id="lc-count">0 resources</span></div>
++  <div class="row"><span id="lc-bytes">0 B</span><span id="lc-pct"></span></div>
++  <div class="bar"><div class="fill" id="lc-fill"></div></div>
++  <div class="err">Loading seems stalled.<br><button id="lc-retry" type="button">Retry</button></div>
+ </div>
+ <noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
+ <script>
+@@ -101,7 +184,6 @@ window.addEventListener('appinstalled',function(){
+     var tile=(cw-32-6*(tileCols-1))/tileCols;
+     var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
+     var root=document.getElementById('shell-content');
+-    if(!root)return; // shell removed on first Compose frame
+     root.textContent='';
+     var chips=document.createElement('div');chips.className='chips';
+     CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
+@@ -154,7 +236,7 @@ window.addEventListener('appinstalled',function(){
+   var el=function(id){return document.getElementById(id);};
+   function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
+   function render(){
+-    if(done||!el('load-card'))return;
++    if(done)return;
+     el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
+     el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
+     el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
+@@ -384,5 +466,6 @@ window.addEventListener('appinstalled',function(){
+      its deleted Wasm; the versioned URL cannot hit an
+      earlier build's cache entry. -->
+ <script src="metrolist.js?__v=dev"></script>
++<script src="metrolist.js"></script>
+ </body>
+ </html>
+-- 
+2.43.0
+
+

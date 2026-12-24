@@ -1,0 +1,60 @@
+From 4415951a2b4a1e58a049718b67d1920d51a9a4be Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:51:21 +0000
+Subject: [PATCH 103/130] [Brand] Label the web About page WEB Release
+
+The About badges read the visitor's machine and the
+build type. On web the architecture actual returned
+navigator.platform, so the deployed PWA called itself
+"LINUX X86_64" on a Linux desktop, and the release-task
+check that stamps BuildConfig.DEBUG did not recognize
+wasmJsBrowserDistribution, so the production bundle
+also called itself "Debug".
+
+The web architecture is now "web", like the blank
+fallback it replaces, and BrowserDistribution counts as
+a release task. Development executables still stamp
+DEBUG=true.
+
+Assisted-By: Meta
+---
+ shared/build.gradle.kts                                        | 3 ++-
+ .../kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt     | 3 +--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 23f9ef81..1afe5fb0 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -818,7 +818,8 @@ val generateBuildConfig =
+                     name.contains("Release", ignoreCase = true) ||
+                     name.contains("Benchmark", ignoreCase = true) ||
+                     (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
+-                    name.contains("Distributable", ignoreCase = true)
++                    name.contains("Distributable", ignoreCase = true) ||
++                    name.contains("BrowserDistribution", ignoreCase = true)
+             }
+         val metrolistDebugProp =
+             providers
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
+index b592a533..35f50d1c 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
+@@ -2,7 +2,6 @@ package com.metrolist.shared.utils
+ 
+ import com.metrolist.shared.web.jsDevicePixelRatio
+ import com.metrolist.shared.web.jsNavigatorLanguage
+-import com.metrolist.shared.web.jsNavigatorPlatform
+ import com.metrolist.shared.web.jsReload
+ import com.metrolist.shared.web.jsScreenHeight
+ import com.metrolist.shared.web.jsUrlHost
+@@ -35,4 +34,4 @@ actual fun tryOpenUrl(
+ 
+ actual fun getSystemLanguage(): String = jsNavigatorLanguage().toString().substringBefore('-').ifBlank { "en" }
+ 
+-actual fun getAppArchitecture(): String = jsNavigatorPlatform().toString().ifBlank { "web" }
++actual fun getAppArchitecture(): String = "web"
+-- 
+2.43.0
+
+

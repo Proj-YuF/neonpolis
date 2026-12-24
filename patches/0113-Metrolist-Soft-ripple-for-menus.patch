@@ -1,0 +1,655 @@
+From d50817f0ffd8b127546698f2c40287064b6f5fe1 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:24:09 -0600
+Subject: [PATCH 113/130] [Metrolist] Soft ripple for menus
+
+Material3 DropdownMenuItem draws the stock Compose ripple
+internally and ignores LocalIndication. Add a same-name
+wrapper covering all overloads that disables the stock
+ripple for its subtree (LocalRippleConfiguration provides
+null) and overlays the Material Web soft ripple with the
+item's own shape and text colour, sharing the interaction
+source. Call sites change only their import.
+
+The custom grouped menu rows already received the soft
+ripple through LocalIndication but with the default 12dp
+shape; give them an explicit indication in the grouped
+20dp/5dp shape they clip to.
+
+This patch is one surface family and can be dropped on its
+own; dropping it restores stock ripple on menu items only.
+
+Assisted-By: Meta
+
+---
+ .../android/ui/screens/LibraryScreen.kt       |   2 +-
+ .../ui/screens/PodcastLibraryScreen.kt        |   2 +-
+ .../desktop/ui/components/ItemContextMenu.kt  |   2 +-
+ .../metrolist/desktop/ui/components/TopBar.kt |   2 +-
+ .../ui/components/VideoFullscreenOverlay.kt   |   2 +-
+ .../desktop/ui/screens/LibraryScreen.kt       |   2 +-
+ .../ui/components/ConnectedDevicesContent.kt  |   2 +-
+ .../shared/ui/components/HistoryEntryRow.kt   |   2 +-
+ .../ui/components/Material3MenuGroup.kt       |   4 +
+ .../components/PlayerConnectedButtonGroup.kt  |   2 +-
+ .../shared/ui/components/PlayerControls.kt    |   2 +-
+ .../ui/components/PlaylistHeaderActions.kt    |   2 +-
+ .../shared/ui/components/ReorderMenu.kt       |   2 +-
+ .../components/lyrics/LyricsEditorScreen.kt   |   2 +-
+ .../ui/components/softripple/SoftMenus.kt     | 195 ++++++++++++++++++
+ .../shared/ui/equalizer/EqualizerDialog.kt    |   2 +-
+ .../shared/ui/equalizer/MetroEqScreen.kt      |   2 +-
+ .../ui/listentogether/ListenTogetherScreen.kt |   2 +-
+ .../shared/ui/menu/BuiltinPlaylistMenu.kt     |   2 +-
+ .../shared/ui/menu/ContextMediaMenu.kt        |   2 +-
+ .../shared/ui/menu/ExpressiveSelectionMenu.kt |   2 +-
+ .../shared/ui/menu/LyricsSearchDialog.kt      |   2 +-
+ .../shared/ui/mobile/MobileLibrary.kt         |   2 +-
+ .../shared/ui/player/PlayerLayout.kt          |   2 +-
+ .../shared/ui/player/PlayerScreen.kt          |   2 +-
+ .../shared/ui/screens/ArtistScreen.kt         |   2 +-
+ .../shared/ui/screens/LibraryContent.kt       |   2 +-
+ .../shared/ui/screens/PodcastContent.kt       |   2 +-
+ .../shared/ui/screens/StatisticsScreen.kt     |   2 +-
+ .../DesktopPlayerConnectedButtonGroup.kt      |   2 +-
+ 30 files changed, 227 insertions(+), 28 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
+
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+index 964661c4..a6557053 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+@@ -37,7 +37,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+index 99ac4caf..0756998a 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+@@ -30,7 +30,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.DropdownMenuPopup
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
+index c47b6168..9e1dd07a 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
+@@ -32,7 +32,7 @@ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.DropdownMenu
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+index 02bc0b46..53cb6025 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+@@ -59,7 +59,7 @@ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.DropdownMenu
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
+index c9c2423d..03db3f0e 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
+@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ColorScheme
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
+index c05f624c..0c7a4bcb 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
+@@ -26,7 +26,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
+index 90abc1ae..181ec5ef 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import com.metrolist.shared.ui.components.softripple.IconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
+index 252d8e37..456572a8 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
+@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import com.metrolist.shared.ui.components.softripple.IconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
+index e7ae0069..b4efce80 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
+@@ -7,6 +7,7 @@ package com.metrolist.shared.ui.components
+ 
+ import androidx.compose.animation.animateContentSize
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+@@ -22,6 +23,7 @@ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ProvideTextStyle
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Shape
+@@ -90,6 +92,8 @@ private fun Material3MenuItemRow(
+                 .tvFocusHighlight(shape, outlined = true)
+                 .navigationPopupSource(shape)
+                 .clickable(
++                    interactionSource = remember { MutableInteractionSource() },
++                    indication = softRippleIndication(shape = shape),
+                     enabled = item.onClick != null,
+                     onClick = {
+                         haptics.perform(HapticEvent.PRESS)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
+index 52b75715..72617958 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
+@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButtonDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+index 0fc04e71..69618b7e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+@@ -33,7 +33,7 @@ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.ButtonShapes
+ import androidx.compose.material3.ColorScheme
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+index f861f4eb..23473f1a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+@@ -17,7 +17,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
+index f87930c2..9c03ec8f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
+@@ -5,7 +5,7 @@ package com.metrolist.shared.ui.components
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import com.metrolist.shared.ui.components.softripple.IconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
+index 7d23b67e..35098f37 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.BottomAppBar
+ import androidx.compose.material3.CircularProgressIndicator
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
+new file mode 100644
+index 00000000..4fb93414
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
+@@ -0,0 +1,195 @@
++package com.metrolist.shared.ui.components.softripple
++
++import androidx.compose.foundation.indication
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.material3.DropdownMenuItem as M3DropdownMenuItem
++import androidx.compose.material3.LocalRippleConfiguration
++import androidx.compose.material3.MenuDefaults
++import androidx.compose.material3.MenuItemColors
++import androidx.compose.material3.MenuItemShapes
++import androidx.compose.material3.SelectableMenuItemColors
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Shape
++import com.metrolist.shared.ui.components.softRippleIndication
++
++/**
++ * Soft-ripple replacement for Material3 DropdownMenuItem.
++ * See SoftButtons.kt for the mechanism; dropping this patch restores
++ * stock ripple on menu items only.
++ */
++
++@Composable
++fun DropdownMenuItem(
++    text: @Composable () -> Unit,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    leadingIcon: @Composable (() -> Unit)? = null,
++    trailingIcon: @Composable (() -> Unit)? = null,
++    enabled: Boolean = true,
++    colors: MenuItemColors = MenuDefaults.itemColors(),
++    contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.textColor else colors.disabledTextColor,
++            shape = MenuDefaults.itemShapes().shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3DropdownMenuItem(
++            text = text,
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            leadingIcon = leadingIcon,
++            trailingIcon = trailingIcon,
++            enabled = enabled,
++            colors = colors,
++            contentPadding = contentPadding,
++            interactionSource = source,
++        )
++    }
++}
++
++@Composable
++fun DropdownMenuItem(
++    onClick: () -> Unit,
++    text: @Composable () -> Unit,
++    shape: Shape,
++    modifier: Modifier = Modifier,
++    leadingIcon: @Composable (() -> Unit)? = null,
++    trailingContent: @Composable (() -> Unit)? = null,
++    supportingText: @Composable (() -> Unit)? = null,
++    enabled: Boolean = true,
++    colors: MenuItemColors = MenuDefaults.itemColors(),
++    horizontalArrangement: Arrangement.Horizontal =
++        MenuDefaults.DropdownMenuItemHorizontalArrangement,
++    contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.textColor else colors.disabledTextColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3DropdownMenuItem(
++            onClick = onClick,
++            text = text,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            leadingIcon = leadingIcon,
++            trailingContent = trailingContent,
++            supportingText = supportingText,
++            enabled = enabled,
++            colors = colors,
++            horizontalArrangement = horizontalArrangement,
++            contentPadding = contentPadding,
++            interactionSource = source,
++        )
++    }
++}
++
++@Composable
++fun DropdownMenuItem(
++    checked: Boolean,
++    onCheckedChange: (Boolean) -> Unit,
++    text: @Composable () -> Unit,
++    shapes: MenuItemShapes,
++    modifier: Modifier = Modifier,
++    leadingIcon: @Composable (() -> Unit)? = null,
++    checkedLeadingIcon: @Composable (() -> Unit)? = null,
++    trailingContent: @Composable (() -> Unit)? = null,
++    supportingText: @Composable (() -> Unit)? = null,
++    enabled: Boolean = true,
++    colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(),
++    horizontalArrangement: Arrangement.Horizontal =
++        MenuDefaults.DropdownMenuItemHorizontalArrangement,
++    contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color =
++                when {
++                    !enabled -> colors.disabledTextColor
++                    checked -> colors.selectedTextColor
++                    else -> colors.textColor
++                },
++            shape = if (checked) shapes.selectedShape else shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3SelectableDropdownMenuItem(
++            selected = checked,
++            onClick = { onCheckedChange(!checked) },
++            text = text,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            leadingIcon = leadingIcon,
++            selectedLeadingIcon = checkedLeadingIcon,
++            trailingContent = trailingContent,
++            supportingText = supportingText,
++            enabled = enabled,
++            colors = colors,
++            horizontalArrangement = horizontalArrangement,
++            contentPadding = contentPadding,
++            interactionSource = source,
++        )
++    }
++}
++
++@Composable
++fun DropdownMenuItem(
++    selected: Boolean,
++    onClick: () -> Unit,
++    text: @Composable () -> Unit,
++    shapes: MenuItemShapes,
++    modifier: Modifier = Modifier,
++    leadingIcon: @Composable (() -> Unit)? = null,
++    selectedLeadingIcon: @Composable (() -> Unit)? = null,
++    trailingContent: @Composable (() -> Unit)? = null,
++    supportingText: @Composable (() -> Unit)? = null,
++    enabled: Boolean = true,
++    colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(),
++    horizontalArrangement: Arrangement.Horizontal =
++        MenuDefaults.DropdownMenuItemHorizontalArrangement,
++    contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color =
++                when {
++                    !enabled -> colors.disabledTextColor
++                    selected -> colors.selectedTextColor
++                    else -> colors.textColor
++                },
++            shape = if (selected) shapes.selectedShape else shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3SelectableDropdownMenuItem(
++            selected = selected,
++            onClick = onClick,
++            text = text,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            leadingIcon = leadingIcon,
++            selectedLeadingIcon = selectedLeadingIcon,
++            trailingContent = trailingContent,
++            supportingText = supportingText,
++            enabled = enabled,
++            colors = colors,
++            horizontalArrangement = horizontalArrangement,
++            contentPadding = contentPadding,
++            interactionSource = source,
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
+index d8649e65..71fbbfec 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
+@@ -25,7 +25,7 @@ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.material3.AlertDialogDefaults
+ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
+index da609666..fabe0070 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
+@@ -32,7 +32,7 @@ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.ButtonDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+index a0bae1fa..9dede928 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+@@ -56,7 +56,7 @@ import androidx.compose.material3.ButtonColors
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
+index 9cf78218..5bbfdbe0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
+@@ -5,7 +5,7 @@ package com.metrolist.shared.ui.menu
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
+index 48a5b800..0289762b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
+@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
+index f558a1d3..dd188abf 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
+@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MenuDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
+index abd4eb96..bd5bd72a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
+@@ -20,7 +20,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import com.metrolist.shared.ui.components.softripple.IconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
+index 6da91f45..57399fb6 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
+@@ -24,7 +24,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+index 5e26346b..e752063c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+@@ -53,7 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledIconButton
+ import androidx.compose.material3.FilledTonalToggleButtonDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+index deecb2b3..817aacf5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+@@ -79,7 +79,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledIconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
+index 0b01a209..f0ad5344 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
+@@ -41,7 +41,7 @@ import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import com.metrolist.shared.ui.components.softripple.FilledTonalIconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+index 3e87954b..4a709013 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledTonalIconButton
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+index 7b8f13b9..1f11e103 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+@@ -33,7 +33,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuGroup
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.FilledIconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+index 8e4a12ba..02d72704 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+@@ -42,7 +42,7 @@ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
+index 09ac6ef6..8bc57594 100644
+--- a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
++++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
+@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+-import androidx.compose.material3.DropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButtonDefaults
+-- 
+2.43.0
+
+

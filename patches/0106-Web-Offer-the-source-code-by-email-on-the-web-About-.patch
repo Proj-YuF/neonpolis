@@ -1,4 +1,4 @@
-From c064234493b22b60379e04f8ed024e0c849cedf6 Mon Sep 17 00:00:00 2001
+From 5d196dad59244b4dea902afc23548d9422c1bd59 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:43:50 +0000
 Subject: [PATCH 106/130] [Web] Offer the source code by email on the web About page
@@ -24,10 +24,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/screens/SourceCodeOffer.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
-index e13ccc3e..040363b1 100644
+index ba40055e..5b546096 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
-@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.heading
+@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.heading
  import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.ui.text.style.TextAlign
@@ -35,7 +35,7 @@ index e13ccc3e..040363b1 100644
  import androidx.compose.ui.text.style.TextOverflow
  import androidx.compose.ui.unit.Dp
  import androidx.compose.ui.unit.dp
-@@ -290,6 +291,30 @@ fun AboutScreen(
+@@ -295,6 +296,30 @@ fun AboutScreen(
                  textAlign = TextAlign.Center,
                  color = colorScheme.onSurfaceVariant,
              )
@@ -95,4 +95,5 @@ index 00000000..4465f299
 +actual val showSourceCodeEmailOffer: Boolean = true
 -- 
 2.43.0
+
 

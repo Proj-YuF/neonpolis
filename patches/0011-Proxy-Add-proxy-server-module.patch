@@ -1,0 +1,2070 @@
+From b02d75b08c10e597f588be1139404ebd30578d93 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 08:09:24 +0000
+Subject: [PATCH 011/130] [Proxy] Add proxy server module
+
+A client that cannot run the direct implementation has no
+way to reach the catalogue, and the service interface has
+no server side to talk to.
+
+Add a plain Kotlin/JVM proxy module that depends on the
+shared desktop variant and runs the bare repository, the
+stream resolver, and the lyrics client per client session,
+wired by hand to mirror the non-web shared module without
+a token provider. Sessions are keyed by a hashed identity
+header, bounded by LRU and idle expiry, and the account
+cookie arrives per request, is installed under the session
+lock, and is cleared afterwards without being stored or
+logged.
+
+Add the typed JSON contract in common code: one request
+type per method, playlist pages and suggestion pages
+continued by opaque server-side handle, plain string
+continuations passed through, and a stable error envelope.
+Annotate the DTOs the contract carries for serialization
+and add the web playback resource type.
+
+Serve playback through signed, expiring media tokens.
+SABR audio collects from the start of the track into a
+bounded segment cache and ranges serve from it, waiting a
+bounded time for collection to reach a seek offset; direct
+URLs forward capped range requests. No mid-track SABR
+session opens, because that demands attestation the proxy
+cannot provide, and HLS answers unsupported.
+
+Exclude the desktop native and discovery libraries from
+the proxy distribution and document the settings, HLS,
+attestation, and continuation gaps in the module README.
+
+Rebased onto the seam series: the wire contract merges the
+web client's and the proxy's copies (rich session hello
+populated from the repository, typed lyrics request,
+previousHandle suggestions, bare-list responses), playback
+resolves through POST /api/player returning the unified
+WebPlaybackResource, and the proxy uses the project stream
+type clones. The web client adapts to the merged contract
+in this change.
+
+Assisted-By: Meta
+---
+ build.gradle.kts                              |   1 +
+ gradle/libs.versions.toml                     |   3 +
+ proxy/build.gradle.kts                        |  61 ++
+ .../main/kotlin/com/metrolist/proxy/Errors.kt | 200 +++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 769 ++++++++++++++++++
+ .../main/kotlin/com/metrolist/proxy/Media.kt  | 578 +++++++++++++
+ .../kotlin/com/metrolist/proxy/Sessions.kt    | 319 ++++++++
+ settings.gradle.kts                           |   1 +
+ 8 files changed, 1932 insertions(+)
+ create mode 100644 proxy/build.gradle.kts
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 5f844cdd..4c390023 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -4,6 +4,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
+ @Suppress("DSL_SCOPE_VIOLATION")
+ plugins {
+     alias(libs.plugins.kotlin.multiplatform) apply false
++    alias(libs.plugins.kotlin.jvm) apply false
+     alias(libs.plugins.kotlin.android) apply false
+     alias(libs.plugins.kotlin.serialization) apply false
+     alias(libs.plugins.android.application) apply false
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index ab73e80f..655ba2d1 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
+ ktor-client-encoding = { module = "io.ktor:ktor-client-encoding", version.ref = "ktor" }
+ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
+ ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
++ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
++ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
+ ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
+ ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
+ desugaring = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugaring" }
+@@ -176,6 +178,7 @@ multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-t
+ 
+ [plugins]
+ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
++kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
+new file mode 100644
+index 00000000..83ac2dfd
+--- /dev/null
++++ b/proxy/build.gradle.kts
+@@ -0,0 +1,61 @@
++import org.gradle.api.JavaVersion
++import org.gradle.api.file.DuplicatesStrategy
++import org.gradle.api.tasks.Sync
++import org.gradle.api.tasks.bundling.AbstractArchiveTask
++import org.gradle.jvm.toolchain.JavaLanguageVersion
++import org.jetbrains.kotlin.gradle.dsl.JvmTarget
++
++plugins {
++    alias(libs.plugins.kotlin.jvm)
++    alias(libs.plugins.kotlin.serialization)
++    application
++}
++
++kotlin {
++    jvmToolchain(25)
++    compilerOptions {
++        jvmTarget.set(JvmTarget.JVM_21)
++    }
++}
++
++java {
++    toolchain {
++        languageVersion.set(JavaLanguageVersion.of(25))
++    }
++    sourceCompatibility = JavaVersion.VERSION_21
++    targetCompatibility = JavaVersion.VERSION_21
++}
++
++application {
++    mainClass.set("com.metrolist.proxy.MainKt")
++}
++
++dependencies {
++    implementation(project(":shared")) {
++        exclude(group = "org.bytedeco", module = "ffmpeg")
++        exclude(group = "org.bytedeco", module = "javacpp")
++        exclude(group = "org.jetbrains.skiko")
++        exclude(group = "org.xerial", module = "sqlite-jdbc")
++        exclude(group = "net.java.dev.jna")
++        exclude(group = "org.jmdns", module = "jmdns")
++    }
++    implementation(libs.ktor.client.cio)
++    implementation(libs.ktor.client.core)
++    implementation(libs.ktor.client.content.negotiation)
++    implementation(libs.ktor.client.encoding)
++    implementation(libs.ktor.server.cio)
++    implementation(libs.ktor.server.core)
++    implementation(libs.ktor.server.content.negotiation)
++    implementation(libs.ktor.serialization.json)
++    implementation(libs.kotlinx.serialization.json)
++    implementation(libs.kotlinx.coroutines.core)
++}
++
++tasks.withType<AbstractArchiveTask>().configureEach {
++    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
++    exclude("**/ffmpeg-*.jar")
++}
++tasks.named<Sync>("installDist") {
++    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
++    exclude("**/ffmpeg-*.jar")
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
+new file mode 100644
+index 00000000..4cbef755
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
+@@ -0,0 +1,200 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.InnerTubeHttpException
++import com.metrolist.shared.youtube.playback.StreamResolveException
++import com.metrolist.shared.api.PlaylistNotFoundException
++import com.metrolist.shared.api.PlaylistRemovalFailedException
++import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
++import com.metrolist.shared.api.proxy.ProxyError
++import io.ktor.client.plugins.ResponseException
++import io.ktor.http.HttpStatusCode
++import kotlinx.coroutines.CancellationException
++import java.io.PrintWriter
++import java.io.StringWriter
++import java.net.ConnectException
++import java.net.SocketTimeoutException
++import java.net.UnknownHostException
++import javax.net.ssl.SSLException
++
++class ProxyException(
++    val status: HttpStatusCode,
++    val code: String,
++    val retryable: Boolean = false,
++    message: String = "request failed",
++) : Exception(message) {
++    fun toProxyError(): ProxyError = ProxyError(code, message ?: "request failed", retryable)
++}
++
++fun badRequest(message: String = "bad request"): ProxyException =
++    ProxyException(HttpStatusCode.BadRequest, "bad_request", message = message)
++
++fun unsupported(method: String): ProxyException =
++    ProxyException(
++        HttpStatusCode.NotImplemented,
++        "unsupported",
++        message = "method not supported by this proxy: $method",
++    )
++
++private val urlPattern = Regex("""https?://\S+""")
++private val credentialPattern =
++    Regex("""(?i)\b(cookie|authorization|sapisid|__secure-[a-z0-9_-]+|visitor_data|data_sync_id)\b\s*[:=]\s*\S+""")
++
++fun scrubForLog(text: String): String = text.replace(urlPattern, "[url]").replace(credentialPattern, "$1=[redacted]")
++
++fun logFailure(
++    clientKey: String,
++    method: String,
++    error: Throwable,
++) {
++    val trace = StringWriter()
++    error.printStackTrace(PrintWriter(trace))
++    System.err.println(
++        scrubForLog("[proxy] client=$clientKey method=$method error=${error::class.simpleName}\n$trace"),
++    )
++}
++
++fun mapError(error: Throwable): ProxyException {
++    if (error is ProxyException) return error
++    if (error is CancellationException) throw error
++    val name = error::class.simpleName.orEmpty()
++    val message = error.message.orEmpty()
++    return when {
++        error is PlaylistNotFoundException -> {
++            ProxyException(HttpStatusCode.NotFound, "playlist_not_found", message = "playlist not found")
++        }
++
++        error is PlaylistSongAlreadyPresentException -> {
++            ProxyException(
++                HttpStatusCode.Conflict,
++                "playlist_song_already_present",
++                message = "song is already in the playlist",
++            )
++        }
++
++        error is PlaylistRemovalFailedException -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "playlist_removal_failed",
++                retryable = true,
++                message = "playlist removal failed",
++            )
++        }
++
++        name.contains("SessionExpired") || name.contains("ExpiredSession") -> {
++            ProxyException(
++                HttpStatusCode.Unauthorized,
++                "session_expired",
++                message = "session expired; sign in again",
++            )
++        }
++
++        name.contains("NotSignedIn") || message.contains("not signed in", ignoreCase = true) -> {
++            ProxyException(HttpStatusCode.Unauthorized, "not_signed_in", message = "not signed in")
++        }
++
++        error is StreamResolveException &&
++            (
++                message.contains("attestation", ignoreCase = true) ||
++                    message.contains("protection requires", ignoreCase = true)
++            ) -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "sabr_attestation_required",
++                retryable = true,
++                message = "stream requires attestation the proxy cannot provide",
++            )
++        }
++
++        error is StreamResolveException -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "stream_resolve_failed",
++                retryable = true,
++                message = "could not resolve a playable stream",
++            )
++        }
++
++        message.contains("attestation", ignoreCase = true) &&
++            message.contains("sabr", ignoreCase = true) -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "sabr_attestation_required",
++                retryable = true,
++                message = "stream requires attestation the proxy cannot provide",
++            )
++        }
++
++        error is InnerTubeHttpException && error.status.value == 429 -> {
++            ProxyException(
++                HttpStatusCode.TooManyRequests,
++                "rate_limited",
++                retryable = true,
++                message = "upstream rate limit; retry later",
++            )
++        }
++
++        error is InnerTubeHttpException -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "upstream_http",
++                retryable = error.status.value >= 500,
++                message = "upstream request failed",
++            )
++        }
++
++        error is ResponseException && error.response.status.value == 429 -> {
++            ProxyException(
++                HttpStatusCode.TooManyRequests,
++                "rate_limited",
++                retryable = true,
++                message = "upstream rate limit; retry later",
++            )
++        }
++
++        error is ResponseException -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "upstream_http",
++                retryable = error.response.status.value >= 500,
++                message = "upstream request failed",
++            )
++        }
++
++        error is UnknownHostException ||
++            error is ConnectException ||
++            error is SocketTimeoutException ||
++            error is SSLException ||
++            name.contains("ConnectTimeout") ||
++            name.contains("SocketTimeout") ||
++            name.contains("HttpRequestTimeout") -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "upstream_network",
++                retryable = true,
++                message = "upstream network failure",
++            )
++        }
++
++        error is IllegalStateException && message.contains("failed", ignoreCase = true) -> {
++            ProxyException(
++                HttpStatusCode.BadGateway,
++                "upstream_network",
++                retryable = true,
++                message = "upstream request failed",
++            )
++        }
++
++        error is IllegalArgumentException -> {
++            ProxyException(HttpStatusCode.BadRequest, "bad_request", message = "bad request")
++        }
++
++        else -> {
++            ProxyException(
++                HttpStatusCode.InternalServerError,
++                "internal",
++                retryable = true,
++                message = "internal proxy error",
++            )
++        }
++    }
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+new file mode 100644
+index 00000000..d665c597
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -0,0 +1,769 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.PlaylistPage
++import com.metrolist.shared.api.PlaylistSuggestions
++import com.metrolist.shared.api.lyrics.LyricsUtils
++import com.metrolist.shared.api.proxy.CompletePlaylistPageRequest
++import com.metrolist.shared.api.proxy.ContinuePlaylistPageRequest
++import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
++import com.metrolist.shared.api.proxy.DislikeVideoRequest
++import com.metrolist.shared.api.proxy.FetchArtistThumbnailRequest
++import com.metrolist.shared.api.proxy.GetAlbumPlaybackPageRequest
++import com.metrolist.shared.api.proxy.GetAlbumRequest
++import com.metrolist.shared.api.proxy.GetAlbumVideoPageRequest
++import com.metrolist.shared.api.proxy.GetAlbumYearRequest
++import com.metrolist.shared.api.proxy.GetArtistRequest
++import com.metrolist.shared.api.proxy.GetArtistSongsRequest
++import com.metrolist.shared.api.proxy.GetBrowseItemsRequest
++import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
++import com.metrolist.shared.api.proxy.GetBrowseShelfContinuationRequest
++import com.metrolist.shared.api.proxy.GetHomePageDataRequest
++import com.metrolist.shared.api.proxy.GetHomeSectionsContinuationRequest
++import com.metrolist.shared.api.proxy.GetMusicVideoCounterpartRequest
++import com.metrolist.shared.api.proxy.GetPlaylistPageDataRequest
++import com.metrolist.shared.api.proxy.GetPlaylistPlaybackPageRequest
++import com.metrolist.shared.api.proxy.GetPlaylistSuggestionsRequest
++import com.metrolist.shared.api.proxy.GetSearchSuggestionsRequest
++import com.metrolist.shared.api.proxy.GetSearchSummaryRequest
++import com.metrolist.shared.api.proxy.GetSongAlbumRequest
++import com.metrolist.shared.api.proxy.GetSongMetadataRequest
++import com.metrolist.shared.api.proxy.GetSongPlayerInformationRequest
++import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
++import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
++import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
++import com.metrolist.shared.api.proxy.LikeVideoRequest
++import com.metrolist.shared.api.proxy.LyricsRequest
++import com.metrolist.shared.api.proxy.PlayerRequest
++import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
++import com.metrolist.shared.api.proxy.PlaylistSongIdsRequest
++import com.metrolist.shared.api.proxy.ResolveSongAlbumRequest
++import com.metrolist.shared.api.proxy.SaveAlbumToLibraryRequest
++import com.metrolist.shared.api.proxy.SearchFilteredRequest
++import com.metrolist.shared.api.proxy.SearchRequest
++import com.metrolist.shared.api.proxy.SessionHelloRequest
++import com.metrolist.shared.api.proxy.SessionHelloResponse
++import com.metrolist.shared.api.proxy.StartArtistRadioRequest
++import com.metrolist.shared.api.proxy.StartRadioQueueRequest
++import com.metrolist.shared.api.proxy.StartRadioRequest
++import com.metrolist.shared.api.proxy.SubscribeChannelRequest
++import com.metrolist.shared.api.proxy.UnlikeVideoRequest
++import com.metrolist.shared.api.proxy.ValueResponse
++import com.metrolist.shared.model.LyricsProvider
++import com.metrolist.shared.model.LyricsWithProvider
++import com.metrolist.shared.model.isVideoSong
++import com.metrolist.shared.youtube.playback.AudioQuality
++import com.metrolist.shared.youtube.playback.ContentHints
++import com.metrolist.shared.youtube.playback.WebPlaybackResource
++import io.ktor.http.HttpStatusCode
++import io.ktor.serialization.ContentConvertException
++import io.ktor.serialization.kotlinx.json.json
++import io.ktor.server.application.ApplicationCall
++import io.ktor.server.application.install
++import io.ktor.server.cio.CIO
++import io.ktor.server.engine.embeddedServer
++import io.ktor.server.plugins.BadRequestException
++import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
++import io.ktor.server.request.receive
++import io.ktor.server.response.respond
++import io.ktor.server.response.respondText
++import io.ktor.server.routing.get
++import io.ktor.server.routing.head
++import io.ktor.server.routing.post
++import io.ktor.server.routing.routing
++import kotlinx.coroutines.CancellationException
++import kotlinx.serialization.json.Json
++
++private const val CLIENT_HEADER = "X-Metrolist-Client"
++private const val ACCESS_IDENTITY_HEADER = "Cf-Access-Authenticated-User-Email"
++private const val COOKIE_HEADER = "X-Metrolist-Cookie"
++
++private class RequestContext(
++    val clientKey: String,
++    val cookie: String?,
++    val session: ClientSession,
++)
++
++fun main() {
++    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
++    val host = System.getenv("HOST") ?: "0.0.0.0"
++    val sessions = SessionRegistry()
++    val handles = HandleStore()
++    val media = MediaStore(System.getenv("PROXY_MEDIA_SECRET"))
++
++    fun context(call: ApplicationCall): RequestContext {
++        val rawClient =
++            call.request.headers[CLIENT_HEADER]?.takeIf { it.isNotBlank() }
++                ?: call.request.headers[ACCESS_IDENTITY_HEADER]?.takeIf { it.isNotBlank() }
++                ?: "anonymous"
++        val clientKey = hashClientKey(rawClient)
++        return RequestContext(
++            clientKey = clientKey,
++            cookie = call.request.headers[COOKIE_HEADER]?.takeIf { it.isNotBlank() },
++            session = sessions.session(clientKey),
++        )
++    }
++
++    embeddedServer(CIO, host = host, port = port) {
++        install(ContentNegotiation) {
++            json(
++                Json {
++                    ignoreUnknownKeys = true
++                    explicitNulls = false
++                    encodeDefaults = true
++                },
++            )
++        }
++        routing {
++            get("/healthz") { call.respondText("ok") }
++            head("/healthz") { call.respond(HttpStatusCode.OK) }
++
++            post("/api/music/{method}") {
++                val method = call.parameters["method"].orEmpty()
++                val ctx = context(call)
++                guard(call, ctx.clientKey, method) {
++                    dispatchMusic(call, ctx, method, handles)
++                }
++            }
++            post("/api/lyrics/{method}") {
++                val method = call.parameters["method"].orEmpty()
++                val ctx = context(call)
++                guard(call, ctx.clientKey, "lyrics/$method") {
++                    val request = receiveOrBad<LyricsRequest>(call)
++                    when (method) {
++                        "getLyrics" -> {
++                            call.respond(
++                                ValueResponse(
++                                    ctx.session.withCookie(ctx.cookie) {
++                                        fetchLyrics(ctx.session, request)
++                                    },
++                                ),
++                            )
++                        }
++
++                        "getLyricsResults" -> {
++                            call.respond(
++                                ctx.session.withCookie(ctx.cookie) {
++                                    fetchLyricsResults(ctx.session, request)
++                                },
++                            )
++                        }
++
++                        else -> {
++                            throw unsupported("lyrics/$method")
++                        }
++                    }
++                }
++            }
++            post("/api/player") {
++                val ctx = context(call)
++                guard(call, ctx.clientKey, "player") {
++                    val request = receiveOrBad<PlayerRequest>(call)
++                    requireField(request.videoId, "videoId")
++                    val resource =
++                        ctx.session.withCookie(ctx.cookie) {
++                            resolvePlayer(ctx.session, request)
++                        }
++                    val (mediaUrl, expiresAtMs) = media.mint(resource)
++                    call.respond(
++                        WebPlaybackResource(
++                            videoId = resource.videoId,
++                            mediaUrl = mediaUrl,
++                            expiresAt = expiresAtMs,
++                            mimeType = resource.sabrBootstrap?.mimeType ?: resource.mimeType,
++                            codecs = resource.codecs,
++                            bitrate = resource.bitrate,
++                            sampleRate = resource.sampleRate,
++                            contentLengthBytes =
++                                resource.sabrBootstrap?.contentLengthBytes
++                                    ?: resource.contentLengthBytes,
++                            durationSeconds = resource.durationSeconds,
++                            loudnessDb = resource.loudnessDb,
++                            perceptualLoudnessDb = resource.perceptualLoudnessDb,
++                            isLive = resource.isLive,
++                        ),
++                    )
++                }
++            }
++            get("/media/{token}") {
++                val ctx = context(call)
++                guard(call, ctx.clientKey, "media") {
++                    media.serve(call, call.parameters["token"].orEmpty(), headOnly = false)
++                }
++            }
++            head("/media/{token}") {
++                val ctx = context(call)
++                guard(call, ctx.clientKey, "media") {
++                    media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
++                }
++            }
++        }
++    }.start(wait = true)
++}
++
++private suspend fun guard(
++    call: ApplicationCall,
++    clientKey: String,
++    method: String,
++    block: suspend () -> Unit,
++) {
++    try {
++        block()
++    } catch (error: CancellationException) {
++        throw error
++    } catch (error: Exception) {
++        val mapped = mapError(error)
++        logFailure(clientKey, method, error)
++        if (!call.response.isCommitted) {
++            call.respond(mapped.status, mapped.toProxyError())
++        }
++    }
++}
++
++private suspend inline fun <reified T : Any> receiveOrBad(call: ApplicationCall): T =
++    try {
++        call.receive<T>()
++    } catch (error: BadRequestException) {
++        throw badRequest("malformed request body")
++    } catch (error: ContentConvertException) {
++        throw badRequest("malformed request body")
++    }
++
++private fun requireField(
++    value: String,
++    name: String,
++) {
++    if (value.isBlank()) throw badRequest("missing $name")
++}
++
++private fun requireSignedIn(ctx: RequestContext) {
++    if (ctx.cookie.isNullOrBlank()) {
++        throw ProxyException(
++            HttpStatusCode.Unauthorized,
++            "not_signed_in",
++            message = "not signed in",
++        )
++    }
++}
++
++private suspend fun dispatchMusic(
++    call: ApplicationCall,
++    ctx: RequestContext,
++    method: String,
++    handles: HandleStore,
++) {
++    val session = ctx.session
++    val repo = session.repository
++
++    suspend fun <T> withCookie(block: suspend () -> T): T = session.withCookie(ctx.cookie, block)
++
++    when (method) {
++        "sessionHello", "hello" -> {
++            val request = receiveOrBad<SessionHelloRequest>(call)
++            request.locale?.let { session.applyLocale(it) }
++            val hello =
++                withCookie {
++                    SessionHelloResponse(
++                        session = repo.sessionState(),
++                        locale = session.locale,
++                        cookiePresent = ctx.cookie != null,
++                        hasAuthenticatedSession = repo.hasAuthenticatedSession,
++                        canManagePlaylists = repo.canManagePlaylists(),
++                        historyAvailable = repo.isYouTubeHistoryAvailable(),
++                        historySyncEnabled = repo.isHistorySyncEnabled(),
++                        playbackReportingEnabled = repo.isPlaybackReportingEnabled(),
++                        account =
++                            if (ctx.cookie != null) {
++                                runCatching { repo.getAccountInfo(false) }.getOrNull()
++                            } else {
++                                null
++                            },
++                    )
++                }
++            call.respond(hello)
++        }
++
++        "getHomePageData" -> {
++            val request = receiveOrBad<GetHomePageDataRequest>(call)
++            call.respond(withCookie { repo.getHomePageData(request.params, request.browseId, request.setLogin) })
++        }
++
++        "getBrowsePageData" -> {
++            val request = receiveOrBad<GetBrowsePageDataRequest>(call)
++            requireField(request.browseId, "browseId")
++            call.respond(
++                withCookie {
++                    repo.getBrowsePageData(
++                        request.browseId,
++                        request.params,
++                        request.title,
++                        request.loadAllPages,
++                    )
++                },
++            )
++        }
++
++        "getHomeSectionsContinuation" -> {
++            val request = receiveOrBad<GetHomeSectionsContinuationRequest>(call)
++            requireField(request.continuation, "continuation")
++            val (sections, continuation) =
++                withCookie {
++                    repo.getHomeSectionsContinuation(
++                        request.continuation,
++                        request.isPersonal,
++                        request.loadAllPages,
++                    )
++                }
++            call.respond(HomeSectionsContinuationResponse(sections, continuation))
++        }
++
++        "getBrowseShelfContinuation" -> {
++            val request = receiveOrBad<GetBrowseShelfContinuationRequest>(call)
++            requireField(request.continuation, "continuation")
++            call.respond(
++                withCookie { repo.getBrowseShelfContinuation(request.continuation, request.setLogin) },
++            )
++        }
++
++        "getBrowseItems" -> {
++            val request = receiveOrBad<GetBrowseItemsRequest>(call)
++            requireField(request.browseId, "browseId")
++            call.respond(withCookie { repo.getBrowseItems(request.browseId, request.params) })
++        }
++
++        "search" -> {
++            val request = receiveOrBad<SearchRequest>(call)
++            requireField(request.query, "query")
++            call.respond(withCookie { repo.search(request.query, request.recordSearchHistory) })
++        }
++
++        "getSearchSummary" -> {
++            val request = receiveOrBad<GetSearchSummaryRequest>(call)
++            requireField(request.query, "query")
++            call.respond(
++                withCookie { repo.getSearchSummary(request.query, request.recordSearchHistory) },
++            )
++        }
++
++        "searchFiltered" -> {
++            val request = receiveOrBad<SearchFilteredRequest>(call)
++            requireField(request.query, "query")
++            call.respond(
++                withCookie {
++                    repo.searchFiltered(
++                        request.query,
++                        request.filter,
++                        request.continuation,
++                        request.recordSearchHistory,
++                        request.allowOfflineFallback,
++                        request.applyContentFilters,
++                    )
++                },
++            )
++        }
++
++        "getSearchSuggestions" -> {
++            val request = receiveOrBad<GetSearchSuggestionsRequest>(call)
++            call.respond(ValueResponse(withCookie { repo.getSearchSuggestions(request.query) }))
++        }
++
++        "getArtist" -> {
++            val request = receiveOrBad<GetArtistRequest>(call)
++            requireField(request.channelId, "channelId")
++            call.respond(withCookie { repo.getArtist(request.channelId) })
++        }
++
++        "getArtistSongs" -> {
++            val request = receiveOrBad<GetArtistSongsRequest>(call)
++            requireField(request.channelId, "channelId")
++            call.respond(withCookie { repo.getArtistSongs(request.channelId, request.page) })
++        }
++
++        "getAlbum" -> {
++            val request = receiveOrBad<GetAlbumRequest>(call)
++            requireField(request.albumId, "albumId")
++            call.respond(
++                ValueResponse(
++                    withCookie {
++                        repo.getAlbum(request.albumId, request.loadAllPages, request.applyContentFilters)
++                    },
++                ),
++            )
++        }
++
++        "getAlbumYear" -> {
++            val request = receiveOrBad<GetAlbumYearRequest>(call)
++            requireField(request.albumId, "albumId")
++            call.respond(ValueResponse(withCookie { repo.getAlbumYear(request.albumId) }))
++        }
++
++        "getAlbumPlaybackPage" -> {
++            val request = receiveOrBad<GetAlbumPlaybackPageRequest>(call)
++            requireField(request.albumId, "albumId")
++            val page = withCookie { repo.getAlbumPlaybackPage(request.albumId) }
++            call.respond(ValueResponse(page?.toDto(handles, ctx.clientKey)))
++        }
++
++        "getAlbumVideoPage" -> {
++            val request = receiveOrBad<GetAlbumVideoPageRequest>(call)
++            requireField(request.albumId, "albumId")
++            call.respond(ValueResponse(withCookie { repo.getAlbumVideoPage(request.albumId) }))
++        }
++
++        "fetchArtistThumbnail" -> {
++            val request = receiveOrBad<FetchArtistThumbnailRequest>(call)
++            requireField(request.browseId, "browseId")
++            call.respond(ValueResponse(withCookie { repo.fetchArtistThumbnail(request.browseId) }))
++        }
++
++        "getPlaylistPageData" -> {
++            val request = receiveOrBad<GetPlaylistPageDataRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            val page =
++                withCookie { repo.getPlaylistPageData(request.playlistId, request.applyContentFilters) }
++            call.respond(page.toDto(handles, ctx.clientKey))
++        }
++
++        "continuePlaylistPage" -> {
++            val request = receiveOrBad<ContinuePlaylistPageRequest>(call)
++            val page = handles.get<PlaylistPage>(request.handle, ctx.clientKey, "playlistPage")
++            val next = withCookie { repo.continuePlaylistPage(page, request.applyContentFilters) }
++            call.respond(next.toDto(handles, ctx.clientKey))
++        }
++
++        "completePlaylistPage" -> {
++            val request = receiveOrBad<CompletePlaylistPageRequest>(call)
++            val page = handles.get<PlaylistPage>(request.handle, ctx.clientKey, "playlistPage")
++            val complete = withCookie { repo.completePlaylistPage(page, request.applyContentFilters) }
++            call.respond(complete.toDto(handles, ctx.clientKey))
++        }
++
++        "getPlaylistPlaybackPage" -> {
++            val request = receiveOrBad<GetPlaylistPlaybackPageRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            val page = withCookie { repo.getPlaylistPlaybackPage(request.playlistId) }
++            call.respond(page.toDto(handles, ctx.clientKey))
++        }
++
++        "getPlaylistSuggestions" -> {
++            val request = receiveOrBad<GetPlaylistSuggestionsRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            val previous =
++                request.previousHandle?.let {
++                    handles.get<PlaylistSuggestions>(it, ctx.clientKey, "playlistSuggestions")
++                }
++            val suggestions = withCookie { repo.getPlaylistSuggestions(request.playlistId, previous) }
++            call.respond(ValueResponse(suggestions?.toDto(handles, ctx.clientKey)))
++        }
++
++        "playlistSongIds" -> {
++            val request = receiveOrBad<PlaylistSongIdsRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            val ids =
++                withCookie {
++                    repo.playlistSongIds(
++                        request.playlistId,
++                        request.allowOfflineFallback,
++                        request.refresh,
++                    )
++                }
++            call.respond(ValueResponse(ids.toList()))
++        }
++
++        "playlistContainsSong" -> {
++            val request = receiveOrBad<PlaylistContainsSongRequest>(call)
++            requireField(request.playlistId, "playlistId")
++            requireField(request.videoId, "videoId")
++            call.respond(
++                ValueResponse(
++                    withCookie {
++                        repo.playlistContainsSong(
++                            request.playlistId,
++                            request.videoId,
++                            request.allowOfflineFallback,
++                        )
++                    },
++                ),
++            )
++        }
++
++        "startRadio" -> {
++            val request = receiveOrBad<StartRadioRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(withCookie { repo.startRadio(request.videoId) })
++        }
++
++        "startRadioQueue" -> {
++            val request = receiveOrBad<StartRadioQueueRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(
++                withCookie {
++                    if (request.playlistId != null || request.params != null) {
++                        repo.startRadioQueue(request.videoId, request.playlistId, request.params)
++                    } else {
++                        repo.startRadioQueue(request.videoId, request.classic)
++                    }
++                },
++            )
++        }
++
++        "continueRadioQueue" -> {
++            val request = receiveOrBad<ContinueRadioQueueRequest>(call)
++            requireField(request.continuation, "continuation")
++            call.respond(withCookie { repo.continueRadioQueue(request.continuation) })
++        }
++
++        "startArtistRadio" -> {
++            val request = receiveOrBad<StartArtistRadioRequest>(call)
++            requireField(request.channelId, "channelId")
++            call.respond(withCookie { repo.startArtistRadio(request.channelId) })
++        }
++
++        "getMusicVideoCounterpart" -> {
++            val request = receiveOrBad<GetMusicVideoCounterpartRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(
++                ValueResponse(
++                    withCookie { repo.getMusicVideoCounterpart(request.videoId, request.params) },
++                ),
++            )
++        }
++
++        "getSongMetadata" -> {
++            val request = receiveOrBad<GetSongMetadataRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(ValueResponse(withCookie { repo.getSongMetadata(request.videoId) }))
++        }
++
++        "getSongsMetadata" -> {
++            val request = receiveOrBad<GetSongsMetadataRequest>(call)
++            call.respond(withCookie { repo.getSongsMetadata(request.videoIds) })
++        }
++
++        "resolveSongAlbum" -> {
++            val request = receiveOrBad<ResolveSongAlbumRequest>(call)
++            call.respond(ValueResponse(withCookie { repo.resolveSongAlbum(request.song) }))
++        }
++
++        "getSongAlbum" -> {
++            val request = receiveOrBad<GetSongAlbumRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(ValueResponse(withCookie { repo.getSongAlbum(request.videoId) }))
++        }
++
++        "getSongPlayerInformation" -> {
++            val request = receiveOrBad<GetSongPlayerInformationRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(
++                ValueResponse(withCookie { repo.getSongPlayerInformation(request.videoId) }),
++            )
++        }
++
++        "getSongWatchInformation" -> {
++            val request = receiveOrBad<GetSongWatchInformationRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(
++                ValueResponse(
++                    withCookie { repo.getSongWatchInformation(request.videoId, request.languageTag) },
++                ),
++            )
++        }
++
++        "likeVideo" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<LikeVideoRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(ValueResponse(withCookie { repo.likeVideo(request.videoId) }))
++        }
++
++        "dislikeVideo" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<DislikeVideoRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(ValueResponse(withCookie { repo.dislikeVideo(request.videoId) }))
++        }
++
++        "unlikeVideo" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<UnlikeVideoRequest>(call)
++            requireField(request.videoId, "videoId")
++            call.respond(ValueResponse(withCookie { repo.unlikeVideo(request.videoId) }))
++        }
++
++        "subscribeChannel" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<SubscribeChannelRequest>(call)
++            requireField(request.channelId, "channelId")
++            call.respond(
++                ValueResponse(withCookie { repo.subscribeChannel(request.channelId, request.subscribe) }),
++            )
++        }
++
++        "saveAlbumToLibrary" -> {
++            requireSignedIn(ctx)
++            val request = receiveOrBad<SaveAlbumToLibraryRequest>(call)
++            requireField(request.albumId, "albumId")
++            call.respond(withCookie { repo.saveAlbumToLibrary(request.albumId) })
++        }
++
++        else -> {
++            throw unsupported(method)
++        }
++    }
++}
++
++private fun lyricsProviders(request: LyricsRequest): List<LyricsProvider> {
++    val order = request.order.ifEmpty { LyricsProvider.userConfigurable }
++    val enabled =
++        request.enabledProviders.ifEmpty { LyricsProvider.userConfigurable }.toSet()
++    val userEnabled = order.filter { it in enabled }
++    val fallbacks =
++        listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE)
++            .filter { it != LyricsProvider.YOUTUBESUBTITLE || request.captionsEnabled }
++    return if (userEnabled.isEmpty()) fallbacks else (userEnabled + fallbacks).distinct()
++}
++
++private suspend fun fetchLyrics(
++    session: ClientSession,
++    request: LyricsRequest,
++): LyricsWithProvider? {
++    val song = request.song
++    val artist = song.artists.joinToString(", ") { it.name }
++    val durationMs = song.duration?.times(1000)
++    if (request.provider != LyricsProvider.AUTO) {
++        return session.lyricsClient.getLyrics(
++            song.title,
++            artist,
++            durationMs,
++            song.album?.name,
++            song.id,
++            request.provider,
++            song.isVideoSong,
++        )
++    }
++    var best: LyricsWithProvider? = null
++    var failure: Exception? = null
++    for (provider in lyricsProviders(request)) {
++        try {
++            val result =
++                session.lyricsClient.getLyrics(
++                    song.title,
++                    artist,
++                    durationMs,
++                    song.album?.name,
++                    song.id,
++                    provider,
++                    song.isVideoSong,
++                    singleAttempt = provider in LyricsProvider.singleAttemptProviders,
++                ) ?: continue
++            if (result.lyrics.isBlank()) continue
++            if (best == null) best = result
++            val wordSynced =
++                LyricsUtils.parseLyrics(result.lyrics).any { !it.words.isNullOrEmpty() }
++            if (!request.preferWords || wordSynced) return result
++        } catch (error: CancellationException) {
++            throw error
++        } catch (error: Exception) {
++            failure = error
++        }
++    }
++    if (best == null) failure?.let { throw it }
++    return best
++}
++
++private suspend fun fetchLyricsResults(
++    session: ClientSession,
++    request: LyricsRequest,
++): List<LyricsWithProvider> {
++    val song = request.song
++    val artist = song.artists.joinToString(", ") { it.name }
++    val durationMs = song.duration?.times(1000)
++    if (request.provider != LyricsProvider.AUTO) {
++        return session.lyricsClient.getLyricsResults(
++            song.title,
++            artist,
++            durationMs,
++            song.album?.name,
++            song.id,
++            request.provider,
++            song.isVideoSong,
++        )
++    }
++    val results = mutableListOf<LyricsWithProvider>()
++    for (provider in lyricsProviders(request)) {
++        try {
++            results +=
++                session.lyricsClient.getLyricsResults(
++                    song.title,
++                    artist,
++                    durationMs,
++                    song.album?.name,
++                    song.id,
++                    provider,
++                    song.isVideoSong,
++                )
++        } catch (error: CancellationException) {
++            throw error
++        } catch (_: Exception) {
++        }
++    }
++    return results
++}
++
++private suspend fun resolvePlayer(
++    session: ClientSession,
++    request: PlayerRequest,
++) = run {
++    val quality =
++        when (request.formatPreference?.lowercase()) {
++            "aac", "mp4" -> {
++                AudioQuality.MP4
++            }
++
++            "opus", "webm" -> {
++                if (request.quality.equals("low", ignoreCase = true)) {
++                    AudioQuality.LOW
++                } else {
++                    AudioQuality.HIGH
++                }
++            }
++
++            null, "" -> {
++                when (request.quality?.lowercase()) {
++                    null, "", "auto" -> AudioQuality.AUTO
++                    "low" -> AudioQuality.LOW
++                    "high" -> AudioQuality.HIGH
++                    "mp4", "aac" -> AudioQuality.MP4
++                    else -> throw badRequest("unknown quality")
++                }
++            }
++
++            else -> {
++                throw badRequest("unknown formatPreference")
++            }
++        }
++    // SABR first so seeks serve from the segment cache; HLS is
++    // not served by the media endpoint. A direct URL is the
++    // fallback when no SABR bootstrap resolves.
++    val hints =
++        ContentHints(sabrFirst = true).withStreamCapabilities(
++            allowHls = false,
++            allowSabr = true,
++            allowBoundedRange = true,
++            allowProgressive = false,
++        )
++    val resource = session.streamResolver.resolve(request.videoId, hints, quality)
++    val isHls =
++        resource.sabrBootstrap == null &&
++            (
++                resource.mimeType.orEmpty().contains("mpegurl", ignoreCase = true) ||
++                    resource.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
++            )
++    if (isHls) {
++        throw ProxyException(
++            HttpStatusCode.NotImplemented,
++            "unsupported",
++            message = "HLS streams are not supported by this proxy",
++        )
++    }
++    resource
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+new file mode 100644
+index 00000000..1c419720
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -0,0 +1,578 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.sabr.ExperimentalSabrApi
++import com.metrolist.innertubex.sabr.SabrAudioStream
++import com.metrolist.innertubex.sabr.SabrBootstrap
++import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
++import com.metrolist.shared.youtube.playback.PlaybackResource
++import io.ktor.client.HttpClient
++import io.ktor.client.engine.cio.CIO
++import io.ktor.client.plugins.HttpTimeout
++import io.ktor.client.request.header
++import io.ktor.client.request.prepareGet
++import io.ktor.client.request.prepareHead
++import io.ktor.client.statement.bodyAsChannel
++import io.ktor.http.ContentType
++import io.ktor.http.HttpHeaders
++import io.ktor.http.HttpStatusCode
++import io.ktor.server.application.ApplicationCall
++import io.ktor.server.response.header
++import io.ktor.server.response.respond
++import io.ktor.server.response.respondBytes
++import io.ktor.utils.io.readAvailable
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.withTimeoutOrNull
++import java.security.MessageDigest
++import java.security.SecureRandom
++import java.util.Base64
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.atomic.AtomicInteger
++import java.util.concurrent.atomic.AtomicLong
++import javax.crypto.Mac
++import javax.crypto.spec.SecretKeySpec
++
++const val MEDIA_RANGE_CAP_BYTES: Long = 1_048_576L
++private const val MEDIA_BUDGET_BYTES: Long = 256L * 1024 * 1024
++private const val MEDIA_TOKEN_CAP_MS: Long = 4 * 60 * 60 * 1000L
++private const val MEDIA_WAIT_MS: Long = 10_000L
++
++/**
++ * Signed media tokens and the SABR segment cache.
++ *
++ * A token is `base64url(payload).base64url(mac)` where the
++ * payload binds a random entry id, the video id, and an
++ * expiry; the MAC is HMAC-SHA256 under a per-process secret
++ * (or one derived from the configured secret), verified in
++ * constant time. Token lifetime is the lesser of a fixed cap
++ * and the upstream resource expiry.
++ *
++ * SABR entries collect from the start of the track only: a
++ * mid-track SABR session demands attestation the proxy
++ * cannot provide, so seeks are served from bytes already
++ * collected, waiting a bounded time for collection to reach
++ * the requested offset. Direct-URL entries forward capped
++ * range requests upstream instead.
++ */
++@OptIn(ExperimentalSabrApi::class)
++class MediaStore(
++    secret: String?,
++) {
++    private val secretKey: ByteArray =
++        if (secret.isNullOrBlank()) {
++            ByteArray(32).also { SecureRandom().nextBytes(it) }
++        } else {
++            MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray())
++        }
++    private val random = SecureRandom()
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    private val entries = ConcurrentHashMap<String, MediaEntry>()
++    private val cachedBytes = AtomicLong(0)
++
++    private val httpClient =
++        HttpClient(CIO) {
++            install(HttpTimeout) {
++                requestTimeoutMillis = 120_000
++                connectTimeoutMillis = 15_000
++                socketTimeoutMillis = 60_000
++            }
++            expectSuccess = false
++        }
++
++    class MediaEntry(
++        val id: String,
++        val videoId: String,
++        val mimeType: String?,
++        @Volatile var totalBytes: Long?,
++        val bootstrap: SabrBootstrap?,
++        val directUrl: String?,
++        val directHeaders: Map<String, String>,
++    ) {
++        val segments = mutableListOf<ByteArray>()
++        val prefixOffsets = mutableListOf<Long>()
++        val availableBytes = MutableStateFlow(0L)
++        val readers = AtomicInteger(0)
++
++        @Volatile
++        var completed: Boolean = false
++
++        @Volatile
++        var failure: ProxyException? = null
++
++        @Volatile
++        var lastAccessMs: Long = System.currentTimeMillis()
++
++        @Volatile
++        var collector: Job? = null
++
++        fun slice(
++            start: Long,
++            endInclusive: Long,
++        ): ByteArray {
++            val length = (endInclusive - start + 1).toInt()
++            val out = ByteArray(length)
++            synchronized(segments) {
++                var written = 0
++                var offset = start
++                while (written < length) {
++                    val index = prefixOffsets.binarySearch(offset).let { if (it >= 0) it else -it - 2 }
++                    val segment = segments[index]
++                    val within = (offset - prefixOffsets[index]).toInt()
++                    val take = minOf(segment.size - within, length - written)
++                    segment.copyInto(out, written, within, within + take)
++                    written += take
++                    offset += take
++                }
++            }
++            return out
++        }
++    }
++
++    /** Mint a media path for [resource]; starts SABR collection. */
++    fun mint(resource: PlaybackResource): Pair<String, Long> {
++        val bootstrap = resource.sabrBootstrap
++        val directUrl =
++            if (bootstrap == null) {
++                resource.url.takeIf {
++                    it.startsWith("https://", ignoreCase = true) ||
++                        it.startsWith("http://", ignoreCase = true)
++                } ?: throw ProxyException(
++                    HttpStatusCode.BadGateway,
++                    "stream_resolve_failed",
++                    retryable = true,
++                    message = "could not resolve a playable stream",
++                )
++            } else {
++                null
++            }
++        val id = b64(ByteArray(16).also { random.nextBytes(it) })
++        val entry =
++            MediaEntry(
++                id = id,
++                videoId = resource.videoId,
++                mimeType = bootstrap?.mimeType ?: resource.mimeType,
++                totalBytes = bootstrap?.contentLengthBytes ?: resource.contentLengthBytes,
++                bootstrap = bootstrap,
++                directUrl = directUrl,
++                directHeaders = resource.headers,
++            )
++        entries[id] = entry
++        if (bootstrap != null) {
++            entry.collector = scope.launch { collect(entry, bootstrap) }
++        }
++        evictOverBudget(except = entry)
++        val now = System.currentTimeMillis()
++        val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
++        val expiresAtMs =
++            minOf(now + MEDIA_TOKEN_CAP_MS, upstreamExpiryMs ?: Long.MAX_VALUE)
++                .coerceAtLeast(now + 60_000L)
++        val payload = "v1|$id|${resource.videoId}|${expiresAtMs / 1000}"
++        val token = "${b64(payload.encodeToByteArray())}.${b64(mac(payload))}"
++        return "/media/$token" to expiresAtMs
++    }
++
++    private suspend fun collect(
++        entry: MediaEntry,
++        bootstrap: SabrBootstrap,
++    ) {
++        var attestationRequired = false
++        try {
++            SabrAudioStream(
++                httpClient,
++                bootstrap,
++                logger = MetrolistInnerTubeLogger,
++                tokenSupplier = null,
++                onResponse = { diagnostics ->
++                    if (diagnostics.protectionStatus == 2) attestationRequired = true
++                },
++            ).chunks().collect { chunk ->
++                val available = entry.availableBytes.value
++                check(chunk.startRange == available) {
++                    "non-contiguous SABR chunk"
++                }
++                synchronized(entry.segments) {
++                    entry.prefixOffsets += chunk.startRange
++                    entry.segments += chunk.data
++                }
++                cachedBytes.addAndGet(chunk.data.size.toLong())
++                entry.availableBytes.value = chunk.endRangeExclusive
++                evictOverBudget(except = entry)
++            }
++            val available = entry.availableBytes.value
++            val expected = entry.totalBytes
++            if (available == 0L || (expected != null && expected != available)) {
++                entry.failure =
++                    ProxyException(
++                        HttpStatusCode.BadGateway,
++                        if (attestationRequired) "sabr_attestation_required" else "upstream_network",
++                        retryable = true,
++                        message = "media collection ended early",
++                    )
++            } else {
++                entry.totalBytes = available
++                entry.completed = true
++            }
++        } catch (error: CancellationException) {
++            throw error
++        } catch (error: Exception) {
++            logFailure("media", "collect:${entry.videoId}", error)
++            entry.failure =
++                if (attestationRequired ||
++                    error.message.orEmpty().contains("attestation", ignoreCase = true)
++                ) {
++                    ProxyException(
++                        HttpStatusCode.BadGateway,
++                        "sabr_attestation_required",
++                        retryable = true,
++                        message = "stream requires attestation the proxy cannot provide",
++                    )
++                } else {
++                    ProxyException(
++                        HttpStatusCode.BadGateway,
++                        "upstream_network",
++                        retryable = true,
++                        message = "media collection failed",
++                    )
++                }
++        }
++    }
++
++    private fun evictOverBudget(except: MediaEntry) {
++        while (cachedBytes.get() > MEDIA_BUDGET_BYTES) {
++            val victim =
++                entries.values
++                    .filter { it !== except && it.completed && it.readers.get() == 0 }
++                    .minByOrNull { it.lastAccessMs }
++                    ?: return
++            if (entries.remove(victim.id, victim)) {
++                cachedBytes.addAndGet(-victim.availableBytes.value)
++                victim.collector?.cancel()
++            }
++        }
++    }
++
++    private fun verify(token: String): MediaEntry {
++        val parts = token.split(".")
++        if (parts.size != 2) throw invalidToken()
++        val payloadBytes =
++            try {
++                Base64.getUrlDecoder().decode(parts[0])
++            } catch (_: IllegalArgumentException) {
++                throw invalidToken()
++            }
++        val presented =
++            try {
++                Base64.getUrlDecoder().decode(parts[1])
++            } catch (_: IllegalArgumentException) {
++                throw invalidToken()
++            }
++        val payload = payloadBytes.decodeToString()
++        if (!MessageDigest.isEqual(mac(payload), presented)) throw invalidToken()
++        val fields = payload.split("|")
++        if (fields.size != 4 || fields[0] != "v1") throw invalidToken()
++        val expirySec = fields[3].toLongOrNull() ?: throw invalidToken()
++        if (System.currentTimeMillis() / 1000 >= expirySec) {
++            entries.remove(fields[1])
++            throw ProxyException(
++                HttpStatusCode.Gone,
++                "media_token_expired",
++                retryable = true,
++                message = "media token expired; resolve the stream again",
++            )
++        }
++        val entry =
++            entries[fields[1]] ?: throw ProxyException(
++                HttpStatusCode.Gone,
++                "media_token_expired",
++                retryable = true,
++                message = "media token expired; resolve the stream again",
++            )
++        if (entry.videoId != fields[2]) throw invalidToken()
++        return entry
++    }
++
++    private fun invalidToken(): ProxyException =
++        ProxyException(
++            HttpStatusCode.Unauthorized,
++            "media_token_invalid",
++            message = "invalid media token",
++        )
++
++    private fun mac(payload: String): ByteArray =
++        Mac.getInstance("HmacSHA256").run {
++            init(SecretKeySpec(secretKey, "HmacSHA256"))
++            doFinal(payload.encodeToByteArray())
++        }
++
++    private fun b64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
++
++    suspend fun serve(
++        call: ApplicationCall,
++        token: String,
++        headOnly: Boolean,
++    ) {
++        val entry = verify(token)
++        entry.lastAccessMs = System.currentTimeMillis()
++        entry.readers.incrementAndGet()
++        try {
++            if (entry.bootstrap != null) {
++                serveCached(call, entry, headOnly)
++            } else {
++                serveDirect(call, entry, headOnly)
++            }
++        } finally {
++            entry.readers.decrementAndGet()
++            entry.lastAccessMs = System.currentTimeMillis()
++        }
++    }
++
++    private data class RangeRequest(
++        val start: Long,
++        val end: Long?,
++        val suffix: Long?,
++    )
++
++    private fun parseRange(header: String?): RangeRequest {
++        if (header.isNullOrBlank()) return RangeRequest(0, null, null)
++        val match =
++            Regex("""bytes=(\d*)-(\d*)""").matchEntire(header.trim())
++                ?: throw rangeNotSatisfiable(null)
++        val first = match.groupValues[1]
++        val second = match.groupValues[2]
++        if (first.isEmpty() && second.isEmpty()) throw rangeNotSatisfiable(null)
++        return if (first.isEmpty()) {
++            RangeRequest(0, null, second.toLongOrNull() ?: throw rangeNotSatisfiable(null))
++        } else {
++            RangeRequest(
++                first.toLongOrNull() ?: throw rangeNotSatisfiable(null),
++                second.toLongOrNull(),
++                null,
++            )
++        }
++    }
++
++    private fun rangeNotSatisfiable(total: Long?): ProxyException =
++        ProxyException(
++            HttpStatusCode.RequestedRangeNotSatisfiable,
++            "bad_request",
++            message = if (total != null) "range not satisfiable: bytes */$total" else "range not satisfiable",
++        )
++
++    private suspend fun serveCached(
++        call: ApplicationCall,
++        entry: MediaEntry,
++        headOnly: Boolean,
++    ) {
++        val range = parseRange(call.request.headers[HttpHeaders.Range])
++        var start: Long
++        var requestedEnd: Long?
++        if (range.suffix != null) {
++            if (entry.totalBytes == null && !entry.completed && entry.failure == null) {
++                withTimeoutOrNull(MEDIA_WAIT_MS) {
++                    while (!entry.completed && entry.failure == null && entry.totalBytes == null) {
++                        delay(25)
++                    }
++                }
++            }
++            val total =
++                entry.totalBytes ?: entry.availableBytes.value.takeIf { entry.completed }
++                    ?: throw ProxyException(
++                        HttpStatusCode.ServiceUnavailable,
++                        "upstream_network",
++                        retryable = true,
++                        message = "media length not known yet; retry",
++                    )
++            if (range.suffix <= 0 || total <= 0) throw rangeNotSatisfiable(total)
++            start = (total - range.suffix).coerceAtLeast(0)
++            requestedEnd = total - 1
++        } else {
++            start = range.start
++            requestedEnd = range.end
++        }
++
++        if (start >= entry.availableBytes.value && !entry.completed && entry.failure == null) {
++            withTimeoutOrNull(MEDIA_WAIT_MS) {
++                while (start >= entry.availableBytes.value && !entry.completed && entry.failure == null) {
++                    delay(25)
++                }
++            }
++        }
++        val available = entry.availableBytes.value
++        val total = entry.totalBytes ?: available.takeIf { entry.completed }
++        if (total != null && start >= total) {
++            call.response.header(HttpHeaders.ContentRange, "bytes */$total")
++            throw rangeNotSatisfiable(total)
++        }
++        if (start >= available) {
++            entry.failure?.let { throw it }
++            throw ProxyException(
++                HttpStatusCode.ServiceUnavailable,
++                "upstream_network",
++                retryable = true,
++                message = "media not collected yet; retry",
++            )
++        }
++        var end = minOf(requestedEnd ?: Long.MAX_VALUE, start + MEDIA_RANGE_CAP_BYTES - 1)
++        end = minOf(end, available - 1)
++        if (total != null) end = minOf(end, total - 1)
++        val contentType =
++            entry.mimeType?.substringBefore(";")?.let {
++                runCatching { ContentType.parse(it) }.getOrNull()
++            } ?: ContentType.Application.OctetStream
++        call.response.header(HttpHeaders.AcceptRanges, "bytes")
++        call.response.header(
++            HttpHeaders.ContentRange,
++            "bytes $start-$end/${total?.toString() ?: "*"}",
++        )
++        if (headOnly) {
++            call.response.header(HttpHeaders.ContentLength, (end - start + 1).toString())
++            call.respond(HttpStatusCode.PartialContent)
++        } else {
++            call.respondBytes(entry.slice(start, end), contentType, HttpStatusCode.PartialContent)
++        }
++    }
++
++    private suspend fun serveDirect(
++        call: ApplicationCall,
++        entry: MediaEntry,
++        headOnly: Boolean,
++    ) {
++        val url =
++            entry.directUrl ?: throw ProxyException(
++                HttpStatusCode.BadGateway,
++                "stream_resolve_failed",
++                retryable = true,
++                message = "could not resolve a playable stream",
++            )
++        val range = parseRange(call.request.headers[HttpHeaders.Range])
++        var total = entry.totalBytes
++        var start: Long
++        var requestedEnd: Long?
++        if (range.suffix != null) {
++            if (total == null) {
++                total =
++                    httpClient
++                        .prepareHead(url) {
++                            entry.directHeaders.forEach { (name, value) -> header(name, value) }
++                        }.execute { response ->
++                            response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
++                        }
++                entry.totalBytes = total
++            }
++            val knownTotal =
++                total ?: throw ProxyException(
++                    HttpStatusCode.ServiceUnavailable,
++                    "upstream_network",
++                    retryable = true,
++                    message = "media length not known yet; retry",
++                )
++            if (range.suffix <= 0 || knownTotal <= 0) throw rangeNotSatisfiable(knownTotal)
++            start = (knownTotal - range.suffix).coerceAtLeast(0)
++            requestedEnd = knownTotal - 1
++        } else {
++            start = range.start
++            requestedEnd = range.end
++        }
++        if (total != null && start >= total) {
++            call.response.header(HttpHeaders.ContentRange, "bytes */$total")
++            throw rangeNotSatisfiable(total)
++        }
++        var end = minOf(requestedEnd ?: Long.MAX_VALUE, start + MEDIA_RANGE_CAP_BYTES - 1)
++        if (total != null) end = minOf(end, total - 1)
++        val contentType =
++            entry.mimeType?.substringBefore(";")?.let {
++                runCatching { ContentType.parse(it) }.getOrNull()
++            } ?: ContentType.Application.OctetStream
++
++        if (headOnly) {
++            call.response.header(HttpHeaders.AcceptRanges, "bytes")
++            call.response.header(
++                HttpHeaders.ContentRange,
++                "bytes $start-$end/${total?.toString() ?: "*"}",
++            )
++            call.response.header(HttpHeaders.ContentLength, (end - start + 1).toString())
++            call.respond(HttpStatusCode.PartialContent)
++            return
++        }
++
++        val bytes =
++            httpClient
++                .prepareGet(url) {
++                    entry.directHeaders.forEach { (name, value) -> header(name, value) }
++                    header(HttpHeaders.Range, "bytes=$start-$end")
++                }.execute { response ->
++                    when (response.status) {
++                        HttpStatusCode.PartialContent, HttpStatusCode.OK -> {
++                            val channel = response.bodyAsChannel()
++                            // An upstream that ignores Range answers
++                            // 200 from byte zero; skip to the start.
++                            var skip = if (response.status == HttpStatusCode.OK) start else 0L
++                            val wanted = (end - start + 1).toInt()
++                            val buffer = ByteArray(wanted)
++                            var filled = 0
++                            val scratch = ByteArray(64 * 1024)
++                            while (filled < wanted) {
++                                val read = channel.readAvailable(scratch, 0, scratch.size)
++                                if (read < 0) break
++                                var from = 0
++                                if (skip > 0) {
++                                    val skipped = minOf(skip, read.toLong()).toInt()
++                                    skip -= skipped
++                                    from = skipped
++                                }
++                                val take = minOf(read - from, wanted - filled)
++                                if (take > 0) {
++                                    scratch.copyInto(buffer, filled, from, from + take)
++                                    filled += take
++                                }
++                            }
++                            buffer.copyOf(filled)
++                        }
++
++                        HttpStatusCode.RequestedRangeNotSatisfiable -> {
++                            throw rangeNotSatisfiable(total)
++                        }
++
++                        HttpStatusCode.TooManyRequests -> {
++                            throw ProxyException(
++                                HttpStatusCode.TooManyRequests,
++                                "rate_limited",
++                                retryable = true,
++                                message = "upstream rate limit; retry later",
++                            )
++                        }
++
++                        else -> {
++                            throw ProxyException(
++                                HttpStatusCode.BadGateway,
++                                "upstream_http",
++                                retryable = response.status.value >= 500,
++                                message = "upstream request failed",
++                            )
++                        }
++                    }
++                }
++        if (bytes.isEmpty()) {
++            entry.failure?.let { throw it }
++            throw ProxyException(
++                HttpStatusCode.BadGateway,
++                "upstream_network",
++                retryable = true,
++                message = "media fetch returned no bytes",
++            )
++        }
++        val actualEnd = start + bytes.size - 1
++        call.response.header(HttpHeaders.AcceptRanges, "bytes")
++        call.response.header(
++            HttpHeaders.ContentRange,
++            "bytes $start-$actualEnd/${total?.toString() ?: "*"}",
++        )
++        call.respondBytes(bytes, contentType, HttpStatusCode.PartialContent)
++    }
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+new file mode 100644
+index 00000000..74080e01
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
+@@ -0,0 +1,319 @@
++package com.metrolist.proxy
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
++import com.metrolist.innertubex.cipher.YouTubeCipherService
++import com.metrolist.innertubex.extraction.InnerTubeExtractor
++import com.metrolist.innertubex.extraction.YtConfigParserImpl
++import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
++import com.metrolist.innertubex.models.YouTubeLocale
++import com.metrolist.shared.BuildConfig
++import com.metrolist.shared.api.MusicLocale
++import com.metrolist.shared.api.PlaylistPage
++import com.metrolist.shared.api.PlaylistSuggestions
++import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
++import com.metrolist.shared.api.lyrics.LyricsClient
++import com.metrolist.shared.api.musicvideo.MusicVideoResolver
++import com.metrolist.shared.api.proxy.PlaylistPageDto
++import com.metrolist.shared.api.proxy.PlaylistSuggestionsDto
++import com.metrolist.shared.state.youTubeLanguage
++import com.metrolist.shared.youtube.di.sharedModule
++import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
++import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
++import com.metrolist.shared.youtube.playback.DefaultStreamResolver
++import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
++import com.metrolist.shared.youtube.strategy.ClientHealthTracker
++import io.ktor.client.HttpClient
++import io.ktor.client.engine.cio.CIO
++import io.ktor.client.plugins.HttpTimeout
++import io.ktor.client.plugins.compression.ContentEncoding
++import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
++import io.ktor.http.HttpStatusCode
++import io.ktor.serialization.kotlinx.json.json
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlinx.serialization.json.Json
++import java.security.MessageDigest
++import java.security.SecureRandom
++import java.util.Base64
++import java.util.Locale
++
++fun hashClientKey(raw: String): String =
++    MessageDigest
++        .getInstance("SHA-256")
++        .digest(raw.encodeToByteArray())
++        .joinToString("") { "%02x".format(it) }
++        .take(32)
++
++fun systemLocale(): MusicLocale {
++    val locale = Locale.getDefault()
++    return MusicLocale(gl = locale.country, hl = locale.toLanguageTag())
++}
++
++/**
++ * One client's server-side session: its own HTTP client,
++ * transport session, repository, stream resolver, and lyrics
++ * client, wired by hand to mirror the non-web shared module
++ * ([sharedModule]) without a token provider. The account
++ * cookie is never stored: it arrives per request, is set
++ * under [mutex] for the duration of that request, and is
++ * cleared in a finally block. Visitor data and locale do
++ * persist for the life of the session.
++ */
++class ClientSession(
++    val clientKey: String,
++    initialLocale: MusicLocale,
++) {
++    @Volatile
++    var locale: MusicLocale = initialLocale.effective()
++        private set
++
++    @Volatile
++    var lastAccessMs: Long = System.currentTimeMillis()
++
++    val mutex = Mutex()
++
++    val httpClient: HttpClient =
++        HttpClient(CIO) {
++            install(ContentNegotiation) {
++                json(
++                    Json {
++                        ignoreUnknownKeys = true
++                        explicitNulls = false
++                    },
++                )
++            }
++            install(ContentEncoding) {
++                gzip(0.9F)
++                deflate(0.8F)
++            }
++            install(HttpTimeout) {
++                requestTimeoutMillis = 30_000
++                connectTimeoutMillis = 15_000
++                socketTimeoutMillis = 30_000
++            }
++            expectSuccess = false
++        }
++
++    val innerTube: InnerTube =
++        InnerTube(httpClient, logger = MetrolistInnerTubeLogger).also {
++            it.locale = YouTubeLocale(gl = locale.gl, hl = locale.hl)
++        }
++
++    private val playerConfigStore =
++        RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger)
++    private val cipherService = YouTubeCipherService(httpClient, playerConfigStore, MetrolistInnerTubeLogger)
++    private val configParser =
++        YtConfigParserImpl(httpClient, innerTube, playerConfigStore, MetrolistInnerTubeLogger, cipherService = cipherService)
++    private val clientHealthTracker = ClientHealthTracker()
++    private val extractor =
++        InnerTubeExtractor(
++            configParser = configParser,
++            cipherService = cipherService,
++            innerTube = innerTube,
++            fallbackStrategy = ContentAwareFallbackStrategy(clientHealthTracker),
++            tokenProvider = null,
++            clientHealthMonitor = clientHealthTracker,
++            logger = MetrolistInnerTubeLogger,
++        )
++
++    val streamResolver: DefaultStreamResolver =
++        DefaultStreamResolver(
++            extractor = extractor,
++            innerTube = innerTube,
++            tokenProvider = null,
++            clientHealthTracker = clientHealthTracker,
++            playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
++            musicVideoResolver = MusicVideoResolver(),
++            localAudioSource = null,
++        )
++
++    val repository: YouTubeRepository =
++        YouTubeRepository(innerTube, streamResolverProvider = { streamResolver })
++
++    val lyricsClient: LyricsClient =
++        LyricsClient(
++            httpClient = httpClient,
++            youtubeLyricsApi = InnerTubeLyricsApi(innerTube),
++            lyprioLyricsProvider =
++                LyprioLyricsProvider.createOrNull(
++                    httpClient = httpClient,
++                    baseUrl = BuildConfig.LYPRIO_BASE_URL,
++                    signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
++                    allowInsecureHttp = BuildConfig.DEBUG,
++                ),
++        )
++
++    suspend fun applyLocale(newLocale: MusicLocale) {
++        mutex.withLock {
++            locale = newLocale.effective()
++            innerTube.locale = YouTubeLocale(gl = locale.gl, hl = locale.hl)
++            innerTube.cookie = null
++        }
++    }
++
++    suspend fun <T> withCookie(
++        cookie: String?,
++        block: suspend () -> T,
++    ): T =
++        mutex.withLock {
++            lastAccessMs = System.currentTimeMillis()
++            innerTube.cookie = cookie?.takeIf { it.isNotBlank() }
++            try {
++                block()
++            } finally {
++                innerTube.cookie = null
++            }
++        }
++
++    fun close(scope: CoroutineScope) {
++        scope.launch {
++            val _ = runCatching { streamResolver.close() }
++            val _ = runCatching { cipherService.dispose() }
++            val _ = runCatching { innerTube.close() }
++            val _ = runCatching { httpClient.close() }
++        }
++    }
++}
++
++/**
++ * Bounded registry of client sessions, keyed by a hash of
++ * the client identity header. Least-recently-used sessions
++ * are evicted past [maxSessions]; idle sessions expire
++ * after [idleTtlMs].
++ */
++class SessionRegistry(
++    private val maxSessions: Int = 64,
++    private val idleTtlMs: Long = 2 * 60 * 60 * 1000L,
++) {
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    private val lock = Any()
++    private val sessions = LinkedHashMap<String, ClientSession>(16, 0.75f, true)
++
++    fun session(
++        clientKey: String,
++        locale: MusicLocale? = null,
++    ): ClientSession {
++        val evicted = mutableListOf<ClientSession>()
++        val session =
++            synchronized(lock) {
++                val now = System.currentTimeMillis()
++                val iterator = sessions.entries.iterator()
++                while (iterator.hasNext()) {
++                    val entry = iterator.next()
++                    if (now - entry.value.lastAccessMs > idleTtlMs) {
++                        iterator.remove()
++                        evicted += entry.value
++                    }
++                }
++                val existing = sessions[clientKey]
++                if (existing != null) {
++                    existing.lastAccessMs = now
++                    existing
++                } else {
++                    val created = ClientSession(clientKey, locale ?: systemLocale())
++                    sessions[clientKey] = created
++                    while (sessions.size > maxSessions) {
++                        val eldest = sessions.entries.first()
++                        sessions.remove(eldest.key)
++                        evicted += eldest.value
++                    }
++                    created
++                }
++            }
++        evicted.forEach { it.close(scope) }
++        return session
++    }
++}
++
++class HandleStore(
++    private val ttlMs: Long = 30 * 60 * 1000L,
++    private val maxPerClient: Int = 128,
++) {
++    private class Entry(
++        val clientKey: String,
++        val kind: String,
++        val value: Any,
++        val sessionKey: String,
++        var expiresAtMs: Long,
++    )
++
++    private val random = SecureRandom()
++    private val lock = Any()
++    private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
++
++    fun put(
++        clientKey: String,
++        kind: String,
++        value: Any,
++        sessionKey: String = clientKey,
++    ): String {
++        val handle =
++            Base64
++                .getUrlEncoder()
++                .withoutPadding()
++                .encodeToString(ByteArray(16).also { random.nextBytes(it) })
++        synchronized(lock) {
++            val now = System.currentTimeMillis()
++            entries.entries.removeIf { it.value.expiresAtMs <= now }
++            entries[handle] = Entry(clientKey, kind, value, sessionKey, now + ttlMs)
++            val mine = entries.entries.filter { it.value.clientKey == clientKey }
++            if (mine.size > maxPerClient) {
++                mine.take(mine.size - maxPerClient).forEach { entries.remove(it.key) }
++            }
++        }
++        return handle
++    }
++
++    @Suppress("UNCHECKED_CAST")
++    fun <T : Any> get(
++        handle: String,
++        clientKey: String,
++        kind: String,
++    ): T =
++        synchronized(lock) {
++            val entry = entries[handle]
++            val now = System.currentTimeMillis()
++            if (entry == null || entry.clientKey != clientKey || entry.kind != kind ||
++                entry.expiresAtMs <= now
++            ) {
++                if (entry != null && entry.expiresAtMs <= now) entries.remove(handle)
++                throw ProxyException(
++                    HttpStatusCode.Gone,
++                    "continuation_expired",
++                    retryable = true,
++                    message = "continuation expired; reload the page",
++                )
++            }
++            entry.expiresAtMs = now + ttlMs
++            entry.value as T
++        }
++}
++
++fun PlaylistPage.toDto(
++    handles: HandleStore,
++    clientKey: String,
++): PlaylistPageDto =
++    PlaylistPageDto(
++        sections = sections,
++        isOffline = isOffline,
++        hasMore = hasMore,
++        handle = handles.put(clientKey, "playlistPage", this),
++    )
++
++fun PlaylistSuggestions.toDto(
++    handles: HandleStore,
++    clientKey: String,
++): PlaylistSuggestionsDto =
++    PlaylistSuggestionsDto(
++        songs = songs,
++        canReload = canReload,
++        handle = handles.put(clientKey, "playlistSuggestions", this),
++    )
++
++private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index f4549ae4..c3d22e1f 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {
+     }
+ }
+ include(":shared")
++include(":proxy")
+ include(":listenTogetherProto")
+ include(":opusDecoder")
+ include(":androidApp")
+-- 
+2.43.0
+
+

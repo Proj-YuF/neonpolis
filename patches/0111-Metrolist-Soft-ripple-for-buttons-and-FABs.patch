@@ -1,0 +1,3061 @@
+From 6dc0533652f73da2fb798ddf5d9c2a3ca2c73745 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:23:32 -0600
+Subject: [PATCH 111/130] [Metrolist] Soft ripple for buttons and FABs
+
+Material3 buttons draw the stock Compose ripple internally
+and ignore LocalIndication, so the soft ripple installed at
+the theme roots never reached them. Add same-name wrappers
+for Button, TextButton, OutlinedButton, FilledTonalButton,
+ElevatedButton, FloatingActionButton and
+ExtendedFloatingActionButton that disable the stock ripple
+for their subtree (LocalRippleConfiguration provides null,
+the escape hatch PlayerPrimaryControlButton already uses)
+and overlay the Material Web soft ripple with the button's
+own shape and content colour, sharing the interaction
+source. Call sites change only their import.
+
+This patch is one surface family and can be dropped on its
+own; dropping it restores stock ripple on buttons only.
+
+Assisted-By: Meta
+
+---
+ .../android/onboarding/EditorialOnboarding.kt |   6 +-
+ .../playlistimport/ProviderLoginShell.kt      |   2 +-
+ .../spotifyimport/SpotifyImportSheets.kt      |   4 +-
+ .../spotifyimport/SpotifyLoginScreen.kt       |   2 +-
+ .../com/metrolist/android/ui/MetrolistApp.kt  |   4 +-
+ .../ui/components/AppIconSelectorDialog.kt    |   4 +-
+ .../android/ui/menu/CollectionExportDialog.kt |   2 +-
+ .../android/ui/menu/MediaDownloadAction.kt    |   2 +-
+ .../metrolist/android/ui/menu/PlayerMenu.kt   |   2 +-
+ .../android/ui/screens/AlbumScreen.kt         |   2 +-
+ .../android/ui/screens/ArtistScreenHost.kt    |   2 +-
+ .../android/ui/screens/AutoPlaylistScreen.kt  |   2 +-
+ .../android/ui/screens/CrashActivity.kt       |   2 +-
+ .../android/ui/screens/DownloadsScreen.kt     |   2 +-
+ .../android/ui/screens/HomeScreen.kt          |   6 +-
+ .../android/ui/screens/HomeSectionScreen.kt   |   4 +-
+ .../android/ui/screens/LibraryScreen.kt       |   2 +-
+ .../android/ui/screens/LoginScreen.kt         |   4 +-
+ .../android/ui/screens/PlaylistScreen.kt      |   2 +-
+ .../ui/screens/PodcastLibraryScreen.kt        |   2 +-
+ .../ui/screens/RecognitionHistoryScreen.kt    |   2 +-
+ .../android/ui/screens/RecognitionScreen.kt   |   6 +-
+ .../android/ui/screens/SearchScreen.kt        |   2 +-
+ .../ui/screens/settings/AndroidAutoScreen.kt  |   2 +-
+ .../screens/settings/BackupRestoreScreen.kt   |   4 +-
+ .../ui/screens/settings/ChangelogScreen.kt    |   2 +-
+ .../settings/DevtoolsSettingsScreen.kt        |   2 +-
+ .../PlaybackBenchmarkSettingsScreen.kt        |   4 +-
+ .../screens/settings/ProviderChoiceDialog.kt  |   6 +-
+ .../screens/settings/StorageSettingsScreen.kt |   2 +-
+ .../ui/screens/settings/UpdatesScreen.kt      |   4 +-
+ .../kotlin/com/metrolist/desktop/Main.kt      |   2 +-
+ .../DesktopAccountPlaylistPickerDialog.kt     |   2 +-
+ .../spotifyimport/DesktopImportFlowState.kt   |   2 +-
+ .../spotifyimport/ProviderLoginDialog.kt      |   2 +-
+ .../spotifyimport/SpotifyImportDialogs.kt     |   6 +-
+ .../spotifyimport/SpotifyLoginDialog.kt       |   4 +-
+ .../desktop/ui/components/AddSongDialog.kt    |   2 +-
+ .../ui/components/AddToPlaylistDialog.kt      |   2 +-
+ .../desktop/ui/components/FullscreenPlayer.kt |   2 +-
+ .../desktop/ui/components/ItemContextMenu.kt  |   2 +-
+ .../metrolist/desktop/ui/components/Player.kt |   4 +-
+ .../desktop/ui/components/PlayerMenu.kt       |   2 +-
+ .../desktop/ui/components/RetryableError.kt   |   2 +-
+ .../metrolist/desktop/ui/components/TopBar.kt |   4 +-
+ .../components/WebViewUnavailableContent.kt   |   2 +-
+ .../desktop/ui/layouts/AccountMenu.kt         |   2 +-
+ .../desktop/ui/layouts/AppContentHost.kt      |   4 +-
+ .../desktop/ui/screens/AlbumScreen.kt         |   2 +-
+ .../desktop/ui/screens/ArtistScreenHost.kt    |   2 +-
+ .../desktop/ui/screens/BrowseScreen.kt        |   4 +-
+ .../desktop/ui/screens/DesktopOnboarding.kt   |   8 +-
+ .../desktop/ui/screens/DiscordLoginDialog.kt  |   4 +-
+ .../desktop/ui/screens/HomeScreen.kt          |   2 +-
+ .../desktop/ui/screens/LibraryScreen.kt       |   6 +-
+ .../desktop/ui/screens/LocalPlaylistScreen.kt |   2 +-
+ .../desktop/ui/screens/LoginDialog.kt         |   4 +-
+ .../desktop/ui/screens/PlaylistScreen.kt      |   4 +-
+ .../screens/settings/ApplicationLogsDialog.kt |   2 +-
+ .../screens/settings/BackupRestoreSettings.kt |   4 +-
+ .../ui/screens/settings/DevtoolsSettings.kt   |   2 +-
+ .../screens/settings/UpdatesSettingsScreen.kt |   2 +-
+ .../metrolist/desktop/web/DesktopWebView.kt   |   2 +-
+ .../AmazonMusicMarketplacePicker.kt           |   2 +-
+ .../DeviceConnectDirectConnection.kt          |   2 +-
+ .../deviceconnect/DeviceConnectPicker.kt      |   2 +-
+ .../metrolist/shared/ui/TokenLoginScreen.kt   |   2 +-
+ .../shared/ui/components/AccountMenu.kt       |   2 +-
+ .../ui/components/AddSongSheetContent.kt      |   2 +-
+ .../shared/ui/components/CastDeviceDialog.kt  |   2 +-
+ .../ui/components/CollectionCoverDialog.kt    |   2 +-
+ .../ui/components/CollectionFilterBar.kt      |   2 +-
+ .../ui/components/ConnectedDevicesContent.kt  |   4 +-
+ .../shared/ui/components/PlayerControls.kt    |   2 +-
+ .../shared/ui/components/PlaylistChooser.kt   |   4 +-
+ .../ui/components/PlaylistHeaderActions.kt    |   4 +-
+ .../ui/components/PlaylistSaveFeedback.kt     |   2 +-
+ .../ui/components/ScrollingAddButton.kt       |   2 +-
+ .../shared/ui/components/SleepTimerDialog.kt  |   4 +-
+ .../shared/ui/components/SortSplitButton.kt   |   2 +-
+ .../ui/components/TempoPitchControls.kt       |   4 +-
+ .../ui/components/VintageClassicPlayer.kt     |   2 +-
+ .../components/lyrics/LyricsEditorScreen.kt   |   2 +-
+ .../ui/components/lyrics/LyricsShareDialog.kt |   4 +-
+ .../shared/ui/components/lyrics/LyricsView.kt |   4 +-
+ .../ui/components/softripple/SoftButtons.kt   | 476 ++++++++++++++++++
+ .../shared/ui/crash/CrashLogsScreen.kt        |   2 +-
+ .../shared/ui/crash/CrashScreenshotHint.kt    |   2 +-
+ .../shared/ui/equalizer/EqualizerDialog.kt    |   6 +-
+ .../shared/ui/equalizer/MetroEqScreen.kt      |   4 +-
+ .../ui/listentogether/ListenTogetherScreen.kt |   8 +-
+ .../ui/menu/AlbumSaveToAccountAction.kt       |   2 +-
+ .../shared/ui/menu/ArtistNameAliasDialog.kt   |   2 +-
+ .../shared/ui/menu/CsvColumnMappingDialog.kt  |   2 +-
+ .../shared/ui/menu/DeleteUploadAction.kt      |   2 +-
+ .../shared/ui/menu/EditSongDialog.kt          |   2 +-
+ .../metrolist/shared/ui/menu/LyricsMenu.kt    |   2 +-
+ .../shared/ui/menu/LyricsSearchDialog.kt      |   4 +-
+ .../shared/ui/menu/MediaMenuModel.kt          |   2 +-
+ .../shared/ui/menu/PlaylistSyncAction.kt      |   2 +-
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |   6 +-
+ .../shared/ui/mobile/MobileDetailScreens.kt   |   2 +-
+ .../shared/ui/mobile/MobileItemMenu.kt        |   2 +-
+ .../shared/ui/mobile/MobileLibrary.kt         |   4 +-
+ .../shared/ui/mobile/MobilePlaylistActions.kt |   2 +-
+ .../shared/ui/mobile/MobilePlaylistEditor.kt  |   2 +-
+ .../shared/ui/onboarding/OnboardingContent.kt |   4 +-
+ .../metrolist/shared/ui/player/TvQueueMenu.kt |   2 +-
+ .../shared/ui/screens/AboutArtistContent.kt   |   2 +-
+ .../shared/ui/screens/ArtistPhotoViewer.kt    |   2 +-
+ .../shared/ui/screens/ArtistScreen.kt         |   6 +-
+ .../shared/ui/screens/BrowseContent.kt        |   2 +-
+ .../shared/ui/screens/HistoryContent.kt       |   4 +-
+ .../shared/ui/screens/HomeContent.kt          |   2 +-
+ .../shared/ui/screens/LibraryContent.kt       |   2 +-
+ .../shared/ui/screens/PodcastContent.kt       |   6 +-
+ .../shared/ui/screens/SearchContent.kt        |   2 +-
+ .../shared/ui/screens/StatisticsScreen.kt     |   6 +-
+ .../ui/screens/StoredPlaylistContent.kt       |   4 +-
+ .../shared/ui/screens/SupportPrompt.kt        |   2 +-
+ .../settings/AiLyricsConnectionTestSetting.kt |   2 +-
+ .../ui/settings/AiTranslationSettings.kt      |   2 +-
+ .../shared/ui/settings/AiTranslationSetup.kt  |   6 +-
+ .../shared/ui/settings/BackupRestorePage.kt   |   4 +-
+ .../shared/ui/settings/DiscordRpcEditing.kt   |   4 +-
+ .../ui/settings/LyricsSettingsPreview.kt      |   2 +-
+ .../ui/settings/OpenRouterAuthSetting.kt      |   2 +-
+ .../ui/settings/PlaylistImportSettings.kt     |   6 +-
+ .../shared/ui/settings/SettingsDialogs.kt     |   4 +-
+ .../ui/settings/SettingsFeatureControls.kt    |   2 +-
+ .../ui/settings/SharedIntegrationsScreen.kt   |   2 +-
+ .../shared/ui/settings/StorageComponents.kt   |   4 +-
+ .../statistics/StatisticsDateRangePicker.kt   |   2 +-
+ .../ui/statistics/StatisticsShareDialog.kt    |   4 +-
+ .../shared/ui/wrapped/WrappedScreen.kt        |   4 +-
+ .../metrolist/shared/MainViewController.kt    |   4 +-
+ .../shared/ui/mobile/IosLoginScreen.kt        |   4 +-
+ .../shared/ui/onboarding/IosOnboarding.kt     |   6 +-
+ .../shared/update/IosUpdateNotice.kt          |   2 +-
+ .../kotlin/com/metrolist/web/Main.kt          |   2 +-
+ .../com/metrolist/web/WebDownloadsPage.kt     |   2 +-
+ .../com/metrolist/web/WebSettingsPages.kt     |   7 +-
+ .../com/metrolist/web/WebUpdatesPage.kt       |   2 +-
+ 143 files changed, 691 insertions(+), 218 deletions(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
+
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/onboarding/EditorialOnboarding.kt b/androidApp/src/main/kotlin/com/metrolist/android/onboarding/EditorialOnboarding.kt
+index e196318e..bc2370ec 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/onboarding/EditorialOnboarding.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/onboarding/EditorialOnboarding.kt
+@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playlistimport/ProviderLoginShell.kt b/androidApp/src/main/kotlin/com/metrolist/android/playlistimport/ProviderLoginShell.kt
+index 7048a7d6..85474449 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/playlistimport/ProviderLoginShell.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/playlistimport/ProviderLoginShell.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyImportSheets.kt b/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyImportSheets.kt
+index cf70e1b9..86ef5734 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyImportSheets.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyImportSheets.kt
+@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.selection.toggleable
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3Api
+@@ -31,7 +31,7 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.key
+ import androidx.compose.ui.Alignment
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyLoginScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyLoginScreen.kt
+index be51490b..02d1f62a 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyLoginScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/spotifyimport/SpotifyLoginScreen.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
+index 9594bdef..51e1cc5f 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
+@@ -54,7 +54,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.systemGestureExclusion
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -65,7 +65,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
+index ec76d844..b67c9dbf 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/components/AppIconSelectorDialog.kt
+@@ -34,14 +34,14 @@ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.derivedStateOf
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/CollectionExportDialog.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/CollectionExportDialog.kt
+index 63e3c23a..d1e33e04 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/CollectionExportDialog.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/CollectionExportDialog.kt
+@@ -21,7 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/MediaDownloadAction.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/MediaDownloadAction.kt
+index 32967bcb..0584d51e 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/MediaDownloadAction.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/MediaDownloadAction.kt
+@@ -6,7 +6,7 @@ import android.widget.Toast
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
+index aa0dbaf3..6e40e63a 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/PlayerMenu.kt
+@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.rememberSliderState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AlbumScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AlbumScreen.kt
+index 01d021b9..453892bf 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AlbumScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AlbumScreen.kt
+@@ -35,7 +35,7 @@ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/ArtistScreenHost.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/ArtistScreenHost.kt
+index 2c9c0e39..f74115f8 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/ArtistScreenHost.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/ArtistScreenHost.kt
+@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AutoPlaylistScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AutoPlaylistScreen.kt
+index 7b9094d6..338f72b4 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AutoPlaylistScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/AutoPlaylistScreen.kt
+@@ -36,7 +36,7 @@ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/CrashActivity.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/CrashActivity.kt
+index 5a0571a8..abd3b931 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/CrashActivity.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/CrashActivity.kt
+@@ -18,7 +18,7 @@ import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.darkColorScheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/DownloadsScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/DownloadsScreen.kt
+index 9538a00a..f42bc623 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/DownloadsScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/DownloadsScreen.kt
+@@ -25,7 +25,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
+index 46f1b1f4..74002151 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
+@@ -22,16 +22,16 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FloatingActionButton
++import com.metrolist.shared.ui.components.softripple.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SmallFloatingActionButton
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeSectionScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeSectionScreen.kt
+index 21b77bea..9ff1830f 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeSectionScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeSectionScreen.kt
+@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+index 209457d7..964661c4 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+@@ -44,7 +44,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
+index cc21a00e..d7f9135c 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
+@@ -34,7 +34,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -44,7 +44,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PlaylistScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PlaylistScreen.kt
+index 57c0198b..409191c9 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PlaylistScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PlaylistScreen.kt
+@@ -41,7 +41,7 @@ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+index efb73136..d2b78b52 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
+@@ -33,7 +33,7 @@ import androidx.compose.material3.DropdownMenuGroup
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.DropdownMenuPopup
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.ExtendedFloatingActionButton
++import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+ import androidx.compose.material3.FilledTonalIconButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionHistoryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionHistoryScreen.kt
+index 3e28d495..7d57d815 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionHistoryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionHistoryScreen.kt
+@@ -9,7 +9,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+index 841e86c4..4dfb0d9d 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
+@@ -53,7 +53,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.Card
+@@ -61,14 +61,14 @@ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.ToggleButton
+ import androidx.compose.material3.ToggleButtonColors
+ import androidx.compose.material3.ToggleButtonDefaults
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+index c21fd1d6..35d286ac 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
+-import androidx.compose.material3.FloatingActionButton
++import com.metrolist.shared.ui.components.softripple.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/AndroidAutoScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/AndroidAutoScreen.kt
+index b3dd0da7..85ce495a 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/AndroidAutoScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/AndroidAutoScreen.kt
+@@ -23,7 +23,7 @@ import androidx.compose.material3.LinearProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/BackupRestoreScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/BackupRestoreScreen.kt
+index c8c58ea8..9fefd5e8 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/BackupRestoreScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/BackupRestoreScreen.kt
+@@ -29,7 +29,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.clearText
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -40,7 +40,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ChangelogScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ChangelogScreen.kt
+index 93ed152e..bc12facc 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ChangelogScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ChangelogScreen.kt
+@@ -10,7 +10,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/DevtoolsSettingsScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/DevtoolsSettingsScreen.kt
+index e54b5e36..c3b0d1d2 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/DevtoolsSettingsScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/DevtoolsSettingsScreen.kt
+@@ -21,7 +21,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/PlaybackBenchmarkSettingsScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/PlaybackBenchmarkSettingsScreen.kt
+index fa446172..08785c58 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/PlaybackBenchmarkSettingsScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/PlaybackBenchmarkSettingsScreen.kt
+@@ -17,11 +17,11 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.selection.toggleable
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.LinearWavyProgressIndicator
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ProviderChoiceDialog.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ProviderChoiceDialog.kt
+index c893b014..307b8c51 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ProviderChoiceDialog.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/ProviderChoiceDialog.kt
+@@ -15,17 +15,17 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.SheetValue
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/StorageSettingsScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/StorageSettingsScreen.kt
+index 517cfca9..073e7d54 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/StorageSettingsScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/StorageSettingsScreen.kt
+@@ -27,7 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.getValue
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/UpdatesScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/UpdatesScreen.kt
+index 053f4a82..6bfde359 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/UpdatesScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/settings/UpdatesScreen.kt
+@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -31,7 +31,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TopAppBar
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/Main.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/Main.kt
+index 26069133..f7f7fc90 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/Main.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/Main.kt
+@@ -39,7 +39,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Snackbar
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopAccountPlaylistPickerDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopAccountPlaylistPickerDialog.kt
+index 68cbe02f..51420e3f 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopAccountPlaylistPickerDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopAccountPlaylistPickerDialog.kt
+@@ -20,7 +20,7 @@ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopImportFlowState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopImportFlowState.kt
+index 55b4ca23..f63cc778 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopImportFlowState.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/DesktopImportFlowState.kt
+@@ -5,7 +5,7 @@ package com.metrolist.desktop.spotifyimport
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/ProviderLoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/ProviderLoginDialog.kt
+index 04ae44a3..b6e4615c 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/ProviderLoginDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/ProviderLoginDialog.kt
+@@ -16,7 +16,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyImportDialogs.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyImportDialogs.kt
+index a066efff..f841f606 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyImportDialogs.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyImportDialogs.kt
+@@ -20,18 +20,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.toggleable
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.key
+ import androidx.compose.ui.Alignment
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyLoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyLoginDialog.kt
+index e872502a..6a18e88f 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyLoginDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/spotifyimport/SpotifyLoginDialog.kt
+@@ -8,14 +8,14 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddSongDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddSongDialog.kt
+index fb499b56..e268d15a 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddSongDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddSongDialog.kt
+@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddToPlaylistDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddToPlaylistDialog.kt
+index c2f510f6..dc44cc6c 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddToPlaylistDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/AddToPlaylistDialog.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.widthIn
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/FullscreenPlayer.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/FullscreenPlayer.kt
+index 5a29151d..e8c199df 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/FullscreenPlayer.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/FullscreenPlayer.kt
+@@ -47,7 +47,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
+index 78e15a38..c47b6168 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
+@@ -40,7 +40,7 @@ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.Stable
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Player.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Player.kt
+index 15699a52..6e17e6f7 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Player.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Player.kt
+@@ -53,7 +53,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+@@ -62,7 +62,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerMenu.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerMenu.kt
+index 9b23ddc6..0a4bf7fe 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerMenu.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerMenu.kt
+@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/RetryableError.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/RetryableError.kt
+index a752a76b..80f34b43 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/RetryableError.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/RetryableError.kt
+@@ -10,7 +10,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+index 6a73df5c..f499de95 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+@@ -62,7 +62,7 @@ import androidx.compose.material3.DropdownMenu
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+@@ -73,7 +73,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SearchBarDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/WebViewUnavailableContent.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/WebViewUnavailableContent.kt
+index 4e72c328..b2004d41 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/WebViewUnavailableContent.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/WebViewUnavailableContent.kt
+@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LoadingIndicator
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AccountMenu.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AccountMenu.kt
+index 70359221..d64dcafe 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AccountMenu.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AccountMenu.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AppContentHost.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AppContentHost.kt
+index 6648d093..84e81fa6 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AppContentHost.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/layouts/AppContentHost.kt
+@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.lazy.grid.LazyGridState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3Api
+@@ -23,7 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/AlbumScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/AlbumScreen.kt
+index 8912219d..298d7924 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/AlbumScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/AlbumScreen.kt
+@@ -38,7 +38,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.SideEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/ArtistScreenHost.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/ArtistScreenHost.kt
+index 08ce328e..9b9479f0 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/ArtistScreenHost.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/ArtistScreenHost.kt
+@@ -3,7 +3,7 @@ package com.metrolist.desktop.ui.screens
+ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/BrowseScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/BrowseScreen.kt
+index 873b77a0..07af50ca 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/BrowseScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/BrowseScreen.kt
+@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DesktopOnboarding.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DesktopOnboarding.kt
+index 1034c0b4..d79e6ab3 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DesktopOnboarding.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DesktopOnboarding.kt
+@@ -19,17 +19,17 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DiscordLoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DiscordLoginDialog.kt
+index 94fdff72..136b4afb 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DiscordLoginDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/DiscordLoginDialog.kt
+@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/HomeScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/HomeScreen.kt
+index 6ed911e0..2fff509a 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/HomeScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/HomeScreen.kt
+@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.derivedStateOf
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
+index 87ef7453..c05f624c 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
+@@ -22,20 +22,20 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.rememberScrollbarAdapter
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.DropdownMenuGroup
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.SideEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LocalPlaylistScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LocalPlaylistScreen.kt
+index 4a8ae33a..03706c94 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LocalPlaylistScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LocalPlaylistScreen.kt
+@@ -21,7 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
+index 13dea55b..8f5fa74d 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
+@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/PlaylistScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/PlaylistScreen.kt
+index e8566b79..65d1753d 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/PlaylistScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/PlaylistScreen.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ColorScheme
+@@ -28,7 +28,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/ApplicationLogsDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/ApplicationLogsDialog.kt
+index 7cefc1d6..f2b80274 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/ApplicationLogsDialog.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/ApplicationLogsDialog.kt
+@@ -21,7 +21,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
+index 041c041c..51db9e16 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/BackupRestoreSettings.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.selection.selectable
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+@@ -30,7 +30,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/DevtoolsSettings.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/DevtoolsSettings.kt
+index c0958733..f9dc5ebf 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/DevtoolsSettings.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/DevtoolsSettings.kt
+@@ -14,7 +14,7 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/UpdatesSettingsScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/UpdatesSettingsScreen.kt
+index bcfe19c7..b5411a47 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/UpdatesSettingsScreen.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/UpdatesSettingsScreen.kt
+@@ -18,7 +18,7 @@ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/web/DesktopWebView.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/web/DesktopWebView.kt
+index ff2fae2a..9322cd3b 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/web/DesktopWebView.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/web/DesktopWebView.kt
+@@ -5,7 +5,7 @@ package com.metrolist.desktop.web
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/amazonmusicimport/AmazonMusicMarketplacePicker.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/amazonmusicimport/AmazonMusicMarketplacePicker.kt
+index 847e6f1b..982011ce 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/amazonmusicimport/AmazonMusicMarketplacePicker.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/amazonmusicimport/AmazonMusicMarketplacePicker.kt
+@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.items
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+ import com.metrolist.shared.generated.resources.Res
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectDirectConnection.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectDirectConnection.kt
+index b12ad06d..c96e27b2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectDirectConnection.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectDirectConnection.kt
+@@ -10,7 +10,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectPicker.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectPicker.kt
+index c2f9cc8d..5235a5ba 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectPicker.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectPicker.kt
+@@ -8,7 +8,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
+index 4454d168..173e07c0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
+@@ -22,7 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
+index 190cac8a..5d0322d7 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
+@@ -32,7 +32,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AddSongSheetContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AddSongSheetContent.kt
+index f7ee0f15..c646bef6 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AddSongSheetContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AddSongSheetContent.kt
+@@ -19,7 +19,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
+index 14ca21be..305260cb 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
+@@ -15,7 +15,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionCoverDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionCoverDialog.kt
+index 4a7ba9ab..db097169 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionCoverDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionCoverDialog.kt
+@@ -7,7 +7,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+ import com.metrolist.shared.generated.resources.Res
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionFilterBar.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionFilterBar.kt
+index 1d384992..0635972e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionFilterBar.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionFilterBar.kt
+@@ -16,7 +16,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SplitButtonDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.setValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
+index a6550d76..d26c887a 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -28,7 +28,7 @@ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+index aa267026..0fc04e71 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+@@ -35,7 +35,7 @@ import androidx.compose.material3.ButtonShapes
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LoadingIndicator
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistChooser.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistChooser.kt
+index deababd4..b7f832b1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistChooser.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistChooser.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.CircleShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.Checkbox
+@@ -28,7 +28,7 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.LinearWavyProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+index 9f119048..f861f4eb 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
+@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.ToggleButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistSaveFeedback.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistSaveFeedback.kt
+index 4a6381c4..7a9fb361 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistSaveFeedback.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistSaveFeedback.kt
+@@ -11,7 +11,7 @@ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.SnackbarVisuals
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ScrollingAddButton.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ScrollingAddButton.kt
+index d1077ae6..1cb01625 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ScrollingAddButton.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ScrollingAddButton.kt
+@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.LazyListState
+ import androidx.compose.foundation.lazy.grid.LazyGridState
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FloatingActionButton
++import com.metrolist.shared.ui.components.softripple.FloatingActionButton
+ import androidx.compose.material3.FloatingActionButtonDefaults
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
+index b0d1d933..2aa50fc2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
+@@ -30,7 +30,7 @@ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.AlertDialogDefaults
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.Checkbox
+@@ -39,7 +39,7 @@ import androidx.compose.material3.FilledTonalToggleButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.ListItemDefaults
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.ScrollField
+ import androidx.compose.material3.ScrollFieldDefaults
+ import androidx.compose.material3.ScrollFieldState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SortSplitButton.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SortSplitButton.kt
+index 05ae9633..103164ed 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SortSplitButton.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SortSplitButton.kt
+@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SplitButtonDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/TempoPitchControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/TempoPitchControls.kt
+index c63e61f6..4ccf12f4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/TempoPitchControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/TempoPitchControls.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.rememberTextFieldState
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+@@ -26,7 +26,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.rememberSliderState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/VintageClassicPlayer.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/VintageClassicPlayer.kt
+index 56606fd1..584cd980 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/VintageClassicPlayer.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/VintageClassicPlayer.kt
+@@ -36,7 +36,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
+index 2761ba01..2b478af5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
+@@ -25,7 +25,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsShareDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsShareDialog.kt
+index 8ea0e85e..f805dc3c 100755
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsShareDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsShareDialog.kt
+@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LoadingIndicator
+@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.rememberSliderState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
+index 198edb4f..2c87ac92 100755
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
+@@ -45,12 +45,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
+new file mode 100644
+index 00000000..0d425232
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
+@@ -0,0 +1,476 @@
++package com.metrolist.shared.ui.components.softripple
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.indication
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.material3.ButtonColors
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.ButtonElevation
++import androidx.compose.material3.ButtonShapes
++import androidx.compose.material3.ExtendedFloatingActionButton as M3ExtendedFloatingActionButton
++import androidx.compose.material3.FloatingActionButton as M3FloatingActionButton
++import androidx.compose.material3.FloatingActionButtonDefaults
++import androidx.compose.material3.FloatingActionButtonElevation
++import androidx.compose.material3.LocalRippleConfiguration
++import androidx.compose.material3.contentColorFor
++
++import androidx.compose.material3.Button as M3Button
++import androidx.compose.material3.ElevatedButton as M3ElevatedButton
++import androidx.compose.material3.FilledTonalButton as M3FilledTonalButton
++import androidx.compose.material3.OutlinedButton as M3OutlinedButton
++import androidx.compose.material3.TextButton as M3TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Shape
++import com.metrolist.shared.ui.components.softRippleIndication
++
++/**
++ * Soft-ripple replacements for the Material3 button family.
++ *
++ * Material3 buttons draw the stock ripple internally and ignore
++ * LocalIndication. These wrappers disable the stock ripple for their subtree
++ * (LocalRippleConfiguration provides null, the same escape hatch used by
++ * PlayerPrimaryControlButton) and overlay the Material Web soft ripple with
++ * the button's own shape and content color. Call sites change only their
++ * import; dropping this patch restores stock ripple everywhere.
++ */
++
++@Composable
++fun Button(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = ButtonDefaults.shape,
++    colors: ButtonColors = ButtonDefaults.buttonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3Button(
++            onClick = onClick,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun Button(
++    onClick: () -> Unit,
++    shapes: ButtonShapes,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    colors: ButtonColors = ButtonDefaults.buttonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3Button(
++            onClick = onClick,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun ElevatedButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = ButtonDefaults.elevatedShape,
++    colors: ButtonColors = ButtonDefaults.elevatedButtonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.elevatedButtonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ElevatedButton(
++            onClick = onClick,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun ElevatedButton(
++    onClick: () -> Unit,
++    shapes: ButtonShapes,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    colors: ButtonColors = ButtonDefaults.elevatedButtonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.elevatedButtonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ElevatedButton(
++            onClick = onClick,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun FilledTonalButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = ButtonDefaults.filledTonalShape,
++    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.filledTonalButtonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3FilledTonalButton(
++            onClick = onClick,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun FilledTonalButton(
++    onClick: () -> Unit,
++    shapes: ButtonShapes,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
++    elevation: ButtonElevation? = ButtonDefaults.filledTonalButtonElevation(),
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3FilledTonalButton(
++            onClick = onClick,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun OutlinedButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = ButtonDefaults.outlinedShape,
++    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
++    elevation: ButtonElevation? = null,
++    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
++    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3OutlinedButton(
++            onClick = onClick,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun OutlinedButton(
++    onClick: () -> Unit,
++    shapes: ButtonShapes,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
++    elevation: ButtonElevation? = null,
++    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
++    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3OutlinedButton(
++            onClick = onClick,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun TextButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    shape: Shape = ButtonDefaults.textShape,
++    colors: ButtonColors = ButtonDefaults.textButtonColors(),
++    elevation: ButtonElevation? = null,
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3TextButton(
++            onClick = onClick,
++            shape = shape,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun TextButton(
++    onClick: () -> Unit,
++    shapes: ButtonShapes,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    colors: ButtonColors = ButtonDefaults.textButtonColors(),
++    elevation: ButtonElevation? = null,
++    border: BorderStroke? = null,
++    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color = if (enabled) colors.contentColor else colors.disabledContentColor,
++            shape = shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3TextButton(
++            onClick = onClick,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            enabled = enabled,
++            colors = colors,
++            elevation = elevation,
++            border = border,
++            contentPadding = contentPadding,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun FloatingActionButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    shape: Shape = FloatingActionButtonDefaults.shape,
++    containerColor: Color = FloatingActionButtonDefaults.containerColor,
++    contentColor: Color = contentColorFor(containerColor),
++    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable () -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication = softRippleIndication(color = contentColor, shape = shape)
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3FloatingActionButton(
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            shape = shape,
++            containerColor = containerColor,
++            contentColor = contentColor,
++            elevation = elevation,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun ExtendedFloatingActionButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    shape: Shape = FloatingActionButtonDefaults.extendedFabShape,
++    containerColor: Color = FloatingActionButtonDefaults.containerColor,
++    contentColor: Color = contentColorFor(containerColor),
++    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
++    interactionSource: MutableInteractionSource? = null,
++    content: @Composable RowScope.() -> Unit,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication = softRippleIndication(color = contentColor, shape = shape)
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ExtendedFloatingActionButton(
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            shape = shape,
++            containerColor = containerColor,
++            contentColor = contentColor,
++            elevation = elevation,
++            interactionSource = source,
++            content = content,
++        )
++    }
++}
++
++@Composable
++fun ExtendedFloatingActionButton(
++    text: @Composable () -> Unit,
++    icon: @Composable () -> Unit,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    expanded: Boolean = true,
++    shape: Shape = FloatingActionButtonDefaults.extendedFabShape,
++    containerColor: Color = FloatingActionButtonDefaults.containerColor,
++    contentColor: Color = contentColorFor(containerColor),
++    elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication = softRippleIndication(color = contentColor, shape = shape)
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3ExtendedFloatingActionButton(
++            text = text,
++            icon = icon,
++            onClick = onClick,
++            modifier = modifier.indication(source, indication),
++            expanded = expanded,
++            shape = shape,
++            containerColor = containerColor,
++            contentColor = contentColor,
++            elevation = elevation,
++            interactionSource = source,
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashLogsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashLogsScreen.kt
+index 29db8e04..01ede9e1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashLogsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashLogsScreen.kt
+@@ -30,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshotHint.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshotHint.kt
+index f906148d..8f9dc298 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshotHint.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreenshotHint.kt
+@@ -2,7 +2,7 @@ package com.metrolist.shared.ui.crash
+ 
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
+index aa5f2bee..0562f77f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
+@@ -23,11 +23,11 @@ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.material3.AlertDialogDefaults
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
+index 31fb37ac..52b0131c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
+@@ -35,7 +35,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+@@ -47,7 +47,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TextField
+ import androidx.compose.material3.TextFieldDefaults
+ import androidx.compose.material3.rememberSliderState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+index 9bb18e8c..b4d4bb2d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
+@@ -51,7 +51,7 @@ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.byValue
+ import androidx.compose.foundation.text.input.rememberTextFieldState
+ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonColors
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+@@ -59,7 +59,7 @@ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.ExtendedFloatingActionButton
++import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+@@ -67,14 +67,14 @@ import androidx.compose.material3.LargeTopAppBar
+ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.ProvideTextStyle
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.ToggleButton
+ import androidx.compose.material3.ToggleButtonDefaults
+ import androidx.compose.material3.ToggleButtonShapes
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/AlbumSaveToAccountAction.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/AlbumSaveToAccountAction.kt
+index 2eb1c181..79d85f51 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/AlbumSaveToAccountAction.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/AlbumSaveToAccountAction.kt
+@@ -3,7 +3,7 @@ package com.metrolist.shared.ui.menu
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ArtistNameAliasDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ArtistNameAliasDialog.kt
+index 9e8bc7c4..552315ef 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ArtistNameAliasDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ArtistNameAliasDialog.kt
+@@ -9,7 +9,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import com.metrolist.shared.generated.resources.Res
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/CsvColumnMappingDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/CsvColumnMappingDialog.kt
+index cd1f4eb5..6bffe036 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/CsvColumnMappingDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/CsvColumnMappingDialog.kt
+@@ -15,7 +15,7 @@ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/DeleteUploadAction.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/DeleteUploadAction.kt
+index ec2d8a0a..bf087bd0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/DeleteUploadAction.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/DeleteUploadAction.kt
+@@ -3,7 +3,7 @@ package com.metrolist.shared.ui.menu
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/EditSongDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/EditSongDialog.kt
+index 0913c03e..01f99ee8 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/EditSongDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/EditSongDialog.kt
+@@ -11,7 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsMenu.kt
+index 9096b39e..1710d08b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsMenu.kt
+@@ -24,7 +24,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
+index 53a3a1bc..beff8811 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.clearText
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+@@ -26,7 +26,7 @@ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.OutlinedIconButton
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/MediaMenuModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/MediaMenuModel.kt
+index 6dfa6394..0f7f3ec8 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/MediaMenuModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/MediaMenuModel.kt
+@@ -7,7 +7,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/PlaylistSyncAction.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/PlaylistSyncAction.kt
+index 9c73d101..888a9280 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/PlaylistSyncAction.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/PlaylistSyncAction.kt
+@@ -3,7 +3,7 @@ package com.metrolist.shared.ui.menu
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index 4f0e8ba2..d70b89c5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -46,11 +46,11 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FloatingActionButton
++import com.metrolist.shared.ui.components.softripple.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+@@ -59,7 +59,7 @@ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.SnackbarDuration
+ import androidx.compose.material3.SnackbarHostState
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileDetailScreens.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileDetailScreens.kt
+index 42b55bc8..575ecabd 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileDetailScreens.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileDetailScreens.kt
+@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.statusBars
+ import androidx.compose.foundation.layout.windowInsetsPadding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3Api
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
+index b8e5f625..4bb9f6a7 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
+@@ -6,7 +6,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
+index 18cadfb3..e2d79386 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
+@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.DropdownMenuGroup
+@@ -33,7 +33,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
+index fc911610..cd84b3ce 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
+@@ -20,7 +20,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.SheetValue
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistEditor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistEditor.kt
+index 8cbd2a79..5729961d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistEditor.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistEditor.kt
+@@ -15,7 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/onboarding/OnboardingContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/onboarding/OnboardingContent.kt
+index 71d1ec63..0d605d95 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/onboarding/OnboardingContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/onboarding/OnboardingContent.kt
+@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.rememberScrollState
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+@@ -40,7 +40,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.toPath
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/TvQueueMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/TvQueueMenu.kt
+index 87f8716e..04a135fc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/TvQueueMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/TvQueueMenu.kt
+@@ -17,7 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutArtistContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutArtistContent.kt
+index 7a556cd8..9d2740c3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutArtistContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutArtistContent.kt
+@@ -45,7 +45,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.carousel.CarouselDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistPhotoViewer.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistPhotoViewer.kt
+index 3d9b4ac1..e64a6050 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistPhotoViewer.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistPhotoViewer.kt
+@@ -45,7 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.FilledTonalIconButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
+index a7adeff4..1b72e321 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
+@@ -37,13 +37,13 @@ import androidx.compose.foundation.pager.rememberPagerState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.TextAutoSize
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.FilledTonalIconButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+@@ -52,7 +52,7 @@ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.carousel.CarouselDefaults
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/BrowseContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/BrowseContent.kt
+index 1aa9bce7..e2d6e8b5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/BrowseContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/BrowseContent.kt
+@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
+ import androidx.compose.foundation.lazy.grid.itemsIndexed
+ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HistoryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HistoryContent.kt
+index c1d1109e..532d2f8e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HistoryContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HistoryContent.kt
+@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.text.input.TextFieldState
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3Api
+@@ -37,7 +37,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeContent.kt
+index 54a1aec7..6d694811 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeContent.kt
+@@ -39,7 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.carousel.CarouselDefaults
+ import androidx.compose.material3.carousel.CarouselItemDrawInfo
+ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+index 9e8074c0..8e6e2bf2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+@@ -42,7 +42,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SplitButtonDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.ToggleButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+index a9289e17..7c9a77c3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
+@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+@@ -37,7 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.FilledIconButton
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.FilledTonalIconButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+@@ -47,7 +47,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
+index e29f89ec..908eae74 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
+@@ -55,7 +55,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SnackbarHost
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.derivedStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+index f4f3fb72..fbcf6cf2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
+@@ -36,7 +36,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ButtonGroup
+ import androidx.compose.material3.ButtonGroupDefaults
+@@ -45,9 +45,9 @@ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.ExtendedFloatingActionButton
++import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
+ import androidx.compose.material3.FilledIconButton
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.FloatingActionButtonDefaults
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StoredPlaylistContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StoredPlaylistContent.kt
+index b42bb1d3..fa5a1088 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StoredPlaylistContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StoredPlaylistContent.kt
+@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.LazyListState
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -17,7 +17,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SupportPrompt.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SupportPrompt.kt
+index 19ad2a64..f6abab6b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SupportPrompt.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SupportPrompt.kt
+@@ -16,7 +16,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiLyricsConnectionTestSetting.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiLyricsConnectionTestSetting.kt
+index ad89c8e5..1d87b548 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiLyricsConnectionTestSetting.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiLyricsConnectionTestSetting.kt
+@@ -11,7 +11,7 @@ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.Stable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSettings.kt
+index 03403c01..1788de66 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSettings.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSettings.kt
+@@ -30,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSetup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSetup.kt
+index afd490c5..0cfee96f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSetup.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AiTranslationSetup.kt
+@@ -21,18 +21,18 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.LoadingIndicator
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.OutlinedSecureTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+index 9047ee68..91003ceb 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.toggleable
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LinearWavyProgressIndicator
+@@ -21,7 +21,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Switch
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
+index 0156557c..ddbb4e46 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
+@@ -32,14 +32,14 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
+ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt
+index 7b937673..0611b976 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt
+@@ -15,7 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/OpenRouterAuthSetting.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/OpenRouterAuthSetting.kt
+index 3fe28cf6..aa81adea 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/OpenRouterAuthSetting.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/OpenRouterAuthSetting.kt
+@@ -19,7 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedSecureTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
+index 12ccd3ac..683646b6 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
+@@ -14,20 +14,20 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LoadingIndicator
+ import com.metrolist.shared.ui.components.ExpressiveFilterChip
+ import com.metrolist.shared.ui.components.SheetHeader
+ import com.metrolist.shared.ui.components.SheetCloseButton
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsDialogs.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsDialogs.kt
+index 9b47d70c..8e31d929 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsDialogs.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsDialogs.kt
+@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.TextObfuscationMode
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -34,7 +34,7 @@ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.rememberSliderState
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
+index cc88625f..9b81d475 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt
+@@ -49,7 +49,7 @@ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.SliderDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+index 30016897..a20a8262 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+@@ -33,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedSecureTextField
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/StorageComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/StorageComponents.kt
+index 1123d7c6..b1ae8b0c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/StorageComponents.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/StorageComponents.kt
+@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.selection.toggleable
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+@@ -27,7 +27,7 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.IconButtonDefaults
+ import androidx.compose.material3.LinearProgressIndicator
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.ProgressIndicatorDefaults
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderState
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsDateRangePicker.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsDateRangePicker.kt
+index 5320d8f6..692da3b4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsDateRangePicker.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsDateRangePicker.kt
+@@ -19,7 +19,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ProvideTextStyle
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.rememberDatePickerState
+ import androidx.compose.material3.rememberDateRangePickerState
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
+index d1720f91..6379c4f1 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
+@@ -6,13 +6,13 @@ import androidx.compose.foundation.Image
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.heightIn
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialShapes
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
+index 8243338b..004530c6 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
+@@ -51,12 +51,12 @@ import androidx.compose.foundation.pager.rememberPagerState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.FilledIconToggleButton
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
+index 2c3161f7..c5792cbf 100644
+--- a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
+@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
+index e9a2a656..f86a2d05 100644
+--- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/onboarding/IosOnboarding.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/onboarding/IosOnboarding.kt
+index b5989490..9fb36f66 100644
+--- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/onboarding/IosOnboarding.kt
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/onboarding/IosOnboarding.kt
+@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+-import androidx.compose.material3.FilledTonalButton
++import com.metrolist.shared.ui.components.softripple.FilledTonalButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+-import androidx.compose.material3.OutlinedButton
++import com.metrolist.shared.ui.components.softripple.OutlinedButton
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/update/IosUpdateNotice.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/update/IosUpdateNotice.kt
+index b4190828..e6942616 100644
+--- a/shared/src/iosMain/kotlin/com/metrolist/shared/update/IosUpdateNotice.kt
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/update/IosUpdateNotice.kt
+@@ -3,7 +3,7 @@ package com.metrolist.shared.update
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 6436f873..ac289cad 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadsPage.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadsPage.kt
+index a4beeae8..7ff3576e 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadsPage.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadsPage.kt
+@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TopAppBarDefaults
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+index a40eb91b..ea0c337f 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.TextButton
++import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.LaunchedEffect
+@@ -76,7 +76,6 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+ import com.metrolist.shared.web.WebBackupShareResult
+ import com.metrolist.shared.web.WebFileTooLargeException
+ import com.metrolist.shared.web.WebStorageUsage
+-import com.metrolist.shared.web.clearWebDownloads
+ import com.metrolist.shared.web.deleteWebOpfsFile
+ import com.metrolist.shared.web.discardPendingWebRestore
+ import com.metrolist.shared.web.downloadWebFile
+@@ -232,7 +231,6 @@ fun WebStorageSettingsPage(
+     database: MusicDatabase,
+     onDownloads: () -> Unit,
+ ) {
+-fun WebStorageSettingsPage(onDownloads: () -> Unit) {
+     val formatFileSize = rememberFileSizeFormatter()
+     val scope = rememberCoroutineScope()
+     var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
+@@ -313,7 +311,6 @@ fun WebStorageSettingsPage(onDownloads: () -> Unit) {
+                         scope.launch {
+                             try {
+                                 clearDownloads(database)
+-                                clearWebDownloads()
+                                 refresh()
+                             } catch (error: CancellationException) {
+                                 throw error
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
+index 500e80b9..0c1e0e21 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.Button
++import com.metrolist.shared.ui.components.softripple.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+-- 
+2.43.0
+
+

@@ -1,0 +1,45 @@
+From c18c8933a63c7d848bf8e07335a5939d5af33870 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 11:04:07 +0000
+Subject: [PATCH 093/130] [Metrolist] Keep regular lyrics spacing in tall landscape windows
+
+Compact lyrics applied to every window large enough
+for the two-pane layout, including a tablet in
+landscape: 2 dp line padding and item gap instead of
+12 and 16, text at 0.9 scale, and 48 dp controls.
+Against a phone's regular spacing the tablet lyrics
+read as compressed, even though the window has the
+height for the regular layout.
+
+Compact packing is for short windows, where vertical
+space is scarce. Gate it on the landscape layout's
+compact-height bound as well, so phone landscape
+keeps the packed lines and a tall landscape window
+keeps the regular spacing, text size, and controls.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt   | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+index 82fb628b..a3546480 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
+@@ -1358,8 +1358,10 @@ fun PlayerScreen(
+     val compactLyrics =
+         useTwoPanesOnLargePortrait && uiState.isLyricsVisible &&
+             with(LocalDensity.current) {
+-                playerLayoutMode(windowSize.width.toDp(), windowSize.height.toDp(), useTwoPanesOnLargePortrait = true)
+-            } == PlayerLayoutMode.LANDSCAPE
++                windowSize.height.toDp() < 520.dp &&
++                    playerLayoutMode(windowSize.width.toDp(), windowSize.height.toDp(), useTwoPanesOnLargePortrait = true) ==
++                    PlayerLayoutMode.LANDSCAPE
++            }
+     PlayerControlColors(
+         LocalPlayerAppColorScheme provides playerAppColorScheme,
+         LocalPlayerAdaptiveBackdrop provides usesAdaptiveControls,
+-- 
+2.43.0
+
+

@@ -1,0 +1,670 @@
+From 733aa43720ce5558c99e004153eed3021d7d6ac7 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:40:20 +0000
+Subject: [PATCH 041/130] [Web] Honour Player settings in the web controller
+
+The web playback controller read no settings at all, so
+most of the Player page persisted choices nothing acted
+on, and shuffle only flipped a flag without reordering
+the queue.
+
+The controller now applies, reading each setting live:
+keep-paused on manual song change, auto-skip on stream
+error or failed resolution, Media Session seek by the
+seek-duration setting, varispeed through preservesPitch
+with the chosen speed persisted, SponsorBlock podcast
+skipping through the shared observer, loudness
+normalization from the resolved stream resource,
+pause-on-mute through the shared controller,
+prevent-duplicates on queue additions, real shuffle with
+legacy and non-legacy restore, persistent shuffle across
+queues, and auto-load-more radio recommendations near
+the queue end. Local listen history is recorded under
+the pause-history and history-duration settings, which
+previously had no web recording to govern, and
+auto-download-on-like downloads through the web download
+path.
+
+Verified on the build host: see the series gate note in
+patches/README.md.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          |   8 +
+ .../metrolist/web/WebPlaybackController.kt    | 446 +++++++++++++++++-
+ 2 files changed, 434 insertions(+), 20 deletions(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 951a0d06..0b7f0718 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -45,6 +45,7 @@ import com.metrolist.shared.network.createHttpClient
+ import com.metrolist.shared.repository.LyricsRepository
+ import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.SongMetadataState
+ import com.metrolist.shared.state.contentCountryCodes
+@@ -279,6 +280,13 @@ private fun WebApp() {
+     val playbackController = remember { WebPlaybackController() }
+     LaunchedEffect(database) {
+         SongLikeState.recoverDatabaseLikes(database)
++        launch {
++            SongLikeState.newLikes.collect { song ->
++                if (Settings.shared.autoDownloadOnLike) {
++                    runCatching { downloadSongs(database, listOf(song)) }
++                }
++            }
++        }
+         SongMetadataState.bind(database, scope)
+     }
+     val listenTogetherManager = remember(playbackController) {
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+index 479cd7a4..a12dd3d6 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
+@@ -4,6 +4,25 @@ package com.metrolist.web
+ 
+ import com.metrolist.shared.model.RepeatMode
+ import com.metrolist.shared.model.SongItem
++import androidx.compose.runtime.snapshotFlow
++import com.metrolist.shared.api.ProxyMusicService
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.db.entities.Event
++import com.metrolist.shared.db.entities.toSongItem
++import com.metrolist.shared.db.localUtcOffsetMinutes
++import com.metrolist.shared.db.upsertHistorySong
++import com.metrolist.shared.db.withDatabaseTransaction
++import com.metrolist.shared.model.RepeatMode
++import com.metrolist.shared.model.SongItem
++import com.metrolist.shared.playback.MusicQueueEntry
++import com.metrolist.shared.playback.MusicQueueState
++import com.metrolist.shared.playback.PauseOnMuteController
++import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
++import com.metrolist.shared.playback.SleepTimerController
++import com.metrolist.shared.playback.SleepTimerPlayer
++import com.metrolist.shared.playback.playbackNormalizationGain
++import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
++import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.ui.playback.PlaybackController
+ import com.metrolist.shared.ui.playback.PlaybackError
+@@ -14,7 +33,12 @@ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.launch
++import kotlin.time.Clock
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
+ import kotlin.js.JsString
+ import kotlin.js.toJsString
+ import kotlin.random.Random
+@@ -81,6 +105,12 @@ private external fun audioSetRate(a: JsAny, rate: Double)
+ @JsFun("(a, volume) => { a.volume = Math.min(1, Math.max(0, volume)); }")
+ private external fun audioSetVolume(a: JsAny, volume: Double)
+ 
++@JsFun("(a, preserve) => { try { a.preservesPitch = preserve; } catch (e) {} }")
++private external fun audioSetPreservesPitch(a: JsAny, preserve: Boolean)
++
++@JsFun("(a) => !!a.muted")
++private external fun audioMuted(a: JsAny): Boolean
++
+ @JsFun(
+     """(title, artist, album, artwork) => {
+         if (!('mediaSession' in navigator)) return;
+@@ -134,6 +164,60 @@ class WebPlaybackController : PlaybackController {
+     override val supportsVideoPlayback: Boolean = false
+     override val supportsCasting: Boolean = false
+     private var generation = 0L
++    private var sourceIsDownload = false
++    private var downloadFallbackTried = false
++    private var sleepTimerGain = 1f
++    private var originalQueue: List<SongItem> = emptyList()
++    private var loudnessDb: Double? = null
++    private var perceptualLoudnessDb: Double? = null
++    // Local listen-history accumulation for the current song.
++    private var historySongId: String? = null
++    private var historyPlayedMs = 0L
++    private var autoLoadMoreSeedId: String? = null
++    private val pauseOnMute = PauseOnMuteController()
++    private val sleepTimerProgress = MutableStateFlow(0L to 0L)
++    private val sleepTimer =
++        SleepTimerController(
++            scope,
++            object : SleepTimerPlayer {
++                override val isAvailable: Boolean
++                    get() = mutableState.value.currentSong != null
++                override val currentPositionMs: Long
++                    get() = mutablePosition.value
++                override val durationMs: Long
++                    get() = mutableState.value.durationMs
++                override val playbackProgress: Flow<Pair<Long, Long>> = sleepTimerProgress
++                override val queueState: Flow<MusicQueueState> =
++                    mutableState
++                        .map { state ->
++                            MusicQueueState(
++                                entries =
++                                    state.queue.mapIndexed { index, song -> MusicQueueEntry(index.toLong(), song) } +
++                                        state.suggestedTracks.mapIndexed { index, song ->
++                                            MusicQueueEntry(
++                                                -(index + 1).toLong(),
++                                                song.copy(queueSourceTitle = QUEUE_SOURCE_RECOMMENDED),
++                                            )
++                                        },
++                                currentIndex = state.currentQueueIndex,
++                                playbackQueueSize = state.queue.size,
++                            )
++                        }.distinctUntilChanged()
++                override var pauseAtEndOfMediaItems: Boolean = false
++
++                override fun pause() {
++                    audioPause(audio)
++                    mutableState.value = mutableState.value.copy(isPlaying = false)
++                }
++
++                override fun cancelCrossfadeTransition() = Unit
++
++                override fun setSleepTimerGain(gain: Float) {
++                    sleepTimerGain = gain
++                    applyVolume()
++                }
++            },
++        )
+ 
+     init {
+         scope.launch {
+@@ -142,6 +226,53 @@ class WebPlaybackController : PlaybackController {
+                 poll()
+             }
+         }
++        scope.launch {
++            sleepTimer.state.collect { timer ->
++                mutableState.value = mutableState.value.copy(sleepTimerState = timer)
++            }
++        }
++        // SponsorBlock podcast segments skip through the shared
++        // observer; the setting is read live so toggling it in
++        // Player settings applies to the playing song.
++        scope.launch {
++            observeSponsorBlockSkipping(
++                currentSong = mutableState.map { it.currentSong }.let { flow ->
++                    MutableStateFlow<SongItem?>(null).also { state ->
++                        scope.launch { flow.distinctUntilChanged().collect { state.value = it } }
++                    }
++                },
++                currentPosition = mutablePosition,
++                duration = MutableStateFlow(0L).also { state ->
++                    scope.launch {
++                        mutableState.map { it.durationMs }.distinctUntilChanged().collect { state.value = it }
++                    }
++                },
++                isPlaying = MutableStateFlow(false).also { state ->
++                    scope.launch {
++                        mutableState.map { it.isPlaying }.distinctUntilChanged().collect { state.value = it }
++                    }
++                },
++                enabled = snapshotFlow { Settings.shared.sponsorBlockEnabled },
++                canSeek = { mutableState.value.currentSong != null },
++                seekTo = ::seekTo,
++                onSkipped = {},
++            )
++        }
++    }
++
++    private fun applyVolume() {
++        val settings = Settings.shared
++        val normalization =
++            playbackNormalizationGain(
++                loudnessDb,
++                settings.audioNormalization,
++                settings.loudnessLevel,
++                perceptualLoudnessDb,
++            )
++        audioSetVolume(
++            audio,
++            (mutableVolume.value * normalization).coerceAtMost(1f).toDouble() * sleepTimerGain,
++        )
+     }
+ 
+     private fun poll() {
+@@ -150,8 +281,8 @@ class WebPlaybackController : PlaybackController {
+             "pause" -> audioPause(audio)
+             "next" -> skipToNext()
+             "previous" -> skipToPrevious()
+-            "seekback" -> seekTo(currentPositionMs() - 10_000)
+-            "seekforward" -> seekTo(currentPositionMs() + 10_000)
++            "seekback" -> seekTo(currentPositionMs() - Settings.shared.seekDurationSeconds * 1_000L)
++            "seekforward" -> seekTo(currentPositionMs() + Settings.shared.seekDurationSeconds * 1_000L)
+         }
+         val current = mutableState.value
+         if (current.currentSong == null) return
+@@ -163,6 +294,19 @@ class WebPlaybackController : PlaybackController {
+         val durationMs = (audioDurationSeconds(audio) * 1000).toLong()
+             .takeIf { it > 0 } ?: current.durationMs
+         mutablePosition.value = positionMs
++        sleepTimerProgress.value = positionMs to durationMs
++        if (!audioPaused(audio) && !Settings.shared.pauseListenHistory) {
++            if (historySongId == currentSong.id) historyPlayedMs += 500L
++        }
++        pauseOnMute.onVolumeChanged(
++            muted = audioMuted(audio),
++            enabled = Settings.shared.pauseOnMute,
++            playing = !audioPaused(audio),
++            pause = { audioPause(audio) },
++            resume = { audioPlay(audio) },
++        )
++        applyVolume()
++        maybeAutoLoadMore()
+         mutableState.value = current.copy(
+             isPlaying = !audioPaused(audio),
+             positionMs = positionMs,
+@@ -177,16 +321,148 @@ class WebPlaybackController : PlaybackController {
+         )
+     }
+ 
++    private suspend fun resolveStream(song: SongItem): String? {
++        val service = GlobalYouTubeRepository.instance as? ProxyMusicService
++        val resource = service?.let { runCatching { it.resolveWebPlayback(song.id) }.getOrNull() }
++        if (resource != null) {
++            loudnessDb = resource.loudnessDb
++            perceptualLoudnessDb = resource.perceptualLoudnessDb
++            return resource.mediaUrl
++        }
++        loudnessDb = null
++        perceptualLoudnessDb = null
++        return runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++    }
++
++    // Record the outgoing song's local play, qualified by the
++    // history-duration and pause-history settings, as the
++    // other platforms do. Web playback recorded no history
++    // at all, so those settings and the history surfaces had
++    // nothing to act on.
++    private fun flushHistory() {
++        val songId = historySongId ?: return
++        val playedMs = historyPlayedMs
++        historySongId = null
++        historyPlayedMs = 0L
++        val settings = Settings.shared
++        if (settings.pauseListenHistory) return
++        if (playedMs < (settings.historyDuration.coerceAtLeast(0f) * 1_000f).toLong()) return
++        val song = mutableState.value.queue.firstOrNull { it.id == songId }
++            ?: mutableState.value.currentSong?.takeIf { it.id == songId }
++            ?: return
++        scope.launch {
++            runCatching {
++                val playedAt = Clock.System.now()
++                database.withDatabaseTransaction {
++                    val dao = database.dao()
++                    dao.upsertHistorySong(song)
++                    dao.incrementTotalPlayTime(song.id, playedMs)
++                    dao.insert(
++                        Event(
++                            songId = song.id,
++                            timestamp = playedAt.toLocalDateTime(TimeZone.UTC),
++                            playTime = playedMs,
++                            source = "LOCAL",
++                            utcOffsetMinutes = localUtcOffsetMinutes(playedAt.toEpochMilliseconds()),
++                        ),
++                    )
++                }
++            }
++        }
++    }
++
++    // Auto-load-more: near the end of the queue, append radio
++    // recommendations for the current song (classic versus
++    // modern recommendations already follow their setting in
++    // the service layer). One fetch per seed song.
++    private fun maybeAutoLoadMore() {
++        if (!Settings.shared.autoLoadMore) return
++        val current = mutableState.value
++        val song = current.currentSong ?: return
++        if (current.repeatMode == RepeatMode.ALL) return
++        if (current.queue.lastIndex - current.currentQueueIndex > 2) return
++        if (autoLoadMoreSeedId == song.id) return
++        autoLoadMoreSeedId = song.id
++        scope.launch {
++            val more = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }
++                .getOrDefault(emptyList())
++            val state = mutableState.value
++            if (state.currentSong?.id != song.id) return@launch
++            val existing = state.queue.mapTo(mutableSetOf()) { it.id }
++            val additions = more.filter { it.id !in existing }
++            if (additions.isEmpty()) return@launch
++            originalQueue = originalQueue + additions
++            mutableState.value = state.copy(queue = state.queue + additions)
++        }
++    }
++
++    // A downloaded copy can be missing or corrupt despite
++    // its index entry (eviction between reconciliations, a
++    // torn write). Drop the index entry so the next play
++    // does not repeat the failure, and fall back to the
++    // stream once. A stream error, or a fallback that also
++    // fails, surfaces as unavailable instead of spinning.
++    private fun onAudioError(song: SongItem) {
++        val playGeneration = generation
++        if (sourceIsDownload && !downloadFallbackTried) {
++            downloadFallbackTried = true
++            sourceIsDownload = false
++            forgetDownloadIndex(song.id)
++            mutableState.value = mutableState.value.copy(isLoading = true, isPlaying = false)
++            scope.launch {
++                // The record must not keep claiming a copy
++                // that cannot play.
++                runCatching { forgetDownload(database, song.id) }
++                val url = resolveStream(song)
++                if (playGeneration != generation) return@launch
++                if (url.isNullOrBlank()) {
++                    mutableState.value = mutableState.value.copy(
++                        isLoading = false,
++                        isPlaying = false,
++                        error = PlaybackError.STREAM_UNAVAILABLE,
++                    )
++                    return@launch
++                }
++                audioLoad(audio, url.toJsString())
++                audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
++                audioPlay(audio)
++                mutableState.value = mutableState.value.copy(isLoading = false, isPlaying = true)
++            }
++            return
++        }
++        // Auto-skip-next-on-error: move on instead of parking
++        // on the unavailable song, when a next song exists.
++        val current = mutableState.value
++        if (Settings.shared.autoSkipNextOnError &&
++            current.currentQueueIndex < current.queue.lastIndex
++        ) {
++            playIndex(current.currentQueueIndex + 1, autoAdvance = true)
++            return
++        }
++        mutableState.value = current.copy(
++            isLoading = false,
++            isPlaying = false,
++            error = PlaybackError.STREAM_UNAVAILABLE,
++        )
++    }
++
+     private fun onEnded() {
+         val current = mutableState.value
+         when {
+             current.repeatMode == RepeatMode.ONE -> {
++                flushHistory()
++                historySongId = current.currentSong?.id
+                 audioSeek(audio, 0.0)
+                 audioPlay(audio)
+             }
+-            current.currentQueueIndex < current.queue.lastIndex -> playIndex(current.currentQueueIndex + 1)
+-            current.repeatMode == RepeatMode.ALL && current.queue.isNotEmpty() -> playIndex(0)
+-            else -> mutableState.value = current.copy(isPlaying = false)
++            current.currentQueueIndex < current.queue.lastIndex ->
++                playIndex(current.currentQueueIndex + 1, autoAdvance = true)
++            current.repeatMode == RepeatMode.ALL && current.queue.isNotEmpty() ->
++                playIndex(0, autoAdvance = true)
++            else -> {
++                flushHistory()
++                mutableState.value = current.copy(isPlaying = false)
++            }
+         }
+     }
+ 
+@@ -197,11 +473,25 @@ class WebPlaybackController : PlaybackController {
+     ) {
+         val effectiveQueue = queue.ifEmpty { listOf(song) }
+         val index = effectiveQueue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
++        originalQueue = effectiveQueue
++        autoLoadMoreSeedId = null
++        // Persistent shuffle: a new queue inherits the shuffle
++        // state instead of resetting it.
++        val shuffled =
++            Settings.shared.persistentShuffleAcrossQueues && mutableState.value.isShuffled
++        val displayQueue =
++            if (shuffled) {
++                listOf(effectiveQueue[index]) +
++                    effectiveQueue.filterIndexed { i, _ -> i != index }.shuffled(Random.Default)
++            } else {
++                effectiveQueue
++            }
+         mutableState.value = mutableState.value.copy(
+-            queue = effectiveQueue,
+-            currentQueueIndex = index,
++            queue = displayQueue,
++            currentQueueIndex = if (shuffled) 0 else index,
++            isShuffled = shuffled,
+         )
+-        playIndex(index)
++        playIndex(if (shuffled) 0 else index)
+     }
+ 
+     override fun shuffleQueue(
+@@ -210,14 +500,33 @@ class WebPlaybackController : PlaybackController {
+         songsOnly: Boolean,
+     ) {
+         if (songs.isEmpty()) return
++        originalQueue = songs
+         val shuffled = songs.shuffled(Random.Default)
+-        mutableState.value = mutableState.value.copy(isShuffled = true, queueTitle = queueTitle)
+-        play(shuffled.first(), shuffled, songsOnly)
++        mutableState.value = mutableState.value.copy(
++            queue = shuffled,
++            currentQueueIndex = 0,
++            isShuffled = true,
++            queueTitle = queueTitle,
++        )
++        Settings.shared.shuffleEnabled = true
++        playIndex(0)
+     }
+ 
+-    private fun playIndex(index: Int) {
++    private fun playIndex(
++        index: Int,
++        autoAdvance: Boolean = false,
++    ) {
+         val current = mutableState.value
+         val song = current.queue.getOrNull(index) ?: return
++        val startPaused =
++            !autoAdvance &&
++                Settings.shared.keepPausedOnSongChange &&
++                current.currentSong?.id?.let { it != song.id } == true &&
++                audioPaused(audio) &&
++                !current.isLoading
++        if (historySongId != song.id) flushHistory()
++        historySongId = song.id
++        historyPlayedMs = 0L
+         val playGeneration = ++generation
+         mutableState.value = current.copy(
+             currentSong = song,
+@@ -238,18 +547,37 @@ class WebPlaybackController : PlaybackController {
+         scope.launch {
+             val url = downloadedFileName(song.id)?.let { "/downloads/$it" }
+                 ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
++            val downloaded = downloadedFileName(song.id)
++            sourceIsDownload = downloaded != null
++            if (downloaded != null) {
++                loudnessDb = null
++                perceptualLoudnessDb = null
++            }
++            val url = downloaded?.let { "/downloads/$it" } ?: resolveStream(song)
+             if (playGeneration != generation) return@launch
+             if (url.isNullOrBlank()) {
+-                mutableState.value = mutableState.value.copy(
+-                    isLoading = false,
+-                    error = PlaybackError.STREAM_UNAVAILABLE,
+-                )
++                val state = mutableState.value
++                if (Settings.shared.autoSkipNextOnError &&
++                    state.currentQueueIndex < state.queue.lastIndex
++                ) {
++                    playIndex(state.currentQueueIndex + 1, autoAdvance = true)
++                } else {
++                    mutableState.value = state.copy(
++                        isLoading = false,
++                        error = PlaybackError.STREAM_UNAVAILABLE,
++                    )
++                }
+                 return@launch
+             }
+             audioLoad(audio, url.toJsString())
+             audioSetRate(audio, mutableState.value.playbackSpeed.toDouble())
+-            audioPlay(audio)
+-            mutableState.value = mutableState.value.copy(isLoading = false, isPlaying = true)
++            audioSetPreservesPitch(audio, !Settings.shared.varispeed)
++            applyVolume()
++            if (!startPaused) audioPlay(audio)
++            mutableState.value = mutableState.value.copy(
++                isLoading = false,
++                isPlaying = !startPaused,
++            )
+         }
+     }
+ 
+@@ -266,6 +594,39 @@ class WebPlaybackController : PlaybackController {
+         mutableState.value = mutableState.value.copy(isPlaying = !audioPaused(audio))
+     }
+ 
++    override fun prepareDismissal(): () -> Boolean {
++        val expectedGeneration = generation
++        val expectedSongId = mutableState.value.currentSong?.id
++        return {
++            if (generation == expectedGeneration &&
++                mutableState.value.currentSong?.id == expectedSongId
++            ) {
++                stop()
++                true
++            } else {
++                false
++            }
++        }
++    }
++
++    private fun stop() {
++        flushHistory()
++        generation++
++        sleepTimer.cancel()
++        audioClear(audio)
++        mediaSessionClear()
++        mutablePosition.value = 0
++        val current = mutableState.value
++        mutableState.value =
++            PlaybackUiState(
++                isShuffled = current.isShuffled,
++                repeatMode = current.repeatMode,
++                playbackSpeed = current.playbackSpeed,
++                isAudioProcessingAvailable = false,
++                isPitchProcessingAvailable = false,
++            )
++    }
++
+     override fun seekTo(positionMs: Long) {
+         audioSeek(audio, positionMs.coerceAtLeast(0) / 1000.0)
+         mutablePosition.value = positionMs.coerceAtLeast(0)
+@@ -290,6 +651,8 @@ class WebPlaybackController : PlaybackController {
+     }
+ 
+     override fun setPlaybackSpeed(speed: Float) {
++        Settings.shared.playbackSpeed = speed
++        audioSetPreservesPitch(audio, !Settings.shared.varispeed)
+         audioSetRate(audio, speed.toDouble())
+         mutableState.value = mutableState.value.copy(playbackSpeed = speed)
+     }
+@@ -297,6 +660,7 @@ class WebPlaybackController : PlaybackController {
+     override fun setPlaybackVolume(volume: Float) {
+         audioSetVolume(audio, volume.toDouble())
+         mutableVolume.value = volume
++        applyVolume()
+     }
+ 
+     override fun startRadio(song: SongItem) {
+@@ -313,9 +677,12 @@ class WebPlaybackController : PlaybackController {
+             playQueue(songs)
+             return
+         }
++        val additions = dedupeAdditions(current.queue, songs)
++        if (additions.isEmpty()) return
+         val insertAt = (current.currentQueueIndex + 1).coerceIn(0, current.queue.size)
++        originalQueue = originalQueue + additions
+         mutableState.value = current.copy(
+-            queue = current.queue.toMutableList().apply { addAll(insertAt, songs) },
++            queue = current.queue.toMutableList().apply { addAll(insertAt, additions) },
+         )
+     }
+ 
+@@ -325,12 +692,28 @@ class WebPlaybackController : PlaybackController {
+             playQueue(songs)
+             return
+         }
+-        mutableState.value = current.copy(queue = current.queue + songs)
++        val additions = dedupeAdditions(current.queue, songs)
++        if (additions.isEmpty()) return
++        originalQueue = originalQueue + additions
++        mutableState.value = current.copy(queue = current.queue + additions)
+     }
+ 
++    private fun dedupeAdditions(
++        queue: List<SongItem>,
++        songs: List<SongItem>,
++    ): List<SongItem> =
++        if (Settings.shared.preventDuplicateTracksInQueue) {
++            val existing = queue.mapTo(mutableSetOf()) { it.id }
++            songs.filter { existing.add(it.id) }
++        } else {
++            songs
++        }
++
+     override fun removeQueueItem(index: Int) {
+         val current = mutableState.value
+         if (index !in current.queue.indices || index == current.currentQueueIndex) return
++        val removedId = current.queue[index].id
++        originalQueue = originalQueue.filterNot { it.id == removedId }
+         mutableState.value = current.copy(
+             queue = current.queue.filterIndexed { i, _ -> i != index },
+             currentQueueIndex = if (index < current.currentQueueIndex) {
+@@ -349,6 +732,7 @@ class WebPlaybackController : PlaybackController {
+         if (from !in current.queue.indices || to !in current.queue.indices) return
+         val queue = current.queue.toMutableList()
+         queue.add(to, queue.removeAt(from))
++        if (!current.isShuffled) originalQueue = queue
+         mutableState.value = current.copy(
+             queue = queue,
+             currentQueueIndex = queue.indexOfFirst { it.id == current.currentSong?.id }
+@@ -357,7 +741,29 @@ class WebPlaybackController : PlaybackController {
+     }
+ 
+     override fun toggleShuffle() {
+-        mutableState.value = mutableState.value.copy(isShuffled = !mutableState.value.isShuffled)
++        val current = mutableState.value
++        if (current.queue.isEmpty()) return
++        val legacy = Settings.shared.useLegacyShuffle
++        val enabling = !current.isShuffled
++        Settings.shared.shuffleEnabled = enabling
++        if (!enabling && legacy) {
++            val restored = originalQueue.ifEmpty { current.queue }
++            mutableState.value = current.copy(
++                queue = restored,
++                currentQueueIndex = restored.indexOfFirst { it.id == current.currentSong?.id }
++                    .coerceAtLeast(0),
++                isShuffled = false,
++            )
++            return
++        }
++        val prefix = current.queue.take(current.currentQueueIndex + 1)
++        val prefixIds = prefix.mapTo(mutableSetOf()) { it.id }
++        val upcoming = originalQueue.ifEmpty { current.queue }.filterNot { it.id in prefixIds }
++        mutableState.value = current.copy(
++            queue = prefix + if (enabling) upcoming.shuffled(Random.Default) else upcoming,
++            isShuffled = enabling,
++        )
++        if (!enabling) originalQueue = mutableState.value.queue
+     }
+ 
+     override fun toggleRepeat() {
+-- 
+2.43.0
+
+

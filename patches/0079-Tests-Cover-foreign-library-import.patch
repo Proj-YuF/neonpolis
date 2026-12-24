@@ -1,0 +1,148 @@
+From 3ac4308efa22dc03a96e2b97a7b6456f5db05676 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 00:37:22 +0000
+Subject: [PATCH 079/130] [Tests] Cover foreign library import
+
+Exercise foreign and Prism backup imports against the
+suspend reader, including invalid and partial input.
+
+Assisted-By: Meta
+---
+ .../shared/backup/ForeignLibraryImportTest.kt |  5 +-
+ .../shared/backup/PrismBackupImportTest.kt    | 92 ++++++++++---------
+ 2 files changed, 50 insertions(+), 47 deletions(-)
+
+diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
+index eb8876f0..c9eb9b7d 100644
+--- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
++++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
+@@ -603,7 +603,7 @@ class ForeignLibraryImportTest {
+     fun rawDatabasesAreStagedAndUnknownFilesAreRejected() {
+         val source = sourceDatabase("raw.db", listOf("CREATE TABLE unrelated (id INTEGER)"))
+         val staged = source.inputStream().use { stageForeignDatabases(it, directory.resolve("raw").apply { mkdirs() }) }
+-        assertNull(JdbcSQLiteDriver().open(staged.single().path).use { it.detectForeignLibraryFamily() })
++        assertNull(runBlocking { JdbcSQLiteDriver().open(staged.single().path).use { it.detectForeignLibraryFamily() } })
+ 
+         val zip = ByteArrayOutputStream()
+         ZipOutputStream(zip).use {
+@@ -632,7 +632,8 @@ class ForeignLibraryImportTest {
+         return file
+     }
+ 
+-    private fun read(file: File): ForeignLibrary = JdbcSQLiteDriver().open(file.absolutePath).use { it.readForeignLibrary() }
++    private fun read(file: File): ForeignLibrary =
++        runBlocking { JdbcSQLiteDriver().open(file.absolutePath).use { it.readForeignLibrary() } }
+ 
+     private suspend fun withDestination(block: suspend (MusicDatabase) -> Unit) {
+         val database = getDatabaseBuilder(directory.resolve("metrolist.db")).build()
+diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
+index a31e6cc5..5914c54e 100644
+--- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
++++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
+@@ -148,55 +148,57 @@ class PrismBackupImportTest {
+         }
+ 
+     @Test
+-    fun detectsSchemaAndReadsLikesArtistCreditsDurationsAndListeningTime() {
+-        val source = sourceDatabase()
+-        val before = source.readBytes()
+-        driver.open(source.path).use { connection ->
+-            assertEquals(ForeignLibraryFamily.PRISM, connection.detectForeignLibraryFamily())
+-            val library = connection.readForeignLibrary()
+-            val song = library.songs.first()
+-            assertEquals(205, song.durationSeconds)
+-            assertEquals("Test album", song.albumName)
+-            assertEquals("MPRE_album", song.albumId)
+-            assertEquals("https://example.test/song.jpg", song.thumbnailUrl)
+-            assertTrue(song.liked)
+-            assertTrue(song.isVideo)
+-            assertEquals(1700000000000, song.likedAt)
+-            assertEquals(120000, song.totalPlayTimeMs)
+-            assertEquals(listOf(ForeignArtist("UCartist1", "Comma, Artist"), ForeignArtist(null, "Guest")), song.artists)
+-            assertEquals(listOf(ForeignArtist("UCartist2", "Legacy artist"), ForeignArtist(null, "Guest")), library.songs[1].artists)
+-            assertTrue(library.songs[2].artists.isEmpty())
+-            assertEquals(4, library.plays.size)
+-            assertEquals(ForeignPlay("bbbbbbbbbbb", 1700000300000, 15000), library.plays[2])
+-            assertFails { connection.execSQL("DELETE FROM songs") }
++    fun detectsSchemaAndReadsLikesArtistCreditsDurationsAndListeningTime() =
++        runBlocking {
++            val source = sourceDatabase()
++            val before = source.readBytes()
++            driver.open(source.path).use { connection ->
++                assertEquals(ForeignLibraryFamily.PRISM, connection.detectForeignLibraryFamily())
++                val library = connection.readForeignLibrary()
++                val song = library.songs.first()
++                assertEquals(205, song.durationSeconds)
++                assertEquals("Test album", song.albumName)
++                assertEquals("MPRE_album", song.albumId)
++                assertEquals("https://example.test/song.jpg", song.thumbnailUrl)
++                assertTrue(song.liked)
++                assertTrue(song.isVideo)
++                assertEquals(1700000000000, song.likedAt)
++                assertEquals(120000, song.totalPlayTimeMs)
++                assertEquals(listOf(ForeignArtist("UCartist1", "Comma, Artist"), ForeignArtist(null, "Guest")), song.artists)
++                assertEquals(listOf(ForeignArtist("UCartist2", "Legacy artist"), ForeignArtist(null, "Guest")), library.songs[1].artists)
++                assertTrue(library.songs[2].artists.isEmpty())
++                assertEquals(4, library.plays.size)
++                assertEquals(ForeignPlay("bbbbbbbbbbb", 1700000300000, 15000), library.plays[2])
++                assertFails { connection.execSQL("DELETE FROM songs") }
++            }
++            assertContentEquals(before, source.readBytes())
+         }
+-        assertContentEquals(before, source.readBytes())
+-    }
+ 
+     @Test
+-    fun olderPrismSchemaWorksWithoutArtistJsonAndUnrelatedSongsTableIsRejected() {
+-        val source = sourceDatabase()
+-        driver.open(source.path).use { connection ->
+-            connection.execSQL("ALTER TABLE songs DROP COLUMN artistsJson")
+-            connection.execSQL("ALTER TABLE songs DROP COLUMN primaryArtist")
+-            connection.execSQL("ALTER TABLE play_events DROP COLUMN source")
+-            connection.execSQL("ALTER TABLE play_events DROP COLUMN excluded")
+-            val library = connection.readForeignLibrary()
+-            assertEquals(ForeignLibraryFamily.PRISM, library.family)
+-            assertEquals(
+-                "Comma",
+-                library.songs
+-                    .first()
+-                    .artists
+-                    .first()
+-                    .name,
+-            )
+-        }
+-        driver.open(directory.resolve("unrelated.db").path).use { connection ->
+-            connection.execSQL("CREATE TABLE songs (id TEXT, title TEXT, liked INTEGER)")
+-            assertNull(connection.detectForeignLibraryFamily())
++    fun olderPrismSchemaWorksWithoutArtistJsonAndUnrelatedSongsTableIsRejected() =
++        runBlocking {
++            val source = sourceDatabase()
++            driver.open(source.path).use { connection ->
++                connection.execSQL("ALTER TABLE songs DROP COLUMN artistsJson")
++                connection.execSQL("ALTER TABLE songs DROP COLUMN primaryArtist")
++                connection.execSQL("ALTER TABLE play_events DROP COLUMN source")
++                connection.execSQL("ALTER TABLE play_events DROP COLUMN excluded")
++                val library = connection.readForeignLibrary()
++                assertEquals(ForeignLibraryFamily.PRISM, library.family)
++                assertEquals(
++                    "Comma",
++                    library.songs
++                        .first()
++                        .artists
++                        .first()
++                        .name,
++                )
++            }
++            driver.open(directory.resolve("unrelated.db").path).use { connection ->
++                connection.execSQL("CREATE TABLE songs (id TEXT, title TEXT, liked INTEGER)")
++                assertNull(connection.detectForeignLibraryFamily())
++            }
+         }
+-    }
+ 
+     @Test
+     fun zipImportsCollectionsBookmarksAndHistoryAndReimportPreservesExistingData() =
+-- 
+2.43.0
+
+

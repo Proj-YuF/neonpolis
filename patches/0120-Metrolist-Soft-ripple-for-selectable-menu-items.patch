@@ -1,0 +1,104 @@
+From c2d8365d512fccb50992d84448748f0987b15106 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:26:46 -0600
+Subject: [PATCH 120/130] [Metrolist] Soft ripple for selectable menu items
+
+Same wrapper pattern as the rest of this surface family:
+disable the stock ripple for the subtree
+(LocalRippleConfiguration provides null) and overlay the
+Material Web soft ripple with the surface shape and
+content colour, sharing the interaction source. Call
+sites change only their import.
+
+This patch is one surface family and can be dropped on its
+own.
+
+Assisted-By: Meta
+
+---
+ .../ui/components/softripple/SoftMenus.kt     | 50 +++++++++++++++++++
+ .../shared/ui/menu/ExpressiveSelectionMenu.kt |  2 +-
+ 2 files changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
+index 4fb93414..03ef9a1b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
+@@ -9,6 +9,7 @@ import androidx.compose.material3.LocalRippleConfiguration
+ import androidx.compose.material3.MenuDefaults
+ import androidx.compose.material3.MenuItemColors
+ import androidx.compose.material3.MenuItemShapes
++import androidx.compose.material3.SelectableDropdownMenuItem as M3SelectableDropdownMenuItem
+ import androidx.compose.material3.SelectableMenuItemColors
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+@@ -193,3 +194,52 @@ fun DropdownMenuItem(
+         )
+     }
+ }
++
++@Composable
++fun SelectableDropdownMenuItem(
++    selected: Boolean,
++    onClick: () -> Unit,
++    text: @Composable () -> Unit,
++    shapes: MenuItemShapes,
++    modifier: Modifier = Modifier,
++    leadingIcon: @Composable (() -> Unit)? = null,
++    selectedLeadingIcon: @Composable (() -> Unit)? = null,
++    trailingContent: @Composable (() -> Unit)? = null,
++    supportingText: @Composable (() -> Unit)? = null,
++    enabled: Boolean = true,
++    colors: SelectableMenuItemColors = MenuDefaults.selectableItemColors(),
++    horizontalArrangement: Arrangement.Horizontal =
++        MenuDefaults.DropdownMenuItemHorizontalArrangement,
++    contentPadding: PaddingValues = MenuDefaults.DropdownMenuSelectableItemContentPadding,
++    interactionSource: MutableInteractionSource? = null,
++) {
++    val source = interactionSource ?: remember { MutableInteractionSource() }
++    val indication =
++        softRippleIndication(
++            color =
++                when {
++                    !enabled -> colors.disabledTextColor
++                    selected -> colors.selectedTextColor
++                    else -> colors.textColor
++                },
++            shape = if (selected) shapes.selectedShape else shapes.shape,
++        )
++    CompositionLocalProvider(LocalRippleConfiguration provides null) {
++        M3SelectableDropdownMenuItem(
++            selected = selected,
++            onClick = onClick,
++            text = text,
++            shapes = shapes,
++            modifier = modifier.indication(source, indication),
++            leadingIcon = leadingIcon,
++            selectedLeadingIcon = selectedLeadingIcon,
++            trailingContent = trailingContent,
++            supportingText = supportingText,
++            enabled = enabled,
++            colors = colors,
++            horizontalArrangement = horizontalArrangement,
++            contentPadding = contentPadding,
++            interactionSource = source,
++        )
++    }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
+index dd188abf..ae705c83 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
+@@ -13,7 +13,7 @@ import com.metrolist.shared.ui.components.softripple.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MenuDefaults
+-import androidx.compose.material3.SelectableDropdownMenuItem
++import com.metrolist.shared.ui.components.softripple.SelectableDropdownMenuItem
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+-- 
+2.43.0
+
+

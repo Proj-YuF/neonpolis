@@ -1,0 +1,95 @@
+From 0e0af61136fd273f183d25b4bcb45e3df4ca9851 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 07:00:59 +0000
+Subject: [PATCH 127/130] [Web] Stop AI-label checks against an older proxy on web
+
+The live proxy predates the fetchAiLabel operation and
+answers it with unsupported. The caller retries a failed
+check every minute for every visible song, so one home
+load produced 27 identical 501 responses and console
+errors, repeating for as long as the page stayed open.
+
+One unsupported answer now disables the check for the
+session and returns null, the same unknown the caller
+already handles on any failure. A proxy that implements
+the operation is unaffected. Redeploying the proxy from
+the current series restores the labels themselves.
+
+Verified: :shared:compileKotlinWasmJs succeeds on the
+build host. Live verification of the deployed client
+against the older proxy is what found the spam; the
+fixed client is not deployed yet.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/api/ProxyMusicService.kt | 46 ++++++++-----------
+ 1 file changed, 18 insertions(+), 28 deletions(-)
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index f30114bc..93d513df 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -726,11 +726,24 @@ class ProxyMusicService(
+             GetSongMetadataRequest(videoId),
+         ).value
+ 
+-    override suspend fun fetchAiLabel(videoId: String): Boolean? =
+-        post<ValueResponse<Boolean?>, FetchAiLabelRequest>(
+-            "fetchAiLabel",
+-            FetchAiLabelRequest(videoId),
+-        ).value
++    private var aiLabelUnsupported = false
++
++    override suspend fun fetchAiLabel(videoId: String): Boolean? {
++        if (aiLabelUnsupported) return null
++        return try {
++            post<ValueResponse<Boolean?>, FetchAiLabelRequest>(
++                "fetchAiLabel",
++                FetchAiLabelRequest(videoId),
++            ).value
++        } catch (_: UnsupportedFeatureException) {
++            aiLabelUnsupported = true
++            null
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            null
++        }
++    }
+ 
+     override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
+         post<List<SongItem>, GetSongsMetadataRequest>(
+@@ -754,29 +767,6 @@ class ProxyMusicService(
+             ).value
+         }
+ 
+-    /**
+-     * Resolves playback through the proxy media endpoint. The
+-     * persisted audio-quality setting rides per request, as
+-     * lyrics preferences do; the container follows what this
+-     * browser can decode (Opus where supported, AAC for
+-     * Safari), per the download/stream format ruling.
+-     */
+-    suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource =
+-        postPath(
+-            "/api/player",
+-            PlayerRequest(
+-                videoId,
+-                formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
+-                quality = Settings.shared.audioQuality.lowercase(),
+-            ),
+-        )
+-    /**
+-     * Resolves playback through the proxy media endpoint. The
+-     * persisted audio-quality setting rides per request, as
+-     * lyrics preferences do; the container follows what this
+-     * browser can decode (Opus where supported, AAC for
+-     * Safari), per the download/stream format ruling.
+-     */
+     private var mintVisitorData: String? = null
+     private var mintVisitorAtMs: Long = 0L
+ 
+-- 
+2.43.0
+
+

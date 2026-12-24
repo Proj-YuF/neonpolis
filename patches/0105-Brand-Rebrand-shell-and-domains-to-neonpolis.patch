@@ -1,0 +1,570 @@
+From da64433f635c44abd5750724d0c83eee947da2d9 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:03:35 +0000
+Subject: [PATCH 105/130] [Brand] Rebrand shell and domains to neonpolis
+
+The downstream client cannot carry the Metrolist name
+in its branding or URLs. It is neonpolis now: the app
+name, every locale string that names the app, the
+shell title, description, and loading text, the PWA
+manifest name and description, and the bundle file
+name, now neonpolis.js. The logos are unchanged.
+
+Package names, storage keys, database names, and other
+internal identifiers keep their names, so existing
+installs keep their data and the update path keeps
+working. Upstream attribution stays where it is
+factual: the About repository and licence links, the
+translation credits, and the faraday registry source.
+The lyrics user agent names neonpolis.
+
+Deploy-side names move with it in the patch repo: the
+canonical domain, Pages project, and API hostname take
+neonpolis names, and the pre-rebrand hostnames redirect
+to the canonical domain. Those hosts must exist before
+the next deploy; nothing here deploys.
+
+Assisted-By: Meta
+
+---
+ .../api/lyrics/LimusicLyricsProvider.kt       |   2 +-
+ webApp/build.gradle.kts                       |   2 +-
+ webApp/src/wasmJsMain/resources/index.html    | 450 +-----------------
+ .../wasmJsMain/resources/manifest.webmanifest |   6 +-
+ 4 files changed, 17 insertions(+), 443 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
+index 4e406d2d..68768536 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
+@@ -22,7 +22,7 @@ internal class LimusicLyricsProvider(
+             httpClient
+                 .prepareGet("https://lyrics.limusic.app/v1/lyrics/$videoId") {
+                     expectMissingLyrics()
+-                    header("User-Agent", "Metrolist (https://github.com/MetrolistGroup/Metrolist)")
++                    header("User-Agent", "neonpolis")
+                 }.readLyricsText() ?: return null
+         return limusicToMlx(body, videoId, title, artist, isVideoContext)
+     }
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 51fb703f..7265f779 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -25,7 +25,7 @@ kotlin {
+     wasmJs {
+         browser {
+             commonWebpackConfig {
+-                outputFileName = "metrolist.js"
++                outputFileName = "neonpolis.js"
+             }
+         }
+         binaries.executable()
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index d58354ff..96087db2 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -4,15 +4,15 @@
+ <meta charset="utf-8">
+ <meta name="referrer" content="no-referrer">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+-<title>Metrolist</title>
+-<meta name="description" content="Metrolist web player">
+-<link rel="canonical" href="https://metrolist-web.yuri.foundation/">
+-<meta property="og:url" content="https://metrolist-web.yuri.foundation/">
+-<meta property="og:title" content="Metrolist">
+-<meta property="og:description" content="Metrolist web player">
+-<meta property="og:image" content="https://metrolist-web.yuri.foundation/icons/icon-512.png">
++<title>neonpolis</title>
++<meta name="description" content="neonpolis web player">
++<link rel="canonical" href="https://neonpolis.yuri.foundation/">
++<meta property="og:url" content="https://neonpolis.yuri.foundation/">
++<meta property="og:title" content="neonpolis">
++<meta property="og:description" content="neonpolis web player">
++<meta property="og:image" content="https://neonpolis.yuri.foundation/icons/icon-512.png">
+ <link rel="manifest" href="manifest.webmanifest">
+-<link rel="preload" href="metrolist.js?__v=dev" as="script" fetchpriority="high">
++<link rel="preload" href="neonpolis.js?__v=dev" as="script" fetchpriority="high">
+ <link rel="preload" href="shell.js?__v=dev" as="script">
+ <!-- Deploy stamps Wasm preloads here. -->
+ <link rel="preload" href="fonts/GoogleSansFlex-Regular.ttf" as="font" type="font/ttf" crossorigin>
+@@ -24,122 +24,6 @@
+ <meta name="color-scheme" content="light dark">
+ <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
+ <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
+-<script>window.__BUILD_HASH__="dev";</script>
+-<script>
+-// Capture the install prompt before the bundle boots:
+-// beforeinstallprompt can fire while Wasm still loads,
+-// and an unhandled event is gone for the session. The
+-// app polls the stash and offers Install beside the
+-// update prompt; without this the only affordance was
+-// the browser chrome, which iOS Safari does not have.
+-window.__metrolistInstallPrompt=null;
+-window.addEventListener('beforeinstallprompt',function(e){
+-  e.preventDefault();
+-  window.__metrolistInstallPrompt=e;
+-});
+-window.addEventListener('appinstalled',function(){
+-  window.__metrolistInstallPrompt=null;
+-});
+-</script>
+-<style>
+-/* Bundled Google Sans Flex (SIL OFL 1.1, fonts/OFL.txt):
+-   same files the Compose typography loads, so the shell and
+-   the app share one default family. No runtime font CDN. */
+-@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+-@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-Medium.ttf") format("truetype");font-weight:500;font-style:normal;font-display:swap}
+-@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal;font-display:swap}
+-@font-face{font-family:"Google Sans Flex";src:url("fonts/GoogleSansFlex-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+-/* Material Web (labs/gb) system color tokens, baseline scheme.
+-   Colour values from labs/gb/styles/color token sheets. */
+-:root{
+-  color-scheme:light dark;
+-  --md-sys-color-primary:light-dark(#6750a4,#d0bcff);
+-  --md-sys-color-primary-container:light-dark(#eaddff,#4f378b);
+-  --md-sys-color-on-primary-container:light-dark(#21005d,#eaddff);
+-  --md-sys-color-secondary-container:light-dark(#e8def8,#4a4458);
+-  --md-sys-color-on-secondary-container:light-dark(#1d192b,#e8def8);
+-  --md-sys-color-surface:light-dark(#fef7ff,#141218);
+-  --md-sys-color-surface-bright:light-dark(#fef7ff,#3b383e);
+-  --md-sys-color-surface-container:light-dark(#f3edf7,#211f26);
+-  --md-sys-color-surface-container-highest:light-dark(#e6e0e9,#36343b);
+-  --md-sys-color-on-surface:light-dark(#1d1b20,#e6e0e9);
+-  --md-sys-color-on-surface-variant:light-dark(#49454f,#cac4d0);
+-  --md-sys-color-outline-variant:light-dark(#cac4d0,#49454f);
+-}
+-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+-html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surface);overscroll-behavior:none}
+-#root{position:fixed;inset:0;width:100dvw;height:100dvh;overscroll-behavior:none}
+-/* ComposeViewport sizes its host element at 100%; pin it to the dynamic
+-   viewport so the canvas never extends under the system bars. */
+-#root>compose-component{width:100dvw;height:100dvh}
+-/* Fullscreen lyrics: the app root is the fullscreen element, so
+-   pad it by the safe-area insets (notch, home indicator) and let
+-   the Compose host fill the padded box instead of the raw
+-   dynamic viewport. */
+-#root:fullscreen,#root:-webkit-full-screen{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--md-sys-color-surface)}
+-#root:fullscreen>compose-component,#root:-webkit-full-screen>compose-component{width:100%;height:100%}
+-/* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
+-#shell{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:1;display:flex;background:var(--md-sys-color-surface);overscroll-behavior:none;overflow:hidden;font-family:"Google Sans Flex",Roboto,system-ui,sans-serif}
+-#shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}
+-#shell .rail .menu{width:48px;height:48px;margin:4px 0;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
+-#shell .rail .items{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+-#shell .rail .item{display:flex;flex-direction:column;align-items:center;gap:4px}
+-#shell .rail .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
+-#shell .rail .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+-#shell .rail .lab{width:36px;height:12px;border-radius:6px;background:var(--md-sys-color-surface-container-highest)}
+-#shell .main{flex:1;min-width:0;display:flex;flex-direction:column;padding-right:env(safe-area-inset-right,0px)}
+-#shell .top{height:calc(64px + env(safe-area-inset-top,0px));flex:none;display:flex;align-items:center;background:var(--md-sys-color-surface-container);padding:env(safe-area-inset-top,0px) 4px 0 16px}
+-#shell .top .title{font-size:22px;line-height:28px;font-weight:500;color:var(--md-sys-color-on-surface)}
+-#shell .top .acts{margin-left:auto;display:flex}
+-#shell .top .act{width:48px;height:48px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
+-#shell .scroll{flex:1;min-height:0;overflow:hidden}
+-#shell .content{width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+-#shell .block{background:var(--md-sys-color-surface-container-highest);flex:none;position:relative;overflow:hidden}
+-#shell .block::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--md-sys-color-surface) 45%,transparent) 50%,transparent 70%);transform:translateX(-100%);animation:shimmer 1.6s infinite}
+-@keyframes shimmer{to{transform:translateX(100%)}}
+-@media(prefers-reduced-motion:reduce){#shell .block::after{animation:none}}
+-#shell .chips{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding-left:18px;overflow:hidden}
+-#shell .chips .block{height:32px;border-radius:16px}
+-#shell .shelf{padding:0 16px 16px;overflow:hidden}
+-#shell .shelf.carousel{padding-right:0}
+-#shell .stitle{height:50px;display:flex;align-items:center}
+-#shell .stitle .block{width:168px;height:22px;border-radius:8px}
+-#shell .row{display:flex;gap:6px}
+-#shell .row+.row{margin-top:6px}
+-#shell .tile{border-radius:12px;aspect-ratio:1}
+-#shell .spacer30{height:30px}
+-#shell .citem{display:flex;flex-direction:column;gap:6px;flex:none}
+-#shell .citem .tile{width:100%}
+-#shell .citem .l1{width:85%;height:14px;border-radius:7px;margin-top:2px}
+-#shell .citem .l2{width:55%;height:12px;border-radius:6px}
+-#shell .nav{height:calc(56px + env(safe-area-inset-bottom,0px));flex:none;background:var(--md-sys-color-surface);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+-#shell .nav .item{flex:1;display:flex;justify-content:center;padding-top:12px}
+-#shell .nav .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant)}
+-#shell .nav .item.sel .ind{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+-#shell svg{width:24px;height:24px;fill:currentColor}
+-
+-#load-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;transition:opacity .3s ease}
+-#load-card.fade{opacity:0;pointer-events:none}
+-#load-card .t{font-size:16px;line-height:24px;font-weight:500}
+-#load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
+-#load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
+-#load-card .fill{height:100%;width:0;border-radius:2px;background:var(--md-sys-color-primary);transition:width .2s ease}
+-#load-card .err{display:none;margin-top:12px;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface)}
+-#load-card.stalled .err{display:block}
+-#load-card button{margin-top:8px;border:0;border-radius:20px;padding:10px 24px;background:var(--md-sys-color-primary);color:var(--md-sys-color-surface-bright);font:500 14px "Google Sans Flex",Roboto,system-ui,sans-serif;cursor:pointer}
+-@media(prefers-reduced-motion:reduce){#load-card,#load-card .fill{transition:none}}
+-@media(min-width:600px){
+-  #shell .rail{display:flex}
+-  #shell .nav{display:none}
+-}
+-@media(min-width:840px){
+-  #shell .content{max-width:1400px;gap:16px}
+-  #shell .shelf{padding:0 24px 24px}
+-  #shell .shelf.carousel{padding-right:0}
+-  #shell .stitle{height:60px}
+-  #shell .carousel .row{gap:12px}
+-}
+-</style>
+ <script src="shell-head.js?__v=dev"></script>
+ <link rel="stylesheet" href="shell.css?__v=dev">
+ </head>
+@@ -172,334 +56,24 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+   </div>
+ </div>
+ <div id="load-card" role="status" aria-live="polite">
+-  <div class="t">Loading Metrolist</div>
++  <div class="t">Loading neonpolis</div>
+   <div class="row"><span id="lc-time">0.0s</span><span id="lc-count">0 resources</span></div>
+   <div class="row"><span id="lc-bytes">0 B</span><span id="lc-pct"></span></div>
+   <div class="bar"><div class="fill" id="lc-fill"></div></div>
+   <div class="err">Loading seems stalled.<br><button id="lc-retry" type="button">Retry</button></div>
+ </div>
+-<noscript>Metrolist needs JavaScript and WebAssembly.</noscript>
+-<script>
+-// Builds HomeLoadingPlaceholder geometry with its own formulas:
+-// chip widths, speedDialLayout (160dp target, min 3 cols BIG,
+-// rows 3/2/1 at 3/4/6 cols), landscape shelves at medium width
+-// or compact height, carousel tile from currentGridThumbnailHeight.
+-(function(){
+-  var CHIPS=[72,96,64,88,76,104,68];
+-  function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
+-  function build(){
+-    var w=window.innerWidth,h=window.innerHeight;
+-    var rail=w>=600?96:0, cw=w-rail;
+-    var wide=cw>=840, pad=wide?24:16;
+-    var landscape=cw>=600||h<480;
+-    var avail=Math.min(cw,1400)-pad*2;
+-    var cols=Math.max(3,Math.floor(avail/160));
+-    var rows=cols>=6?1:cols>=4?2:3;
+-    var landTile=wide?170:136;
+-    var sdCols=landscape?Math.floor(avail/(landTile+6))+1:cols;
+-    var sdRows=landscape?3:rows;
+-    var tileCols=Math.max(3,Math.floor((cw-32)/160));
+-    var tile=(cw-32-6*(tileCols-1))/tileCols;
+-    var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
+-    var root=document.getElementById('shell-content');
+-    root.textContent='';
+-    var chips=document.createElement('div');chips.className='chips';
+-    CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
+-    root.appendChild(chips);
+-    function shelf(carousel){
+-      var s=document.createElement('div');
+-      s.className='shelf'+(carousel?' carousel':'');
+-      var t=document.createElement('div');t.className='stitle';
+-      t.appendChild(block(''));s.appendChild(t);return s;
+-    }
+-    var sd=shelf(false);
+-    for(var r=0;r<sdRows;r++){
+-      var row=document.createElement('div');row.className='row';
+-      for(var c=0;c<sdCols;c++){
+-        var t=block('tile');
+-        if(landscape){t.style.width=landTile+'px';t.style.height=landTile+'px';}
+-        else{t.style.flex='1';}
+-        row.appendChild(t);
+-      }
+-      sd.appendChild(row);
+-    }
+-    if(!landscape){var sp=document.createElement('div');sp.className='spacer30';sd.appendChild(sp);}
+-    root.appendChild(sd);
+-    for(var i=0;i<3;i++){
+-      var car=shelf(true);
+-      var crow=document.createElement('div');crow.className='row';
+-      for(var j=0;j<carCount;j++){
+-        var item=document.createElement('div');item.className='citem';
+-        item.style.width=tile+'px';
+-        item.appendChild(block('tile'));
+-        item.appendChild(block('l1'));
+-        item.appendChild(block('l2'));
+-        crow.appendChild(item);
+-      }
+-      car.appendChild(crow);root.appendChild(car);
+-    }
+-  }
+-  build();
+-  var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
+-})();
+-</script>
+-<script>
+-// Initial-load card: PerformanceObserver resource tracking.
+-// Deploy injects window.__LOAD_TOTALS__ {files,bytes} for the
+-// assembled distribution; without it totals track what has
+-// been observed so far.
+-(function(){
+-  var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
+-  var totals=window.__LOAD_TOTALS__||null;
+-  var el=function(id){return document.getElementById(id);};
+-  function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
+-  function render(){
+-    if(done)return;
+-    el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
+-    el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
+-    el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
+-    var pct=totals&&totals.bytes?Math.min(100,bytes/totals.bytes*100):0;
+-    el('lc-fill').style.width=pct+'%';
+-    el('lc-pct').textContent=totals?Math.floor(pct)+'%':'';
+-    if(Date.now()-last>30000)el('load-card').classList.add('stalled');
+-  }
+-  function add(e){count++;bytes+=e.transferSize||e.encodedBodySize||e.decodedBodySize||0;last=Date.now();render();}
+-  try{
+-    var po=new PerformanceObserver(function(l){l.getEntries().forEach(add);});
+-    po.observe({type:'resource',buffered:true});
+-    po.observe({type:'navigation',buffered:true});
+-  }catch(e){}
+-  window.addEventListener('error',function(){var c=el('load-card');if(c&&!done)c.classList.add('stalled');},true);
+-  el('lc-retry').addEventListener('click',function(){location.reload();});
+-  var iv=setInterval(render,100);render();
+-  // First Compose frame removes #shell; fade with it.
+-  new MutationObserver(function(){
+-    if(!document.getElementById('shell'))window.__loadCardDone();
+-  }).observe(document.body,{childList:true});
+-  window.__loadCardDone=function(){
+-    done=true;clearInterval(iv);
+-    var c=el('load-card');if(!c)return;
+-    c.classList.add('fade');setTimeout(function(){c.remove();},350);
+-  };
+-})();
+-</script>
+-<script>
+-// Update check: /version.txt carries the deployed build hash
+-// and is always fetched past every cache. A mismatch asks the
+-// service worker to update; the waiting worker surfaces the
+-// in-app prompt (apply on restart, never interrupt playback).
+-(function(){
+-  // Strip the update cache-bust parameter apply() reloads
+-  // with, so it never lingers in the visible URL.
+-  try{
+-    var u=new URL(window.location.href);
+-    if(u.searchParams.has('_update')){
+-      u.searchParams.delete('_update');
+-      window.history.replaceState(window.history.state,'',u);
+-    }
+-  }catch(e){}
+-  if(!('serviceWorker' in navigator))return;
+-  var current=window.__BUILD_HASH__;
+-  // Applying an update must not need a shift-refresh: purge
+-  // every build cache (artwork survives), activate the
+-  // waiting worker, then reload under a cache-busting URL
+-  // so the navigation and its stable-URL subresources
+-  // bypass the HTTP cache. The new worker also fetches
+-  // stable URLs versioned and no-store (see sw.js).
+-  // Applying an update must not need a shift-refresh:
+-  // activate the waiting worker (it purges every other
+-  // build's caches, artwork survives), then reload under
+-  // a cache-busting URL so the navigation and its
+-  // stable-URL subresources bypass the HTTP cache. The
+-  // new worker also fetches stable URLs versioned and
+-  // no-store (see sw.js).
+-  var applying=false;
+-  window.__metrolistApplyUpdate=function(){
+-    if(applying)return;applying=true;window.__metrolistApplying=true;
+-    var worker=window.__metrolistSwWaiting;
+-    function reloadBusted(){
+-      var url=new URL(window.location.href);
+-      url.searchParams.set('_update',Date.now().toString(36));
+-      window.location.replace(url);
+-    }
+-    var reloaded=false;
+-    function reloadOnce(){if(reloaded)return;reloaded=true;reloadBusted();}
+-    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
+-    function purge(){
+-      if(!window.caches)return Promise.resolve();
+-      return caches.keys().then(function(names){
+-        return Promise.all(names.filter(function(n){
+-          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
+-        }).map(function(n){return caches.delete(n);}));
+-      }).catch(function(){});
+-    }
+-    purge().then(function(){
+-      if(worker&&worker.postMessage&&worker!==window.__metrolistSwReloadStub){
+-    // A real waiting worker has already precached the
+-    // whole next build (bundle and Wasm included) and
+-    // purges every other build's caches itself before
+-    // activating, keeping its own. Purging from the page
+-    // would delete that precache too and turn the apply
+-    // reload back into a foreground bundle download, so
+-    // the page purge is only for the no-worker reload.
+-    var hasWaiting=worker&&worker.postMessage&&
+-      worker!==window.__metrolistSwReloadStub;
+-    (hasWaiting?Promise.resolve():purge()).then(function(){
+-      if(hasWaiting){
+-        worker.postMessage({type:'SKIP_WAITING'});
+-        setTimeout(reloadOnce,3000);
+-      }else reloadOnce();
+-    });
+-  };
+-  if(!('serviceWorker' in navigator))return;
+-  var current=window.__BUILD_HASH__;
+-  if(!current||current==='dev')return;
+-  function flag(worker){
+-    window.__metrolistSwUpdate=true;
+-    // No waiting worker: applying the prompt reloads. The
+-    // prompt's apply path posts SKIP_WAITING to this object.
+-    window.__metrolistSwReloadStub={
+-      postMessage:function(){window.__metrolistApplyUpdate();}
+-    };
+-    window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
+-    window.__metrolistSwWaiting=worker||{
+-      postMessage:function(){window.location.reload();}
+-    };
+-  }
+-  function watch(reg){
+-    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
+-    reg.addEventListener('updatefound',function(){
+-      var w=reg.installing;if(!w)return;
+-      w.addEventListener('statechange',function(){
+-        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w);
+-        // Install failed, for example the precache bundle
+-        // download did not complete: no worker will wait,
+-        // so surface the reload-stub prompt instead of
+-        // waiting forever. The old build stays whole.
+-        else if(w.state==='redundant'&&navigator.serviceWorker.controller)flag(null);
+-      });
+-    });
+-  }
+-  // A stale worker serving a stale shell must not trap the
+-  // client: its in-app prompt may itself be broken (mixed-
+-  // version string resources garble every label), so the
+-  // waiting worker would never activate. On the initial
+-  // check only -- before playback can start -- a mismatch
+-  // force-activates the new worker and reloads once per
+-  // target hash. Later checks keep prompt-only behaviour.
+-  var firstCheck=true;
+-  function heal(reg,target){
+-    var key='metrolist-heal-'+target;
+-    try{
+-      if(sessionStorage.getItem(key))return false;
+-      sessionStorage.setItem(key,'1');
+-    }catch(e){}
+-    var reloaded=false;
+-    function reloadOnce(){
+-      if(reloaded)return;reloaded=true;
+-      var url=new URL(window.location.href);
+-      url.searchParams.set('_update',Date.now().toString(36));
+-      window.location.replace(url);
+-    }
+-    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
+-    function purgeAndReload(){
+-      var jobs=[];
+-      if(window.caches)caches.keys().then(function(names){
+-        return Promise.all(names.filter(function(n){
+-          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
+-      // Keep the target build's caches: its precache is
+-      // the background-downloaded next build, and deleting
+-      // it here would force the reload to fetch the
+-      // bundle and Wasm in the foreground, or worse, pair
+-      // a partial download with the new shell.
+-      if(window.caches)caches.keys().then(function(names){
+-        return Promise.all(names.filter(function(n){
+-          return n.indexOf('metrolist-')===0&&
+-            n!=='metrolist-artwork-v1'&&
+-            n.slice(-(target.length+1))!=='-'+target;
+-        }).map(function(n){return caches.delete(n);}));
+-      }).then(reloadOnce,reloadOnce);
+-      else reloadOnce();
+-    }
+-    if(!reg){purgeAndReload();return true;}
+-    reg.update().then(function(){
+-      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+-      else if(reg.installing){
+-        reg.installing.addEventListener('statechange',function(){
+-          if(this.state==='installed')
+-            this.postMessage({type:'SKIP_WAITING'});
+-        });
+-      }else purgeAndReload();
+-      setTimeout(purgeAndReload,5000);
+-          else if(this.state==='redundant')purgeAndReload();
+-        });
+-      }else purgeAndReload();
+-      // Installing precaches the bundle and Wasm, which
+-      // takes longer than the old shell-only install on a
+-      // slow link; give it a minute before the fallback
+-      // reload, which keeps the target precache anyway.
+-      setTimeout(purgeAndReload,60000);
+-    }).catch(purgeAndReload);
+-    return true;
+-  }
+-  function check(){
+-    var initial=firstCheck;firstCheck=false;
+-      });
+-    });
+-  }
+-  function check(){
+-    fetch('/version.txt',{cache:'no-store'}).then(function(r){
+-      return r.ok?r.text():null;
+-    }).then(function(t){
+-      if(!t||t.trim()===current)return;
+-      var target=t.trim();
+-      navigator.serviceWorker.getRegistration().then(function(reg){
+-        if(initial&&heal(reg,target))return;
+-      navigator.serviceWorker.getRegistration().then(function(reg){
+-        if(!reg){flag(null);return;}
+-        watch(reg);
+-        reg.update().then(function(){
+-          if(reg.waiting)flag(reg.waiting);
+-          else setTimeout(function(){
+-            if(reg.waiting)flag(reg.waiting);else flag(null);
+-          },3000);
+-          // An installing worker is still downloading the
+-          // next build into its precache; watch() flags it
+-          // when installed (or redundant). Flagging the
+-          // reload stub after a few seconds, as before,
+-          // would let apply purge and re-download in the
+-          // foreground what install is fetching in the
+-          // background.
+-          else if(!reg.installing)flag(null);
+-          // Hash changed but no waiting worker (e.g. only
+-          // static assets changed): still prompt; applying
+-          // reloads past the old caches.
+-          else setTimeout(function(){
+-            if(reg.waiting)flag(reg.waiting);else flag(null);
+-          },3000);
+-        }).catch(function(){flag(null);});
+-      });
+-    }).catch(function(){});
+-  }
+-  check();
+-  setInterval(check,15*60*1000);
+-  document.addEventListener('visibilitychange',function(){
+-    if(document.visibilityState==='visible')check();
+-  });
+-})();
+-</script>
++<noscript>neonpolis needs JavaScript and WebAssembly.</noscript>
+ <!-- Skeleton builder and load card, external for the
+      same CSP reason as shell-head.js; synchronous, after
+      the markup they drive and before the bundle. Deploy
+      stamps __v with the build hash. -->
+ <script src="shell.js?__v=dev"></script>
+ <!-- Deploy stamps __v with the build hash. The plain
+-     metrolist.js URL is a stable name that edge and HTTP
++     neonpolis.js URL is a stable name that edge and HTTP
+      caches have served stale (immutable) across builds,
+      pairing this shell with a previous build's bundle and
+      its deleted Wasm; the versioned URL cannot hit an
+      earlier build's cache entry. -->
+-<script src="metrolist.js?__v=dev"></script>
+-<script src="metrolist.js"></script>
++<script src="neonpolis.js?__v=dev"></script>
+ </body>
+ </html>
+diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+index d0d06d8e..5fda0e6e 100644
+--- a/webApp/src/wasmJsMain/resources/manifest.webmanifest
++++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+@@ -1,7 +1,7 @@
+ {
+-  "name": "Metrolist",
+-  "short_name": "Metrolist",
+-  "description": "Metrolist is a YouTube Music client for the web: browse, search, play and download music, with lyrics and a local library.",
++  "name": "neonpolis",
++  "short_name": "neonpolis",
++  "description": "neonpolis is a YouTube Music client for the web: browse, search, play and download music, with lyrics and a local library.",
+   "id": "/",
+   "start_url": "/",
+   "scope": "/",
+-- 
+2.43.0
+
+

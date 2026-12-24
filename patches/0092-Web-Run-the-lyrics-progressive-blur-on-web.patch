@@ -1,0 +1,338 @@
+From 723046019805f1bd324b876a908ea2f9c59bb619 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 11:04:00 +0000
+Subject: [PATCH 092/130] [Web] Run the lyrics progressive blur on web
+
+Progressive blur was identity on web: the actual
+returned the modifier unchanged and the lyrics view
+gated the effect on native blur support, which web
+reports as false, so enabling the setting did
+nothing.
+
+Implement the vertical progressive blur with the
+same two-pass SkSL desktop uses, through Skiko's
+runtime shader on the wasm canvas. Give the lyrics
+effect its own support gate so the artwork blurs stay
+identity on web and the scrim and prepared-artwork
+fallbacks keyed on native blur keep their current
+behaviour. Android keeps gating on render-effect
+support, desktop and iOS report support as before.
+
+The blur boundary tweens for 350 ms on every line
+change, so rebuilding the effect whenever a uniform
+moves recreated both shader filters and the layer's
+render effect every frame of the tween, churning Skia
+objects on the wasm heap and dropping the blur while
+the layer re-rastered on iPad. Quantize the boundary
+to coarse steps, reuse the shader builders, close
+superseded filters, and keep the previous effect if a
+rebuild fails, so a line change rebuilds a few times
+instead of once per frame.
+
+Assisted-By: Meta
+---
+ .../shared/ui/utils/BlurCompat.android.kt     |   2 +
+ .../shared/ui/components/lyrics/LyricsView.kt |   4 +-
+ .../metrolist/shared/ui/utils/BlurCompat.kt   |  13 ++
+ .../shared/ui/utils/LyricsBlurBoundaryTest.kt |  45 +++++++
+ .../shared/ui/utils/BlurCompat.desktop.kt     |   2 +
+ .../shared/ui/utils/BlurCompat.ios.kt         |   2 +
+ .../shared/ui/utils/BlurCompat.web.kt         | 122 +++++++++++++++++-
+ 7 files changed, 182 insertions(+), 8 deletions(-)
+ create mode 100644 shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
+
+diff --git a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
+index c8b140d4..d2eb6493 100644
+--- a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
++++ b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
+@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
+ 
+ internal actual val renderEffectBlurSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+ 
++internal actual val lyricsProgressiveBlurSupported: Boolean = renderEffectBlurSupported
++
+ @Composable
+ actual fun Modifier.queueVerticalBlur(
+     blurHeight: Dp,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
+index 55df84b7..198edb4f 100755
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
+@@ -135,7 +135,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
+ import com.metrolist.shared.ui.utils.DragScrollableColumn
+ import com.metrolist.shared.ui.utils.artworkVerticalProgressiveBlur
+ import com.metrolist.shared.ui.utils.fadingEdge
+-import com.metrolist.shared.ui.utils.supportsNativeBlur
++import com.metrolist.shared.ui.utils.supportsLyricsProgressiveBlur
+ import com.metrolist.shared.utils.isDesktop
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.delay
+@@ -724,7 +724,7 @@ fun LyricsView(
+         val targetBlurBottomStartFraction =
+             (bottomBlurStartPx / viewportHeightPx.coerceAtLeast(1f)).coerceIn(0.5f, 1f)
+         val progressiveBlurEnabled =
+-            supportsNativeBlur() &&
++            supportsLyricsProgressiveBlur() &&
+                 isVisible &&
+                 lyrics.isNotEmpty() &&
+                 Settings.shared.lyricsProgressiveBlur &&
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
+index 6f79fdae..52c8acdb 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
+@@ -8,11 +8,24 @@ import androidx.compose.ui.graphics.TileMode
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
++import kotlin.math.roundToInt
+ 
+ internal expect val renderEffectBlurSupported: Boolean
+ 
+ fun supportsNativeBlur(): Boolean = renderEffectBlurSupported
+ 
++internal expect val lyricsProgressiveBlurSupported: Boolean
++
++fun supportsLyricsProgressiveBlur(): Boolean = lyricsProgressiveBlurSupported
++
++internal fun quantizeLyricsBlurBoundaryPx(
++    valuePx: Float,
++    viewportHeightPx: Float,
++): Float {
++    val stepPx = (viewportHeightPx / 64f).coerceAtLeast(8f)
++    return (valuePx / stepPx).roundToInt() * stepPx
++}
++
+ fun Modifier.nativeBlurCompat(
+     radiusPx: Float,
+     offscreen: Boolean = false,
+diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
+new file mode 100644
+index 00000000..52d00e49
+--- /dev/null
++++ b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
+@@ -0,0 +1,45 @@
++package com.metrolist.shared.ui.utils
++
++import kotlin.math.abs
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++class LyricsBlurBoundaryTest {
++    @Test
++    fun boundaryTweenRebuildsOnlyAFewTimesPerLineChange() {
++        val heightPx = 2266f
++        val frames = 22
++        val quantized =
++            (0 until frames)
++                .map { frame ->
++                    val fraction = frame / (frames - 1f)
++                    val eased = fraction * fraction * (3f - 2f * fraction)
++                    quantizeLyricsBlurBoundaryPx(800f + 120f * eased, heightPx)
++                }.distinct()
++        assertTrue(
++            quantized.size <= 5,
++            "expected at most 5 rebuilds per tween, got ${quantized.size}: $quantized",
++        )
++        assertEquals(quantized.sorted(), quantized)
++    }
++
++    @Test
++    fun quantizedBoundaryStaysWithinHalfAStep() {
++        val heightPx = 2266f
++        val stepPx = heightPx / 64f
++        for (valuePx in listOf(0f, 100f, 793.1f, 1133f, 2000f, heightPx)) {
++            val quantized = quantizeLyricsBlurBoundaryPx(valuePx, heightPx)
++            assertTrue(
++                abs(quantized - valuePx) <= stepPx / 2f + 0.001f,
++                "$valuePx quantized to $quantized, step $stepPx",
++            )
++        }
++    }
++
++    @Test
++    fun smallViewportKeepsAMinimumStep() {
++        assertEquals(8f, quantizeLyricsBlurBoundaryPx(9f, 320f))
++        assertEquals(0f, quantizeLyricsBlurBoundaryPx(3f, 320f))
++    }
++}
+diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
+index 5e4680a8..4db44af0 100644
+--- a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
++++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
+@@ -13,6 +13,8 @@ import org.jetbrains.skia.RuntimeShaderBuilder
+ 
+ internal actual val renderEffectBlurSupported: Boolean = true
+ 
++internal actual val lyricsProgressiveBlurSupported: Boolean = true
++
+ private val desktopProgressiveEffectH by lazy {
+     runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_H_SKSL) }.getOrNull()
+ }
+diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
+index df72e865..86a08bb6 100644
+--- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
++++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
+@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
+ 
+ internal actual val renderEffectBlurSupported: Boolean = true
+ 
++internal actual val lyricsProgressiveBlurSupported: Boolean = true
++
+ @Composable
+ actual fun Modifier.queueVerticalBlur(
+     blurHeight: Dp,
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
+index 8048d363..c1765353 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
+@@ -1,17 +1,22 @@
+ package com.metrolist.shared.ui.utils
+ 
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.RenderEffect
++import androidx.compose.ui.graphics.asComposeRenderEffect
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.unit.Dp
++import org.jetbrains.skia.ImageFilter
++import org.jetbrains.skia.RuntimeEffect
++import org.jetbrains.skia.RuntimeShaderBuilder
+ 
+-/**
+- * Blur is identity on web for now. Skia render effects may
+- * work through the wasm canvas later; until verified, the
+- * artwork background canvas carries the visual weight.
+- */
+ internal actual val renderEffectBlurSupported: Boolean = false
+ 
++internal actual val lyricsProgressiveBlurSupported: Boolean = true
++
+ actual fun Modifier.artworkBlur(
+     radius: Dp,
+     backgroundColor: Color,
+@@ -34,6 +39,88 @@ actual fun Modifier.artworkHorizontalProgressiveBlur(
+     enabled: Boolean,
+ ): Modifier = this
+ 
++private val webProgressiveVerticalEffectH by lazy {
++    runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_VERTICAL_H_SKSL) }.getOrNull()
++}
++
++private val webProgressiveVerticalEffectV by lazy {
++    runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_VERTICAL_V_SKSL) }.getOrNull()
++}
++
++private class WebProgressiveBlurEffect(
++    effectH: RuntimeEffect,
++    effectV: RuntimeEffect,
++) {
++    private val builderH = RuntimeShaderBuilder(effectH)
++    private val builderV = RuntimeShaderBuilder(effectV)
++    private var uniforms: FloatArray? = null
++    private var cached: RenderEffect? = null
++    private var filter: ImageFilter? = null
++    private var retired: ImageFilter? = null
++
++    fun get(
++        maxRadiusPx: Float,
++        width: Float,
++        height: Float,
++        topStartY: Float,
++        topEndY: Float,
++        bottomStartY: Float,
++        bottomEndY: Float,
++    ): RenderEffect? {
++        val next =
++            floatArrayOf(
++                maxRadiusPx,
++                width,
++                height,
++                topStartY,
++                quantizeLyricsBlurBoundaryPx(topEndY, height),
++                quantizeLyricsBlurBoundaryPx(bottomStartY, height),
++                bottomEndY,
++            )
++        if (uniforms?.contentEquals(next) == true) return cached
++        val built =
++            runCatching {
++                builderH.apply {
++                    uniform("blurRadius", next[0])
++                    uniform("crop", 0f, 0f, next[1], next[2])
++                    uniform("topStartY", next[3])
++                    uniform("topEndY", next[4])
++                    uniform("bottomStartY", next[5])
++                    uniform("bottomEndY", next[6])
++                }
++                val filterH =
++                    ImageFilter.makeRuntimeShader(
++                        builderH,
++                        arrayOf("content"),
++                        arrayOf(null),
++                    )
++                try {
++                    builderV.apply {
++                        uniform("blurRadius", next[0])
++                        uniform("crop", 0f, 0f, next[1], next[2])
++                        uniform("topStartY", next[3])
++                        uniform("topEndY", next[4])
++                        uniform("bottomStartY", next[5])
++                        uniform("bottomEndY", next[6])
++                    }
++                    ImageFilter.makeRuntimeShader(
++                        builderV,
++                        arrayOf("content"),
++                        arrayOf(filterH),
++                    )
++                } finally {
++                    filterH.close()
++                }
++            }.getOrNull() ?: return cached
++        uniforms = next
++        retired?.close()
++        retired = filter
++        filter = built
++        cached = built.asComposeRenderEffect()
++        return cached
++    }
++}
++
+ @Composable
+ actual fun Modifier.artworkVerticalProgressiveBlur(
+     topStartFraction: () -> Float,
+@@ -42,4 +129,27 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
+     bottomEndFraction: () -> Float,
+     maxRadius: Dp,
+     enabled: Boolean,
+-): Modifier = this
++): Modifier {
++    if (!enabled) return this
++    val density = LocalDensity.current
++    val effectH = webProgressiveVerticalEffectH ?: return this
++    val effectV = webProgressiveVerticalEffectV ?: return this
++    val effect = remember(effectH, effectV) { WebProgressiveBlurEffect(effectH, effectV) }
++
++    return this.graphicsLayer {
++        val w = size.width
++        val h = size.height
++        if (w > 0f && h > 0f) {
++            renderEffect =
++                effect.get(
++                    with(density) { maxRadius.toPx() },
++                    w,
++                    h,
++                    h * topStartFraction(),
++                    h * topEndFraction(),
++                    h * bottomStartFraction(),
++                    h * bottomEndFraction(),
++                )
++        }
++    }
++}
+-- 
+2.43.0
+
+

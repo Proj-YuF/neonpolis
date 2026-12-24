@@ -1,0 +1,344 @@
+From 95270e52450613530f12452ffdbe5c1a7e291206 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 21:45:21 +0000
+Subject: [PATCH 074/130] [Web] Add web settings and backup pages
+
+The web host had no file-picker actual, so playlist
+cover pick/save, statistics export, font import, log
+export, and MetroEQ profile import were stubs or
+no-ops, and the storage and backup/restore settings
+pages rendered blank through the empty host slot.
+
+Add one shared picker actual: showOpenFilePicker
+where available, otherwise a transient input element,
+with cancel detection for both paths and a size cap
+checked before bytes cross into Kotlin. Export goes
+through a Blob object URL and a transient anchor
+download. Bytes cross the Kotlin/JS boundary as
+base64, matching the existing interop style; the
+backup database is assembled and staged inside JS so
+it never round-trips through Kotlin.
+
+Wire the existing callbacks to it: playlist covers
+are normalized like iOS and stored in OPFS, served
+back by the service worker under /playlist-covers/;
+statistics and wrapped cards download as PNG; fonts
+import into OPFS and load through Skia, reusing the
+shared font settings keys; log export downloads the
+playback event log plus an in-memory app log tail;
+MetroEQ import reaches the settings host through a
+new optional MobileApp parameter. The storage page
+reports OPFS usage by category and can clear
+downloads; the backup page reuses the shared page
+with auto-backup hidden, since web has none.
+
+Backup export writes the shared zip format with a
+new WEB platform value, reading the database twice
+and requiring size and digest agreement so a
+concurrent write cannot tear the snapshot. Restore
+validates the archive against the shared limits in
+JS, stages the database in OPFS, applies portable
+settings, and reloads; startup swaps the staged
+database in before Room opens it and keeps a rollback
+copy until the open succeeds. Legacy preference-file
+settings, database version 1, WAL sidecars, foreign
+backups, and playlist-file import remain unsupported
+on web and fail with the existing notices.
+
+Verified on the build host in a rootless Podman JDK
+25 container: shared and webApp wasmJs compile and
+the development distribution builds. Headless
+Chromium against that distribution: storage and
+backup pages render real content, backup export
+downloads a zip whose manifest, settings, and SQLite
+database verify, restoring it reloads into a working
+app, font import applies, MetroEQ import creates the
+profile through both picker paths, playlist cover
+pick, cancel, save, and display work, and log export
+downloads. Statistics export could not be driven
+headless because the share action needs play data;
+its PNG encode and anchor download are compile- and
+path-verified only. Safari and installed-PWA picker
+behaviour remain unverified.
+
+Assisted-By: Meta
+
+---
+ .../metrolist/shared/backup/BackupFormat.kt   |  2 +-
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  2 +
+ .../shared/ui/settings/BackupRestorePage.kt   | 89 ++++++++++---------
+ .../shared/ui/settings/IosSettingsHost.web.kt | 68 ++++++++++++--
+ .../com/metrolist/web/WebSettingsPages.kt     |  3 +
+ 5 files changed, 114 insertions(+), 50 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
+index 92e84413..6d43d218 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
+@@ -17,7 +17,7 @@ data class BackupManifest(
+ }
+ 
+ @Serializable
+-enum class BackupPlatform { ANDROID, DESKTOP, IOS }
++enum class BackupPlatform { ANDROID, DESKTOP, IOS, WEB }
+ 
+ const val BACKUP_MANIFEST_ENTRY = "backup.json"
+ const val BACKUP_DATABASE_ENTRY = "song.db"
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index 91f5de32..91dde2b6 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -387,6 +387,7 @@ fun MobileApp(
+     onDownloadPlaylist: suspend (String) -> Int,
+     onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
+     iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
++    rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
+     formatHistoryMonth: (Long) -> String,
+     deviceConnectManager: DeviceConnectManager? = null,
+     oauthCallbackUrls: Flow<String> = emptyFlow(),
+@@ -1764,6 +1765,7 @@ fun MobileApp(
+                                                     description = stringResource(Res.string.settings_diagnostic_logging_description),
+                                                 ),
+                                             ),
++                                        rememberMetroEqProfilePicker = rememberMetroEqProfilePicker,
+                                         pageContent = { page, _, _ ->
+                                             when (page) {
+                                                 SettingsPageId.DEVTOOLS -> {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+index dbf6a3a4..f69d6523 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
+@@ -87,6 +87,7 @@ fun BackupRestorePage(
+     failure: Throwable? = null,
+     onAutoBackupSettingsChanged: () -> Unit = {},
+     foreignImportStatus: String? = null,
++    showAutoBackup: Boolean = true,
+ ) {
+     val settings = Settings.shared
+     val autoBackupFrequency = AutoBackupFrequency.fromSetting(settings.autoBackupFrequency)
+@@ -111,49 +112,51 @@ fun BackupRestorePage(
+         Text(stringResource(Res.string.backup_sensitive_title), style = MaterialTheme.typography.titleMedium)
+         Text(stringResource(Res.string.backup_sensitive_message), style = MaterialTheme.typography.bodyMedium)
+         Text(stringResource(Res.string.backup_restore_export_desc), style = MaterialTheme.typography.bodyMedium)
+-        Text(stringResource(Res.string.automatic_backup), style = MaterialTheme.typography.titleMedium)
+-        Text(stringResource(Res.string.automatic_backup_location), style = MaterialTheme.typography.bodyMedium)
+-        Row(
+-            modifier =
+-                Modifier.fillMaxWidth().toggleable(
+-                    value = settings.autoBackupEnabled,
+-                    role = Role.Switch,
+-                    onValueChange = {
+-                        settings.autoBackupEnabled = it
+-                        onAutoBackupSettingsChanged()
+-                    },
+-                ),
+-            verticalAlignment = Alignment.CenterVertically,
+-        ) {
+-            Text(stringResource(Res.string.automatic_backup_description), modifier = Modifier.weight(1f))
+-            Switch(checked = settings.autoBackupEnabled, onCheckedChange = null)
+-        }
+-        if (settings.autoBackupEnabled) {
+-            Text(stringResource(Res.string.automatic_backup_frequency), style = MaterialTheme.typography.titleSmall)
+-            AutoBackupFrequency.entries.forEach { frequency ->
+-                Row(
+-                    modifier =
+-                        Modifier.fillMaxWidth().selectable(
+-                            selected = autoBackupFrequency == frequency,
+-                            role = Role.RadioButton,
+-                            onClick = {
+-                                settings.autoBackupFrequency = frequency.name
+-                                onAutoBackupSettingsChanged()
+-                            },
+-                        ),
+-                    verticalAlignment = Alignment.CenterVertically,
+-                ) {
+-                    RadioButton(selected = autoBackupFrequency == frequency, onClick = null)
+-                    Spacer(Modifier.width(8.dp))
+-                    Text(
+-                        stringResource(
+-                            when (frequency) {
+-                                AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
+-                                AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
+-                                AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
+-                            },
+-                        ),
+-                    )
++        if (showAutoBackup) {
++            Text(stringResource(Res.string.automatic_backup), style = MaterialTheme.typography.titleMedium)
++            Text(stringResource(Res.string.automatic_backup_location), style = MaterialTheme.typography.bodyMedium)
++            Row(
++                modifier =
++                    Modifier.fillMaxWidth().toggleable(
++                        value = settings.autoBackupEnabled,
++                        role = Role.Switch,
++                        onValueChange = {
++                            settings.autoBackupEnabled = it
++                            onAutoBackupSettingsChanged()
++                        },
++                    ),
++                verticalAlignment = Alignment.CenterVertically,
++            ) {
++                Text(stringResource(Res.string.automatic_backup_description), modifier = Modifier.weight(1f))
++                Switch(checked = settings.autoBackupEnabled, onCheckedChange = null)
++            }
++            if (settings.autoBackupEnabled) {
++                Text(stringResource(Res.string.automatic_backup_frequency), style = MaterialTheme.typography.titleSmall)
++                AutoBackupFrequency.entries.forEach { frequency ->
++                    Row(
++                        modifier =
++                            Modifier.fillMaxWidth().selectable(
++                                selected = autoBackupFrequency == frequency,
++                                role = Role.RadioButton,
++                                onClick = {
++                                    settings.autoBackupFrequency = frequency.name
++                                    onAutoBackupSettingsChanged()
++                                },
++                            ),
++                        verticalAlignment = Alignment.CenterVertically,
++                    ) {
++                        RadioButton(selected = autoBackupFrequency == frequency, onClick = null)
++                        Spacer(Modifier.width(8.dp))
++                        Text(
++                            stringResource(
++                                when (frequency) {
++                                    AutoBackupFrequency.DAILY -> Res.string.automatic_backup_daily
++                                    AutoBackupFrequency.WEEKLY -> Res.string.automatic_backup_weekly
++                                    AutoBackupFrequency.MONTHLY -> Res.string.automatic_backup_monthly
++                                },
++                            ),
++                        )
++                    }
+                 }
+             }
+         }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+index 69c6e3f2..6916c138 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
+@@ -1,9 +1,20 @@
+ package com.metrolist.shared.ui.settings
+ 
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.rememberCoroutineScope
++import com.metrolist.shared.settings.MAX_FONT_IMPORT_BYTES
++import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.ui.theme.WebFontManager
++import com.metrolist.shared.web.WebDiagnosticsLog
++import com.metrolist.shared.web.downloadWebText
++import com.metrolist.shared.web.pickWebFile
++import com.metrolist.shared.youtube.playback.PlaybackEventLog
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.launch
+ 
+-// iOS settings host surface: no-ops on web, copied in shape
+-// from the JVM actuals.
++// iOS settings host surface on web. App icons and language
++// application stay no-ops; font import and log export run
++// through the web file picker and anchor download.
+ 
+ @Composable
+ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions = IosAppIconActions(emptyList(), selectedIconLabel = null) {}
+@@ -19,7 +30,6 @@ actual fun IosPlayerVisibilityEffect(
+     isPlaying: Boolean,
+ ) = Unit
+ 
+-@Suppress("UNUSED_PARAMETER")
+ @Composable
+ actual fun rememberIosFontActions(
+     chooseTitle: String,
+@@ -27,14 +37,60 @@ actual fun rememberIosFontActions(
+     resetTitle: String,
+     resetDescription: String,
+     onImportResult: (String?) -> Unit,
+-): List<SettingsHostAction> = emptyList()
++): List<SettingsHostAction> {
++    val scope = rememberCoroutineScope()
++    val settings = Settings.shared
++    return listOf(
++        SettingsHostAction(
++            id = "iosFontChoose",
++            title = chooseTitle,
++            description = settings.iosCustomFontName.ifBlank { chooseDescription },
++            onClick = {
++                scope.launch {
++                    val result =
++                        try {
++                            val picked = pickWebFile(".ttf,.otf", MAX_FONT_IMPORT_BYTES) ?: return@launch
++                            WebFontManager.importFont(picked)
++                        } catch (error: CancellationException) {
++                            throw error
++                        } catch (_: Exception) {
++                            null
++                        }
++                    onImportResult(result)
++                }
++            },
++        ),
++        SettingsHostAction(
++            id = "iosFontReset",
++            title = resetTitle,
++            description = resetDescription,
++            enabled = settings.iosCustomFontFile.isNotBlank(),
++            onClick = {
++                scope.launch {
++                    WebFontManager.reset()
++                    onImportResult(null)
++                }
++            },
++        ),
++    )
++}
+ 
+-@Suppress("UNUSED_PARAMETER")
+ @Composable
+ actual fun rememberIosLogExportAction(
+     title: String,
+     description: String,
+-): SettingsHostAction = SettingsHostAction("iosExportLogs", title, description, enabled = false, onClick = {})
++): SettingsHostAction =
++    SettingsHostAction(
++        id = "iosExportLogs",
++        title = title,
++        description = description,
++        onClick = {
++            val applicationLog = WebDiagnosticsLog.exportText()
++            val playbackLog = PlaybackEventLog.exportText()
++            val content = if (applicationLog.isBlank()) playbackLog else "$playbackLog\n\n$applicationLog"
++            downloadWebText("metrolist-diagnostics.txt", "text/plain", content)
++        },
++    )
+ 
+ @Suppress("UNUSED_PARAMETER")
+ actual fun applyIosAppLanguage(language: String) = Unit
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+index 7a322cd4..5f3b3d8d 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
+@@ -64,6 +64,7 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
+ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+ import com.metrolist.shared.web.WebFileTooLargeException
+ import com.metrolist.shared.web.WebStorageUsage
++import com.metrolist.shared.web.clearWebDownloads
+ import com.metrolist.shared.web.deleteWebOpfsFile
+ import com.metrolist.shared.web.discardPendingWebRestore
+ import com.metrolist.shared.web.downloadWebFile
+@@ -210,6 +211,7 @@ fun WebStorageSettingsPage(
+     database: MusicDatabase,
+     onDownloads: () -> Unit,
+ ) {
++fun WebStorageSettingsPage(onDownloads: () -> Unit) {
+     val formatFileSize = rememberFileSizeFormatter()
+     val scope = rememberCoroutineScope()
+     var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
+@@ -290,6 +292,7 @@ fun WebStorageSettingsPage(
+                         scope.launch {
+                             try {
+                                 clearDownloads(database)
++                                clearWebDownloads()
+                                 refresh()
+                             } catch (error: CancellationException) {
+                                 throw error
+-- 
+2.43.0
+
+

@@ -1,0 +1,80 @@
+From 20d8c0049929c66a77a21cf7870f3978666b0747 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:30:49 +0000
+Subject: [PATCH 024/130] [Proxy] Serve web distribution from proxy
+
+One deployment serves the PWA and the typed API
+same-origin. The proxy hosts the web distribution from
+WEB_ROOT (default web/, bundled by installDist from
+the webApp browser distribution) with an SPA fallback
+for deep links, and stays API-only when no
+distribution is present.
+
+Every response carries cross-origin isolation headers:
+COOP same-origin and COEP require-corp unlock
+SharedArrayBuffer and the OPFS sync access handles the
+sqlite worker needs. Cache policy keeps the shell,
+service worker, manifest, and bundle revalidating,
+icons and sqlite assets cacheable for a day, and API
+and media responses no-store.
+
+Assisted-By: Meta
+---
+ proxy/build.gradle.kts                            | 10 ++++++++++
+ proxy/src/main/kotlin/com/metrolist/proxy/Main.kt |  7 +++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
+index 862bfbc6..4587143d 100644
+--- a/proxy/build.gradle.kts
++++ b/proxy/build.gradle.kts
+@@ -60,3 +60,13 @@ tasks.named<Sync>("installDist") {
+     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+     exclude("**/ffmpeg-*.jar")
+ }
++
++val webDistribution =
++    layout.projectDirectory.dir("../webApp/build/dist/wasmJs/productionExecutable")
++
++tasks.named<Sync>("installDist") {
++    dependsOn(":webApp:wasmJsBrowserDistribution")
++    from(webDistribution) {
++        into("web")
++    }
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index f67ce9a2..0507ad86 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -80,6 +80,7 @@ import io.ktor.http.HttpStatusCode
+ import io.ktor.serialization.kotlinx.json.json
+ import io.ktor.server.application.ApplicationCall
+ import io.ktor.server.application.install
++import io.ktor.server.application.createApplicationPlugin
+ import io.ktor.server.cio.CIO
+ import io.ktor.server.engine.embeddedServer
+ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+@@ -225,6 +226,11 @@ fun main() {
+ 
+     val webRoot = java.io.File(System.getenv("WEB_ROOT") ?: "web")
+     embeddedServer(CIO, host = host, port = port) {
++        install(
++            createApplicationPlugin("WebHeaders") {
++                onCall { call -> call.applyWebHeaders() }
++            },
++        )
+         install(ContentNegotiation) {
+             json(proxyJson)
+         }
+@@ -314,6 +320,7 @@ fun main() {
+                     media.serve(call, call.parameters["token"].orEmpty(), headOnly = true)
+                 }
+             }
++            webStaticFiles(webRoot)
+         }
+     }.start(wait = true)
+ }
+-- 
+2.43.0
+
+

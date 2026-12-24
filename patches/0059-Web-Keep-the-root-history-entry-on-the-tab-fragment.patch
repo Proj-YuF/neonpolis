@@ -1,0 +1,83 @@
+From 53ec8855395c1aa96382e965f368a74fcd670317 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:49:58 +0000
+Subject: [PATCH 059/130] [Web] Keep the root history entry on the tab fragment
+
+Opening an artist or album notified its fragment before
+the hierarchical navigation binding pushed its current
+entry, so the fragment was written into the root entry.
+Backing out landed on that root entry still naming the
+route just left, and the URL lagged the app until the
+next navigation.
+
+Route-fragment notification now also reports whether the
+destination is the root tab. The web host skips writing
+a pushed fragment into the root entry; the binding push
+carries it, and the root entry keeps the tab fragment
+that backing out returns to.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt |  3 ++-
+ webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt | 10 +++++++---
+ 2 files changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index dc1d7557..289ccb5e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -379,7 +379,7 @@ fun MobileApp(
+     formatHistoryMonth: (Long) -> String,
+     deviceConnectManager: DeviceConnectManager? = null,
+     oauthCallbackUrls: Flow<String> = emptyFlow(),
+-    onRouteFragmentChanged: (String) -> Unit = {},
++    onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
+     initialSettingsPage: SettingsPageId? = null,
+     initialTab: String? = null,
+     // Host-supplied top app bar actions, before the
+@@ -555,6 +555,7 @@ fun MobileApp(
+             } else {
+                 (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
+             },
++            !showPlayerState.value && routeStack.isEmpty(),
+         )
+     }
+ 
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 144398ce..b7f04edc 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -144,14 +144,18 @@ private external fun applyServiceWorkerUpdate()
+ private external fun locationHash(): JsString
+ 
+ @JsFun(
+-    """(fragment) => {
++    """(fragment, isRoot) => {
++        if (window.history.state === 'compose_root_entry' && !isRoot) return;
+         const url = window.location.pathname + window.location.search + '#' + fragment;
+         if (window.location.hash !== '#' + fragment) {
+             window.history.replaceState(window.history.state, '', url);
+         }
+     }""",
+ )
+-private external fun replaceFragment(fragment: JsString)
++private external fun replaceFragment(
++    fragment: JsString,
++    isRoot: Boolean,
++)
+ 
+ // Manual URL edits arrive as hashchange without a popstate;
+ // Back/Forward produce popstate first, and the navigation
+@@ -458,7 +462,7 @@ private fun WebApp() {
+         initialTab = initialTab,
+         onRouteFragmentChanged = { fragment, isRoot ->
+             routeFragment.value = fragment
+-            replaceFragment(fragment.toJsString())
++            replaceFragment(fragment.toJsString(), isRoot)
+         },
+         iosSettingsPageContent = { page, onDownloads ->
+             when (page) {
+-- 
+2.43.0
+
+

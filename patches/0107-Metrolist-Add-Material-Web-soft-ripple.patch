@@ -1,0 +1,690 @@
+From 8536b0d7c11cecd9f92496f1797068f6b5d41665 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 00:43:05 +0000
+Subject: [PATCH 107/130] [Metrolist] Add Material Web soft ripple
+
+Press feedback was the stock Compose ripple, hover and
+focus feedback varied by component, and the focus outline
+was a static double stroke. Material Web defines the
+interaction layer this client should match: a soft-edged
+press ripple, flat hover state layer, and a focus ring
+that grows then settles.
+
+Add a soft ripple Indication with the Material Web
+numbers: radial gradient solid to max(100% - 70dp, 65%)
+and transparent at the edge, growing from the press point
+to the centre over 450ms standard easing, fading in over
+105ms, held at least 225ms, fading out over 375ms, from
+0.2 of the larger dimension to the diagonal plus 10dp
+plus a soft edge of max(0.35 of the larger dimension,
+75dp). Hover and drag state layers fade over 15ms. The
+ripple colour is the content colour at each site.
+
+Install the indication from the theme roots and nested
+MaterialTheme subtrees, swap every explicit ripple() call
+site to it with the shape that site already clips to, and
+replace the player primary button's custom ripple with
+it, keeping its hover and focus feedback inside the
+button clip. Material3 components keep their internal
+indication; plain clickables, selectables, and
+toggleables get the soft ripple everywhere.
+
+Keyboard focus on a clickable draws the Material Web
+focus ring 2dp outward: 3dp secondary at rest, growing
+to 8dp then shrinking back over the 600ms long4 duration
+with emphasized easing. The focusOutline modifier is the
+inward variant in place: same ring and timing, both
+strokes inside the target with the existing contrast
+logic, keyboard input only, secondary by default. TV
+focus keeps its scale, bring-into-view, and inward ring
+through the same modifier, and the Android TV indication
+keeps the inward contrast ring.
+
+Assisted-By: Meta
+---
+ .../ui/components/PlayerControlRipple.kt      | 142 ------
+ .../shared/ui/components/PlayerControls.kt    |  34 +-
+ .../shared/ui/components/SoftRipple.kt        | 408 ++++++++++++++++++
+ 3 files changed, 438 insertions(+), 146 deletions(-)
+ delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
+deleted file mode 100644
+index 21227fb4..00000000
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
++++ /dev/null
+@@ -1,142 +0,0 @@
+-/*
+- * Copyright 2019 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-package com.metrolist.shared.ui.components
+-
+-import androidx.compose.animation.core.Animatable
+-import androidx.compose.animation.core.FastOutSlowInEasing
+-import androidx.compose.animation.core.LinearEasing
+-import androidx.compose.animation.core.tween
+-import androidx.compose.foundation.IndicationNodeFactory
+-import androidx.compose.foundation.interaction.InteractionSource
+-import androidx.compose.foundation.interaction.PressInteraction
+-import androidx.compose.runtime.State
+-import androidx.compose.runtime.mutableStateMapOf
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.geometry.Offset
+-import androidx.compose.ui.geometry.isSpecified
+-import androidx.compose.ui.graphics.Color
+-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+-import androidx.compose.ui.node.DelegatableNode
+-import androidx.compose.ui.node.DrawModifierNode
+-import androidx.compose.ui.node.LayoutAwareModifierNode
+-import androidx.compose.ui.unit.IntSize
+-import androidx.compose.ui.unit.dp
+-import androidx.compose.ui.util.lerp
+-import kotlinx.coroutines.CompletableDeferred
+-import kotlinx.coroutines.coroutineScope
+-import kotlinx.coroutines.launch
+-
+-// Adapted from Compose Material RippleAnimation, retaining its press timing and radius calculation.
+-internal data class PlayerControlRipple(
+-    val color: State<Color>,
+-    val pressedAlpha: Float,
+-) : IndicationNodeFactory {
+-    override fun create(interactionSource: InteractionSource): DelegatableNode =
+-        PlayerControlRippleNode(interactionSource, color, pressedAlpha)
+-}
+-
+-private class PlayerControlRippleNode(
+-    private val interactionSource: InteractionSource,
+-    private val color: State<Color>,
+-    private val pressedAlpha: Float,
+-) : Modifier.Node(),
+-    DrawModifierNode,
+-    LayoutAwareModifierNode {
+-    private val ripples = mutableStateMapOf<PressInteraction.Press, PlayerPressRipple>()
+-    private var measuredSize = IntSize.Zero
+-
+-    override fun onRemeasured(size: IntSize) {
+-        measuredSize = size
+-    }
+-
+-    override fun onAttach() {
+-        coroutineScope.launch {
+-            interactionSource.interactions.collect { interaction ->
+-                when (interaction) {
+-                    is PressInteraction.Press -> {
+-                        if (measuredSize.width <= 0 || measuredSize.height <= 0) return@collect
+-                        ripples.values.forEach { it.release.complete(Unit) }
+-                        val origin =
+-                            if (interaction.pressPosition.isSpecified) {
+-                                Offset(
+-                                    interaction.pressPosition.x / measuredSize.width,
+-                                    interaction.pressPosition.y / measuredSize.height,
+-                                )
+-                            } else {
+-                                Offset(0.5f, 0.5f)
+-                            }
+-                        val ripple = PlayerPressRipple(origin)
+-                        ripples[interaction] = ripple
+-                        launch {
+-                            try {
+-                                ripple.animate()
+-                            } finally {
+-                                ripples.remove(interaction)
+-                            }
+-                        }
+-                    }
+-
+-                    is PressInteraction.Release -> {
+-                        ripples[interaction.press]?.release?.complete(Unit)
+-                    }
+-
+-                    is PressInteraction.Cancel -> {
+-                        ripples[interaction.press]?.release?.complete(Unit)
+-                    }
+-                }
+-            }
+-        }
+-    }
+-
+-    override fun onDetach() {
+-        ripples.clear()
+-    }
+-
+-    override fun ContentDrawScope.draw() {
+-        drawContent()
+-        ripples.values.forEach { ripple ->
+-            // Material's cached geometry cannot follow the button's animated width.
+-            val origin = Offset(ripple.origin.x * size.width, ripple.origin.y * size.height)
+-            val progress = ripple.progress.value
+-            val rippleCenter = Offset(lerp(origin.x, center.x, progress), lerp(origin.y, center.y, progress))
+-            val endRadius = Offset(size.width, size.height).getDistance() / 2f + 10.dp.toPx()
+-            drawCircle(
+-                color = color.value,
+-                radius = lerp(size.maxDimension * 0.3f, endRadius, progress),
+-                center = rippleCenter,
+-                alpha = pressedAlpha * ripple.alpha.value,
+-            )
+-        }
+-    }
+-}
+-
+-private class PlayerPressRipple(
+-    val origin: Offset,
+-) {
+-    val alpha = Animatable(0f)
+-    val progress = Animatable(0f)
+-    val release = CompletableDeferred<Unit>()
+-
+-    suspend fun animate() {
+-        coroutineScope {
+-            launch { alpha.animateTo(1f, tween(75, easing = LinearEasing)) }
+-            launch { progress.animateTo(1f, tween(225, easing = FastOutSlowInEasing)) }
+-        }
+-        release.await()
+-        alpha.animateTo(0f, tween(150, easing = LinearEasing))
+-    }
+-}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+index beee104a..aa267026 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
+@@ -45,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.RippleDefaults
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+-import androidx.compose.material3.ripple
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.ProvidedValue
+@@ -299,6 +298,7 @@ fun PlayerControlColors(
+             },
+     ) {
+         CompositionLocalProvider(
++            rememberSoftIndicationValue(),
+             LocalPlayerDarkBackdrop provides darkBackdrop,
+             *values,
+             content = content,
+@@ -760,7 +760,33 @@ private fun PlayerPrimaryControlButton(
+     val rippleAlpha = configuration?.rippleAlpha ?: RippleDefaults.RippleAlpha
+     val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+     val rippleColor = rememberUpdatedState(configuration?.color?.takeOrElse { contentColor } ?: contentColor)
+-    val indication = remember(rippleAlpha.pressedAlpha) { PlayerControlRipple(rippleColor, rippleAlpha.pressedAlpha) }
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    val indication =
++        remember(shapes.shape, rippleAlpha.pressedAlpha) {
++            SoftRippleIndicationFactory(
++                color = rippleColor,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = shapes.shape,
++                focusRing = SoftFocusRing.None,
++                enablePress = true,
++                enableHover = false,
++                pressedAlpha = rippleAlpha.pressedAlpha,
++            )
++        }
++    val hoverFocusIndication =
++        remember(shapes.shape) {
++            SoftRippleIndicationFactory(
++                color = rippleColor,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = shapes.shape,
++                focusRing = SoftFocusRing.Inward,
++                enablePress = false,
++                enableHover = true,
++                pressedAlpha = rippleAlpha.pressedAlpha,
++            )
++        }
+     CompositionLocalProvider(LocalRippleConfiguration provides null) {
+         FilledTonalButton(
+             onClick = onClick,
+@@ -777,7 +803,7 @@ private fun PlayerPrimaryControlButton(
+                     modifier =
+                         Modifier
+                             .fillMaxSize()
+-                            .indication(interactionSource, ripple(focusRingShape = shapes.shape, enablePressIndication = false))
++                            .indication(interactionSource, hoverFocusIndication)
+                             .then(if (configuration != null) Modifier.indication(interactionSource, indication) else Modifier),
+                     horizontalArrangement = Arrangement.Center,
+                     verticalAlignment = Alignment.CenterVertically,
+@@ -886,7 +912,7 @@ fun PlayerLikeShareButtons(
+                                     .combinedClickable(
+                                         hapticFeedbackEnabled = false,
+                                         interactionSource = shareInteractionSource,
+-                                        indication = ripple(),
++                                        indication = softRippleIndication(shape = shareShape),
+                                         onClick = { handleShareClick() },
+                                         onLongClick = onAltShareClick?.let { { handleAltShareClick() } },
+                                     ).tvFocusHighlight(shareShape, scale = 1f)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+new file mode 100644
+index 00000000..b0ec1c7b
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+@@ -0,0 +1,408 @@
++/*
++ * Copyright 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.metrolist.shared.ui.components
++
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Indication
++import androidx.compose.foundation.IndicationNodeFactory
++import androidx.compose.foundation.LocalIndication
++import androidx.compose.foundation.interaction.DragInteraction
++import androidx.compose.foundation.interaction.FocusInteraction
++import androidx.compose.foundation.interaction.HoverInteraction
++import androidx.compose.foundation.interaction.InteractionSource
++import androidx.compose.foundation.interaction.PressInteraction
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.LocalContentColor
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.ProvidedValue
++import androidx.compose.runtime.State
++import androidx.compose.runtime.mutableStateMapOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.isSpecified
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.drawOutline
++import androidx.compose.ui.graphics.drawscope.ContentDrawScope
++import androidx.compose.ui.graphics.drawscope.DrawScope
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.graphics.drawscope.inset
++import androidx.compose.ui.graphics.isSpecified
++import androidx.compose.ui.input.InputMode
++import androidx.compose.ui.input.InputModeManager
++import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
++import androidx.compose.ui.node.DelegatableNode
++import androidx.compose.ui.node.DrawModifierNode
++import androidx.compose.ui.node.LayoutAwareModifierNode
++import androidx.compose.ui.node.currentValueOf
++import androidx.compose.ui.node.invalidateDraw
++import androidx.compose.ui.platform.LocalInputModeManager
++import androidx.compose.ui.unit.IntSize
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.util.lerp
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
++import kotlin.math.max
++import kotlin.math.sqrt
++import kotlin.time.TimeSource
++
++enum class SoftFocusRing {
++    Outward,
++    Inward,
++    None,
++}
++
++@Composable
++fun SoftRippleProvider(content: @Composable () -> Unit) {
++    CompositionLocalProvider(rememberSoftIndicationValue(), content = content)
++}
++
++@Composable
++fun rememberSoftIndicationValue(): ProvidedValue<*> {
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    val indication =
++        remember {
++            SoftRippleIndicationFactory(
++                color = null,
++                ringColor = ringColor,
++                ringContrastColor = null,
++                shape = RoundedCornerShape(12.dp),
++                focusRing = SoftFocusRing.Inward,
++                enablePress = true,
++                enableHover = true,
++                pressedAlpha = PRESSED_ALPHA,
++            )
++        }
++    return LocalIndication provides indication
++}
++
++@Composable
++fun softRippleIndication(
++    color: Color = Color.Unspecified,
++    shape: Shape = RoundedCornerShape(12.dp),
++    focusRing: SoftFocusRing = SoftFocusRing.Inward,
++    enablePress: Boolean = true,
++    enableHover: Boolean = true,
++    pressedAlpha: Float = PRESSED_ALPHA,
++): Indication {
++    val colorState = rememberUpdatedState(color)
++    val ringColor = rememberUpdatedState(MaterialTheme.colorScheme.secondary)
++    return remember(shape, focusRing, enablePress, enableHover, pressedAlpha) {
++        SoftRippleIndicationFactory(
++            color = colorState,
++            ringColor = ringColor,
++            ringContrastColor = null,
++            shape = shape,
++            focusRing = focusRing,
++            enablePress = enablePress,
++            enableHover = enableHover,
++            pressedAlpha = pressedAlpha,
++        )
++    }
++}
++
++internal const val PRESSED_ALPHA = 0.12f
++
++internal data class SoftRippleIndicationFactory(
++    val color: State<Color>?,
++    val ringColor: State<Color>,
++    val ringContrastColor: State<Color>?,
++    val shape: Shape,
++    val focusRing: SoftFocusRing,
++    val enablePress: Boolean,
++    val enableHover: Boolean,
++    val pressedAlpha: Float,
++) : IndicationNodeFactory {
++    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftRippleNode(interactionSource, this)
++}
++
++private class SoftRippleNode(
++    private val interactionSource: InteractionSource,
++    private val factory: SoftRippleIndicationFactory,
++) : Modifier.Node(),
++    DrawModifierNode,
++    LayoutAwareModifierNode,
++    CompositionLocalConsumerModifierNode {
++    private val ripples = mutableStateMapOf<PressInteraction.Press, SoftPressRipple>()
++    private val hoverInteractions = mutableSetOf<HoverInteraction.Enter>()
++    private val dragInteractions = mutableSetOf<DragInteraction.Start>()
++    private val focusInteractions = mutableSetOf<FocusInteraction.Focus>()
++    private val hoverAlpha = Animatable(0f)
++    private val dragAlpha = Animatable(0f)
++    private val ringWidth = Animatable(0f)
++    private var ringJob: Job? = null
++    private var measuredSize = IntSize.Zero
++
++    override fun onRemeasured(size: IntSize) {
++        measuredSize = size
++    }
++
++    override fun onAttach() {
++        coroutineScope.launch {
++            interactionSource.interactions.collect { interaction ->
++                when (interaction) {
++                    is PressInteraction.Press -> {
++                        if (factory.enablePress) startRipple(interaction)
++                    }
++
++                    is PressInteraction.Release -> {
++                        ripples[interaction.press]?.release?.complete(Unit)
++                    }
++
++                    is PressInteraction.Cancel -> {
++                        ripples[interaction.press]?.release?.complete(Unit)
++                    }
++
++                    is HoverInteraction.Enter -> {
++                        if (factory.enableHover) {
++                            hoverInteractions += interaction
++                            launch { hoverAlpha.animateTo(HOVER_ALPHA, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is HoverInteraction.Exit -> {
++                        hoverInteractions -= interaction.enter
++                        if (hoverInteractions.isEmpty()) {
++                            launch { hoverAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is DragInteraction.Start -> {
++                        dragInteractions += interaction
++                        launch { dragAlpha.animateTo(DRAGGED_ALPHA, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                    }
++
++                    is DragInteraction.Stop -> {
++                        dragInteractions -= interaction.start
++                        if (dragInteractions.isEmpty()) {
++                            launch { dragAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is DragInteraction.Cancel -> {
++                        dragInteractions -= interaction.start
++                        if (dragInteractions.isEmpty()) {
++                            launch { dragAlpha.animateTo(0f, tween(STATE_LAYER_MS, easing = LinearEasing)) }
++                        }
++                    }
++
++                    is FocusInteraction.Focus -> {
++                        val first = focusInteractions.isEmpty()
++                        focusInteractions += interaction
++                        if (first && factory.focusRing != SoftFocusRing.None) startRing()
++                    }
++
++                    is FocusInteraction.Unfocus -> {
++                        focusInteractions -= interaction.focus
++                        if (focusInteractions.isEmpty()) {
++                            ringJob?.cancel()
++                            ringJob = null
++                            launch { ringWidth.snapTo(0f) }
++                        }
++                    }
++                }
++                invalidateDraw()
++            }
++        }
++    }
++
++    override fun onDetach() {
++        ripples.clear()
++        hoverInteractions.clear()
++        dragInteractions.clear()
++        focusInteractions.clear()
++        ringJob?.cancel()
++        ringJob = null
++    }
++
++    private fun startRipple(press: PressInteraction.Press) {
++        val origin =
++            if (press.pressPosition.isSpecified && measuredSize.width > 0 && measuredSize.height > 0) {
++                Offset(
++                    press.pressPosition.x / measuredSize.width,
++                    press.pressPosition.y / measuredSize.height,
++                )
++            } else {
++                Offset(0.5f, 0.5f)
++            }
++        val ripple = SoftPressRipple(origin)
++        ripples[press] = ripple
++        coroutineScope.launch {
++            try {
++                ripple.animate()
++            } finally {
++                ripples.remove(press)
++            }
++        }
++    }
++
++    private fun startRing() {
++        ringJob?.cancel()
++        ringJob =
++            coroutineScope.launch {
++                ringWidth.snapTo(0f)
++                ringWidth.animateTo(RING_ACTIVE_WIDTH, tween(RING_GROW_MS, easing = EmphasizedEasing))
++                ringWidth.animateTo(RING_WIDTH, tween(RING_SHRINK_MS, easing = EmphasizedEasing))
++            }
++    }
++
++    override fun ContentDrawScope.draw() {
++        drawContent()
++        val explicit = factory.color?.value
++        val color =
++            if (explicit != null && explicit.isSpecified) {
++                explicit
++            } else {
++                this@SoftRippleNode.currentValueOf<Color>(LocalContentColor)
++            }
++        clipRect {
++            val stateAlpha = max(hoverAlpha.value, dragAlpha.value)
++            if (stateAlpha > 0f) {
++                drawRect(color = color, alpha = stateAlpha)
++            }
++            ripples.values.forEach { ripple -> drawRipple(ripple, color) }
++        }
++        if (focusInteractions.isNotEmpty() &&
++            factory.focusRing != SoftFocusRing.None &&
++            this@SoftRippleNode.currentValueOf<InputModeManager>(LocalInputModeManager).inputMode == InputMode.Keyboard
++        ) {
++            drawRing()
++        }
++    }
++
++    private fun DrawScope.drawRipple(
++        ripple: SoftPressRipple,
++        color: Color,
++    ) {
++        val progress = ripple.progress.value
++        val alpha = factory.pressedAlpha * ripple.alpha.value
++        if (alpha <= 0f) return
++        val maxDim = size.maxDimension
++        val softEdge = max(0.35f * maxDim, 75.dp.toPx())
++        val diagonal = sqrt(size.width * size.width + size.height * size.height)
++        val initialDiameter = 0.2f * maxDim
++        val diameter = lerp(initialDiameter, diagonal + 10.dp.toPx() + softEdge, progress)
++        val radius = diameter / 2f
++        if (radius <= 0f) return
++        val origin = Offset(ripple.origin.x * size.width, ripple.origin.y * size.height)
++        val rippleCenter =
++            Offset(
++                lerp(origin.x, center.x, progress),
++                lerp(origin.y, center.y, progress),
++            )
++        val solidStop = max(0.65f, 1f - 70.dp.toPx() / (initialDiameter / 2f))
++        val solid = color.copy(alpha = alpha)
++        drawCircle(
++            brush =
++                Brush.radialGradient(
++                    colorStops =
++                        arrayOf(
++                            0f to solid,
++                            solidStop to solid,
++                            1f to solid.copy(alpha = 0f),
++                        ),
++                    center = rippleCenter,
++                    radius = radius,
++                ),
++            radius = radius,
++            center = rippleCenter,
++        )
++    }
++
++    private fun ContentDrawScope.drawRing() {
++        val width = ringWidth.value.dp.toPx()
++        if (width <= 0f) return
++        val ringColor = factory.ringColor.value
++        when (factory.focusRing) {
++            SoftFocusRing.Outward -> {
++                inset(-(2.dp.toPx() + width / 2)) {
++                    val outline = factory.shape.createOutline(size, layoutDirection, this)
++                    drawOutline(outline, ringColor, style = Stroke(width))
++                }
++            }
++
++            SoftFocusRing.Inward -> {
++                val contrast = factory.ringContrastColor?.value
++                if (contrast != null) {
++                    val outerWidth = width + 2.dp.toPx()
++                    if (size.minDimension <= outerWidth) return
++                    inset(outerWidth / 2) {
++                        val outline = factory.shape.createOutline(size, layoutDirection, this)
++                        drawOutline(outline, contrast, style = Stroke(outerWidth))
++                        drawOutline(outline, ringColor, style = Stroke(width))
++                    }
++                } else {
++                    inset(width / 2) {
++                        val outline = factory.shape.createOutline(size, layoutDirection, this)
++                        drawOutline(outline, ringColor, style = Stroke(width))
++                    }
++                }
++            }
++
++            SoftFocusRing.None -> {
++                Unit
++            }
++        }
++    }
++}
++
++private class SoftPressRipple(
++    val origin: Offset,
++) {
++    val alpha = Animatable(0f)
++    val progress = Animatable(0f)
++    val release = CompletableDeferred<Unit>()
++
++    suspend fun animate() {
++        val start = TimeSource.Monotonic.markNow()
++        coroutineScope {
++            launch { progress.animateTo(1f, tween(PRESS_GROW_MS, easing = StandardEasing)) }
++            launch { alpha.animateTo(1f, tween(PRESS_FADE_IN_MS, easing = LinearEasing)) }
++            release.await()
++            val remaining = MINIMUM_PRESS_MS - start.elapsedNow().inWholeMilliseconds
++            if (remaining > 0) delay(remaining)
++            alpha.animateTo(0f, tween(PRESS_FADE_OUT_MS, easing = LinearEasing))
++        }
++    }
++}
++
++private const val PRESS_GROW_MS = 450
++private const val MINIMUM_PRESS_MS = 225
++private const val PRESS_FADE_IN_MS = 105
++private const val PRESS_FADE_OUT_MS = 375
++private const val STATE_LAYER_MS = 15
++private const val HOVER_ALPHA = 0.08f
++private const val DRAGGED_ALPHA = 0.16f
++private const val RING_WIDTH = 3f
++private const val RING_ACTIVE_WIDTH = 8f
++private const val RING_GROW_MS = 150
++private const val RING_SHRINK_MS = 450
++
++private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
++private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
+-- 
+2.43.0
+
+

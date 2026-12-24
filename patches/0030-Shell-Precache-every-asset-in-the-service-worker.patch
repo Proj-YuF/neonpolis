@@ -1,0 +1,553 @@
+From 0d43c226f6a48b52d12d028507c321f1d1f25aff Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 19:47:29 +0000
+Subject: [PATCH 030/130] [Shell] Precache every asset in the service worker
+
+The worker precached only the shell, bundle, Wasm,
+fonts, and icons. composeResources, the sqlite worker
+and its modules, and the rest of the distribution were
+left to the runtime cache, which a first visit never
+populates because the worker registers after first
+boot. Going offline after one visit therefore stalled
+boot on the first string-resource or sqlite fetch: the
+site did not work offline at all.
+
+Deploy now stamps every dist asset into ASSET_URLS
+(the Pages config, version.txt, and the worker script
+itself excepted), and install precaches the whole list
+atomically, reusing the HTTP cache only for versioned
+and content-hashed URLs and fetching stable URLs
+versioned and no-store so no earlier build can enter
+this build's precache. Downloaded gstatic fonts also
+runtime-cache in a build-surviving cache, so a chosen
+quick font or glyph fallback still renders offline.
+
+This stacks as a new patch rather than folding into
+the earlier precache patch because later shell patches
+overlap the same hunks; fold at the next rebase.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/shell-head.js | 199 ++++++++++++++++++
+ webApp/src/wasmJsMain/resources/shell.js      |  96 +++++++++
+ webApp/src/wasmJsMain/resources/sw.js         | 127 +++++------
+ 3 files changed, 352 insertions(+), 70 deletions(-)
+ create mode 100644 webApp/src/wasmJsMain/resources/shell-head.js
+ create mode 100644 webApp/src/wasmJsMain/resources/shell.js
+
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+new file mode 100644
+index 00000000..33924c82
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -0,0 +1,199 @@
++window.__BUILD_HASH__="dev";
++window.__LOAD_TOTALS__=null;
++// Capture the install prompt before the bundle boots:
++// beforeinstallprompt can fire while Wasm still loads,
++// and an unhandled event is gone for the session. The
++// app polls the stash and offers Install beside the
++// update prompt; without this the only affordance was
++// the browser chrome, which iOS Safari does not have.
++window.__metrolistInstallPrompt=null;
++window.addEventListener('beforeinstallprompt',function(e){
++  e.preventDefault();
++  window.__metrolistInstallPrompt=e;
++});
++window.addEventListener('appinstalled',function(){
++  window.__metrolistInstallPrompt=null;
++});
++// Update check: /version.txt carries the deployed build hash
++// and is always fetched past every cache. A mismatch asks the
++// service worker to update; the waiting worker surfaces the
++// in-app prompt (apply on restart, never interrupt playback).
++(function(){
++  try{
++    var u=new URL(window.location.href);
++    if(u.searchParams.has('_update')){
++      u.searchParams.delete('_update');
++      window.history.replaceState(window.history.state,'',u);
++    }
++  }catch(e){}
++  if(!('serviceWorker' in navigator))return;
++  var current=window.__BUILD_HASH__;
++  var applying=false;
++  window.__metrolistApplyUpdate=function(){
++    if(applying)return;applying=true;window.__metrolistApplying=true;
++    var worker=window.__metrolistSwWaiting;
++    function reloadBusted(){
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
++    }
++    var reloaded=false;
++    function reloadOnce(){if(reloaded)return;reloaded=true;reloadBusted();}
++    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
++    function purge(){
++      if(!window.caches)return Promise.resolve();
++      return caches.keys().then(function(names){
++        return Promise.all(names.filter(function(n){
++          return n.indexOf('metrolist-')===0&&n!=='metrolist-artwork-v1';
++        }).map(function(n){return caches.delete(n);}));
++      }).catch(function(){});
++    }
++    var hasWaiting=worker&&worker.postMessage&&
++      worker!==window.__metrolistSwReloadStub;
++    (hasWaiting?Promise.resolve():purge()).then(function(){
++      if(hasWaiting){
++        worker.postMessage({type:'SKIP_WAITING'});
++        setTimeout(reloadOnce,3000);
++      }else reloadOnce();
++    });
++  };
++  if(!current||current==='dev')return;
++  function flag(worker){
++    window.__metrolistSwUpdate=true;
++    // No waiting worker: applying the prompt reloads. The
++    // prompt's apply path posts SKIP_WAITING to this object.
++    window.__metrolistSwReloadStub={
++      postMessage:function(){window.__metrolistApplyUpdate();}
++    };
++    window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
++  }
++  function watch(reg){
++    if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
++    reg.addEventListener('updatefound',function(){
++      var w=reg.installing;if(!w)return;
++      w.addEventListener('statechange',function(){
++        if(w.state==='installed'&&navigator.serviceWorker.controller)flag(w);
++        // Install failed, for example the precache bundle
++        // download did not complete: no worker will wait,
++        // so surface the reload-stub prompt instead of
++        // waiting forever. The old build stays whole.
++        else if(w.state==='redundant'&&navigator.serviceWorker.controller)flag(null);
++      });
++    });
++  }
++  var firstCheck=true;
++  function heal(reg,target){
++    var key='metrolist-heal-'+target;
++    try{
++      if(sessionStorage.getItem(key))return false;
++      sessionStorage.setItem(key,'1');
++    }catch(e){}
++    var reloaded=false;
++    function reloadOnce(){
++      if(reloaded)return;reloaded=true;
++      var url=new URL(window.location.href);
++      url.searchParams.set('_update',Date.now().toString(36));
++      window.location.replace(url);
++    }
++    navigator.serviceWorker.addEventListener('controllerchange',reloadOnce);
++    function purgeAndReload(){
++      if(window.caches)caches.keys().then(function(names){
++        return Promise.all(names.filter(function(n){
++          return n.indexOf('metrolist-')===0&&
++            n!=='metrolist-artwork-v1'&&
++            n.slice(-(target.length+1))!=='-'+target;
++        }).map(function(n){return caches.delete(n);}));
++      }).then(reloadOnce,reloadOnce);
++      else reloadOnce();
++    }
++    if(!reg){purgeAndReload();return true;}
++    reg.update().then(function(){
++      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
++      else if(reg.installing){
++        reg.installing.addEventListener('statechange',function(){
++          if(this.state==='installed')
++            this.postMessage({type:'SKIP_WAITING'});
++          else if(this.state==='redundant')purgeAndReload();
++        });
++      }else purgeAndReload();
++      setTimeout(purgeAndReload,60000);
++    }).catch(purgeAndReload);
++    return true;
++  }
++  function check(){
++    var initial=firstCheck;firstCheck=false;
++    fetch('/version.txt',{cache:'no-store'}).then(function(r){
++      return r.ok?r.text():null;
++    }).then(function(t){
++      if(!t||t.trim()===current)return;
++      var target=t.trim();
++      navigator.serviceWorker.getRegistration().then(function(reg){
++        if(initial&&heal(reg,target))return;
++        if(!reg){flag(null);return;}
++        watch(reg);
++        reg.update().then(function(){
++          if(reg.waiting)flag(reg.waiting);
++          // An installing worker is still downloading the
++          // next build into its precache; watch() flags it
++          // when installed (or redundant). Flagging the
++          // reload stub after a few seconds, as before,
++          // would let apply purge and re-download in the
++          // foreground what install is fetching in the
++          // background.
++          else if(!reg.installing)flag(null);
++        }).catch(function(){flag(null);});
++      });
++    }).catch(function(){});
++  }
++  check();
++  setInterval(check,15*60*1000);
++  document.addEventListener('visibilitychange',function(){
++    if(document.visibilityState==='visible')check();
++  });
++})();
++(function(){
++  var KEY='metrolist-shell-theme';
++  var TOKENS={
++    primary:'--md-sys-color-primary',
++    primaryContainer:'--md-sys-color-primary-container',
++    onPrimaryContainer:'--md-sys-color-on-primary-container',
++    secondaryContainer:'--md-sys-color-secondary-container',
++    onSecondaryContainer:'--md-sys-color-on-secondary-container',
++    surface:'--md-sys-color-surface',
++    surfaceBright:'--md-sys-color-surface-bright',
++    surfaceContainer:'--md-sys-color-surface-container',
++    surfaceContainerHighest:'--md-sys-color-surface-container-highest',
++    onSurface:'--md-sys-color-on-surface',
++    onSurfaceVariant:'--md-sys-color-on-surface-variant',
++    outlineVariant:'--md-sys-color-outline-variant'
++  };
++  function apply(theme,persist){
++    if(!theme||typeof theme!=='object')return;
++    var root=document.documentElement;
++    Object.keys(TOKENS).forEach(function(k){
++      if(typeof theme[k]==='string'&&/^#[0-9a-f]{6}$/i.test(theme[k])){
++        root.style.setProperty(TOKENS[k],theme[k]);
++      }
++    });
++    if(typeof theme.dark==='boolean'){
++      root.style.colorScheme=theme.dark?'dark':'light';
++      var meta=document.querySelector('meta[name="color-scheme"]');
++      if(meta)meta.setAttribute('content',theme.dark?'dark':'light');
++    }
++    if(typeof theme.surface==='string'){
++      document.querySelectorAll('meta[name="theme-color"]')
++        .forEach(function(m){m.setAttribute('content',theme.surface);});
++    }
++    if(persist){
++      try{localStorage.setItem(KEY,JSON.stringify(theme));}catch(e){}
++    }
++  }
++  window.__metrolistApplyShellTheme=function(theme){apply(theme,true);};
++  window.addEventListener('metrolist-theme',function(e){
++    apply(e.detail,true);
++  });
++  try{
++    var saved=localStorage.getItem(KEY);
++    if(saved)apply(JSON.parse(saved),false);
++  }catch(e){}
++})();
+diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
+new file mode 100644
+index 00000000..8112e4e5
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/shell.js
+@@ -0,0 +1,96 @@
++(function(){
++  var CHIPS=[72,96,64,88,76,104,68];
++  function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
++  function build(){
++    var w=window.innerWidth,h=window.innerHeight;
++    var rail=w>=600?96:0, cw=w-rail;
++    var wide=cw>=840, pad=wide?24:16;
++    var landscape=cw>=600||h<480;
++    var avail=Math.min(cw,1400)-pad*2;
++    var cols=Math.max(3,Math.floor(avail/160));
++    var rows=cols>=6?1:cols>=4?2:3;
++    var landTile=wide?170:136;
++    var sdCols=landscape?Math.floor(avail/(landTile+6))+1:cols;
++    var sdRows=landscape?3:rows;
++    var tileCols=Math.max(3,Math.floor((cw-32)/160));
++    var tile=(cw-32-6*(tileCols-1))/tileCols;
++    var carCount=Math.max(2,Math.floor((cw-pad)/(tile+12)))+1;
++    var root=document.getElementById('shell-content');
++    if(!root)return; // shell removed on first Compose frame
++    root.textContent='';
++    var chips=document.createElement('div');chips.className='chips';
++    CHIPS.forEach(function(cw2){chips.appendChild(block('',cw2));});
++    root.appendChild(chips);
++    function shelf(carousel){
++      var s=document.createElement('div');
++      s.className='shelf'+(carousel?' carousel':'');
++      var t=document.createElement('div');t.className='stitle';
++      t.appendChild(block(''));s.appendChild(t);return s;
++    }
++    var sd=shelf(false);
++    for(var r=0;r<sdRows;r++){
++      var row=document.createElement('div');row.className='row';
++      for(var c=0;c<sdCols;c++){
++        var t=block('tile');
++        if(landscape){t.style.width=landTile+'px';t.style.height=landTile+'px';}
++        else{t.style.flex='1';}
++        row.appendChild(t);
++      }
++      sd.appendChild(row);
++    }
++    if(!landscape){var sp=document.createElement('div');sp.className='spacer30';sd.appendChild(sp);}
++    root.appendChild(sd);
++    for(var i=0;i<3;i++){
++      var car=shelf(true);
++      var crow=document.createElement('div');crow.className='row';
++      for(var j=0;j<carCount;j++){
++        var item=document.createElement('div');item.className='citem';
++        item.style.width=tile+'px';
++        item.appendChild(block('tile'));
++        item.appendChild(block('l1'));
++        item.appendChild(block('l2'));
++        crow.appendChild(item);
++      }
++      car.appendChild(crow);root.appendChild(car);
++    }
++  }
++  build();
++  var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(build,100);});
++})();
++// Initial-load card: PerformanceObserver resource tracking.
++// shell-head.js carries window.__LOAD_TOTALS__ {files,bytes}
++// for the assembled distribution, stamped by deploy;
++// without it totals track what has been observed so far.
++(function(){
++  var start=performance.now(),last=Date.now(),count=0,bytes=0,done=false;
++  var totals=window.__LOAD_TOTALS__||null;
++  var el=function(id){return document.getElementById(id);};
++  function fmt(b){if(b<1024)return b+' B';var u=['KB','MB','GB'],i=-1;do{b/=1024;i++;}while(b>=1024&&i<2);return b.toFixed(b<10?1:0)+' '+u[i];}
++  function render(){
++    if(done||!el('load-card'))return;
++    el('lc-time').textContent=((performance.now()-start)/1000).toFixed(1)+'s';
++    el('lc-count').textContent=count+(totals?' / '+totals.files:'')+' resources';
++    el('lc-bytes').textContent=fmt(bytes)+(totals?' / '+fmt(totals.bytes):'');
++    var pct=totals&&totals.bytes?Math.min(100,bytes/totals.bytes*100):0;
++    el('lc-fill').style.width=pct+'%';
++    el('lc-pct').textContent=totals?Math.floor(pct)+'%':'';
++    if(Date.now()-last>30000)el('load-card').classList.add('stalled');
++  }
++  function add(e){count++;bytes+=e.transferSize||e.encodedBodySize||e.decodedBodySize||0;last=Date.now();render();}
++  try{
++    var po=new PerformanceObserver(function(l){l.getEntries().forEach(add);});
++    po.observe({type:'resource',buffered:true});
++    po.observe({type:'navigation',buffered:true});
++  }catch(e){}
++  window.addEventListener('error',function(){var c=el('load-card');if(c&&!done)c.classList.add('stalled');},true);
++  el('lc-retry').addEventListener('click',function(){location.reload();});
++  var iv=setInterval(render,100);render();
++  new MutationObserver(function(){
++    if(!document.getElementById('shell'))window.__loadCardDone();
++  }).observe(document.body,{childList:true});
++  window.__loadCardDone=function(){
++    done=true;clearInterval(iv);
++    var c=el('load-card');if(!c)return;
++    c.classList.add('fade');setTimeout(function(){c.remove();},350);
++  };
++})();
+diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
+index 48a31fde..e397378f 100644
+--- a/webApp/src/wasmJsMain/resources/sw.js
++++ b/webApp/src/wasmJsMain/resources/sw.js
+@@ -36,6 +36,12 @@ const VERSION = "v3";
+ const PRECACHE = `metrolist-precache-${VERSION}`;
+ const RUNTIME = `metrolist-runtime-${VERSION}`;
+ const ARTWORK = `metrolist-artwork-${VERSION}`;
++
++const BUILD_HASH = "dev";
++const PRECACHE = `metrolist-precache-${BUILD_HASH}`;
++const RUNTIME = `metrolist-runtime-${BUILD_HASH}`;
++const ARTWORK = "metrolist-artwork-v1";
++const FONTS = "metrolist-fonts-v1";
+ const PRECACHE_URLS = [
+   "/",
+   "/index.html",
+@@ -53,6 +59,8 @@ const ARTWORK_LIMIT = 300;
+ // only bundle cache, as before.
+ const BUNDLE_URLS = [
+   // Deploy stamps bundle/Wasm precache URLs here.
++const ASSET_URLS = [
++  // Deploy stamps every dist asset precache URL here.
+ ];
+ 
+ const CONTENT_TYPES = {
+@@ -80,10 +88,8 @@ self.addEventListener("install", (event) => {
+ });
+ 
+ async function precacheAll(cache) {
+-  const jobs = [
+-    ...PRECACHE_URLS.map((u) => precacheShell(cache, u)),
+-    ...BUNDLE_URLS.map((u) => precacheBundle(cache, u)),
+-  ];
++  const urls = [...new Set([...PRECACHE_URLS, ...ASSET_URLS])];
++  const jobs = urls.map((u) => precacheAsset(cache, u));
+   // Settle every job before failing, so the caller's
+   // cache delete cannot race a put still in flight.
+   const results = await Promise.allSettled(jobs);
+@@ -91,64 +97,24 @@ async function precacheAll(cache) {
+   if (failed) throw failed.reason;
+ }
+ 
+-async function precacheShell(cache, u) {
+-  // Bypass the HTTP cache: precaching through it can pair
+-  // this build's shell with a previous build's resources
+-  // at the same stable URLs (the garbled-strings trap).
+-  // "reload" alone is not enough: it bypasses the browser
+-  // cache but not a shared edge cache, which has served
+-  // stable URLs stale and immutable across builds. Fetch
+-  // each precache URL under this build's versioned query,
+-  // like cacheFirst does for stable runtime URLs, and
+-  // store it under the original URL so matches stay exact.
++async function precacheAsset(cache, u) {
+   const url = new URL(u, self.location.origin);
+-  if (BUILD_HASH !== "dev") {
+-    url.searchParams.set("__v", BUILD_HASH);
+-  }
+-  const response = await fetch(url, {
+-    cache: "reload",
+-    referrerPolicy: "no-referrer",
+-  });
+-  if (!response.ok) {
+-    throw new Error(`precache ${u}: ${response.status}`);
++  const reusable = url.searchParams.has("__v") ||
++    url.pathname.endsWith(".wasm");
++  if (reusable) {
++    try {
++      const cached = await fetch(url, {
++        cache: "only-if-cached",
++        mode: "same-origin",
++        referrerPolicy: "no-referrer",
++      });
++      if (cached.ok && typeMatches(url, cached) &&
++          cached.headers.get("content-length") !== "0") {
++        await cache.put(u, cached);
++        return;
++      }
++    } catch (e) { /* not in the HTTP cache; fetch below */ }
+   }
+-  await cache.put(u, response);
+-}
+-
+-async function precacheBundle(cache, u) {
+-  const url = new URL(u, self.location.origin);
+-  const response = await fetchBundle(url);
+-  // Store under the exact URL the page requests: the
+-  // versioned bundle URL, the plain hashed Wasm path.
+-  // cacheFirst matches with ignoreSearch false, so any
+-  // other key would miss and re-download.
+-  await cache.put(u, response);
+-}
+-
+-async function fetchBundle(url) {
+-  // First install runs after first boot, which already
+-  // downloaded these files; reuse the HTTP cache copy
+-  // instead of downloading the Wasm a second time. Safe
+-  // per URL: the bundle key carries this build's hash
+-  // (and is no-store, so it simply misses), and a Wasm
+-  // file name is its bundler content hash. A poisoned
+-  // entry (HTML under a .wasm URL) fails typeMatches
+-  // and falls through to the network fetch.
+-  try {
+-    const cached = await fetch(url, {
+-      cache: "only-if-cached",
+-      mode: "same-origin",
+-      referrerPolicy: "no-referrer",
+-    });
+-    if (cached.ok && typeMatches(url, cached) &&
+-        cached.headers.get("content-length") !== "0") {
+-      return cached;
+-    }
+-  } catch (e) { /* not in the HTTP cache; fetch below */ }
+-  // Background update download: fetch past every cache
+-  // under this build's versioned query, so no earlier
+-  // build's HTTP or edge entry can enter this build's
+-  // precache, and at low priority so it does not compete
+   // with playback or API traffic on the current build.
+   const versioned = new URL(url);
+   if (BUILD_HASH !== "dev") {
+@@ -160,19 +126,22 @@ async function fetchBundle(url) {
+     referrerPolicy: "no-referrer",
+   });
+   if (!response.ok) {
+-    throw new Error(`precache ${url.pathname}: ${response.status}`);
++    throw new Error(`precache ${u}: ${response.status}`);
+   }
++  const critical = u === "/" ||
++    /\.(wasm|js|mjs|css|cvr|html|webmanifest|ttf|woff2|png|webp|json)$/
++      .test(url.pathname);
+   if (!typeMatches(url, response) ||
+-      response.headers.get("content-length") === "0") {
+-    throw new Error(`precache ${url.pathname}: bad content type`);
++      (critical && response.headers.get("content-length") === "0")) {
++    throw new Error(`precache ${u}: bad content type`);
+   }
+-  return response;
++  await cache.put(u, response);
+ }
+ 
+ self.addEventListener("activate", (event) => {
+   event.waitUntil(
+     (async () => {
+-      const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++      const keep = new Set([PRECACHE, RUNTIME, ARTWORK, FONTS]);
+       for (const name of await caches.keys()) {
+         if (name.startsWith("metrolist-") && !keep.has(name)) {
+           await caches.delete(name);
+@@ -185,12 +154,9 @@ self.addEventListener("activate", (event) => {
+ 
+ self.addEventListener("message", (event) => {
+   if (event.data && event.data.type === "SKIP_WAITING") {
+-    // Accepted update: purge every other build's caches
+-    // before activating, so the reload cannot pair this
+-    // build with stale resources. Artwork survives.
+     event.waitUntil(
+       (async () => {
+-        const keep = new Set([PRECACHE, RUNTIME, ARTWORK]);
++        const keep = new Set([PRECACHE, RUNTIME, ARTWORK, FONTS]);
+         for (const name of await caches.keys()) {
+           if (name.startsWith("metrolist-") && !keep.has(name)) {
+             await caches.delete(name);
+@@ -226,13 +192,19 @@ self.addEventListener("fetch", (event) => {
+   // Cross-origin artwork only; everything else goes to network.
+   if (event.request.destination === "image") {
+     event.respondWith(artworkFirst(event.request));
++    return;
++  }
++  if (url.hostname === "fonts.gstatic.com") {
++    event.respondWith(fontFirst(event.request));
+   }
+ });
+ 
+ function typeMatches(url, response) {
+   const type = response.headers.get("content-type") || "";
+   if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
+-  if (url.pathname.endsWith(".js")) return type.includes("javascript");
++  if (url.pathname.endsWith(".js") ||
++      url.pathname.endsWith(".mjs")) return type.includes("javascript");
++  if (url.pathname.endsWith(".css")) return type.includes("text/css");
+   // Compose string resources are sliced by byte offset from the
+   // Wasm; an HTML body cached under a .cvr URL garbles every
+   // string it feeds.
+@@ -310,6 +282,21 @@ async function artworkFirst(request) {
+ 
+ async function serveDownload(request, url) {
+   const id = decodeURIComponent(url.pathname.slice("/downloads/".length));
++async function fontFirst(request) {
++  const cache = await caches.open(FONTS);
++  let cached = null;
++  try { cached = await cache.match(request); } catch (e) { cached = null; }
++  if (cached) return cached;
++  const response = await fetch(request, { referrerPolicy: "no-referrer" });
++  if (response.ok && request.method === "GET") {
++    try { await cache.put(request, response.clone()); }
++    catch (e) { /* caching is best-effort */ }
++  }
++  return response;
++}
++
++async function serveOpfsFile(request, url, prefix, directory) {
++  const id = decodeURIComponent(url.pathname.slice(prefix.length));
+   if (!id || id.includes("/") || id.includes("..")) {
+     return new Response("bad download id", { status: 400 });
+   }
+-- 
+2.43.0
+
+

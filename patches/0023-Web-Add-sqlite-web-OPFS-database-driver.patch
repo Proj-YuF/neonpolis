@@ -1,0 +1,1361 @@
+From 0558166d06ef8f71cb50f6650c9ba476cd1d502b Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:24:38 +0000
+Subject: [PATCH 023/130] [Web] Add sqlite-web OPFS database driver
+
+The web database builder was a stub with no driver, so
+opening the database on web failed. It now installs
+the sqlite-web WebWorkerSQLiteDriver over a worker the
+host supplies, because sqlite-web ships the protocol
+but no worker script or Wasm assets (spike 04). The
+worker implements the protocol on the official
+sqlite-wasm build and persists through the OPFS VFS.
+
+The sqlite-wasm npm package is pinned by version and
+SHA-256 and fetched at build time into the
+distribution under sqlite/, next to the worker. The
+assets are not vendored. Cross-origin isolation
+headers from the proxy are load-bearing: OPFS sync
+access handles are worker-only and gated on them.
+Transactions stay short; a long write transaction
+makes another tab fail with SQLITE_BUSY.
+
+Assisted-By: Meta
+---
+ gradle/libs.versions.toml                     |   2 +
+ shared/build.gradle.kts                       |   2 +
+ .../metrolist/shared/db/MusicDatabase.web.kt  |  35 +-
+ .../metrolist/shared/web/WebBackupFiles.kt    | 117 +++
+ .../com/metrolist/shared/web/WebFileJs.kt     | 673 ++++++++++++++++++
+ webApp/build.gradle.kts                       |  81 +++
+ .../kotlin/com/metrolist/web/Main.kt          |   2 +
+ .../src/wasmJsMain/resources/sqlite-worker.js | 328 +++++++++
+ 8 files changed, 1233 insertions(+), 7 deletions(-)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+ create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
+
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 655ba2d1..f1d7d895 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -141,6 +141,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
+ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+ sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
+ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-rc01" }
++sqlite-web = { module = "androidx.sqlite:sqlite-web", version = "2.7.1" }
++kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.5.0" }
+ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
+ ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
+index 4ae0182e..b125e1d1 100644
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -550,6 +550,8 @@ kotlin {
+             maybeCreate("webMain").apply {
+                 dependsOn(skikoMain)
+                 dependencies {
++                    implementation(libs.sqlite.web)
++                    implementation(libs.kotlinx.browser)
+                     implementation(libs.ktor.client.js)
+                     implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
+                         exclude(group = "org.jetbrains.skiko", module = "skiko")
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
+index f7d0458c..32fa34bc 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
+@@ -1,18 +1,39 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
+ package com.metrolist.shared.db
+ 
+ import androidx.room3.Room
+ import androidx.room3.RoomDatabase
++import androidx.sqlite.driver.web.WebWorkerSQLiteDriver
++import kotlinx.coroutines.Dispatchers
++import org.w3c.dom.Worker
++
++@JsFun(
++    """() => {
++        if (!window.__metrolistSqliteWorker) {
++            window.__metrolistSqliteWorker = new Worker(
++                new URL('sqlite-worker.js', document.baseURI), { type: 'module' });
++        }
++        return window.__metrolistSqliteWorker;
++    }""",
++)
++private external fun createSqliteWorker(): Worker
+ 
+ /**
+- * TODO(sqlite-web): Room needs a SQLite driver backed by
+- * OPFS (sqlite-wasm) before the web database can open. The
+- * builder is returned without a driver so configuration and
+- * KSP wiring compile; building it will fail until the driver
+- * lands; the synchronous recovery callbacks the direct
+- * platforms install need async forms then too. Do not ship
+- * a web host that opens the database before then.
++ * Room over the sqlite-web worker driver, persisting to
++ * OPFS (spike 04). The worker script and sqlite-wasm assets
++ * ship with the web host; cross-origin isolation headers
++ * from the proxy are load-bearing, because OPFS sync access
++ * handles are worker-only and gated on them.
++ *
++ * The synchronous recovery callbacks the direct platforms
++ * install have no web form yet; migrations run as declared.
+  */
+ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> =
+     Room
+         .databaseBuilder<MusicDatabase>(name = "metrolist.db")
++        .setDriver(WebWorkerSQLiteDriver(createSqliteWorker()))
++        .setQueryCoroutineContext(Dispatchers.Default)
+         .addMigrations(*DATABASE_MIGRATIONS)
++
++internal actual fun Throwable.isDatabaseReadFailure(): Boolean = false
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
+new file mode 100644
+index 00000000..a23ef846
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
+@@ -0,0 +1,117 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.shared.web
++
++import com.metrolist.shared.backup.BackupArchiveLimits
++import com.metrolist.shared.backup.BackupValidationException
++import com.metrolist.shared.backup.BackupValidationFailure
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlin.coroutines.resume
++import kotlin.io.encoding.Base64
++import kotlin.js.toJsString
++
++suspend fun exportWebBackup(
++    fileName: String,
++    manifestJson: String,
++    settingsJson: String,
++): Boolean {
++    val result =
++        jsExportBackup(fileName.toJsString(), manifestJson.toJsString(), settingsJson.toJsString())
++
++    return when (result) {
++        "ok" -> true
++        "missing" -> false
++        else -> throw IllegalStateException(result.removePrefix("err:"))
++    }
++}
++
++class WebBackupImport(
++    val manifestJson: String?,
++    val settingsJson: String?,
++    val artistAliasesJson: String?,
++    val hasLegacySettings: Boolean,
++    val databaseVersion: Int?,
++)
++
++suspend fun pickWebBackup(): WebBackupImport? {
++    val result =
++        suspendCancellableCoroutine { continuation ->
++            jsPickBackup(
++                BackupArchiveLimits.ENTRY_COUNT.toDouble(),
++                BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES.toDouble(),
++                BackupArchiveLimits.DATABASE_BYTES.toDouble(),
++                BackupArchiveLimits.SETTINGS_BYTES.toDouble(),
++                BackupArchiveLimits.MANIFEST_BYTES.toDouble(),
++                BackupArchiveLimits.UNKNOWN_ENTRY_BYTES.toDouble(),
++            ) { value ->
++                if (continuation.isActive) continuation.resume(value.toString())
++            }
++        }
++    return when {
++        result == "cancel" -> {
++            null
++        }
++
++        result.startsWith("invalid:") -> {
++            throw BackupValidationException(
++                BackupValidationFailure.INVALID_DATA,
++                message = result.removePrefix("invalid:"),
++            )
++        }
++
++        result.startsWith("unsupported:") -> {
++            throw BackupValidationException(
++                BackupValidationFailure.UNSUPPORTED_FORMAT,
++                message = result.removePrefix("unsupported:"),
++            )
++        }
++
++        result.startsWith("toolarge:") -> {
++            throw BackupValidationException(
++                BackupValidationFailure.TOO_LARGE,
++                message = result.removePrefix("toolarge:"),
++            )
++        }
++
++        result.startsWith("err:") -> {
++            throw IllegalStateException(result.removePrefix("err:"))
++        }
++
++        result.startsWith("ok\n") -> {
++            val parts = result.split("\n")
++
++            fun text(index: Int): String? = parts.getOrNull(index)?.takeIf { it != "-" }?.let { Base64.decode(it).decodeToString() }
++            WebBackupImport(
++                manifestJson = text(2),
++                settingsJson = text(3),
++                artistAliasesJson = text(4),
++                hasLegacySettings = parts.getOrNull(5) == "1",
++                databaseVersion = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it >= 0 },
++            )
++        }
++
++        else -> {
++            throw IllegalStateException("Unexpected backup picker result")
++        }
++    }
++}
++
++suspend fun discardPendingWebRestore() {
++    jsDiscardPendingRestore()
++}
++
++fun applyPendingWebRestore(onDone: () -> Unit) {
++    var done = false
++    jsApplyPendingRestore {
++        if (!done) {
++            done = true
++            onDone()
++        }
++    }
++}
++
++suspend fun discardWebRestoreRollback() {
++    jsDiscardRestoreRollback()
++}
++
++fun reloadWebPage() = jsReloadPage()
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+new file mode 100644
+index 00000000..c54b8c12
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+@@ -0,0 +1,673 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.shared.web
++
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlin.coroutines.resume
++import kotlin.js.JsString
++
++
++internal suspend fun jsCallbackResult(register: ((JsString) -> Unit) -> Unit): String =
++    suspendCancellableCoroutine { continuation ->
++        register { value ->
++            if (continuation.isActive) continuation.resume(value.toString())
++        }
++    }
++
++@JsFun(
++    """(accept, maxBytes, callback) => {
++        let finished = false;
++        const finish = (value) => { if (!finished) { finished = true; callback(value); } };
++        const toBase64 = (buffer) => {
++            const bytes = new Uint8Array(buffer);
++            let binary = '';
++            for (let i = 0; i < bytes.length; i += 0x8000) {
++                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
++            }
++            return btoa(binary);
++        };
++        const readFile = async (file) => {
++            if (!file) { finish('cancel'); return; }
++            if (file.size > maxBytes) { finish('toolarge:' + file.size); return; }
++            try {
++                const buffer = await file.arrayBuffer();
++                finish('ok\n' + file.name + '\n' + (file.type || '') + '\n' + toBase64(buffer));
++            } catch (e) { finish('err:' + (e && e.message ? e.message : String(e))); }
++        };
++        const inputFallback = () => {
++            const input = document.createElement('input');
++            input.type = 'file';
++            input.accept = accept;
++            input.style.display = 'none';
++            const cleanup = () => { input.remove(); window.removeEventListener('focus', onFocus); };
++            const onFocus = () => {
++                setTimeout(() => {
++                    if (!finished && (!input.files || input.files.length === 0)) { cleanup(); finish('cancel'); }
++                }, 500);
++            };
++            input.addEventListener('change', () => {
++                const file = input.files && input.files[0];
++                cleanup();
++                readFile(file);
++            });
++            input.addEventListener('cancel', () => { cleanup(); finish('cancel'); });
++            document.body.appendChild(input);
++            window.addEventListener('focus', onFocus);
++            input.click();
++        };
++        if (window.showOpenFilePicker) {
++            const types = [];
++            const acceptMap = {};
++            for (const token of accept.split(',').map((t) => t.trim()).filter(Boolean)) {
++                if (token.startsWith('.')) {
++                    const mime = token === '.zip' ? 'application/zip'
++                        : (token === '.txt' ? 'text/plain' : 'application/octet-stream');
++                    acceptMap[mime] = (acceptMap[mime] || []).concat(token);
++                } else if (token === 'image/*') {
++                    acceptMap['image/*'] = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
++                } else if (token === 'text/plain') {
++                    acceptMap[token] = ['.txt'];
++                } else if (token.includes('/')) {
++                    acceptMap[token] = [];
++                }
++            }
++            if (Object.keys(acceptMap).length > 0) types.push({ description: 'File', accept: acceptMap });
++            window.showOpenFilePicker({ multiple: false, types: types })
++                .then(async (handles) => { readFile(handles && handles[0] ? await handles[0].getFile() : null); })
++                .catch((e) => {
++                    if (e && e.name === 'AbortError') finish('cancel');
++                    else inputFallback();
++                });
++        } else {
++            inputFallback();
++        }
++    }""",
++)
++internal external fun jsPickFile(
++    accept: JsString,
++    maxBytes: Double,
++    callback: (JsString) -> Unit,
++)
++
++@JsFun(
++    """(fileName, mimeType, base64) => {
++        const binary = atob(base64);
++        const bytes = new Uint8Array(binary.length);
++        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
++        const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
++        const anchor = document.createElement('a');
++        anchor.href = url;
++        anchor.download = fileName;
++        document.body.appendChild(anchor);
++        anchor.click();
++        anchor.remove();
++        setTimeout(() => URL.revokeObjectURL(url), 60000);
++    }""",
++)
++internal external fun jsDownloadBase64(
++    fileName: JsString,
++    mimeType: JsString,
++    base64: JsString,
++)
++
++@JsFun("() => { window.location.reload(); }")
++internal external fun jsReloadPage()
++
++
++@JsFun(
++    """(path, base64, callback) => {
++        (async () => {
++            try {
++                const parts = path.split('/').filter(Boolean);
++                const name = parts.pop();
++                let dir = await navigator.storage.getDirectory();
++                for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
++                const handle = await dir.getFileHandle(name, { create: true });
++                const binary = atob(base64);
++                const bytes = new Uint8Array(binary.length);
++                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
++                const writable = await handle.createWritable();
++                await writable.write(bytes);
++                await writable.close();
++                callback('ok');
++            } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
++        })();
++    }""",
++)
++internal external fun jsOpfsWriteCallback(
++    path: JsString,
++    base64: JsString,
++    callback: (JsString) -> Unit,
++)
++
++internal suspend fun jsOpfsWrite(
++    path: JsString,
++    base64: JsString,
++): String = jsCallbackResult { jsOpfsWriteCallback(path, base64, it) }
++
++@JsFun(
++    """(path, callback) => {
++        (async () => {
++            try {
++                const parts = path.split('/').filter(Boolean);
++                const name = parts.pop();
++                let dir = await navigator.storage.getDirectory();
++                for (const part of parts) dir = await dir.getDirectoryHandle(part);
++                const handle = await dir.getFileHandle(name);
++                const buffer = await (await handle.getFile()).arrayBuffer();
++                const bytes = new Uint8Array(buffer);
++                let binary = '';
++                for (let i = 0; i < bytes.length; i += 0x8000) {
++                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
++                }
++                callback('ok\n' + btoa(binary));
++            } catch (e) {
++                if (e && e.name === 'NotFoundError') callback('missing');
++                else callback('err:' + (e && e.message ? e.message : String(e)));
++            }
++        })();
++    }""",
++)
++internal external fun jsOpfsReadCallback(
++    path: JsString,
++    callback: (JsString) -> Unit,
++)
++
++internal suspend fun jsOpfsRead(path: JsString): String = jsCallbackResult { jsOpfsReadCallback(path, it) }
++
++@JsFun(
++    """(path, callback) => {
++        (async () => {
++            try {
++                const parts = path.split('/').filter(Boolean);
++                const name = parts.pop();
++                let dir = await navigator.storage.getDirectory();
++                for (const part of parts) dir = await dir.getDirectoryHandle(part);
++                await dir.removeEntry(name);
++                callback('ok');
++            } catch (e) {
++                if (e && e.name === 'NotFoundError') callback('ok');
++                else callback('err:' + (e && e.message ? e.message : String(e)));
++            }
++        })();
++    }""",
++)
++internal external fun jsOpfsDeleteCallback(
++    path: JsString,
++    callback: (JsString) -> Unit,
++)
++
++internal suspend fun jsOpfsDelete(path: JsString): String = jsCallbackResult { jsOpfsDeleteCallback(path, it) }
++
++@JsFun(
++    """(callback) => {
++        (async () => {
++            try {
++                const estimate = await navigator.storage.estimate();
++                const root = await navigator.storage.getDirectory();
++                const dirSize = async (name) => {
++                    let total = 0; let count = 0;
++                    try {
++                        const dir = await root.getDirectoryHandle(name);
++                        for await (const entry of dir.values()) {
++                            if (entry.kind === 'file') { total += (await entry.getFile()).size; count++; }
++                        }
++                    } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
++                    return [total, count];
++                };
++                const fileSize = async (name) => {
++                    try { return (await (await root.getFileHandle(name)).getFile()).size; }
++                    catch (e) { if (e && e.name === 'NotFoundError') return 0; throw e; }
++                };
++                const downloads = await dirSize('downloads');
++                const covers = await dirSize('playlist_covers');
++                const fonts = await dirSize('fonts');
++                // Chromium keeps the database at the OPFS
++                // root; WebKit keeps it in the sahpool pool.
++                const sahpool = await dirSize('sahpool');
++                const database = await fileSize('metrolist.db') + sahpool[0];
++                callback('ok:' + [estimate.quota || 0, estimate.usage || 0,
++                    downloads[0], downloads[1], database,
++                    covers[0], fonts[0]].join(':'));
++            } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
++        })();
++    }""",
++)
++internal external fun jsStorageUsageCallback(callback: (JsString) -> Unit)
++
++internal suspend fun jsStorageUsage(): String = jsCallbackResult { jsStorageUsageCallback(it) }
++
++@JsFun(
++    """(callback) => {
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                let removed = 0;
++                try {
++                    const dir = await root.getDirectoryHandle('downloads');
++                    const names = [];
++                    for await (const entry of dir.values()) if (entry.kind === 'file') names.push(entry.name);
++                    for (const name of names) { await dir.removeEntry(name); removed++; }
++                } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
++                try {
++                    const keys = [];
++                    for (let i = 0; i < window.localStorage.length; i++) {
++                        const key = window.localStorage.key(i);
++                        if (key && key.startsWith('metrolist.download.')) keys.push(key);
++                    }
++                    for (const key of keys) window.localStorage.removeItem(key);
++                } catch (e) {}
++                callback('ok:' + removed);
++            } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
++        })();
++    }""",
++)
++internal external fun jsClearDownloadsCallback(callback: (JsString) -> Unit)
++
++internal suspend fun jsClearDownloads(): String = jsCallbackResult { jsClearDownloadsCallback(it) }
++
++@JsFun(
++    """(fileName, manifestJson, settingsJson, callback) => {
++        (async () => {
++            try {
++                // Database bytes come from the sqlite worker:
++                // on WebKit the file lives in its opfs-sahpool,
++                // not at the OPFS root, and the worker queue
++                // serializes the export with statements. The
++                // command id is a string so it cannot collide
++                // with the Room driver's numeric ids on the
++                // shared worker.
++                const exportOnce = () => new Promise((resolve, reject) => {
++                    if (!window.__metrolistSqliteWorker) {
++                        window.__metrolistSqliteWorker = new Worker(
++                            new URL('sqlite-worker.js', document.baseURI),
++                            { type: 'module' });
++                    }
++                    const worker = window.__metrolistSqliteWorker;
++                    const id = 'backup-export-' + Date.now() + '-' +
++                        Math.random().toString(36).slice(2);
++                    const timer = setTimeout(() => {
++                        worker.removeEventListener('message', onMessage);
++                        reject(new Error('database export timed out'));
++                    }, 30000);
++                    const onMessage = (event) => {
++                        if (!event.data || event.data.id !== id) return;
++                        clearTimeout(timer);
++                        worker.removeEventListener('message', onMessage);
++                        if (event.data.error) reject(new Error(event.data.error));
++                        else resolve(event.data.data.bytes);
++                    };
++                    worker.addEventListener('message', onMessage);
++                    worker.postMessage({ id: id,
++                        data: { cmd: 'export', fileName: 'metrolist.db' } });
++                });
++                // Two agreeing exports: a committed write from
++                // another tab landing between them changes size
++                // or digest, and the export retries instead of
++                // shipping a torn snapshot.
++                let database = null;
++                for (let attempt = 0; attempt < 3 && !database; attempt++) {
++                    let first;
++                    try { first = await exportOnce(); }
++                    catch (e) {
++                        if (e && e.message === 'missing') { callback('missing'); return; }
++                        throw e;
++                    }
++                    const second = await exportOnce();
++                    if (first.byteLength !== second.byteLength) continue;
++                    const digest = async (bytes) =>
++                        Array.from(new Uint8Array(
++                            await crypto.subtle.digest('SHA-256', bytes))).join(',');
++                    if (await digest(first) === await digest(second)) database = second;
++                }
++                if (!database) { callback('err:database changed during export'); return; }
++                const encoder = new TextEncoder();
++                const entries = [
++                    ['backup.json', encoder.encode(manifestJson)],
++                    ['settings.json', encoder.encode(settingsJson)],
++                    ['song.db', database],
++                ];
++                const crcTable = [];
++                for (let n = 0; n < 256; n++) {
++                    let c = n;
++                    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
++                    crcTable[n] = c >>> 0;
++                }
++                const crc32 = (bytes) => {
++                    let crc = 0xFFFFFFFF;
++                    for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
++                    return (crc ^ 0xFFFFFFFF) >>> 0;
++                };
++                const chunks = [];
++                const central = [];
++                let offset = 0;
++                for (const [name, data] of entries) {
++                    const nameBytes = encoder.encode(name);
++                    const crc = crc32(data);
++                    const local = new DataView(new ArrayBuffer(30));
++                    local.setUint32(0, 0x04034b50, true);
++                    local.setUint16(4, 20, true);
++                    local.setUint16(6, 0x0800, true);
++                    local.setUint16(8, 0, true);
++                    local.setUint32(14, crc, true);
++                    local.setUint32(18, data.length, true);
++                    local.setUint32(22, data.length, true);
++                    local.setUint16(26, nameBytes.length, true);
++                    chunks.push(new Uint8Array(local.buffer), nameBytes, data);
++                    const header = new DataView(new ArrayBuffer(46));
++                    header.setUint32(0, 0x02014b50, true);
++                    header.setUint16(4, 20, true);
++                    header.setUint16(6, 20, true);
++                    header.setUint16(8, 0x0800, true);
++                    header.setUint16(10, 0, true);
++                    header.setUint32(16, crc, true);
++                    header.setUint32(20, data.length, true);
++                    header.setUint32(24, data.length, true);
++                    header.setUint16(28, nameBytes.length, true);
++                    header.setUint32(42, offset, true);
++                    central.push(new Uint8Array(header.buffer), nameBytes);
++                    offset += 30 + nameBytes.length + data.length;
++                }
++                let centralSize = 0;
++                for (const chunk of central) centralSize += chunk.length;
++                const end = new DataView(new ArrayBuffer(22));
++                end.setUint32(0, 0x06054b50, true);
++                end.setUint16(8, entries.length, true);
++                end.setUint16(10, entries.length, true);
++                end.setUint32(12, centralSize, true);
++                end.setUint32(16, offset, true);
++                const blob = new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
++                    { type: 'application/zip' });
++                const url = URL.createObjectURL(blob);
++                const anchor = document.createElement('a');
++                anchor.href = url;
++                anchor.download = fileName;
++                document.body.appendChild(anchor);
++                anchor.click();
++                anchor.remove();
++                setTimeout(() => URL.revokeObjectURL(url), 60000);
++                callback('ok');
++            } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
++        })();
++    }""",
++)
++internal external fun jsExportBackupCallback(
++    fileName: JsString,
++    manifestJson: JsString,
++    settingsJson: JsString,
++    callback: (JsString) -> Unit,
++)
++
++internal suspend fun jsExportBackup(
++    fileName: JsString,
++    manifestJson: JsString,
++    settingsJson: JsString,
++): String = jsCallbackResult { jsExportBackupCallback(fileName, manifestJson, settingsJson, it) }
++
++@JsFun(
++    """(maxEntries, maxTotal, maxDatabase, maxSettings, maxManifest, maxUnknown, callback) => {
++        let finished = false;
++        const finish = (value) => { if (!finished) { finished = true; callback(value); } };
++        const toBase64 = (bytes) => {
++            let binary = '';
++            for (let i = 0; i < bytes.length; i += 0x8000) {
++                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
++            }
++            return btoa(binary);
++        };
++        const process = async (file) => {
++            if (!file) { finish('cancel'); return; }
++            let staged = false;
++            try {
++                if (file.size > maxTotal + 2 * 1024 * 1024) { finish('toolarge:archive'); return; }
++                const buffer = new Uint8Array(await file.arrayBuffer());
++                const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
++                let eocd = -1;
++                const scanFrom = Math.max(0, buffer.length - 65557);
++                for (let i = buffer.length - 22; i >= scanFrom; i--) {
++                    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
++                }
++                if (eocd < 0) { finish('invalid:not a zip archive'); return; }
++                const count = view.getUint16(eocd + 10, true);
++                if (count > maxEntries) { finish('toolarge:entry count'); return; }
++                let cursor = view.getUint32(eocd + 16, true);
++                const decoder = new TextDecoder();
++                const entries = [];
++                const names = new Set();
++                let total = 0;
++                for (let i = 0; i < count; i++) {
++                    if (view.getUint32(cursor, true) !== 0x02014b50) { finish('invalid:central directory'); return; }
++                    const method = view.getUint16(cursor + 10, true);
++                    const compressedSize = view.getUint32(cursor + 20, true);
++                    const size = view.getUint32(cursor + 24, true);
++                    const nameLength = view.getUint16(cursor + 28, true);
++                    const extraLength = view.getUint16(cursor + 30, true);
++                    const commentLength = view.getUint16(cursor + 32, true);
++                    const localOffset = view.getUint32(cursor + 42, true);
++                    const name = decoder.decode(buffer.subarray(cursor + 46, cursor + 46 + nameLength));
++                    if (!name || name.includes('/') || name.includes('\\') || name.includes('..') ||
++                        names.has(name)) { finish('invalid:entry name ' + name); return; }
++                    names.add(name);
++                    const limit = name === 'song.db' ? maxDatabase
++                        : name === 'settings.json' || name === 'settings.preferences_pb' ||
++                            name === 'artist_name_aliases.json' ? maxSettings
++                        : name === 'backup.json' ? maxManifest : maxUnknown;
++                    if (size > limit) { finish('toolarge:' + name); return; }
++                    total += size;
++                    if (total > maxTotal) { finish('toolarge:total'); return; }
++                    entries.push({ name, method, compressedSize, size, localOffset });
++                    cursor += 46 + nameLength + extraLength + commentLength;
++                }
++                const extract = async (entry) => {
++                    const local = entry.localOffset;
++                    if (view.getUint32(local, true) !== 0x04034b50) throw new Error('invalid:local header');
++                    const nameLength = view.getUint16(local + 26, true);
++                    const extraLength = view.getUint16(local + 28, true);
++                    const start = local + 30 + nameLength + extraLength;
++                    const compressed = buffer.subarray(start, start + entry.compressedSize);
++                    let data;
++                    if (entry.method === 0) {
++                        data = compressed.slice();
++                    } else if (entry.method === 8) {
++                        if (typeof DecompressionStream === 'undefined') {
++                            throw new Error('unsupported:deflate unavailable');
++                        }
++                        const stream = new Blob([compressed]).stream()
++                            .pipeThrough(new DecompressionStream('deflate-raw'));
++                        data = new Uint8Array(await new Response(stream).arrayBuffer());
++                    } else {
++                        throw new Error('unsupported:compression method ' + entry.method);
++                    }
++                    if (data.length !== entry.size) throw new Error('invalid:entry size ' + entry.name);
++                    return data;
++                };
++                const byName = {};
++                for (const entry of entries) byName[entry.name] = entry;
++                if (byName['song.db-wal']) { finish('unsupported:wal entry'); return; }
++                const hasDatabase = !!byName['song.db'];
++                const hasSettings = !!byName['settings.json'];
++                const hasLegacy = !!byName['settings.preferences_pb'];
++                if (!hasDatabase && !hasSettings && !hasLegacy) {
++                    finish('invalid:no Metrolist data'); return;
++                }
++                const textEntry = async (name) =>
++                    byName[name] ? toBase64(await extract(byName[name])) : '-';
++                const manifest = await textEntry('backup.json');
++                const settings = await textEntry('settings.json');
++                const aliases = await textEntry('artist_name_aliases.json');
++                let databaseVersion = -1;
++                if (hasDatabase) {
++                    const data = await extract(byName['song.db']);
++                    const header = 'SQLite format 3\0';
++                    let valid = data.length >= 100;
++                    for (let i = 0; valid && i < header.length; i++) {
++                        if (data[i] !== header.charCodeAt(i)) valid = false;
++                    }
++                    if (!valid) { finish('invalid:database header'); return; }
++                    databaseVersion = new DataView(data.buffer, data.byteOffset, data.byteLength)
++                        .getInt32(60, false);
++                    const root = await navigator.storage.getDirectory();
++                    const handle = await root.getFileHandle('metrolist.db.restore-pending', { create: true });
++                    const writable = await handle.createWritable();
++                    await writable.write(data);
++                    await writable.close();
++                    staged = true;
++                }
++                finish(['ok', databaseVersion, manifest, settings, aliases, hasLegacy ? '1' : '0'].join('\n'));
++            } catch (e) {
++                if (staged) {
++                    try {
++                        const root = await navigator.storage.getDirectory();
++                        await root.removeEntry('metrolist.db.restore-pending');
++                    } catch (ignored) {}
++                }
++                const message = e && e.message ? e.message : String(e);
++                if (message.startsWith('invalid:') || message.startsWith('unsupported:') ||
++                    message.startsWith('toolarge:')) finish(message);
++                else finish('err:' + message);
++            }
++        };
++        const inputFallback = () => {
++            const input = document.createElement('input');
++            input.type = 'file';
++            input.accept = '.zip,application/zip';
++            input.style.display = 'none';
++            const cleanup = () => { input.remove(); window.removeEventListener('focus', onFocus); };
++            const onFocus = () => {
++                setTimeout(() => {
++                    if (!finished && (!input.files || input.files.length === 0)) { cleanup(); finish('cancel'); }
++                }, 500);
++            };
++            input.addEventListener('change', () => {
++                const file = input.files && input.files[0];
++                cleanup();
++                process(file);
++            });
++            input.addEventListener('cancel', () => { cleanup(); finish('cancel'); });
++            document.body.appendChild(input);
++            window.addEventListener('focus', onFocus);
++            input.click();
++        };
++        if (window.showOpenFilePicker) {
++            window.showOpenFilePicker({
++                multiple: false,
++                types: [{ description: 'Backup', accept: { 'application/zip': ['.zip'] } }],
++            }).then(async (handles) => { process(handles && handles[0] ? await handles[0].getFile() : null); })
++                .catch((e) => {
++                    if (e && e.name === 'AbortError') finish('cancel');
++                    else inputFallback();
++                });
++        } else {
++            inputFallback();
++        }
++    }""",
++)
++internal external fun jsPickBackup(
++    maxEntries: Double,
++    maxTotal: Double,
++    maxDatabase: Double,
++    maxSettings: Double,
++    maxManifest: Double,
++    maxUnknown: Double,
++    callback: (JsString) -> Unit,
++)
++
++@JsFun(
++    """(callback) => {
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                await root.removeEntry('metrolist.db.restore-pending');
++                callback('ok');
++            } catch (e) {
++                if (e && e.name === 'NotFoundError') callback('ok');
++                else callback('err:' + (e && e.message ? e.message : String(e)));
++            }
++        })();
++    }""",
++)
++internal external fun jsDiscardPendingRestoreCallback(callback: (JsString) -> Unit)
++
++internal suspend fun jsDiscardPendingRestore(): String = jsCallbackResult { jsDiscardPendingRestoreCallback(it) }
++
++@JsFun(
++    """(callback) => {
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                let pending;
++                try { pending = await root.getFileHandle('metrolist.db.restore-pending'); }
++                catch (e) {
++                    if (e && e.name === 'NotFoundError') { callback('none'); return; }
++                    throw e;
++                }
++                try {
++                    const current = await root.getFileHandle('metrolist.db');
++                    const rollback = await root.getFileHandle('metrolist.db.restore-rollback', { create: true });
++                    const writable = await rollback.createWritable();
++                    await (await current.getFile()).stream().pipeTo(writable);
++                } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
++                const target = await root.getFileHandle('metrolist.db', { create: true });
++                const writable = await target.createWritable();
++                await (await pending.getFile()).stream().pipeTo(writable);
++                await root.removeEntry('metrolist.db.restore-pending');
++                for (const sidecar of ['metrolist.db-wal', 'metrolist.db-shm', 'metrolist.db-journal']) {
++                    try { await root.removeEntry(sidecar); } catch (e) {}
++                }
++                callback('ok');
++            } catch (e) { callback('err:' + (e && e.message ? e.message : String(e))); }
++        })();
++    }""",
++)
++internal external fun jsApplyPendingRestoreCallback(callback: (JsString) -> Unit)
++
++internal fun jsApplyPendingRestore(callback: () -> Unit) {
++    jsApplyPendingRestoreCallback { callback() }
++}
++
++@JsFun(
++    """(callback) => {
++        (async () => {
++            try {
++                const root = await navigator.storage.getDirectory();
++                await root.removeEntry('metrolist.db.restore-rollback');
++                callback('ok');
++            } catch (e) {
++                if (e && e.name === 'NotFoundError') callback('ok');
++                else callback('err:' + (e && e.message ? e.message : String(e)));
++            }
++        })();
++    }""",
++)
++internal external fun jsDiscardRestoreRollbackCallback(callback: (JsString) -> Unit)
++
++internal suspend fun jsDiscardRestoreRollback(): String = jsCallbackResult { jsDiscardRestoreRollbackCallback(it) }
++
++@JsFun("() => window.location.origin")
++internal external fun jsLocationOrigin(): JsString
++
++@JsFun(
++    """(path, callback) => {
++        (async () => {
++            try {
++                const response = await fetch(path, { credentials: 'same-origin' });
++                if (!response.ok) { callback('err:HTTP ' + response.status); return; }
++                const buffer = await response.arrayBuffer();
++                const bytes = new Uint8Array(buffer);
++                let binary = '';
++                for (let i = 0; i < bytes.length; i += 0x8000) {
++                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
++                }
++                callback('ok\n' + btoa(binary));
++            } catch (e) {
++                callback('err:' + (e && e.message ? e.message : String(e)));
++            }
++        })();
++    }""",
++)
++internal external fun jsFetchCallback(
++    path: JsString,
++    callback: (JsString) -> Unit,
++)
++
++internal suspend fun jsFetch(path: JsString): String = jsCallbackResult { jsFetchCallback(path, it) }
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 9a593afb..c65b3379 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -1,3 +1,12 @@
++import org.gradle.api.DefaultTask
++import org.gradle.api.file.DirectoryProperty
++import org.gradle.api.provider.Property
++import org.gradle.api.tasks.Input
++import org.gradle.api.tasks.OutputDirectory
++import org.gradle.api.tasks.TaskAction
++import java.net.URI
++import java.security.MessageDigest
++
+ plugins {
+     alias(libs.plugins.kotlin.multiplatform)
+     alias(libs.plugins.compose.multiplatform)
+@@ -38,3 +47,75 @@ kotlin {
+         }
+     }
+ }
++
++val sqliteWasmVersion = "3.55.0-build1"
++val sqliteWasmSha256 =
++    "cb8a26df81c9f9673922d58c09af23454ca6c38a4f0910db09ce38d5f3c1cacb"
++val sqliteAssetsDir = layout.buildDirectory.dir("generated/sqlite-assets")
++
++abstract class FetchSqliteWasm : DefaultTask() {
++    @get:Input
++    abstract val version: Property<String>
++
++    @get:Input
++    abstract val sha256: Property<String>
++
++    @get:OutputDirectory
++    abstract val outputDir: DirectoryProperty
++
++    @TaskAction
++    fun fetch() {
++        val url =
++            "https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/" +
++                "sqlite-wasm-${version.get()}.tgz"
++        val tarball = temporaryDir.resolve("sqlite-wasm.tgz")
++        URI(url).toURL().openStream().use { input ->
++            tarball.outputStream().use { output -> input.copyTo(output) }
++        }
++        val digest =
++            MessageDigest.getInstance("SHA-256")
++                .digest(tarball.readBytes())
++                .joinToString("") { "%02x".format(it) }
++        check(digest == sha256.get()) {
++            "sqlite-wasm tarball checksum mismatch: $digest"
++        }
++        val target = outputDir.get().asFile.resolve("sqlite")
++        target.mkdirs()
++        val wanted =
++            setOf(
++                "index.mjs",
++                "sqlite3.wasm",
++                "sqlite3-opfs-async-proxy.js",
++                "sqlite3-worker1.mjs",
++                "sqlite3-worker1-promiser.mjs",
++                "LICENSE.md",
++            )
++        val extract = ProcessBuilder(
++            "tar", "-xzf", tarball.absolutePath, "-C", temporaryDir.absolutePath,
++        ).inheritIO().start()
++        check(extract.waitFor() == 0) { "tar extraction failed" }
++        temporaryDir.resolve("package/dist").listFiles()?.forEach { file ->
++            if (file.name in wanted || file.name.endsWith(".mjs")) {
++                file.copyTo(target.resolve(file.name), overwrite = true)
++            }
++        }
++        check(target.resolve("sqlite3.wasm").exists()) {
++            "sqlite3.wasm missing after extraction"
++        }
++    }
++}
++
++val fetchSqliteWasm =
++    tasks.register<FetchSqliteWasm>("fetchSqliteWasm") {
++        version.set(sqliteWasmVersion)
++        sha256.set(sqliteWasmSha256)
++        outputDir.set(sqliteAssetsDir)
++    }
++
++kotlin.sourceSets.getByName("wasmJsMain") {
++    resources.srcDir(sqliteAssetsDir)
++}
++
++tasks.named("wasmJsProcessResources") {
++    dependsOn(fetchSqliteWasm)
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 2d328914..77d23736 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -94,7 +94,9 @@ private external fun removeShell()
+             }
+         }).catch(() => {});
+         let reloading = false;
++        let hadController = !!navigator.serviceWorker.controller;
+         navigator.serviceWorker.addEventListener('controllerchange', () => {
++            if (!hadController) { hadController = true; return; }
+             // Update apply reloads past the HTTP cache itself.
+             if (window.__metrolistApplying) return;
+             if (reloading) return;
+diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
+new file mode 100644
+index 00000000..ad12a257
+--- /dev/null
++++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
+@@ -0,0 +1,328 @@
++// SQLite worker for Room on web.
++//
++// androidx.sqlite:sqlite-web ships the WebWorkerSQLiteDriver
++// protocol but no worker script or Wasm assets (spike 04);
++// the app supplies this worker. It implements the driver
++// protocol on the official @sqlite.org/sqlite-wasm build,
++// persisting through OPFS. OPFS sync access handles require
++// cross-origin isolation, so the proxy serves COOP
++// same-origin and COEP require-corp; without them open
++// fails.
++//
++// VFS choice is per engine. Chromium keeps the plain OPFS
++// VFS (oo1.OpfsDb, database at the OPFS root). WebKit uses
++// the opfs-sahpool VFS instead: under WebKit the plain
++// VFS's per-file sync-access-handle locking stalls Room's
++// concurrent reader/writer connections until connection
++// acquisition times out and home never publishes, while
++// sahpool's pre-opened handle pool serves them (headless
++// WebKit audit: home published in about 2 s with sahpool,
++// never with the plain VFS). Every iOS browser is WebKit,
++// including Chrome and Firefox shells, whose user agents
++// carry CriOS/FxiOS rather than a Chrome/ token, so the
++// absence of a Chromium token is the WebKit test.
++//
++// Protocol: request  { id, data: { cmd, ... } }
++//           success  { id, data: { ... } }
++//           error    { id, error: "<message>" }
++//           close    one-way, no response
++// Commands: open {fileName} -> {databaseId}
++//           prepare {databaseId, sql} ->
++//             {statementId, parameterCount, columnNames}
++//           step {statementId, bindings} ->
++//             {rows, columnTypes}
++//           close {statementId?, databaseId?}
++//           export {fileName} -> {bytes} (backup export;
++//             not part of the driver protocol, the page
++//             posts it on the same worker so the export
++//             serializes with statements and, on WebKit,
++//             reads through the sahpool that owns the file)
++//
++// Contention: transactions stay short. A write transaction
++// in another tab (or another connection) holds the OPFS
++// file lock, and the sqlite-wasm default busy_timeout of
++// 10 s would block this worker's serialized request queue
++// for that long, starving every queued request behind the
++// contended one -- including the COMMIT that would release
++// the lock when both connections share this worker. So each
++// connection gets a short busy_timeout and a busy request
++// is retried from the tail of the queue with backoff,
++// letting queued requests run first and giving the lock
++// holder time to commit. Only a request that produced no
++// rows is retried, so a retry cannot duplicate a write.
++//
++// Startup: the sqlite-wasm module loads dynamically after
++// the message handler is installed. A static import that
++// fails (bad MIME type, poisoned cache entry) would leave
++// no handler at all and every request would hang until
++// Room's 30 s connection-acquisition timeout, repeating
++// forever with home stuck loading; a failed dynamic load
++// instead answers each request with the load error.
++
++const log = (...args) => console.debug('[sqlite-worker]', ...args);
++
++const isWebKit = /AppleWebKit/.test(navigator.userAgent) &&
++  !/Chrome\/|Chromium\/|Edg\/|OPR\//.test(navigator.userAgent);
++
++const BUSY_TIMEOUT_MS = 250;
++const BUSY_RETRY_BUDGET_MS = 15000;
++const BUSY_RETRY_MIN_MS = 50;
++const BUSY_RETRY_MAX_MS = 500;
++
++let sqlite3 = null;
++const initPromise = (async () => {
++  const { default: sqlite3InitModule } = await import('./sqlite/index.mjs');
++  sqlite3 = await sqlite3InitModule({
++    print: (...a) => log('[sqlite3]', ...a),
++    printErr: (...a) => log('[sqlite3-err]', ...a),
++  });
++  if (isWebKit) {
++    sqlite3.__sahPool = await sqlite3.installOpfsSAHPoolVfs({
++      name: 'opfs-sahpool',
++      directory: '/sahpool',
++      initialCapacity: 16,
++    });
++  }
++  log(
++    'worker init: crossOriginIsolated=' + self.crossOriginIsolated,
++    'sqliteVersion=' + sqlite3.version.libVersion,
++    'vfs=' + (isWebKit ? 'opfs-sahpool' : 'opfs'),
++    'opfs=' + !!(isWebKit
++      ? sqlite3.__sahPool && sqlite3.__sahPool.OpfsSAHPoolDb
++      : sqlite3.oo1.OpfsDb),
++  );
++  return sqlite3;
++})();
++initPromise.catch(() => {});
++
++const databases = new Map(); // databaseId -> { db, path }
++const statements = new Map(); // statementId -> { stmt, databaseId }
++let nextDatabaseId = 1;
++let nextStatementId = 1;
++
++let stepProducedRows = false;
++
++async function importLegacyDatabase(pool, path) {
++  const name = path.split('/').filter(Boolean).pop();
++  let root;
++  let bytes;
++  try {
++    root = await navigator.storage.getDirectory();
++    const handle = await root.getFileHandle(name);
++    bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
++  } catch (err) {
++    if (err && err.name === 'NotFoundError') return;
++    throw err;
++  }
++  if (bytes.length === 0) return;
++  const header = 'SQLite format 3\0';
++  let valid = bytes.length >= 100;
++  for (let i = 0; valid && i < header.length; i++) {
++    if (bytes[i] !== header.charCodeAt(i)) valid = false;
++  }
++  if (!valid) {
++    log('legacy import skipped, bad header:', name, bytes.length);
++    return;
++  }
++  try {
++    await pool.importDb(path, bytes);
++  } catch (err) {
++    log('legacy import deferred:', name,
++      String((err && err.message) || err));
++    return;
++  }
++  try {
++    await root.removeEntry(name);
++    for (const sidecar of [name + '-wal', name + '-shm', name + '-journal']) {
++      try { await root.removeEntry(sidecar); } catch (_) { /* absent */ }
++    }
++  } catch (_) { /* a leftover root file re-imports next open */ }
++  log('legacy import done:', name, bytes.length);
++}
++
++async function exportDatabase(s3, path) {
++  for (const entry of databases.values()) {
++    if (entry.path === path) {
++      try { entry.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { /* no WAL */ }
++      break;
++    }
++  }
++  if (isWebKit) {
++    const pool = s3.__sahPool;
++    if (!pool) throw new Error('opfs-sahpool VFS unavailable');
++    const names = pool.getFileNames().map(
++      (n) => (n.startsWith('/') ? n : '/' + n));
++    if (!names.includes(path)) return null;
++    return new Uint8Array(pool.exportFile(path));
++  }
++  const name = path.split('/').filter(Boolean).pop();
++  try {
++    const root = await navigator.storage.getDirectory();
++    const handle = await root.getFileHandle(name);
++    return new Uint8Array(await (await handle.getFile()).arrayBuffer());
++  } catch (err) {
++    if (err && err.name === 'NotFoundError') return null;
++    throw err;
++  }
++}
++
++async function handle(data) {
++  const s3 = await initPromise;
++  switch (data.cmd) {
++    case 'open': {
++      const path = data.fileName.startsWith('/') ? data.fileName : '/' + data.fileName;
++      let db;
++      if (isWebKit) {
++        const pool = s3.__sahPool;
++        if (!pool || !pool.OpfsSAHPoolDb) {
++          throw new Error('opfs-sahpool VFS unavailable; crossOriginIsolated=' +
++            self.crossOriginIsolated);
++        }
++        await importLegacyDatabase(pool, path);
++        db = new pool.OpfsSAHPoolDb(path);
++      } else {
++        if (!s3.oo1.OpfsDb) {
++          throw new Error('OPFS VFS unavailable (oo1.OpfsDb missing); crossOriginIsolated=' +
++            self.crossOriginIsolated);
++        }
++        db = new s3.oo1.OpfsDb(path);
++      }
++      db.exec('PRAGMA busy_timeout = ' + BUSY_TIMEOUT_MS);
++      const databaseId = nextDatabaseId++;
++      databases.set(databaseId, { db, path });
++      log('open', path, 'databaseId=' + databaseId);
++      return { databaseId };
++    }
++    case 'export': {
++      const path = data.fileName.startsWith('/') ? data.fileName : '/' + data.fileName;
++      const bytes = await exportDatabase(s3, path);
++      if (!bytes) throw new Error('missing');
++      return { __transfer: bytes.buffer, data: { bytes } };
++    }
++    case 'prepare': {
++      const entry = databases.get(data.databaseId);
++      const db = entry && entry.db;
++      if (!db) throw new Error('unknown databaseId ' + data.databaseId);
++      const stmt = db.prepare(data.sql);
++      const statementId = nextStatementId++;
++      statements.set(statementId, { stmt, databaseId: data.databaseId });
++      let columnNames = [];
++      try {
++        columnNames = stmt.getColumnNames() || [];
++      } catch (_) {
++        columnNames = [];
++      }
++      return {
++        statementId,
++        parameterCount: stmt.parameterCount,
++        columnNames,
++      };
++    }
++    case 'step': {
++      const entry = statements.get(data.statementId);
++      if (!entry) throw new Error('unknown statementId ' + data.statementId);
++      const { stmt } = entry;
++      stmt.reset();
++      stmt.clearBindings();
++      const bindings = Array.from(data.bindings || [], (v) => (v === undefined ? null : v));
++      if (bindings.length > 0) stmt.bind(bindings);
++      const rows = [];
++      let columnTypes = [];
++      stepProducedRows = false;
++      try {
++        while (stmt.step()) {
++          stepProducedRows = true;
++          const columnCount = stmt.columnCount;
++          if (rows.length === 0) {
++            columnTypes = [];
++            for (let i = 0; i < columnCount; i++) {
++              columnTypes.push(s3.capi.sqlite3_column_type(stmt.pointer, i));
++            }
++          }
++          const row = [];
++          for (let i = 0; i < columnCount; i++) row.push(stmt.get(i));
++          rows.push(row);
++        }
++      } catch (err) {
++        try { stmt.reset(); } catch (_) { /* keep the busy error */ }
++        throw err;
++      }
++      if (rows.length === 0) {
++        columnTypes = new Array(stmt.columnCount).fill(5);
++      }
++      stmt.reset();
++      return { rows, columnTypes };
++    }
++    case 'close': {
++      if (data.statementId != null) {
++        const entry = statements.get(data.statementId);
++        if (entry) {
++          try { entry.stmt.finalize(); } catch (_) { /* already finalized */ }
++          statements.delete(data.statementId);
++        }
++      }
++      if (data.databaseId != null) {
++        for (const [sid, entry] of statements) {
++          if (entry.databaseId === data.databaseId) {
++            try { entry.stmt.finalize(); } catch (_) { /* ignore */ }
++            statements.delete(sid);
++          }
++        }
++        const entry = databases.get(data.databaseId);
++        if (entry) {
++          entry.db.close();
++          databases.delete(data.databaseId);
++        }
++      }
++      return undefined; // one-way per protocol
++    }
++    default:
++      throw new Error('unknown cmd ' + data.cmd);
++  }
++}
++
++function isBusyError(err) {
++  if (!err) return false;
++  const code = err.resultCode;
++  if (typeof code === 'number' && (code & 0xff) === 5) return true;
++  if (typeof code === 'number' && (code & 0xff) === 6) return true;
++  const message = String(err.message || err);
++  return /database is locked|database table is locked|SQLITE_BUSY|GetSyncHandleError|Access Handles cannot be created/i
++    .test(message);
++}
++
++let queue = Promise.resolve();
++function enqueue(id, data, deadline, delayMs) {
++  queue = queue.then(async () => {
++    try {
++      const result = await handle(data);
++      if (result === undefined) return;
++      if (result && result.__transfer) {
++        self.postMessage({ id, data: result.data }, [result.__transfer]);
++      } else {
++        self.postMessage({ id, data: result });
++      }
++    } catch (err) {
++      const retryable = (data.cmd === 'open' || data.cmd === 'prepare' ||
++        data.cmd === 'export' ||
++        (data.cmd === 'step' && !stepProducedRows)) &&
++        isBusyError(err) && Date.now() < deadline;
++      if (retryable) {
++        log('busy, retrying', data.cmd, 'in', delayMs + 'ms');
++        setTimeout(
++          () => enqueue(id, data, deadline, Math.min(delayMs * 2, BUSY_RETRY_MAX_MS)),
++          delayMs,
++        );
++        return;
++      }
++      const message = String((err && err.message) || err);
++      log('error handling', data && data.cmd, message);
++      self.postMessage({ id, error: message });
++    }
++  });
++}
++
++self.onmessage = (event) => {
++  const { id, data } = event.data;
++  enqueue(id, data, Date.now() + BUSY_RETRY_BUDGET_MS, BUSY_RETRY_MIN_MS);
++};
+-- 
+2.43.0
+
+
