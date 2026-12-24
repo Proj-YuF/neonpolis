@@ -1,8 +1,8 @@
-From ad168a7c05338eb612109760459ccc10c563e958 Mon Sep 17 00:00:00 2001
+From 957d8a6e54f4ef3eb67d9bcd0d4fdcb963368360 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:08:52 +0000
-Subject: [PATCH 087/130] [Web] Checkpoint qualified history while a song plays on
- web
+Subject: [PATCH 087/131] [Web] Checkpoint qualified history while a song plays
+ on web
 
 Local listen history was recorded only when playback
 advanced to another song or stopped. Closing the tab
@@ -45,7 +45,7 @@ index 8c2a62fc..e170d7ef 100644
      suspend fun insert(snapshot: HistorySnapshot)
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index cc27aa62..8af4d580 100644
+index 28456d25..19120513 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -228,6 +228,8 @@ private data class WebQueueCheckpoint(
@@ -147,7 +147,7 @@ index cc27aa62..8af4d580 100644
 +        val previousWrite = pendingHistoryWrite
 +        pendingHistoryWrite = scope.launch {
 +            previousWrite?.join()
-             runCatching {
+             val _ = runCatching {
 -                val playedAt = Clock.System.now()
                  database.withDatabaseTransaction {
                      val dao = database.dao()
@@ -219,5 +219,4 @@ index cc27aa62..8af4d580 100644
              currentSong = song,
 -- 
 2.43.0
-
 

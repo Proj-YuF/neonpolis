@@ -1,7 +1,7 @@
-From 22b288d9945cfcf4ed76f36cbccb79482ec9bbf9 Mon Sep 17 00:00:00 2001
+From e1b703fb5861a9d0aaab3ba873ddf25bdc57febc Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:52:03 +0000
-Subject: [PATCH 084/130] [Web] Add fullscreen lyrics view on web
+Subject: [PATCH 084/131] [Web] Add fullscreen lyrics view on web
 
 Expanded lyrics were fullscreen only inside the app: the
 browser chrome stayed, wide windows had no landscape
@@ -29,14 +29,14 @@ through a no-op actual.
 
 Assisted-By: Meta
 ---
- .../metrolist/shared/ui/mobile/MobileApp.kt   |  5 ++++
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  5 +++
  .../shared/ui/player/LyricsFullscreen.kt      | 11 +++++++
  .../shared/ui/player/PlayerScreen.kt          |  8 +++++
- .../ui/player/LyricsFullscreen.nonWeb.kt      | 12 ++++++++
- .../shared/ui/player/LyricsFullscreen.web.kt  | 29 +++++++++++++++++++
+ .../ui/player/LyricsFullscreen.nonWeb.kt      | 12 +++++++
+ .../shared/ui/player/LyricsFullscreen.web.kt  | 31 +++++++++++++++++++
  .../com/metrolist/shared/web/WebInterop.kt    |  9 ++++++
  webApp/src/wasmJsMain/resources/index.html    |  6 ++++
- 7 files changed, 80 insertions(+)
+ 7 files changed, 82 insertions(+)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.kt
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.nonWeb.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
@@ -113,10 +113,12 @@ index 00000000..d7a800f3
 +) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 new file mode 100644
-index 00000000..ddbb6e09
+index 00000000..d05f3bac
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,31 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.ui.player
 +
 +import androidx.compose.runtime.Composable
@@ -147,10 +149,10 @@ index 00000000..ddbb6e09
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 5de980a7..7c7b66cf 100644
+index effd11b8..085addb2 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -335,6 +335,15 @@ internal external fun jsSetScreenWakeLock(want: Boolean)
+@@ -337,6 +337,15 @@ internal external fun jsSetScreenWakeLock(want: Boolean)
                const p = request.call(el, { navigationUI: 'hide' });
                if (p && p.catch) p.catch(() => plain());
              } catch { plain(); }
@@ -185,5 +187,4 @@ index de20e6ba..eb9e71a2 100644
  #shell .rail{display:none;flex:none;width:96px;flex-direction:column;align-items:center;background:var(--md-sys-color-surface-container);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px)}
 -- 
 2.43.0
-
 

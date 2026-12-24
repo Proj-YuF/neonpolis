@@ -1,7 +1,7 @@
-From b02d75b08c10e597f588be1139404ebd30578d93 Mon Sep 17 00:00:00 2001
+From be187f59f63946fbaaaff2e6290d130934a79369 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 011/130] [Proxy] Add proxy server module
+Subject: [PATCH 011/131] [Proxy] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -1145,7 +1145,7 @@ index 00000000..d665c597
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 new file mode 100644
-index 00000000..1c419720
+index 00000000..9503ccfa
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -0,0 +1,578 @@
@@ -1307,8 +1307,8 @@ index 00000000..1c419720
 +            MediaEntry(
 +                id = id,
 +                videoId = resource.videoId,
-+                mimeType = bootstrap?.mimeType ?: resource.mimeType,
-+                totalBytes = bootstrap?.contentLengthBytes ?: resource.contentLengthBytes,
++                mimeType = bootstrap.mimeType,
++                totalBytes = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
 +                bootstrap = bootstrap,
 +                directUrl = directUrl,
 +                directHeaders = resource.headers,
@@ -2066,5 +2066,4 @@ index f4549ae4..c3d22e1f 100644
  include(":androidApp")
 -- 
 2.43.0
-
 

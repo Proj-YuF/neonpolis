@@ -1,7 +1,8 @@
-From 4a13fcfb9d0890b92b8b42ebc94109f70b432dc6 Mon Sep 17 00:00:00 2001
+From 505005e72cdb217ed52b1f96f42bfc835a2a7ac0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 12:01:01 -0500
-Subject: [PATCH 019/130] [Web] Surface proxy network failures as exceptions on web
+Subject: [PATCH 019/131] [Web] Surface proxy network failures as exceptions on
+ web
 
 A rejected fetch surfaced from the Ktor Js engine as a
 JsException, a Throwable but not an Exception, so every
@@ -56,10 +57,10 @@ index 1cb2b223..ef55ef98 100644
                  if (_uiState.value.currentSong?.id == song.id) {
                      _uiState.value =
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index dce023b7..37d516a7 100644
+index c4a6ac23..03cf2cdf 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -96,6 +96,7 @@ import kotlinx.coroutines.CancellationException
+@@ -98,6 +98,7 @@ import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.SupervisorJob
@@ -67,7 +68,7 @@ index dce023b7..37d516a7 100644
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.emptyFlow
-@@ -231,21 +232,41 @@ class ProxyMusicService(
+@@ -233,21 +234,41 @@ class ProxyMusicService(
          request: Req,
          playlistId: String? = null,
      ): Res {
@@ -119,7 +120,7 @@ index dce023b7..37d516a7 100644
                          )
                      }
              throw error.toException(playlistId)
-@@ -318,7 +339,7 @@ class ProxyMusicService(
+@@ -320,7 +341,7 @@ class ProxyMusicService(
      override suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean): AccountInfo? =
          ensureHello().account.also { lastAccountInfo = it }
  
@@ -128,7 +129,7 @@ index dce023b7..37d516a7 100644
  
      override val sessionStateFlow: Flow<SessionState> = sessionFlow
  
-@@ -690,6 +711,34 @@ class ProxyMusicService(
+@@ -692,6 +713,34 @@ class ProxyMusicService(
              "/api/player",
              PlayerRequest(videoId, formatPreference = "aac", quality = "auto"),
          )
@@ -163,7 +164,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
  
-@@ -788,16 +837,15 @@ class ProxyMusicService(
+@@ -790,16 +839,15 @@ class ProxyMusicService(
              ?.accountKey
              ?.takeIf(String::isNotBlank)
  
@@ -182,7 +183,7 @@ index dce023b7..37d516a7 100644
      }
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -832,9 +880,10 @@ class ProxyMusicService(
+@@ -834,9 +882,10 @@ class ProxyMusicService(
      ): Boolean = false
  
  
@@ -195,7 +196,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun getLibraryUploadSongsResult(
          limit: Int?,
-@@ -846,7 +895,7 @@ class ProxyMusicService(
+@@ -848,7 +897,7 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  
@@ -204,7 +205,7 @@ index dce023b7..37d516a7 100644
  
      override fun getPodcastPages(
          podcastId: String,
-@@ -854,27 +903,27 @@ class ProxyMusicService(
+@@ -856,27 +905,27 @@ class ProxyMusicService(
          initialPage: PodcastPage?,
      ): Flow<PodcastPage> = emptyFlow()
  
@@ -238,7 +239,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun setEpisodeSaved(
          episodeId: String,
-@@ -888,14 +937,13 @@ class ProxyMusicService(
+@@ -890,14 +939,13 @@ class ProxyMusicService(
          playlistSetVideoId: String?,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
  
@@ -256,7 +257,7 @@ index dce023b7..37d516a7 100644
      }
  
      override suspend fun removeSearchHistoryItems(
-@@ -918,21 +966,21 @@ class ProxyMusicService(
+@@ -920,21 +968,21 @@ class ProxyMusicService(
          content: () -> ByteReadChannel,
      ): UploadSongResult = unsupported("Uploads")
  
@@ -281,7 +282,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun renamePlaylist(
          playlistId: String,
-@@ -949,15 +997,15 @@ class ProxyMusicService(
+@@ -951,15 +999,15 @@ class ProxyMusicService(
          image: ByteArray,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
  
@@ -300,7 +301,7 @@ index dce023b7..37d516a7 100644
  
      override fun cachedPlaylistMembership(
          playlistId: String,
-@@ -979,7 +1027,7 @@ class ProxyMusicService(
+@@ -981,7 +1029,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -309,7 +310,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -987,7 +1035,7 @@ class ProxyMusicService(
+@@ -989,7 +1037,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -318,7 +319,7 @@ index dce023b7..37d516a7 100644
  
      override suspend fun addToPlaylist(
          playlistId: String,
-@@ -1021,5 +1069,7 @@ class ProxyMusicService(
+@@ -1023,5 +1071,7 @@ class ProxyMusicService(
          const val CLIENT_HEADER = "X-Metrolist-Client"
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
@@ -351,5 +352,4 @@ index baa9ecfd..7c55ceae 100644
      HttpClient(Js) {
 -- 
 2.43.0
-
 

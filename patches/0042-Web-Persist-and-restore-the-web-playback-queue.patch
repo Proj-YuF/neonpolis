@@ -1,7 +1,7 @@
-From 4de5305c5220c3e0f8c5897ff55202432c8165c5 Mon Sep 17 00:00:00 2001
+From 63c9e36f064652e94e21c7cae665fcb5ab9c0566 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:41:04 +0000
-Subject: [PATCH 042/130] [Web] Persist and restore the web playback queue
+Subject: [PATCH 042/131] [Web] Persist and restore the web playback queue
 
 Persistent queue, resume-on-open, and
 remember-shuffle-and-repeat persisted on web but the
@@ -27,7 +27,7 @@ Assisted-By: Meta
  1 file changed, 134 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index a12dd3d6..66fe709e 100644
+index 72377c31..ff51b93b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.playback.SleepTimerController
@@ -120,7 +120,7 @@ index a12dd3d6..66fe709e 100644
 +        if (signature == lastCheckpointSignature && now - lastCheckpointAtMs < 5_000L) return
 +        lastCheckpointSignature = signature
 +        lastCheckpointAtMs = now
-+        runCatching {
++        val _ = runCatching {
 +            settings.persistentPlaybackState =
 +                checkpointJson.encodeToString(
 +                    WebQueueCheckpoint(
@@ -215,5 +215,4 @@ index a12dd3d6..66fe709e 100644
          val resource = service?.let { runCatching { it.resolveWebPlayback(song.id) }.getOrNull() }
 -- 
 2.43.0
-
 

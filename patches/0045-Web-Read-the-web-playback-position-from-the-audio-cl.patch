@@ -1,7 +1,8 @@
-From 8445880d9cf4122c6406138c3c584b3ce0a89752 Mon Sep 17 00:00:00 2001
+From 54eb1e97e1eb536c0270d2c5781c80c1778a2b24 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:03:48 +0000
-Subject: [PATCH 045/130] [Web] Read the web playback position from the audio clock
+Subject: [PATCH 045/131] [Web] Read the web playback position from the audio
+ clock
 
 The web controller never overrode currentPositionMs, so
 the lyrics clock's live reader returned the polled UI
@@ -23,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 8 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index a07888fd..a7917d5a 100644
+index 75728bea..e22e3cde 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -1063,6 +1063,14 @@ class WebPlaybackController(
@@ -43,5 +44,4 @@ index a07888fd..a7917d5a 100644
          mutablePosition.value = positionMs.coerceAtLeast(0)
 -- 
 2.43.0
-
 

@@ -23,7 +23,7 @@ Every subject carries exactly one category header:
 - `[Brand]` product identity and labelling
 - `[Tests]` test-only changes
 
-130 patches:
+131 patches:
 
 - `0001-Metrolist-Add-account-DTOs-and-session-state-surface.patch` [Metrolist] Add account DTOs and session-state surface
 - `0002-Metrolist-Extract-MusicService-interface-from-reposi.patch` [Metrolist] Extract MusicService interface from repository
@@ -155,3 +155,4 @@ Every subject carries exactly one category header:
 - `0128-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
 - `0129-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
 - `0130-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
+- `0131-Metrolist-Fix-upstream-Kotlin-warnings.patch` [Metrolist] Fix upstream Kotlin warnings

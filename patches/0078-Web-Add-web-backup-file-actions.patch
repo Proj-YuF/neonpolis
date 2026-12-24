@@ -1,7 +1,7 @@
-From 4e9aeb5bd5219e1f3416f5ce122cd96e25300a75 Mon Sep 17 00:00:00 2001
+From 04e6ab3a4d778a95b5c5bc764f1ed844a09a9467 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 078/130] [Web] Add web backup file actions
+Subject: [PATCH 078/131] [Web] Add web backup file actions
 
 The web backup page was a reimplementation that kept only
 create and restore. Android's screen also shares the
@@ -72,7 +72,7 @@ index 32fa34bc..5d9da911 100644
   * Room over the sqlite-web worker driver, persisting to
   * OPFS (spike 04). The worker script and sqlite-wasm assets
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
-index a23ef846..c7a6862f 100644
+index a23ef846..48aec51b 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 @@ -2,10 +2,23 @@
@@ -243,7 +243,7 @@ index a23ef846..c7a6862f 100644
 +        return Result.failure(error)
 +    } finally {
 +        for (index in 0 until picked.candidateCount) {
-+            runCatching { jsDeleteWebDatabase("foreign-import-$index.db".toJsString()) }
++            val _ = runCatching { jsDeleteWebDatabase("foreign-import-$index.db".toJsString()) }
 +        }
 +    }
 +}
@@ -710,7 +710,7 @@ index 00000000..a502ee72
 +        Result.failure(ImportException(ImportErrorKey.Generic))
 +    }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 19545695..3721bc41 100644
+index 9315e3e1..6a70e20a 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -572,6 +572,7 @@ private fun WebApp() {
@@ -722,10 +722,10 @@ index 19545695..3721bc41 100644
              }
          },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 5f3b3d8d..a40eb91b 100644
+index 3bd7328f..f6cb9ade 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
+@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
  import androidx.compose.material3.Text
  import androidx.compose.material3.TextButton
  import androidx.compose.runtime.Composable
@@ -733,7 +733,7 @@ index 5f3b3d8d..a40eb91b 100644
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -28,6 +29,7 @@ import com.metrolist.shared.backup.BackupPlatform
+@@ -30,6 +31,7 @@ import com.metrolist.shared.backup.BackupPlatform
  import com.metrolist.shared.backup.BackupValidationException
  import com.metrolist.shared.backup.BackupValidationFailure
  import com.metrolist.shared.backup.defaultBackupFilename
@@ -741,7 +741,7 @@ index 5f3b3d8d..a40eb91b 100644
  import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
  import com.metrolist.shared.backup.requireSupportedFormat
  import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
-@@ -35,6 +37,7 @@ import com.metrolist.shared.backup.withLegacyArtistNameAliases
+@@ -37,6 +39,7 @@ import com.metrolist.shared.backup.withLegacyArtistNameAliases
  import com.metrolist.shared.db.DATABASE_VERSION
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.generated.resources.Res
@@ -749,7 +749,7 @@ index 5f3b3d8d..a40eb91b 100644
  import com.metrolist.shared.generated.resources.backup_filename_prefix
  import com.metrolist.shared.generated.resources.calculating
  import com.metrolist.shared.generated.resources.cancel
-@@ -43,6 +46,7 @@ import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
+@@ -45,6 +48,7 @@ import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
  import com.metrolist.shared.generated.resources.downloaded_songs
  import com.metrolist.shared.generated.resources.downloads
  import com.metrolist.shared.generated.resources.error_unknown
@@ -757,7 +757,7 @@ index 5f3b3d8d..a40eb91b 100644
  import com.metrolist.shared.generated.resources.settings_storage_summary
  import com.metrolist.shared.generated.resources.storage
  import com.metrolist.shared.generated.resources.web_storage_database
-@@ -50,6 +54,7 @@ import com.metrolist.shared.generated.resources.web_storage_imported_font
+@@ -52,6 +56,7 @@ import com.metrolist.shared.generated.resources.web_storage_imported_font
  import com.metrolist.shared.generated.resources.web_storage_playlist_covers
  import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.canEdit
@@ -765,7 +765,7 @@ index 5f3b3d8d..a40eb91b 100644
  import com.metrolist.shared.playlist.removeStoredPlaylistCover
  import com.metrolist.shared.playlist.setStoredPlaylistCover
  import com.metrolist.shared.playlist.uploadStoredPlaylistCover
-@@ -61,7 +66,14 @@ import com.metrolist.shared.ui.components.PopupVisibility
+@@ -63,7 +68,14 @@ import com.metrolist.shared.ui.components.PopupVisibility
  import com.metrolist.shared.ui.settings.BackupRestorePage
  import com.metrolist.shared.ui.settings.BackupRestoreStatus
  import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
@@ -780,7 +780,7 @@ index 5f3b3d8d..a40eb91b 100644
  import com.metrolist.shared.web.WebFileTooLargeException
  import com.metrolist.shared.web.WebStorageUsage
  import com.metrolist.shared.web.clearWebDownloads
-@@ -69,16 +81,24 @@ import com.metrolist.shared.web.deleteWebOpfsFile
+@@ -71,16 +83,24 @@ import com.metrolist.shared.web.deleteWebOpfsFile
  import com.metrolist.shared.web.discardPendingWebRestore
  import com.metrolist.shared.web.downloadWebFile
  import com.metrolist.shared.web.exportWebBackup
@@ -805,7 +805,7 @@ index 5f3b3d8d..a40eb91b 100644
  import org.jetbrains.compose.resources.getString
  import org.jetbrains.compose.resources.stringResource
  import org.jetbrains.skia.Bitmap
-@@ -92,6 +112,7 @@ import kotlin.uuid.Uuid
+@@ -94,6 +114,7 @@ import kotlin.uuid.Uuid
  
  private const val MAX_PLAYLIST_COVER_BYTES = 16L * 1024L * 1024L
  private const val MAX_METRO_EQ_PROFILE_BYTES = 1_000_000L
@@ -813,7 +813,7 @@ index 5f3b3d8d..a40eb91b 100644
  private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
  
  private val backupJson = Json { ignoreUnknownKeys = true }
-@@ -326,12 +347,35 @@ private fun StorageUsageRow(
+@@ -330,12 +351,35 @@ private fun StorageUsageRow(
      }
  }
  
@@ -850,7 +850,7 @@ index 5f3b3d8d..a40eb91b 100644
  
      fun exportBackup() {
          if (busy) return
-@@ -340,17 +384,7 @@ fun WebBackupRestoreSettingsPage() {
+@@ -344,17 +388,7 @@ fun WebBackupRestoreSettingsPage() {
          status = BackupRestoreStatus.BUSY
          scope.launch {
              try {
@@ -869,7 +869,7 @@ index 5f3b3d8d..a40eb91b 100644
                  status =
                      if (exportWebBackup(fileName, manifest, settingsBytes)) {
                          BackupRestoreStatus.BACKUP_CREATED
-@@ -368,6 +402,60 @@ fun WebBackupRestoreSettingsPage() {
+@@ -372,6 +406,60 @@ fun WebBackupRestoreSettingsPage() {
          }
      }
  
@@ -930,7 +930,7 @@ index 5f3b3d8d..a40eb91b 100644
      fun importBackup() {
          if (busy) return
          busy = true
-@@ -443,12 +531,44 @@ fun WebBackupRestoreSettingsPage() {
+@@ -447,12 +535,44 @@ fun WebBackupRestoreSettingsPage() {
              .verticalScroll(rememberScrollState())
              .padding(bottom = LocalSettingsPageBottomPadding.current),
      ) {
@@ -1080,5 +1080,4 @@ index ad12a257..f1240881 100644
        const bytes = await exportDatabase(s3, path);
 -- 
 2.43.0
-
 

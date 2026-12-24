@@ -1,7 +1,8 @@
-From bb098186efff0ef2db2194ec36b1ec389d9cc24f Mon Sep 17 00:00:00 2001
+From 9a0ceef18cdc7f10b25580686e506aeff9b3c6f5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:30:06 +0000
-Subject: [PATCH 018/130] [Proxy] Expire idle proxy sessions without new requests
+Subject: [PATCH 018/131] [Proxy] Expire idle proxy sessions without new
+ requests
 
 Session eviction only ran when a new request created or
 looked up a session, so in a quiet period idle sessions
@@ -156,7 +157,7 @@ index 446974fd..5672ba76 100644
  
      suspend fun <T> withCookie(block: suspend () -> T): T = session.withCookie(ctx.cookie, block)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index 19b9fa94..b5f20d23 100644
+index b01d0b8a..08c72496 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -69,6 +69,9 @@ private const val MAX_MEDIA_TOKEN_CHARS: Int = 512
@@ -759,5 +760,4 @@ index 00000000..ecf8ed8f
 +}
 -- 
 2.43.0
-
 

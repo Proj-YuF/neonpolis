@@ -1,7 +1,8 @@
-From 5d9fa0602948af04ebacf1ceabe406d88727f22d Mon Sep 17 00:00:00 2001
+From 9b44745f68986a890958c1cf3b9b69a04f535b27 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 007/130] [Metrolist] Keep upstream common code off transport types
+Subject: [PATCH 007/131] [Metrolist] Keep upstream common code off transport
+ types
 
 Upstream common code reached for the direct repository,
 and the playlist parser. RemoteApi takes the
@@ -73,5 +74,4 @@ index 80a0d76b..ce655730 100644
 +    customPlaylistCover.matchEntire(url.substringBefore('?').substringBefore('#'))?.groupValues?.get(1)
 -- 
 2.43.0
-
 

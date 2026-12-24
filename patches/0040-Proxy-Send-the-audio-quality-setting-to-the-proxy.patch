@@ -1,7 +1,7 @@
-From 5b00cd7bbfa9c8d38c6ec849428d563b448df54a Mon Sep 17 00:00:00 2001
+From defa76e2ed9491440b8e3f09c9eaac777435b41c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:52 +0000
-Subject: [PATCH 040/130] [Proxy] Send the audio-quality setting to the proxy
+Subject: [PATCH 040/131] [Proxy] Send the audio-quality setting to the proxy
 
 Player audio quality persisted on web but resolution
 hardcoded quality auto in an AAC container, so Low and
@@ -231,10 +231,10 @@ index 00000000..4246c420
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index fcb50c5d..aa397ec7 100644
+index 2b533cb9..92703ca6 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -93,6 +93,7 @@ import com.metrolist.shared.platform.UnsupportedFeatureException
+@@ -95,6 +95,7 @@ import com.metrolist.shared.platform.UnsupportedFeatureException
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.web.DevicePoMinter
  import com.metrolist.shared.web.WebLocalStorage
@@ -242,7 +242,7 @@ index fcb50c5d..aa397ec7 100644
  import com.metrolist.shared.web.jsNavigatorLanguage
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
  import io.ktor.client.HttpClient
-@@ -743,11 +744,21 @@ class ProxyMusicService(
+@@ -745,11 +746,21 @@ class ProxyMusicService(
              ).value
          }
  
@@ -279,10 +279,10 @@ index e077e833..6f200d5f 100644
      }
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index dd962874..dd7b5f46 100644
+index 3db7cfc7..a773c0b9 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -28,6 +28,16 @@ internal external fun jsNavigatorLanguage(): JsString
+@@ -30,6 +30,16 @@ internal external fun jsNavigatorLanguage(): JsString
  @JsFun("() => (window.navigator.languages || []).join(',')")
  internal external fun jsNavigatorLanguages(): JsString
  
@@ -301,5 +301,4 @@ index dd962874..dd7b5f46 100644
  
 -- 
 2.43.0
-
 

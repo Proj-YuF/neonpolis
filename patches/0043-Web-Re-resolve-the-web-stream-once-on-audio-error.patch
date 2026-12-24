@@ -1,7 +1,7 @@
-From 73b32deed1eb56d8c583b60101d39e5837bcedfd Mon Sep 17 00:00:00 2001
+From 14df931e06fbce723adf152385f9a8ff95648dee Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:33:31 +0000
-Subject: [PATCH 043/130] [Web] Re-resolve the web stream once on audio error
+Subject: [PATCH 043/131] [Web] Re-resolve the web stream once on audio error
 
 Proxy media tokens expire, cache entries are evicted
 under budget pressure, and a proxy restart invalidates
@@ -28,7 +28,7 @@ Assisted-By: Meta
  1 file changed, 42 insertions(+), 2 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 66fe709e..f84b62dd 100644
+index ff51b93b..086353be 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -186,6 +186,10 @@ class WebPlaybackController(
@@ -105,5 +105,4 @@ index 66fe709e..f84b62dd 100644
                  ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
 -- 
 2.43.0
-
 

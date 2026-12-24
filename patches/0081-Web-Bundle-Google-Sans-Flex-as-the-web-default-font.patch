@@ -1,7 +1,7 @@
-From 99db9c02deb09147754850d178813c02c06a6fd4 Mon Sep 17 00:00:00 2001
+From 0f4e27e1e342c7ccfef83121ba1b66ec0c0d6ab3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:32:48 +0000
-Subject: [PATCH 081/130] [Web] Bundle Google Sans Flex as the web default font
+Subject: [PATCH 081/131] [Web] Bundle Google Sans Flex as the web default font
 
 The web host rendered typography in the platform default
 family, and the Fonts settings page only offered custom
@@ -218,7 +218,7 @@ index 6916c138..6fffe1b9 100644
              id = "iosFontChoose",
              title = chooseTitle,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
-index b9ad680c..de7a2f22 100644
+index b6db33cb..297db27d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 @@ -3,7 +3,10 @@ package com.metrolist.shared.ui.theme
@@ -290,10 +290,10 @@ index b9ad680c..de7a2f22 100644
      private var loadingRevision = -1L
  
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index cc18b945..7e6422d7 100644
+index 204c2165..5afc7e82 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.asSkiaBitmap
+@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.asSkiaBitmap
  import androidx.compose.ui.text.font.FontFamily
  import androidx.compose.ui.text.intl.Locale
  import androidx.compose.ui.text.intl.LocaleList
@@ -302,7 +302,7 @@ index cc18b945..7e6422d7 100644
  import com.metrolist.shared.web.jsNavigatorLanguages
  import com.metrolist.shared.web.jsPublishShellTheme
  import com.metrolist.shared.web.jsPrefersReducedMotion
-@@ -108,9 +110,22 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
+@@ -110,9 +112,22 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
          "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
          "}"
  actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
@@ -4463,5 +4463,4 @@ index 0a31b251..75d02f36 100644
  // Deploy stamps one entry per shell/bundle/Wasm file in
 -- 
 2.43.0
-
 

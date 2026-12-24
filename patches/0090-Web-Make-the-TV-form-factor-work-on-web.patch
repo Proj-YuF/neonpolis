@@ -1,7 +1,7 @@
-From d47372424f588e9a204c6d883254586fc8353434 Mon Sep 17 00:00:00 2001
+From f8a64c46e968bb35f20ec4aa85a7f88db8e05ddf Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 06:27:21 +0000
-Subject: [PATCH 090/130] [Web] Make the TV form factor work on web
+Subject: [PATCH 090/131] [Web] Make the TV form factor work on web
 
 The Appearance override could select the television
 layout on web, but MobileApp never provided LocalIsTv,
@@ -385,7 +385,7 @@ index a31130d5..7b23e223 100644
  @Composable
  fun Modifier.tvCaptionInset(): Modifier = if (LocalIsTv.current) padding(horizontal = 8.dp) else this
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 3721bc41..bf5b0479 100644
+index 6a70e20a..863e6585 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -52,6 +52,8 @@ import com.metrolist.shared.state.SongLikeState
@@ -488,5 +488,4 @@ index 3721bc41..bf5b0479 100644
      val usesDirectionalNavigation =
 -- 
 2.43.0
-
 

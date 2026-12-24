@@ -1,7 +1,7 @@
-From 6460f3490a0b8898942fa6809eb653bb2ce3d91a Mon Sep 17 00:00:00 2001
+From 80aeffac9784c4b243f2ab6c45d082f0134cdb95 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 098/130] [Web] Add web diagnostics log
+Subject: [PATCH 098/131] [Web] Add web diagnostics log
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -70,17 +70,18 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-index c10b184b..2c98dbdc 100644
+index 4568763d..e76a45bb 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-@@ -1,5 +1,6 @@
+@@ -2,6 +2,7 @@
+ 
  package com.metrolist.shared.utils
  
 +import com.metrolist.shared.web.WebDiagnosticsLog
  import com.metrolist.shared.web.jsConsoleDebug
  import com.metrolist.shared.web.jsConsoleError
  import com.metrolist.shared.web.jsConsoleInfo
-@@ -10,24 +11,36 @@ actual object Logger {
+@@ -12,24 +13,36 @@ actual object Logger {
      actual fun d(
          tag: String,
          message: String,
@@ -148,5 +149,4 @@ index 00000000..896fdfde
 +}
 -- 
 2.43.0
-
 

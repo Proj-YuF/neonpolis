@@ -1,7 +1,7 @@
-From 1f0c29630ef109c7442f86db421fb1de59495140 Mon Sep 17 00:00:00 2001
+From b59947e61c325ebb7b1539fa5b7a6d78bb01142d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 015/130] [Web] Add webApp host module
+Subject: [PATCH 015/131] [Web] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -95,10 +95,10 @@ index c3d22e1f..ca24dd04 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 4e080316..87205aa5 100644
+index 4735490f..055c1ac2 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -31,6 +31,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
+@@ -33,6 +33,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
  import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
  import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
  import com.metrolist.shared.api.proxy.LikeVideoRequest
@@ -106,7 +106,7 @@ index 4e080316..87205aa5 100644
  import com.metrolist.shared.api.proxy.PlayerRequest
  import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
  import com.metrolist.shared.api.proxy.PlaylistPageDto
-@@ -61,6 +62,7 @@ import com.metrolist.shared.model.BrowsePageData
+@@ -63,6 +64,7 @@ import com.metrolist.shared.model.BrowsePageData
  import com.metrolist.shared.model.EpisodeItem
  import com.metrolist.shared.model.HomePageData
  import com.metrolist.shared.model.HomeSection
@@ -114,7 +114,7 @@ index 4e080316..87205aa5 100644
  import com.metrolist.shared.model.ItemsPage
  import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.PodcastItem
-@@ -682,6 +684,15 @@ class ProxyMusicService(
+@@ -684,6 +686,15 @@ class ProxyMusicService(
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
  
@@ -18794,5 +18794,4 @@ HcmV?d00001
 
 -- 
 2.43.0
-
 

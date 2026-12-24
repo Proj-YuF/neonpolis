@@ -1,7 +1,7 @@
-From 85e92262fdd8a53879774a8d3761c0e5788aacd2 Mon Sep 17 00:00:00 2001
+From c0cf75ef09f6207812aae7e8abe913065426e771 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:16 +0000
-Subject: [PATCH 021/130] [Proxy] Carry podcasts over the proxy
+Subject: [PATCH 021/131] [Proxy] Carry podcasts over the proxy
 
 Podcast pages never loaded on web. Search, home, and the
 library all surface podcasts, and the podcast route exists,
@@ -39,8 +39,8 @@ Assisted-By: Meta
  .../main/kotlin/com/metrolist/proxy/Main.kt   | 152 ++++++++++++++++++
  .../com/metrolist/proxy/PodcastProxyTest.kt   | 102 ++++++++++++
  .../shared/api/proxy/ProxyContract.kt         |  71 ++++++++
- .../metrolist/shared/api/ProxyMusicService.kt | 119 ++++++++++++--
- 4 files changed, 429 insertions(+), 15 deletions(-)
+ .../metrolist/shared/api/ProxyMusicService.kt | 118 ++++++++++++--
+ 4 files changed, 428 insertions(+), 15 deletions(-)
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PodcastProxyTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
@@ -466,10 +466,10 @@ index 6ae0a735..31f5d382 100644
 +typealias SetEpisodeSavedResponse = ValueResponse<String>
 +typealias GetNewPodcastEpisodesResponse = List<SongItem>
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index a5e4f55b..54f52c3f 100644
+index 8e490f82..1031e6ea 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -19,10 +19,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
+@@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
  import com.metrolist.shared.api.proxy.GetBrowseShelfContinuationRequest
  import com.metrolist.shared.api.proxy.GetHomePageDataRequest
  import com.metrolist.shared.api.proxy.GetHomeSectionsContinuationRequest
@@ -486,7 +486,7 @@ index a5e4f55b..54f52c3f 100644
  import com.metrolist.shared.api.proxy.GetSearchSuggestionsRequest
  import com.metrolist.shared.api.proxy.GetSearchSummaryRequest
  import com.metrolist.shared.api.proxy.GetSongAlbumRequest
-@@ -34,6 +40,7 @@ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
+@@ -36,6 +42,7 @@ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
  import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
  import com.metrolist.shared.api.proxy.LikeVideoRequest
  import com.metrolist.shared.api.proxy.LyricsRequest
@@ -494,7 +494,7 @@ index a5e4f55b..54f52c3f 100644
  import com.metrolist.shared.api.proxy.PlayerRequest
  import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
  import com.metrolist.shared.api.proxy.PlaylistPageDto
-@@ -44,10 +51,13 @@ import com.metrolist.shared.api.proxy.ProxyErrorCodes
+@@ -46,10 +53,13 @@ import com.metrolist.shared.api.proxy.ProxyErrorCodes
  import com.metrolist.shared.api.proxy.ProxyException
  import com.metrolist.shared.api.proxy.ResolveSongAlbumRequest
  import com.metrolist.shared.api.proxy.SaveAlbumToLibraryRequest
@@ -508,7 +508,7 @@ index a5e4f55b..54f52c3f 100644
  import com.metrolist.shared.api.proxy.StartArtistRadioRequest
  import com.metrolist.shared.api.proxy.StartRadioQueueRequest
  import com.metrolist.shared.api.proxy.StartRadioRequest
-@@ -101,7 +111,6 @@ import kotlinx.coroutines.SupervisorJob
+@@ -103,7 +113,6 @@ import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.MutableStateFlow
@@ -516,7 +516,7 @@ index a5e4f55b..54f52c3f 100644
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
-@@ -954,54 +963,134 @@ class ProxyMusicService(
+@@ -956,54 +965,133 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  
@@ -624,7 +624,6 @@ index a5e4f55b..54f52c3f 100644
 +                "markEpisodePlayed",
 +                MarkEpisodePlayedRequest(feedbackToken, podcastId),
 +            )
-+            Unit
 +        }
  
      override suspend fun setEpisodeSaved(
@@ -667,5 +666,4 @@ index a5e4f55b..54f52c3f 100644
  
 -- 
 2.43.0
-
 

@@ -1,7 +1,7 @@
-From 95270e52450613530f12452ffdbe5c1a7e291206 Mon Sep 17 00:00:00 2001
+From c6055a3b178d86917c4806ee362c42f50c677b84 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 074/130] [Web] Add web settings and backup pages
+Subject: [PATCH 074/131] [Web] Add web settings and backup pages
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -311,10 +311,10 @@ index 69c6e3f2..6916c138 100644
  @Suppress("UNUSED_PARAMETER")
  actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 7a322cd4..5f3b3d8d 100644
+index 22c5b244..3bd7328f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-@@ -64,6 +64,7 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
+@@ -66,6 +66,7 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
  import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
  import com.metrolist.shared.web.WebFileTooLargeException
  import com.metrolist.shared.web.WebStorageUsage
@@ -322,7 +322,7 @@ index 7a322cd4..5f3b3d8d 100644
  import com.metrolist.shared.web.deleteWebOpfsFile
  import com.metrolist.shared.web.discardPendingWebRestore
  import com.metrolist.shared.web.downloadWebFile
-@@ -210,6 +211,7 @@ fun WebStorageSettingsPage(
+@@ -214,6 +215,7 @@ fun WebStorageSettingsPage(
      database: MusicDatabase,
      onDownloads: () -> Unit,
  ) {
@@ -330,7 +330,7 @@ index 7a322cd4..5f3b3d8d 100644
      val formatFileSize = rememberFileSizeFormatter()
      val scope = rememberCoroutineScope()
      var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
-@@ -290,6 +292,7 @@ fun WebStorageSettingsPage(
+@@ -294,6 +296,7 @@ fun WebStorageSettingsPage(
                          scope.launch {
                              try {
                                  clearDownloads(database)
@@ -340,5 +340,4 @@ index 7a322cd4..5f3b3d8d 100644
                                  throw error
 -- 
 2.43.0
-
 

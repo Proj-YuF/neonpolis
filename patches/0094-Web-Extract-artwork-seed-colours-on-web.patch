@@ -1,7 +1,7 @@
-From 2096d59f71ff466234fbb3d2d1643a4fcc08ebf7 Mon Sep 17 00:00:00 2001
+From fc259ee591b0e67df5ff2b7c14b888711674adf6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:25:38 +0000
-Subject: [PATCH 094/130] [Web] Extract artwork seed colours on web
+Subject: [PATCH 094/131] [Web] Extract artwork seed colours on web
 
 The web ThemeColorExtractor returned the default theme colour
 and the player platform service returned no artwork colours,
@@ -22,10 +22,10 @@ Assisted-By: Meta
  2 files changed, 60 insertions(+), 32 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 6ead5ff7..e0fc0069 100644
+index 2db9d41a..991eeca1 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -28,14 +28,52 @@ import org.jetbrains.skia.impl.use
+@@ -30,14 +30,52 @@ import org.jetbrains.skia.impl.use
  @Composable
  internal actual fun rememberReducedMotion(): Boolean = remember { jsPrefersReducedMotion() }
  
@@ -84,7 +84,7 @@ index 6ead5ff7..e0fc0069 100644
  }
  
  @Composable
-@@ -56,7 +94,6 @@ internal actual fun systemLocaleList(): LocaleList =
+@@ -58,7 +96,6 @@ internal actual fun systemLocaleList(): LocaleList =
      }
  
  @Composable
@@ -92,7 +92,7 @@ index 6ead5ff7..e0fc0069 100644
  actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
      val choice = Settings.shared.webFontChoice
      LaunchedEffect(Unit) { WebFontManager.loadImportedFont() }
-@@ -108,23 +145,3 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
+@@ -110,23 +147,3 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
          "\"onSurfaceVariant\":\"${onSurfaceVariant.toShellHex()}\"," +
          "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
          "}"
@@ -117,7 +117,7 @@ index 6ead5ff7..e0fc0069 100644
 -        }
 -}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index a64ed82e..6e04dbd9 100644
+index 5f4a4a63..e27c99da 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -27,6 +27,8 @@ import coil3.SingletonImageLoader
@@ -173,5 +173,4 @@ index a64ed82e..6e04dbd9 100644
  
 -- 
 2.43.0
-
 

@@ -1,7 +1,8 @@
-From 4906256ec2eaff677c963cba13e0ebfc6e423993 Mon Sep 17 00:00:00 2001
+From 55b3cad79412b1184cb4dfd993578f67a59a1d33 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:31:27 +0000
-Subject: [PATCH 061/130] [Web] Seed the initial tab from the URL fragment on web
+Subject: [PATCH 061/131] [Web] Seed the initial tab from the URL fragment on
+ web
 
 A cold #library deep link booted the home tab, which
 notified its fragment and rewrote the URL to #home,
@@ -66,7 +67,7 @@ index 289ccb5e..fb7b0021 100644
                  }
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ff60cd69..7a9087d4 100644
+index 8d72dc77..4a2300d7 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -386,13 +386,16 @@ private fun WebApp() {
@@ -105,5 +106,4 @@ index ff60cd69..7a9087d4 100644
          database = database,
 -- 
 2.43.0
-
 

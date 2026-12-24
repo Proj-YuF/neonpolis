@@ -1,7 +1,7 @@
-From 15155e50ea46942cc6d4fa80bf92070e67c52091 Mon Sep 17 00:00:00 2001
+From e0d1a54172360d510f1a3b6034b0d8143cf2dae5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 010/130] [Web] Add webMain actuals
+Subject: [PATCH 010/131] [Web] Add webMain actuals
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -49,8 +49,8 @@ Assisted-By: Meta
  .../com/metrolist/shared/cast/Cast.web.kt     |  15 ++
  .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
- .../shared/deviceconnect/DeviceConnect.web.kt |  98 ++++++++++++
- .../shared/discord/DiscordPlatform.web.kt     |  12 ++
+ .../shared/deviceconnect/DeviceConnect.web.kt | 100 ++++++++++++
+ .../shared/discord/DiscordPlatform.web.kt     |  14 ++
  .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
  .../shared/network/HttpClientProvider.web.kt  |  35 +++++
  .../platform/PlatformCapabilities.web.kt      |  30 ++++
@@ -59,34 +59,34 @@ Assisted-By: Meta
  .../shared/remoteapi/RemoteApiServer.web.kt   |  21 +++
  .../shared/settings/PlatformSettings.web.kt   | 113 ++++++++++++++
  .../settings/PlayerCollapseButtonDefault.kt   |   3 +
- .../shared/state/ContentRegionLocale.web.kt   |  21 +++
+ .../shared/state/ContentRegionLocale.web.kt   |  23 +++
  .../ui/components/SwipeGestureHandler.web.kt  |  32 ++++
- .../shared/ui/components/TrackMarquee.web.kt  |  17 +++
+ .../shared/ui/components/TrackMarquee.web.kt  |  17 ++
  .../lyrics/LyricsDisplaySync.web.kt           |  14 ++
  .../shared/ui/crash/CrashScreenshots.web.kt   |   6 +
  .../shared/ui/crash/CrashTime.web.kt          |  22 +++
- .../shared/ui/haptics/HapticFeedback.web.kt   |  20 +++
+ .../shared/ui/haptics/HapticFeedback.web.kt   |  19 +++
  .../shared/ui/mobile/MobileVideo.web.kt       |  31 ++++
  .../shared/ui/settings/IosSettingsHost.web.kt |  42 +++++
- .../ui/statistics/StatisticsFormatter.web.kt  |  38 +++++
- .../com/metrolist/shared/ui/theme/WebTheme.kt |  45 ++++++
- .../shared/ui/utils/AppDiagnostics.web.kt     |  14 ++
+ .../ui/statistics/StatisticsFormatter.web.kt  |  40 +++++
+ .../com/metrolist/shared/ui/theme/WebTheme.kt |  47 ++++++
+ .../shared/ui/utils/AppDiagnostics.web.kt     |  16 ++
  .../shared/ui/utils/BlurCompat.web.kt         |  45 ++++++
  .../shared/ui/utils/Clipboard.web.kt          |   8 +
  .../shared/ui/wrapped/WrappedAudio.web.kt     |  38 +++++
  .../shared/utils/BlockScreenshots.web.kt      |   6 +
- .../shared/utils/LocaleNumberFormat.web.kt    |   7 +
- .../com/metrolist/shared/utils/Logger.web.kt  |  34 +++++
+ .../shared/utils/LocaleNumberFormat.web.kt    |   9 ++
+ .../com/metrolist/shared/utils/Logger.web.kt  |  36 +++++
  .../shared/utils/PlatformCrypto.web.kt        |  94 ++++++++++++
- .../shared/utils/PlatformUtils.web.kt         |  42 +++++
- .../shared/utils/SearchNormalization.web.kt   |  10 ++
- .../shared/utils/SystemCountry.web.kt         |  13 ++
+ .../shared/utils/PlatformUtils.web.kt         |  44 ++++++
+ .../shared/utils/SearchNormalization.web.kt   |  12 ++
+ .../shared/utils/SystemCountry.web.kt         |  15 ++
  .../shared/utils/WebCookieUtils.web.kt        |   3 +
- .../com/metrolist/shared/web/WebInterop.kt    | 143 ++++++++++++++++++
+ .../com/metrolist/shared/web/WebInterop.kt    | 145 ++++++++++++++++++
  .../extraction/models/ProgressiveAudio.web.kt |   3 +
- .../playback/PlaybackLogPlatform.web.kt       |  13 ++
+ .../playback/PlaybackLogPlatform.web.kt       |  15 ++
  .../playback/SabrBootstrapHandle.web.kt       |  20 +++
- 41 files changed, 1252 insertions(+)
+ 41 files changed, 1277 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
@@ -211,10 +211,12 @@ index 00000000..d86439de
 +        .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 new file mode 100644
-index 00000000..c3121678
+index 00000000..9724c100
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,100 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.deviceconnect
 +
 +import com.metrolist.shared.api.UnsupportedFeatureException
@@ -315,10 +317,12 @@ index 00000000..c3121678
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
 new file mode 100644
-index 00000000..155224ea
+index 00000000..cc033a11
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/discord/DiscordPlatform.web.kt
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,14 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.discord
 +
 +import com.metrolist.shared.utils.openUrl
@@ -686,10 +690,12 @@ index 00000000..c81edc94
 +internal actual val defaultShowPlayerCollapseButton: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
 new file mode 100644
-index 00000000..cb19ac9b
+index 00000000..97cef11d
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,23 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.state
 +
 +import com.metrolist.shared.web.jsCanonicalLocale
@@ -834,10 +840,10 @@ index 00000000..668711a3
 +): String = jsFormatCrashTime(timestamp.toDouble(), includeDate).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
 new file mode 100644
-index 00000000..85ecf81e
+index 00000000..fd2461c2
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/haptics/HapticFeedback.web.kt
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,19 @@
 +package com.metrolist.shared.ui.haptics
 +
 +import androidx.compose.runtime.Composable
@@ -855,7 +861,6 @@ index 00000000..85ecf81e
 +                    else -> 10
 +                }
 +            jsVibrate(ms)
-+            Unit
 +        }
 +    }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/mobile/MobileVideo.web.kt
@@ -945,10 +950,12 @@ index 00000000..25c602e3
 +actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
 new file mode 100644
-index 00000000..2ba9a1d4
+index 00000000..f2dd11ca
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,40 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.ui.statistics
 +
 +import com.metrolist.shared.web.jsFirstDayOfWeek
@@ -989,10 +996,12 @@ index 00000000..2ba9a1d4
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 new file mode 100644
-index 00000000..2c9f8cde
+index 00000000..394872f6
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,47 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.ui.theme
 +
 +import androidx.compose.runtime.Composable
@@ -1040,10 +1049,12 @@ index 00000000..2c9f8cde
 +    FontFamily.Default
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt
 new file mode 100644
-index 00000000..a064f767
+index 00000000..af234fb9
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/AppDiagnostics.web.kt
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,16 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.ui.utils
 +
 +import com.metrolist.shared.BuildConfig
@@ -1181,10 +1192,12 @@ index 00000000..a1ab7fc9
 +actual fun BlockScreenshots() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
 new file mode 100644
-index 00000000..47078c3a
+index 00000000..2b7a3eb1
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,9 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.utils
 +
 +import com.metrolist.shared.web.jsDecimalSeparator
@@ -1194,10 +1207,12 @@ index 00000000..47078c3a
 +    jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 new file mode 100644
-index 00000000..89a9034d
+index 00000000..1bfb0c9d
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,36 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.utils
 +
 +import com.metrolist.shared.web.jsConsoleDebug
@@ -1334,10 +1349,12 @@ index 00000000..de6c38cb
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
 new file mode 100644
-index 00000000..aee31626
+index 00000000..825583f4
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,44 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.utils
 +
 +import com.metrolist.shared.web.jsDevicePixelRatio
@@ -1382,10 +1399,12 @@ index 00000000..aee31626
 +    jsNavigatorPlatform().toString().ifBlank { "web" }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
 new file mode 100644
-index 00000000..8546b19c
+index 00000000..72748d68
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,12 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.utils
 +
 +import com.metrolist.shared.web.jsNormalize
@@ -1398,10 +1417,12 @@ index 00000000..8546b19c
 +    jsNormalize(text.toJs(), "NFC".toJs()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt
 new file mode 100644
-index 00000000..b881ad00
+index 00000000..4a2c4992
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,15 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.utils
 +
 +import com.metrolist.shared.web.jsCanonicalLocale
@@ -1426,10 +1447,12 @@ index 00000000..19f7ad0f
 +actual suspend fun clearWebCookies() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 new file mode 100644
-index 00000000..dd962874
+index 00000000..3db7cfc7
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,145 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.web
 +
 +import kotlin.js.JsString
@@ -1584,10 +1607,12 @@ index 00000000..4d66f3d6
 +internal actual val playbackPlaysProgressiveAudio: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
 new file mode 100644
-index 00000000..8c661e93
+index 00000000..ce56278a
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,15 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.youtube.playback
 +
 +import com.metrolist.shared.web.jsNavigatorLanguage
@@ -1629,5 +1654,4 @@ index 00000000..79643c8a
 +}
 -- 
 2.43.0
-
 

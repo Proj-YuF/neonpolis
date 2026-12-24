@@ -1,7 +1,7 @@
-From 6dc0533652f73da2fb798ddf5d9c2a3ca2c73745 Mon Sep 17 00:00:00 2001
+From 75950ff888a120623bb05507b3dc272e18ef634d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:23:32 -0600
-Subject: [PATCH 111/130] [Metrolist] Soft ripple for buttons and FABs
+Subject: [PATCH 111/131] [Metrolist] Soft ripple for buttons and FABs
 
 Material3 buttons draw the stock Compose ripple internally
 and ignore LocalIndication, so the soft ripple installed at
@@ -2975,7 +2975,7 @@ index b4190828..e6942616 100644
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 6436f873..ac289cad 100644
+index 85395a30..2f002a60 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
@@ -3001,10 +3001,10 @@ index a4beeae8..7ff3576e 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index a40eb91b..ea0c337f 100644
+index f6cb9ade..237defc4 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.rememberScrollState
  import androidx.compose.foundation.verticalScroll
@@ -3018,7 +3018,7 @@ index a40eb91b..ea0c337f 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.LaunchedEffect
-@@ -76,7 +76,6 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+@@ -78,7 +78,6 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
  import com.metrolist.shared.web.WebBackupShareResult
  import com.metrolist.shared.web.WebFileTooLargeException
  import com.metrolist.shared.web.WebStorageUsage
@@ -3026,7 +3026,7 @@ index a40eb91b..ea0c337f 100644
  import com.metrolist.shared.web.deleteWebOpfsFile
  import com.metrolist.shared.web.discardPendingWebRestore
  import com.metrolist.shared.web.downloadWebFile
-@@ -232,7 +231,6 @@ fun WebStorageSettingsPage(
+@@ -236,7 +235,6 @@ fun WebStorageSettingsPage(
      database: MusicDatabase,
      onDownloads: () -> Unit,
  ) {
@@ -3034,7 +3034,7 @@ index a40eb91b..ea0c337f 100644
      val formatFileSize = rememberFileSizeFormatter()
      val scope = rememberCoroutineScope()
      var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
-@@ -313,7 +311,6 @@ fun WebStorageSettingsPage(onDownloads: () -> Unit) {
+@@ -317,7 +315,6 @@ fun WebStorageSettingsPage(onDownloads: () -> Unit) {
                          scope.launch {
                              try {
                                  clearDownloads(database)
@@ -3057,5 +3057,4 @@ index 500e80b9..0c1e0e21 100644
  import androidx.compose.material3.Icon
 -- 
 2.43.0
-
 

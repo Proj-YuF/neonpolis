@@ -1,7 +1,7 @@
-From b887c6cd69f15d4c0ef5a72dc34277d4d0abdf36 Mon Sep 17 00:00:00 2001
+From d79d510f471bf63ea0d930263da08e28043032a3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:51:00 +0000
-Subject: [PATCH 060/130] [Web] Apply manual hash edits after boot
+Subject: [PATCH 060/131] [Web] Apply manual hash edits after boot
 
 A manual URL edit fires popstate with a null state and
 then hashchange, in that order. The hashchange listener
@@ -28,7 +28,7 @@ Assisted-By: Meta
  1 file changed, 39 insertions(+), 9 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b7f04edc..ff60cd69 100644
+index 6b140476..8d72dc77 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -157,20 +157,31 @@ private external fun replaceFragment(
@@ -120,5 +120,4 @@ index b7f04edc..ff60cd69 100644
          iosSettingsPageContent = { page, onDownloads ->
 -- 
 2.43.0
-
 

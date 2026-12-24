@@ -1,7 +1,7 @@
-From c3e55ab9f20130a42f4650093d3f4dd97cd0a62b Mon Sep 17 00:00:00 2001
+From 369a07c828a0ea032c0008e02b53e096a3baf713 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:35:24 +0000
-Subject: [PATCH 056/130] [Web] Sync browser URL with current route
+Subject: [PATCH 056/131] [Web] Sync browser URL with current route
 
 MobileApp reports its current route fragment, using the
 same paths the deep-link resolver accepts, with the
@@ -139,7 +139,7 @@ index f24f06af..ff75ed34 100644
                                          MobileRoute.Album(
                                              albumId,
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 7624a8b8..144398ce 100644
+index 0eff151b..ce10b2c4 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
@@ -248,5 +248,4 @@ index 7624a8b8..144398ce 100644
          oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
 -- 
 2.43.0
-
 

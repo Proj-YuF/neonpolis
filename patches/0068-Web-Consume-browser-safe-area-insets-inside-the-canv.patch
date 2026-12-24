@@ -1,7 +1,8 @@
-From 6bc5a3ca40274dac9a1f76c598d83eafa22ed3bc Mon Sep 17 00:00:00 2001
+From 6ff90a1b01bddb4c02d460911c65a255cdec170f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:33 +0000
-Subject: [PATCH 068/130] [Web] Consume browser safe-area insets inside the canvas
+Subject: [PATCH 068/131] [Web] Consume browser safe-area insets inside the
+ canvas
 
 Compose Multiplatform 1.13 can feed the CSS safe-area
 insets into the standard WindowInsets APIs, but only
@@ -158,7 +159,7 @@ index e13ccc3e..ba40055e 100644
                      .padding(contentPadding)
                      .padding(bottom = bottomInset),
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b396c8a9..63d030d6 100644
+index a5bf2e92..0b70b010 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -337,6 +337,13 @@ fun main() {
@@ -204,5 +205,4 @@ index 03eb94f3..123cb60a 100644
  /* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
 -- 
 2.43.0
-
 

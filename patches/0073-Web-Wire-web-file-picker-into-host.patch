@@ -1,7 +1,7 @@
-From 405dbe89b05443e12b9e7ceaae697e0209986085 Mon Sep 17 00:00:00 2001
+From a941d4ac39b391d1d592442084ccc080bcd140ab Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 073/130] [Web] Wire web file picker into host
+Subject: [PATCH 073/131] [Web] Wire web file picker into host
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -70,7 +70,7 @@ Assisted-By: Meta
  3 files changed, 27 insertions(+), 10 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 63d030d6..19545695 100644
+index 0b70b010..9315e3e1 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -342,6 +342,8 @@ fun main() {
@@ -110,7 +110,7 @@ index 63d030d6..19545695 100644
                  else -> {}
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index e757f7d5..d23226d6 100644
+index 2bbb0047..b6496ce1 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -866,5 +866,5 @@ suspend fun storageEstimate(): Pair<Long, Long>? {
@@ -182,5 +182,4 @@ index f4f19e6a..0a31b251 100644
    }
 -- 
 2.43.0
-
 

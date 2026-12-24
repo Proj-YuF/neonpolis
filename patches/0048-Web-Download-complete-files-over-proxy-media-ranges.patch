@@ -1,7 +1,7 @@
-From dc112c19d1c00f973ea8b76b46c1e310e6d75890 Mon Sep 17 00:00:00 2001
+From 2548aec25c375108c6aa0834c8ef0bce139489c1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:45:01 +0000
-Subject: [PATCH 048/130] [Web] Download complete files over proxy media ranges
+Subject: [PATCH 048/131] [Web] Download complete files over proxy media ranges
 
 The proxy media endpoint answers every request with a
 bounded 206 range, including a request with no Range
@@ -36,9 +36,9 @@ Assisted-By: Meta
  .../kotlin/com/metrolist/web/Main.kt          |  27 +-
  .../kotlin/com/metrolist/web/WebDownloads.kt  | 457 ++++++++++++++++--
  .../metrolist/web/WebPlaybackController.kt    |  70 ++-
- .../com/metrolist/web/WebSettingsPages.kt     | 451 +++++++++++++++++
+ .../com/metrolist/web/WebSettingsPages.kt     | 455 +++++++++++++++++
  webApp/src/wasmJsMain/resources/sw.js         |  15 +-
- 6 files changed, 965 insertions(+), 57 deletions(-)
+ 6 files changed, 969 insertions(+), 57 deletions(-)
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
@@ -55,7 +55,7 @@ index 61cb6448..f8eeb3f0 100644
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 0b7f0718..6f1f0b68 100644
+index 65a02cd4..05330b38 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -277,7 +277,7 @@ private fun WebApp() {
@@ -73,10 +73,10 @@ index 0b7f0718..6f1f0b68 100644
          SongMetadataState.bind(database, scope)
 +        // File, index, and database row can disagree after
 +        // eviction or a download from before records existed.
-+        runCatching { reconcileDownloads(database) }
++        val _ = runCatching { reconcileDownloads(database) }
 +        // The database opened, so a restore rollback copy from
 +        // the previous load is no longer needed.
-+        runCatching { discardWebRestoreRollback() }
++        val _ = runCatching { discardWebRestoreRollback() }
      }
      val listenTogetherManager = remember(playbackController) {
          val monotonicOrigin = TimeSource.Monotonic.markNow()
@@ -114,7 +114,7 @@ index 0b7f0718..6f1f0b68 100644
          loginContent = { _, onBack, _, _ ->
              Column(Modifier.fillMaxSize().padding(24.dp)) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 17a8c1a0..810d7429 100644
+index 17a8c1a0..96d658f2 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -2,43 +2,169 @@
@@ -573,7 +573,7 @@ index 17a8c1a0..810d7429 100644
 +            val fileName = downloadedFileName(songId)
 +            if (fileName == null || removeDownloadFile(fileName)) {
 +                localRemove(indexKey(songId).toJsString())
-+                runCatching { forgetDownload(database, songId) }
++                val _ = runCatching { forgetDownload(database, songId) }
 +                removed++
 +            }
 +        }
@@ -585,7 +585,7 @@ index 17a8c1a0..810d7429 100644
 +        val rows = database.dao().cachedAudioByKind(KIND_DOWNLOAD).first()
 +        val removed = clearWebDownloads()
 +        for (row in rows) {
-+            runCatching { forgetDownload(database, row.songId) }
++            val _ = runCatching { forgetDownload(database, row.songId) }
 +        }
 +        removed
 +    }
@@ -618,7 +618,7 @@ index 17a8c1a0..810d7429 100644
 +                    localSet(indexKey(row.songId).toJsString(), fileName.toJsString())
 +                }
 +            } else {
-+                runCatching { forgetDownload(database, row.songId) }
++                val _ = runCatching { forgetDownload(database, row.songId) }
 +                localRemove(indexKey(row.songId).toJsString())
 +                dropped++
 +            }
@@ -645,7 +645,7 @@ index 17a8c1a0..810d7429 100644
      val token = "est${tokenCounter++}"
      startEstimateJs(token.toJsString())
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index a7917d5a..66e44d6e 100644
+index e22e3cde..0fd93309 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -2,6 +2,8 @@
@@ -767,10 +767,12 @@ index a7917d5a..66e44d6e 100644
      }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 new file mode 100644
-index 00000000..7a322cd4
+index 00000000..22c5b244
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-@@ -0,0 +1,451 @@
+@@ -0,0 +1,455 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.web
 +
 +import androidx.compose.foundation.layout.Column
@@ -885,7 +887,7 @@ index 00000000..7a322cd4
 +
 +private fun normalizePlaylistCover(bytes: ByteArray): ByteArray {
 +    require(bytes.isNotEmpty())
-+    val image = Image.makeFromEncoded(bytes) ?: throw IllegalArgumentException("Cover image is invalid")
++    val image = Image.makeFromEncoded(bytes)
 +    image.use {
 +        require(it.width > 0 && it.height > 0 && it.width.toLong() * it.height <= 16_777_216L)
 +        val scale = minOf(1.0, 1024.0 / maxOf(it.width, it.height))
@@ -921,17 +923,19 @@ index 00000000..7a322cd4
 +        if (uploadToYouTube) {
 +            check(!playlist.isLocal && playlist.canEdit && repository.canManagePlaylists())
 +            if (bytes == null) {
-+                removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = true)
-+                    .getOrThrow()
++                val _ =
++                    removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = true)
++                        .getOrThrow()
 +            } else {
-+                uploadStoredPlaylistCover(database, repository, playlist.id, bytes, playlist).getOrThrow()
++                val _ = uploadStoredPlaylistCover(database, repository, playlist.id, bytes, playlist).getOrThrow()
 +            }
 +            if (database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl != previousCover) {
 +                deleteLocalCover(previousCover)
 +            }
 +        } else if (bytes == null) {
-+            removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = false)
-+                .getOrThrow()
++            val _ =
++                removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = false)
++                    .getOrThrow()
 +            deleteLocalCover(previousCover)
 +        } else {
 +            val fileName = "${Uuid.random()}.jpg"
@@ -941,7 +945,7 @@ index 00000000..7a322cd4
 +                setStoredPlaylistCover(database, repository, playlist.id, coverUrl, playlist)
 +                    .getOrThrow()
 +            } catch (error: Throwable) {
-+                runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
++                val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
 +                throw error
 +            }
 +            if (previousCover?.substringAfter(PLAYLIST_COVER_PREFIX) != fileName) deleteLocalCover(previousCover)
@@ -956,7 +960,7 @@ index 00000000..7a322cd4
 +private suspend fun deleteLocalCover(coverUrl: String?) {
 +    val fileName = coverUrl?.substringAfter(PLAYLIST_COVER_PREFIX, "")?.takeIf { it.isNotEmpty() } ?: return
 +    if (fileName.isBlank() || '/' in fileName || ".." in fileName) return
-+    runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
++    val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
 +}
 +
 +@Composable
@@ -1198,7 +1202,7 @@ index 00000000..7a322cd4
 +            } catch (error: CancellationException) {
 +                throw error
 +            } catch (error: Exception) {
-+                if (stagedDatabase) runCatching { discardPendingWebRestore() }
++                if (stagedDatabase) { val _ = runCatching { discardPendingWebRestore() } }
 +                failure = error
 +                status = BackupRestoreStatus.RESTORE_FAILED
 +            } finally {
@@ -1267,5 +1271,4 @@ index 11343c8c..a02c59f4 100644
      if (suffixLength === 0) return null;
 -- 
 2.43.0
-
 

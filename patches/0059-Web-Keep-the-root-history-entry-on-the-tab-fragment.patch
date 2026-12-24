@@ -1,7 +1,7 @@
-From 53ec8855395c1aa96382e965f368a74fcd670317 Mon Sep 17 00:00:00 2001
+From 6259e553b5b535ecd32dde22547e642b0f64ec1f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:49:58 +0000
-Subject: [PATCH 059/130] [Web] Keep the root history entry on the tab fragment
+Subject: [PATCH 059/131] [Web] Keep the root history entry on the tab fragment
 
 Opening an artist or album notified its fragment before
 the hierarchical navigation binding pushed its current
@@ -44,7 +44,7 @@ index dc1d7557..289ccb5e 100644
      }
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 144398ce..b7f04edc 100644
+index ce10b2c4..6b140476 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -144,14 +144,18 @@ private external fun applyServiceWorkerUpdate()
@@ -79,5 +79,4 @@ index 144398ce..b7f04edc 100644
              when (page) {
 -- 
 2.43.0
-
 

@@ -1,7 +1,8 @@
-From a812c249d05bf2c4cdd5ea331d6409c6692113a9 Mon Sep 17 00:00:00 2001
+From 760ae6f0ef052c1157a94f4bcfd5dc1c96b08a35 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
-Subject: [PATCH 085/130] [Web] Dismiss the player on swipe down past the mini player
+Subject: [PATCH 085/131] [Web] Dismiss the player on swipe down past the mini
+ player
 
 Android already dismisses the player sheet when it is
 swiped down past the mini player: the sheet follows the
@@ -117,7 +118,7 @@ index 97036f95..01c77185 100644
                                      MiniPlayer(
                                          isActive = miniPlayerActive,
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index d2f96a52..2983450a 100644
+index 62224109..7dcfb528 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -75,7 +75,7 @@ import kotlin.random.Random
@@ -177,5 +178,4 @@ index d2f96a52..2983450a 100644
          val current = mutableState.value
 -- 
 2.43.0
-
 

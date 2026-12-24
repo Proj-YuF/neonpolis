@@ -1,7 +1,7 @@
-From 0558166d06ef8f71cb50f6650c9ba476cd1d502b Mon Sep 17 00:00:00 2001
+From b8fb3283018ae0c30f4d4e1720958c6bea1d0e31 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 023/130] [Web] Add sqlite-web OPFS database driver
+Subject: [PATCH 023/131] [Web] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -49,7 +49,7 @@ index 655ba2d1..f1d7d895 100644
  ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 4ae0182e..b125e1d1 100644
+index 1b9866cc..aff8c8a1 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -550,6 +550,8 @@ kotlin {
@@ -1357,5 +1357,4 @@ index 00000000..ad12a257
 +};
 -- 
 2.43.0
-
 

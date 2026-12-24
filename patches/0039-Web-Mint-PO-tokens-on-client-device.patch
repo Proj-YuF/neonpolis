@@ -1,7 +1,7 @@
-From aa6a51a98d000d9941813b2e24dc2435c7801c3c Mon Sep 17 00:00:00 2001
+From 806afaa71506dbdc8f83db8f11c6fc660c1f6378 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 039/130] [Web] Mint PO tokens on client device
+Subject: [PATCH 039/131] [Web] Mint PO tokens on client device
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -34,10 +34,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 54f52c3f..fcb50c5d 100644
+index 1031e6ea..2b533cb9 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -64,6 +64,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
+@@ -66,6 +66,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
  import com.metrolist.shared.api.proxy.SubscribeChannelRequest
  import com.metrolist.shared.api.proxy.UnlikeVideoRequest
  import com.metrolist.shared.api.proxy.ValueResponse
@@ -46,7 +46,7 @@ index 54f52c3f..fcb50c5d 100644
  import com.metrolist.shared.model.AccountInfo
  import com.metrolist.shared.model.AccountListItem
  import com.metrolist.shared.model.AlbumItem
-@@ -88,6 +90,8 @@ import com.metrolist.shared.model.SearchSummaryPage
+@@ -90,6 +92,8 @@ import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
  import com.metrolist.shared.platform.UnsupportedFeatureException
@@ -55,7 +55,7 @@ index 54f52c3f..fcb50c5d 100644
  import com.metrolist.shared.web.WebLocalStorage
  import com.metrolist.shared.web.jsNavigatorLanguage
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
-@@ -752,26 +756,67 @@ class ProxyMusicService(
+@@ -754,26 +758,67 @@ class ProxyMusicService(
       * browser can decode (Opus where supported, AAC for
       * Safari), per the download/stream format ruling.
       */
@@ -137,7 +137,7 @@ index 54f52c3f..fcb50c5d 100644
      }
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
-@@ -1223,6 +1268,7 @@ class ProxyMusicService(
+@@ -1224,6 +1269,7 @@ class ProxyMusicService(
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
          const val RESOLVE_RETRY_DELAY_MS = 1_000L
@@ -331,5 +331,4 @@ index 00000000..03ad69a9
 +)
 -- 
 2.43.0
-
 

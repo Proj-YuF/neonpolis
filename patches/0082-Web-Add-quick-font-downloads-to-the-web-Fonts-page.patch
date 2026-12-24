@@ -1,7 +1,7 @@
-From 543b5077f83822143be081e165ab4b5e3eb54b4e Mon Sep 17 00:00:00 2001
+From 1346efedf3a5ae4994179931fcce816766c9be85 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:22:04 -0500
-Subject: [PATCH 082/130] [Web] Add quick font downloads to the web Fonts page
+Subject: [PATCH 082/131] [Web] Add quick font downloads to the web Fonts page
 
 The web Fonts page was a stub next to the Android host:
 only the bundled Google Sans Flex and the system family,
@@ -35,7 +35,6 @@ weights, marks it active, persists across reload from the
 OPFS cache with no second download, and reset restores
 Google Sans Flex active with Google Sans installed.
 Assisted-By: Meta
-
 ---
  .../composeResources/values/strings.xml       |   2 +
  .../metrolist/shared/settings/SettingEnums.kt |   5 +
@@ -179,7 +178,7 @@ index 6fffe1b9..0bc8bdbf 100644
                  scope.launch {
                      WebFontManager.reset()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
-index de7a2f22..231591ea 100644
+index 297db27d..cdd68d2d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 @@ -11,6 +11,7 @@ import androidx.compose.ui.text.platform.Typeface
@@ -368,7 +367,7 @@ index de7a2f22..231591ea 100644
          settings.iosCustomFontName = ""
          settings.iosCustomFontRevision++
 @@ -129,6 +238,16 @@ internal object WebFontManager {
-         runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_OTF_FILE") }
+         val _ = runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_OTF_FILE") }
      }
  
 +    private fun isFontBytes(bytes: ByteArray): Boolean {
@@ -385,10 +384,10 @@ index de7a2f22..231591ea 100644
          runCatching {
              val typeface = Data.makeFromBytes(bytes).use { FontMgr.default.makeFromData(it) } ?: return null
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 7e6422d7..6ead5ff7 100644
+index 5afc7e82..2db9d41a 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -58,23 +58,22 @@ internal actual fun systemLocaleList(): LocaleList =
+@@ -60,23 +60,22 @@ internal actual fun systemLocaleList(): LocaleList =
  @Composable
  actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily = FontFamily.Default
  actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
@@ -424,5 +423,4 @@ index 7e6422d7..6ead5ff7 100644
  
 -- 
 2.43.0
-
 

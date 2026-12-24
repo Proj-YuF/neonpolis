@@ -1,7 +1,7 @@
-From 835be82a1ac1554cc94a1e5b63a866d372721809 Mon Sep 17 00:00:00 2001
+From 58e2defb2eede89c9c43c270b64865e9318036c6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 080/130] [Web] Add web font manager
+Subject: [PATCH 080/131] [Web] Add web font manager
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -71,7 +71,7 @@ Assisted-By: Meta
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 new file mode 100644
-index 00000000..b9ad680c
+index 00000000..b6db33cb
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
 @@ -0,0 +1,100 @@
@@ -147,7 +147,7 @@ index 00000000..b9ad680c
 +        val targetName = if (extension == "otf") IMPORTED_FONT_OTF_FILE else IMPORTED_FONT_FILE
 +        if (!writeWebOpfsFile("fonts/$targetName", bytes)) return null
 +        val otherName = if (targetName == IMPORTED_FONT_FILE) IMPORTED_FONT_OTF_FILE else IMPORTED_FONT_FILE
-+        runCatching { deleteWebOpfsFile("fonts/$otherName") }
++        val _ = runCatching { deleteWebOpfsFile("fonts/$otherName") }
 +        val settings = Settings.shared
 +        settings.appFont = FontOption.SYSTEM
 +        settings.iosCustomFontFile = targetName
@@ -165,8 +165,8 @@ index 00000000..b9ad680c
 +        settings.iosCustomFontRevision++
 +        fontFamily = null
 +        loadedRevision = settings.iosCustomFontRevision
-+        runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_FILE") }
-+        runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_OTF_FILE") }
++        val _ = runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_FILE") }
++        val _ = runCatching { deleteWebOpfsFile("fonts/$IMPORTED_FONT_OTF_FILE") }
 +    }
 +
 +    private fun fontFamilyFromBytes(bytes: ByteArray): FontFamily? =
@@ -176,10 +176,10 @@ index 00000000..b9ad680c
 +        }.getOrNull()
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index bd58568c..cc18b945 100644
+index 85cd3260..204c2165 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.theme
+@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.theme
  
  import androidx.compose.material3.ColorScheme
  import androidx.compose.runtime.Composable
@@ -187,7 +187,7 @@ index bd58568c..cc18b945 100644
  import androidx.compose.runtime.remember
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.graphics.toArgb
-@@ -106,3 +107,10 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
+@@ -108,3 +109,10 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
          "\"onSurfaceVariant\":\"${onSurfaceVariant.toShellHex()}\"," +
          "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
          "}"
@@ -200,5 +200,4 @@ index bd58568c..cc18b945 100644
 +}
 -- 
 2.43.0
-
 

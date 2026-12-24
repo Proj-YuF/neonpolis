@@ -1,7 +1,8 @@
-From 0a449f9e6f1a6f73752e8f3b439e5bfe58d6c318 Mon Sep 17 00:00:00 2001
+From 7d3b265057f35c1c007eeb73123826b0d733c63a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH 125/130] [Web] Fix contributor avatars and URL-safe base64 decode
+Subject: [PATCH 125/131] [Web] Fix contributor avatars and URL-safe base64
+ decode
 
 Contributor avatars load from github.com/<handle>.png, whose
 redirect the browser refuses to fetch cross-origin, so the
@@ -126,7 +127,7 @@ index 00000000..7553f1f8
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ac289cad..5e964ecc 100644
+index 2f002a60..42030318 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -59,6 +59,12 @@ import com.metrolist.shared.ui.navigation.resolve
@@ -296,5 +297,4 @@ index a462f697..23e18eea 100644
    let cached = null;
 -- 
 2.43.0
-
 

@@ -1,7 +1,7 @@
-From 0292d6ec8289172d8fc510c67f56c88c32964a26 Mon Sep 17 00:00:00 2001
+From da9af23cf6c529feffdebc4b303007abc9e0d2ee Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:32:52 +0000
-Subject: [PATCH 049/130] [Web] Show web download status in the top app bar
+Subject: [PATCH 049/131] [Web] Show web download status in the top app bar
 
 Web downloads were queue-and-pray: the OPFS range loop
 reported nothing, failures only reached the console, and
@@ -68,7 +68,7 @@ index 96882a5c..07279062 100644
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 6f1f0b68..17b97112 100644
+index 05330b38..10bce04b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -51,6 +51,13 @@ import com.metrolist.shared.state.SongMetadataState
@@ -402,7 +402,7 @@ index 00000000..dcfc5474
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 810d7429..abe1b8f4 100644
+index 96d658f2..031e94ef 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -15,6 +15,9 @@ import com.metrolist.shared.model.isPodcast
@@ -656,5 +656,4 @@ index 810d7429..abe1b8f4 100644
      return null
 -- 
 2.43.0
-
 

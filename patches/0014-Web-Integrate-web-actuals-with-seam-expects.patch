@@ -1,7 +1,7 @@
-From 22a48b0daf26e58f63bad581251bde2b21785839 Mon Sep 17 00:00:00 2001
+From 441d5ee277bbdbb883b96828d91e85d4691bc37b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:45:41 +0000
-Subject: [PATCH 014/130] [Web] Integrate web actuals with seam expects
+Subject: [PATCH 014/131] [Web] Integrate web actuals with seam expects
 
 The wasm skeleton's pre-rebase actuals guessed the seam
 expects, so several signatures and names no longer match
@@ -126,7 +126,7 @@ Assisted-By: Meta
  .../shared/playback/VideoPlayer.web.kt        |   3 +-
  .../shared/settings/PlatformSettings.web.kt   |  21 +--
  .../shared/state/ContentRegionLocale.web.kt   |   3 +-
- .../shared/state/MusicBackend.web.kt          |  37 ++++
+ .../shared/state/MusicBackend.web.kt          |  39 +++++
  .../ui/components/SwipeGestureHandler.web.kt  |  11 --
  .../shared/ui/settings/IosSettingsHost.web.kt |   6 +-
  .../ui/statistics/StatisticsFormatter.web.kt  |   9 +-
@@ -142,7 +142,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   2 +
  .../playback/PlaybackDiagnosticDetails.web.kt |   7 +
  .../playback/SabrBootstrapHandle.web.kt       |  22 +--
- 103 files changed, 792 insertions(+), 594 deletions(-)
+ 103 files changed, 794 insertions(+), 594 deletions(-)
  delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibrary.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/db/RecoverySql.kt
@@ -2230,10 +2230,10 @@ index 18c53813..58e5c988 100644
 +    authUser: String,
 +): MusicService = ProxyMusicService(initialCookie = cookie, persistCookie = false)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index ef126644..4e080316 100644
+index 76444660..4735490f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -1,10 +1,11 @@
+@@ -3,10 +3,11 @@
  package com.metrolist.shared.api
  
  import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
@@ -2246,7 +2246,7 @@ index ef126644..4e080316 100644
  import com.metrolist.shared.api.proxy.FetchArtistThumbnailRequest
  import com.metrolist.shared.api.proxy.GetAlbumPlaybackPageRequest
  import com.metrolist.shared.api.proxy.GetAlbumRequest
-@@ -17,7 +18,6 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
+@@ -19,7 +20,6 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
  import com.metrolist.shared.api.proxy.GetBrowseShelfContinuationRequest
  import com.metrolist.shared.api.proxy.GetHomePageDataRequest
  import com.metrolist.shared.api.proxy.GetHomeSectionsContinuationRequest
@@ -2254,7 +2254,7 @@ index ef126644..4e080316 100644
  import com.metrolist.shared.api.proxy.GetMusicVideoCounterpartRequest
  import com.metrolist.shared.api.proxy.GetPlaylistPageDataRequest
  import com.metrolist.shared.api.proxy.GetPlaylistPlaybackPageRequest
-@@ -29,6 +29,7 @@ import com.metrolist.shared.api.proxy.GetSongMetadataRequest
+@@ -31,6 +31,7 @@ import com.metrolist.shared.api.proxy.GetSongMetadataRequest
  import com.metrolist.shared.api.proxy.GetSongPlayerInformationRequest
  import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
  import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
@@ -2262,7 +2262,7 @@ index ef126644..4e080316 100644
  import com.metrolist.shared.api.proxy.LikeVideoRequest
  import com.metrolist.shared.api.proxy.PlayerRequest
  import com.metrolist.shared.api.proxy.PlaylistContainsSongRequest
-@@ -72,9 +73,10 @@ import com.metrolist.shared.model.SearchSuggestions
+@@ -74,9 +75,10 @@ import com.metrolist.shared.model.SearchSuggestions
  import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
@@ -2274,7 +2274,7 @@ index ef126644..4e080316 100644
  import io.ktor.client.HttpClient
  import io.ktor.client.engine.js.Js
  import io.ktor.client.plugins.HttpTimeout
-@@ -88,6 +90,7 @@ import io.ktor.http.contentType
+@@ -90,6 +92,7 @@ import io.ktor.http.contentType
  import io.ktor.http.isSuccess
  import io.ktor.serialization.kotlinx.json.json
  import io.ktor.utils.io.ByteReadChannel
@@ -2282,7 +2282,7 @@ index ef126644..4e080316 100644
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.SupervisorJob
-@@ -109,7 +112,10 @@ class ProxyMusicService(
+@@ -111,7 +114,10 @@ class ProxyMusicService(
              hl = jsNavigatorLanguage().toString().substringBefore('-'),
          ),
      private val basePath: String = "/api/music",
@@ -2293,7 +2293,7 @@ index ef126644..4e080316 100644
      private val json =
          Json {
              ignoreUnknownKeys = true
-@@ -157,12 +163,17 @@ class ProxyMusicService(
+@@ -159,12 +165,17 @@ class ProxyMusicService(
      override var lastAccountInfo: AccountInfo? = null
  
      init {
@@ -2313,7 +2313,7 @@ index ef126644..4e080316 100644
  
      private suspend fun ensureHello(): SessionHelloResponse {
          hello?.let { return it }
-@@ -233,12 +244,21 @@ class ProxyMusicService(
+@@ -235,12 +246,21 @@ class ProxyMusicService(
  
      private fun ProxyError.toException(playlistId: String?): Exception =
          when (code) {
@@ -2339,7 +2339,7 @@ index ef126644..4e080316 100644
          }
  
      private suspend fun <T> nullableRead(block: suspend () -> T?): T? =
-@@ -250,8 +270,7 @@ class ProxyMusicService(
+@@ -252,8 +272,7 @@ class ProxyMusicService(
              null
          }
  
@@ -2349,7 +2349,7 @@ index ef126644..4e080316 100644
  
      private fun PlaylistPageDto.toPlaylistPage(): PlaylistPage =
          PlaylistPage(
-@@ -266,19 +285,29 @@ class ProxyMusicService(
+@@ -268,19 +287,29 @@ class ProxyMusicService(
  
  
      override fun setCookie(cookie: String?) {
@@ -2385,7 +2385,7 @@ index ef126644..4e080316 100644
  
      override val sessionStateFlow: Flow<SessionState> = sessionFlow
  
-@@ -309,24 +338,25 @@ class ProxyMusicService(
+@@ -311,24 +340,25 @@ class ProxyMusicService(
          params: String?,
          title: String?,
          loadAllPages: Boolean,
@@ -2415,7 +2415,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getBrowseItems(
          browseId: String,
-@@ -349,8 +379,7 @@ class ProxyMusicService(
+@@ -351,8 +381,7 @@ class ProxyMusicService(
      override suspend fun getSearchSummary(
          query: String,
          recordSearchHistory: Boolean,
@@ -2425,7 +2425,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getSearchSuggestions(query: String): SearchSuggestions? =
          nullableRead {
-@@ -380,8 +409,7 @@ class ProxyMusicService(
+@@ -382,8 +411,7 @@ class ProxyMusicService(
              ),
          )
  
@@ -2435,7 +2435,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getArtistSongs(
          channelId: String,
-@@ -458,15 +486,13 @@ class ProxyMusicService(
+@@ -460,15 +488,13 @@ class ProxyMusicService(
          playlistId: String,
          applyContentFilters: Boolean,
          allowOfflineFallback: Boolean,
@@ -2453,7 +2453,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getPlaylistSuggestions(
          playlistId: String,
-@@ -565,8 +591,7 @@ class ProxyMusicService(
+@@ -567,8 +593,7 @@ class ProxyMusicService(
              playlistId = playlistId,
          ).value ?: false
  
@@ -2463,7 +2463,7 @@ index ef126644..4e080316 100644
  
  
      override suspend fun startRadio(videoId: String): List<SongItem> =
-@@ -578,8 +603,7 @@ class ProxyMusicService(
+@@ -580,8 +605,7 @@ class ProxyMusicService(
      override suspend fun startRadioQueue(
          videoId: String,
          classic: Boolean?,
@@ -2473,7 +2473,7 @@ index ef126644..4e080316 100644
  
      override suspend fun startRadioQueue(
          videoId: String,
-@@ -621,6 +645,12 @@ class ProxyMusicService(
+@@ -623,6 +647,12 @@ class ProxyMusicService(
              GetSongMetadataRequest(videoId),
          ).value
  
@@ -2486,7 +2486,7 @@ index ef126644..4e080316 100644
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
          post<List<SongItem>, GetSongsMetadataRequest>(
              "getSongsMetadata",
-@@ -650,8 +680,7 @@ class ProxyMusicService(
+@@ -652,8 +682,7 @@ class ProxyMusicService(
              PlayerRequest(videoId, formatPreference = "aac", quality = "auto"),
          )
  
@@ -2496,7 +2496,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
          nullableRead {
-@@ -721,8 +750,7 @@ class ProxyMusicService(
+@@ -723,8 +752,7 @@ class ProxyMusicService(
  
      override fun isHistorySyncEnabled(): Boolean = hello?.historySyncEnabled ?: false
  
@@ -2506,7 +2506,7 @@ index ef126644..4e080316 100644
  
      override fun playbackTrackingSession(): PlaybackTrackingSession =
          PlaybackTrackingSession(
-@@ -731,28 +759,25 @@ class ProxyMusicService(
+@@ -733,28 +761,25 @@ class ProxyMusicService(
              identityFingerprint = sessionFlow.value.sessionKey,
          )
  
@@ -2541,7 +2541,7 @@ index ef126644..4e080316 100644
      }
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -787,14 +812,9 @@ class ProxyMusicService(
+@@ -789,14 +814,9 @@ class ProxyMusicService(
      ): Boolean = false
  
  
@@ -2558,7 +2558,7 @@ index ef126644..4e080316 100644
  
      override suspend fun getLibraryUploadSongsResult(
          limit: Int?,
-@@ -806,7 +826,7 @@ class ProxyMusicService(
+@@ -808,7 +828,7 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  
@@ -2567,7 +2567,7 @@ index ef126644..4e080316 100644
  
      override fun getPodcastPages(
          podcastId: String,
-@@ -814,27 +834,27 @@ class ProxyMusicService(
+@@ -816,27 +836,27 @@ class ProxyMusicService(
          initialPage: PodcastPage?,
      ): Flow<PodcastPage> = emptyFlow()
  
@@ -2601,7 +2601,7 @@ index ef126644..4e080316 100644
  
      override suspend fun setEpisodeSaved(
          episodeId: String,
-@@ -848,11 +868,11 @@ class ProxyMusicService(
+@@ -850,11 +870,11 @@ class ProxyMusicService(
          playlistSetVideoId: String?,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
  
@@ -2616,7 +2616,7 @@ index ef126644..4e080316 100644
  
      override suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) {
          // Remote history is empty on web; local removal proceeds.
-@@ -870,8 +890,7 @@ class ProxyMusicService(
+@@ -872,8 +892,7 @@ class ProxyMusicService(
      ) {
      }
  
@@ -2626,7 +2626,7 @@ index ef126644..4e080316 100644
  
      override suspend fun uploadSong(
          fileName: String,
-@@ -879,21 +898,21 @@ class ProxyMusicService(
+@@ -881,21 +900,21 @@ class ProxyMusicService(
          content: () -> ByteReadChannel,
      ): UploadSongResult = unsupported("Uploads")
  
@@ -2651,7 +2651,7 @@ index ef126644..4e080316 100644
  
      override suspend fun renamePlaylist(
          playlistId: String,
-@@ -910,15 +929,15 @@ class ProxyMusicService(
+@@ -912,15 +931,15 @@ class ProxyMusicService(
          image: ByteArray,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
  
@@ -2670,7 +2670,7 @@ index ef126644..4e080316 100644
  
      override fun cachedPlaylistMembership(
          playlistId: String,
-@@ -940,7 +959,7 @@ class ProxyMusicService(
+@@ -942,7 +961,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -2679,7 +2679,7 @@ index ef126644..4e080316 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -948,7 +967,7 @@ class ProxyMusicService(
+@@ -950,7 +969,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -2851,10 +2851,11 @@ index d86439de..f7d0458c 100644
 -        .addCallback(SongPlayTimeRecovery)
          .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-index c3121678..b9c521e8 100644
+index 9724c100..342c4cb5 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-@@ -1,7 +1,7 @@
+@@ -2,8 +2,8 @@
+ 
  package com.metrolist.shared.deviceconnect
  
 -import com.metrolist.shared.api.UnsupportedFeatureException
@@ -2863,7 +2864,7 @@ index c3121678..b9c521e8 100644
  import com.metrolist.shared.web.jsNavigatorPlatform
  import io.ktor.client.HttpClient
  
-@@ -73,8 +73,7 @@ actual class DeviceDiscoveryController actual constructor(
+@@ -75,8 +75,7 @@ actual class DeviceDiscoveryController actual constructor(
  
  actual fun createDeviceConnectHttpClient(): HttpClient = createHttpClient()
  
@@ -3119,10 +3120,10 @@ index ff206ff2..97ec2d2e 100644
  internal actual fun defaultMinimizeToTrayOnClose(): Boolean = false
  
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
-index cb19ac9b..eab30d84 100644
+index 97cef11d..4fb19161 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/state/ContentRegionLocale.web.kt
-@@ -17,5 +17,4 @@ internal actual val platformContentLanguageCodes: Set<String> by lazy {
+@@ -19,5 +19,4 @@ internal actual val platformContentLanguageCodes: Set<String> by lazy {
      supported("language")
  }
  
@@ -3131,10 +3132,12 @@ index cb19ac9b..eab30d84 100644
 +internal actual fun canonicalLanguageTag(tag: String): String = if (tag.isBlank()) tag else jsCanonicalLocale(tag.toJs()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/state/MusicBackend.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/state/MusicBackend.web.kt
 new file mode 100644
-index 00000000..4407e106
+index 00000000..7a919620
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/state/MusicBackend.web.kt
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,39 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.state
 +
 +import com.metrolist.shared.api.MusicLocale
@@ -3216,10 +3219,10 @@ index 25c602e3..69c6e3f2 100644
  @Suppress("UNUSED_PARAMETER")
  actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
-index 2ba9a1d4..40ead0df 100644
+index f2dd11ca..82ee9a7a 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
-@@ -13,8 +13,7 @@ internal actual class StatisticsFormatter actual constructor(
+@@ -15,8 +15,7 @@ internal actual class StatisticsFormatter actual constructor(
  ) {
      private val locale = (languageTag ?: jsNavigatorLanguage().toString()).toJs()
  
@@ -3229,7 +3232,7 @@ index 2ba9a1d4..40ead0df 100644
  
      actual fun date(value: LocalDate): String = format(value, style = 0)
  
-@@ -22,14 +21,12 @@ internal actual class StatisticsFormatter actual constructor(
+@@ -24,14 +23,12 @@ internal actual class StatisticsFormatter actual constructor(
  
      actual fun month(value: LocalDate): String = format(value, style = 2)
  
@@ -3247,10 +3250,10 @@ index 2ba9a1d4..40ead0df 100644
  
  internal actual fun statisticsFirstDayOfWeek(): DayOfWeek {
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 2c9f8cde..1681c325 100644
+index 394872f6..16884a0f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -10,8 +10,7 @@ import com.metrolist.shared.web.jsNavigatorLanguages
+@@ -12,8 +12,7 @@ import com.metrolist.shared.web.jsNavigatorLanguages
  import com.metrolist.shared.web.jsPrefersReducedMotion
  
  @Composable
@@ -3260,7 +3263,7 @@ index 2c9f8cde..1681c325 100644
  
  /**
   * Seed extraction from artwork is not wired on web yet; the
-@@ -41,5 +40,4 @@ internal actual fun systemLocaleList(): LocaleList =
+@@ -43,5 +42,4 @@ internal actual fun systemLocaleList(): LocaleList =
      }
  
  @Composable
@@ -3323,10 +3326,10 @@ index 00000000..4e693312
 +
 +actual val ioDispatcher: CoroutineDispatcher = Dispatchers.Default
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
-index 47078c3a..4aa5a407 100644
+index 2b7a3eb1..9747e4fd 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/LocaleNumberFormat.web.kt
-@@ -3,5 +3,4 @@ package com.metrolist.shared.utils
+@@ -5,5 +5,4 @@ package com.metrolist.shared.utils
  import com.metrolist.shared.web.jsDecimalSeparator
  import com.metrolist.shared.web.jsNavigatorLanguage
  
@@ -3334,10 +3337,10 @@ index 47078c3a..4aa5a407 100644
 -    jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 +internal actual fun localeDecimalSeparator(): Char = jsDecimalSeparator(jsNavigatorLanguage()).toString().firstOrNull() ?: '.'
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-index 89a9034d..c10b184b 100644
+index 1bfb0c9d..4568763d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
-@@ -29,6 +29,5 @@ actual object Logger {
+@@ -31,6 +31,5 @@ actual object Logger {
          throwable: Throwable?,
      ) = jsConsoleError("$tag: $message${throwable.suffix()}".toJs())
  
@@ -3508,10 +3511,10 @@ index de6c38cb..a22ff66e 100644
  
      fun word(
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
-index aee31626..b592a533 100644
+index 825583f4..f36c4e70 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/PlatformUtils.web.kt
-@@ -13,11 +13,9 @@ import kotlin.math.roundToInt
+@@ -15,11 +15,9 @@ import kotlin.math.roundToInt
  
  actual fun restartApp() = jsReload()
  
@@ -3525,7 +3528,7 @@ index aee31626..b592a533 100644
  
  actual val isPullToRefreshSupported: Boolean = false
  
-@@ -35,8 +33,6 @@ actual fun tryOpenUrl(
+@@ -37,8 +35,6 @@ actual fun tryOpenUrl(
      onResult(true)
  }
  
@@ -3537,10 +3540,10 @@ index aee31626..b592a533 100644
 -    jsNavigatorPlatform().toString().ifBlank { "web" }
 +actual fun getAppArchitecture(): String = jsNavigatorPlatform().toString().ifBlank { "web" }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
-index 8546b19c..aa591eca 100644
+index 72748d68..45a214dd 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
-@@ -3,8 +3,6 @@ package com.metrolist.shared.utils
+@@ -5,8 +5,6 @@ package com.metrolist.shared.utils
  import com.metrolist.shared.web.jsNormalize
  import com.metrolist.shared.web.toJs
  
@@ -3609,5 +3612,4 @@ index 79643c8a..53c09706 100644
 +actual fun PlaybackResource.hasSameSabrAudio(other: PlaybackResource): Boolean = false
 -- 
 2.43.0
-
 

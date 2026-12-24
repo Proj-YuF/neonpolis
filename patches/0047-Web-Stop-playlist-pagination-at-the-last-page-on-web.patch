@@ -1,7 +1,8 @@
-From b91edc6ac9780570664cb61aeb56f50330627e6a Mon Sep 17 00:00:00 2001
+From b782799d1224959eef15ec140446b053d8737bb4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:35:06 +0000
-Subject: [PATCH 047/130] [Web] Stop playlist pagination at the last page on web
+Subject: [PATCH 047/131] [Web] Stop playlist pagination at the last page on
+ web
 
 Every playlist page on web reported more pages to
 load, including the last one. The proxy put a
@@ -72,10 +73,10 @@ index 9a8fb17b..0132b75b 100644
  
  private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 182684d8..f30114bc 100644
+index 84289979..531d744f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -323,7 +323,12 @@ class ProxyMusicService(
+@@ -325,7 +325,12 @@ class ProxyMusicService(
      private fun PlaylistPageDto.toPlaylistPage(): PlaylistPage =
          PlaylistPage(
              sections = sections,
@@ -89,7 +90,7 @@ index 182684d8..f30114bc 100644
              seen = emptySet(),
              sessionState = sessionFlow.value,
              isOffline = isOffline,
-@@ -581,7 +586,7 @@ class ProxyMusicService(
+@@ -583,7 +588,7 @@ class ProxyMusicService(
          ).value?.let { dto ->
              PlaylistSuggestions(
                  songs = dto.songs,
@@ -100,5 +101,4 @@ index 182684d8..f30114bc 100644
              )
 -- 
 2.43.0
-
 

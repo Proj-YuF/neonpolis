@@ -1,7 +1,7 @@
-From ea471dd5e7a74a707829794b0b9193767089142a Mon Sep 17 00:00:00 2001
+From 9e9bced5fa123ccf7a6dea20c3316b115a628e3b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:01 +0000
-Subject: [PATCH 091/130] [Web] Make the automotive form factor work on web
+Subject: [PATCH 091/131] [Web] Make the automotive form factor work on web
 
 The Appearance override and user-agent inference could
 select the automotive layout on web, and the adaptive
@@ -249,7 +249,7 @@ index 7b23e223..5a12acd0 100644
          return
      }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index bf5b0479..a64ed82e 100644
+index 863e6585..5f4a4a63 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -113,15 +113,14 @@ private external fun focusComposeCanvas(): Boolean
@@ -308,5 +308,4 @@ index bf5b0479..a64ed82e 100644
              // body after the first focus lands, so keep
 -- 
 2.43.0
-
 

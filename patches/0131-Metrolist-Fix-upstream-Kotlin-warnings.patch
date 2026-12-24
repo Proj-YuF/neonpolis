@@ -1,0 +1,251 @@
+From 63963201ebee789b8174ff917f61203957bfa16b Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 23:30:57 +0000
+Subject: [PATCH 131/131] [Metrolist] Fix upstream Kotlin warnings
+
+Fix warning sites in upstream code compiled by the web
+series: unused return values and expressions, deprecated
+Slider overload, and unnecessary safe calls. Internal
+Compose API suppressions remain where no public API
+exists.
+
+Assisted-By: Meta
+
+---
+ .../com/metrolist/desktop/crash/DesktopCrashRecovery.kt     | 2 +-
+ .../com/metrolist/desktop/state/playback/PlayerState.kt     | 6 ++++--
+ .../com/metrolist/desktop/ui/components/Miniplayer.kt       | 2 +-
+ .../metrolist/shared/deviceconnect/DeviceConnectRemote.kt   | 2 +-
+ .../kotlin/com/metrolist/shared/playlist/PlaylistSave.kt    | 4 +---
+ .../com/metrolist/shared/ui/components/CastDeviceDialog.kt  | 5 ++++-
+ .../shared/ui/components/lyrics/IntervalIndicator.kt        | 2 +-
+ .../kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt     | 2 +-
+ .../kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt   | 2 +-
+ .../com/metrolist/shared/viewmodels/LibraryViewModel.kt     | 2 +-
+ .../shared/youtube/playback/PlaybackEventBuffer.kt          | 4 ++--
+ .../shared/youtube/playback/DesktopTokenProvider.kt         | 2 +-
+ .../kotlin/com/metrolist/shared/cast/DlnaSession.kt         | 2 +-
+ .../com/metrolist/shared/remoteapi/RemoteApiServer.jvm.kt   | 2 +-
+ 14 files changed, 21 insertions(+), 18 deletions(-)
+
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt
+index 2831f530..98c80c21 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt
+@@ -172,7 +172,7 @@ object DesktopCrashRecovery {
+             if (fellBack.compareAndSet(false, true)) {
+                 runCatching {
+                     EventQueue.invokeLater {
+-                        Window.getWindows().forEach { runCatching(it::dispose) }
++                        Window.getWindows().forEach { val _ = runCatching(it::dispose) }
+                         showSwingWindow(text)
+                     }
+                 }.onFailure { System.err.println(text) }
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
+index 73ef5df7..76e79a4a 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
+@@ -3,6 +3,8 @@
+  * Licensed under GPL-3.0 | See git history for contributors
+  */
+ 
++@file:OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
++
+ package com.metrolist.desktop.state.playback
+ 
+ import androidx.compose.runtime.getValue
+@@ -689,9 +691,9 @@ object PlayerState {
+                 if (playback == null || provisional) {
+                     if (previousControllerPlayback != null) DiscordRpcManager.clear()
+                 } else {
+-                    val stateChanged = previousControllerPlayback?.copy(positionMs = playback.positionMs) != playback
++                    val stateChanged = previousControllerPlayback?.let { it.copy(positionMs = playback.positionMs) != playback } ?: true
+                     if (stateChanged || positionChanged) DiscordRpcState.updateDiscordRpc()
+-                    if (stateChanged || (!playback.playing && previousControllerPlayback?.positionMs != playback.positionMs)) {
++                    if (stateChanged || (!playback.playing && previousControllerPlayback.positionMs != playback.positionMs)) {
+                         persistPlaybackState()
+                     }
+                 }
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
+index 2a02d029..4331a235 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
+@@ -230,7 +230,7 @@ fun MiniplayerWindow() {
+         MetrolistTheme {
+             DesktopDensityProvider(useWindowOriginForScale = correctHyprlandFrame) {
+                 val scale = LocalDensity.current.density
+-                val awtTransform = if (correctHyprlandFrame) frame?.graphicsConfiguration?.defaultTransform else null
++                val awtTransform = if (correctHyprlandFrame) frame.graphicsConfiguration?.defaultTransform else null
+                 val scaleX = scale / (awtTransform?.scaleX?.toFloat() ?: windowDensity)
+                 val scaleY = scale / (awtTransform?.scaleY?.toFloat() ?: windowDensity)
+                 val size =
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectRemote.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectRemote.kt
+index 7d799ca0..e60a78a4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectRemote.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectRemote.kt
+@@ -574,7 +574,7 @@ class DeviceConnectRemote(
+         }
+         if (isFollowing && pullAfterConfirmation && confirmedPullSessionId != null) {
+             val current = state.value
+-            current.targetId?.let { send(it, DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = confirmedPullSessionId, pause = true)) }
++            current.targetId?.let { val _ = send(it, DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = confirmedPullSessionId, pause = true)) }
+         }
+         endSession(pause = true, error = error)
+     }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/PlaylistSave.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/PlaylistSave.kt
+index 18cccaca..b62b9220 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/PlaylistSave.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/playlist/PlaylistSave.kt
+@@ -170,9 +170,7 @@ class PlaylistSave(
+                             continue
+                         }
+ 
+-                        DuplicateChoice.Add -> {
+-                            Unit
+-                        }
++                        DuplicateChoice.Add -> {}
+                     }
+                 }
+                 additions += Addition(song, duplicate)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
+index 305260cb..946f0d53 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
+@@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
++import androidx.compose.material3.rememberSliderState
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import com.metrolist.shared.ui.components.softripple.TextButton
+@@ -126,10 +127,12 @@ fun CastDeviceDialog(
+                     var volume by remember(state.device?.id) { mutableFloatStateOf(state.volume.coerceIn(0f, 1f)) }
+                     var adjusting by remember(state.device?.id) { mutableStateOf(false) }
+                     LaunchedEffect(state.volume) { if (!adjusting) volume = state.volume.coerceIn(0f, 1f) }
++                    val sliderState = rememberSliderState(value = volume)
++                    if (!adjusting) sliderState.value = volume
+                     Column(Modifier.padding(horizontal = 24.dp)) {
+                         Text(stringResource(Res.string.volume))
+                         Slider(
+-                            value = volume,
++                            state = sliderState,
+                             onValueChange = {
+                                 adjusting = true
+                                 volume = it
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/IntervalIndicator.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/IntervalIndicator.kt
+index fc2c0eae..2e5bf21d 100755
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/IntervalIndicator.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/IntervalIndicator.kt
+@@ -164,7 +164,7 @@ internal fun IntervalIndicator(
+                             scaleX = animScale.value
+                             scaleY = animScale.value
+                         }.drawWithContent {
+-                            exactProgress()
++                            val _ = exactProgress()
+                             drawingRing[0] = true
+                             try {
+                                 drawContent()
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
+index df47e15c..cd706237 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
+@@ -142,7 +142,7 @@ fun CrashScreen(
+     val scope = rememberCoroutineScope()
+     val uploaded = upload?.state as? CrashUpload.Uploaded
+     val log = report?.let { crashLogText(it, uploaded) }
+-    val copy = { text: String -> scope.launch { clipboard.setText(text) } }
++    val copy = { text: String -> val _ = scope.launch { clipboard.setText(text) } }
+     val onCopyLog: (() -> Unit)? = log?.let { { copy(it) } }
+     val onShareLog: (() -> Unit)? = log?.let { { onShare(uploaded?.url ?: it) } }
+     val currentShareLabel = if (uploaded == null) shareLabel else stringResource(Res.string.crash_share_link)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+index f78a80c3..5b40dbef 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
+@@ -1388,7 +1388,7 @@ internal fun LandscapePlayerContent(
+         }
+ 
+         if (showTopCollapseButton && isTv && onClose != null) {
+-            onClose?.let { close ->
++            onClose.let { close ->
+                 LandscapePlayerCollapseButton(
+                     isClassic = isClassic,
+                     buttonSize = topButtonSize,
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
+index 0a9031ef..0f6ac389 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
+@@ -909,7 +909,7 @@ class LibraryViewModel(
+                         }
+                     val rawAlbums =
+                         if (needAlbumReload) {
+-                            database?.let { loadAlbumPageItems(it, mergedItems, albumFilter) }.orEmpty()
++                            database.let { loadAlbumPageItems(it, mergedItems, albumFilter) }
+                         } else {
+                             previousAlbumPageItems
+                         }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackEventBuffer.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackEventBuffer.kt
+index 2abd62a3..79a81683 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackEventBuffer.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackEventBuffer.kt
+@@ -32,7 +32,7 @@ class PlaybackEventBuffer internal constructor(
+     init {
+         // Resolve entries promptly so the buffer releases raw messages and throwables even without readers.
+         CoroutineScope(dispatcher).launch {
+-            for (entry in pending) entry.value
++            for (entry in pending) { val _ = entry.value }
+         }
+     }
+ 
+@@ -63,7 +63,7 @@ class PlaybackEventBuffer internal constructor(
+     internal fun clear() {
+         synchronized(lock) {
+             entries.clear()
+-            while (pending.tryReceive().isSuccess) Unit
++            while (pending.tryReceive().isSuccess) {}
+             revision.value++
+         }
+     }
+diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
+index bb27230d..bdc1e3c0 100755
+--- a/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
++++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/youtube/playback/DesktopTokenProvider.kt
+@@ -885,7 +885,7 @@ class DesktopTokenProvider internal constructor(
+     /** Drains the sidecar's combined output into the redacted playback log; an unread pipe would also block it. */
+     private fun forwardSidecarOutput(process: Process) {
+         Thread {
+-            runCatching {
++            val _ = runCatching {
+                 process.inputStream.bufferedReader().useLines { lines ->
+                     lines.filter(String::isNotBlank).forEach { YtLogger.d(TAG, "sidecar: ${it.take(MAX_SIDECAR_LOG_LINE)}") }
+                 }
+diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/DlnaSession.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/DlnaSession.kt
+index 327bee0c..8a852b10 100644
+--- a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/DlnaSession.kt
++++ b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/DlnaSession.kt
+@@ -879,7 +879,7 @@ private fun withDlnaSocket(request: (Socket) -> LocalHttpResponse): LocalHttpRes
+         val deadline =
+             object : AsyncTimeout() {
+                 override fun timedOut() {
+-                    runCatching { socket.close() }
++                    val _ = runCatching { socket.close() }
+                 }
+             }
+         deadline.timeout(HTTP_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.jvm.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.jvm.kt
+index 3727eafc..9e71bb88 100644
+--- a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.jvm.kt
++++ b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.jvm.kt
+@@ -117,7 +117,7 @@ actual class RemoteApiServer {
+             synchronized(lock) {
+                 if (generation == currentGeneration) generation++
+             }
+-            runCatching { server.stop(0, 0) }
++            val _ = runCatching { server.stop(0, 0) }
+             scope.cancel()
+             throw error
+         }
+-- 
+2.43.0
+

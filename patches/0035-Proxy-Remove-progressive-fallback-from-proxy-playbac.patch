@@ -1,7 +1,8 @@
-From 3de5f45a3989ed1475007ca7df0a8fab0ab647a9 Mon Sep 17 00:00:00 2001
+From 15415e8bec4a4589942312bb5c317f41716caee2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
-Subject: [PATCH 035/130] [Proxy] Remove progressive fallback from proxy playback
+Subject: [PATCH 035/131] [Proxy] Remove progressive fallback from proxy
+ playback
 
 Progressive fallback was not authorized. Attested SABR is
 the only playback path in the proxy, and PO tokens are
@@ -31,10 +32,10 @@ Assisted-By: Meta
 ---
  proxy/Containerfile                           |  26 ++
  .../main/kotlin/com/metrolist/proxy/Main.kt   |  69 ++++-
- .../main/kotlin/com/metrolist/proxy/Media.kt  | 256 +++++-------------
+ .../main/kotlin/com/metrolist/proxy/Media.kt  | 252 ++++--------------
  .../youtube/playback/DefaultStreamResolver.kt |   1 -
  .../youtube/playback/SabrStreamingToken.kt    |   2 +-
- 5 files changed, 145 insertions(+), 209 deletions(-)
+ 5 files changed, 143 insertions(+), 207 deletions(-)
  create mode 100644 proxy/Containerfile
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
@@ -182,7 +183,7 @@ index df406b35..27e90cae 100644
      resource
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index b5f20d23..c21a1275 100644
+index 08c72496..317c7889 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -8,10 +8,6 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -312,14 +313,9 @@ index b5f20d23..c21a1275 100644
              }
          val now = System.currentTimeMillis()
          val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
-@@ -218,23 +214,18 @@ class MediaStore(
-             MediaEntry(
-                 id = id,
-                 videoId = resource.videoId,
--                mimeType = bootstrap?.mimeType ?: resource.mimeType,
--                totalBytes = bootstrap?.contentLengthBytes ?: resource.contentLengthBytes,
-+                mimeType = bootstrap.mimeType ?: resource.mimeType,
-+                totalBytes = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
+@@ -221,20 +217,15 @@ class MediaStore(
+                 mimeType = bootstrap.mimeType,
+                 totalBytes = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
                  bootstrap = bootstrap,
 -                directUrl = directUrl,
 -                directHeaders = resource.headers,
@@ -579,5 +575,4 @@ index 0167dbe3..1443d514 100644
      val kinds =
 -- 
 2.43.0
-
 

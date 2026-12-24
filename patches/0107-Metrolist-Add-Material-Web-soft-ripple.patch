@@ -1,7 +1,7 @@
-From 8536b0d7c11cecd9f92496f1797068f6b5d41665 Mon Sep 17 00:00:00 2001
+From 0abc5f9ae822b6cf7e7e3040c4fa2848cd3df08b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:43:05 +0000
-Subject: [PATCH 107/130] [Metrolist] Add Material Web soft ripple
+Subject: [PATCH 107/131] [Metrolist] Add Material Web soft ripple
 
 Press feedback was the stock Compose ripple, hover and
 focus feedback varied by component, and the focus outline
@@ -44,8 +44,8 @@ Assisted-By: Meta
 ---
  .../ui/components/PlayerControlRipple.kt      | 142 ------
  .../shared/ui/components/PlayerControls.kt    |  34 +-
- .../shared/ui/components/SoftRipple.kt        | 408 ++++++++++++++++++
- 3 files changed, 438 insertions(+), 146 deletions(-)
+ .../shared/ui/components/SoftRipple.kt        | 406 ++++++++++++++++++
+ 3 files changed, 436 insertions(+), 146 deletions(-)
  delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlRipple.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
 
@@ -272,10 +272,10 @@ index beee104a..aa267026 100644
                                      ).tvFocusHighlight(shareShape, scale = 1f)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
 new file mode 100644
-index 00000000..b0ec1c7b
+index 00000000..fa65c2d6
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,406 @@
 +/*
 + * Copyright 2019 The Android Open Source Project
 + *
@@ -643,9 +643,7 @@ index 00000000..b0ec1c7b
 +                }
 +            }
 +
-+            SoftFocusRing.None -> {
-+                Unit
-+            }
++            SoftFocusRing.None -> {}
 +        }
 +    }
 +}
@@ -686,5 +684,4 @@ index 00000000..b0ec1c7b
 +private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
 -- 
 2.43.0
-
 

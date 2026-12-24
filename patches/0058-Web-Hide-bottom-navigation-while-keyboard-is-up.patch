@@ -1,7 +1,7 @@
-From 9b7438b27f64e902da55d6f5ac344a44e81bca7a Mon Sep 17 00:00:00 2001
+From f9737af334137b38e7fcb271a94e00bbbb9326ce Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:07:45 +0000
-Subject: [PATCH 058/130] [Web] Hide bottom navigation while keyboard is up
+Subject: [PATCH 058/131] [Web] Hide bottom navigation while keyboard is up
 
 Android runs edge-to-edge with adjustResize: text screens pad by the IME inset and the mini player hides at compact height while the keyboard is up. The web shell now matches. A common rememberImeBottomInset reads WindowInsets.ime off-web; on web the VirtualKeyboard API overlays content and geometrychange reports its height, with a visualViewport fallback for Safari and Firefox. MobileApp hides the bottom navigation bar while the keyboard is up, collapses the mini player slot at compact height, and pads content by the inset where the keyboard overlays it.
 
@@ -11,9 +11,9 @@ Assisted-By: Meta
  .../metrolist/shared/ui/mobile/MobileApp.kt   | 17 ++++++-
  .../shared/ui/navigation/ImeInsets.kt         | 13 +++++
  .../shared/ui/navigation/ImeInsets.nonWeb.kt  | 12 +++++
- .../shared/ui/navigation/ImeInsets.web.kt     | 24 +++++++++
+ .../shared/ui/navigation/ImeInsets.web.kt     | 26 ++++++++++
  .../com/metrolist/shared/web/WebInterop.kt    | 50 +++++++++++++++++++
- 5 files changed, 114 insertions(+), 2 deletions(-)
+ 5 files changed, 116 insertions(+), 2 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.kt
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.nonWeb.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
@@ -111,10 +111,12 @@ index 00000000..9458ab91
 +actual val imeOverlaysContent: Boolean = false
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
 new file mode 100644
-index 00000000..f3cab58f
+index 00000000..661e0ded
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,26 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
 +package com.metrolist.shared.ui.navigation
 +
 +import androidx.compose.runtime.Composable
@@ -140,10 +142,10 @@ index 00000000..f3cab58f
 +
 +actual val imeOverlaysContent: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index dd7b5f46..ab31b31c 100644
+index a773c0b9..5882308f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -151,3 +151,53 @@ internal object WebLocalStorage {
+@@ -153,3 +153,53 @@ internal object WebLocalStorage {
  
      fun clear() = jsLocalStorageClear()
  }
@@ -199,5 +201,4 @@ index dd7b5f46..ab31b31c 100644
 +internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
 -- 
 2.43.0
-
 
