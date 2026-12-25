@@ -1,7 +1,7 @@
-From 37affab6d91d783005bbb8e18d3c74b04f251a4d Mon Sep 17 00:00:00 2001
+From f6c6df655dde30b6c03246841e3937a7ebcf1ea0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:47:29 +0000
-Subject: [PATCH 030/131] [Shell] Precache every asset in the service worker
+Subject: [PATCH] [Shell] Precache every asset in the service worker
 
 The worker precached only the shell, bundle, Wasm,
 fonts, and icons. composeResources, the sqlite worker
@@ -37,7 +37,7 @@ Assisted-By: Meta
 
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
 new file mode 100644
-index 00000000..33924c82
+index 000000000..33924c827
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
 @@ -0,0 +1,199 @@
@@ -242,7 +242,7 @@ index 00000000..33924c82
 +})();
 diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
 new file mode 100644
-index 00000000..8112e4e5
+index 000000000..8112e4e5e
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/shell.js
 @@ -0,0 +1,96 @@
@@ -343,7 +343,7 @@ index 00000000..8112e4e5
 +  };
 +})();
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 48a31fde..e397378f 100644
+index 48a31fde5..e397378f8 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -36,6 +36,12 @@ const VERSION = "v3";

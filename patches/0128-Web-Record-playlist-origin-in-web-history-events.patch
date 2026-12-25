@@ -1,7 +1,7 @@
-From 40ed22e90a59402de863d0f459857c7ecfc0b120 Mon Sep 17 00:00:00 2001
+From fb4e65645be8606366efed4f4398a42825e245e4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:12 +0000
-Subject: [PATCH 128/131] [Web] Record playlist origin in web history events
+Subject: [PATCH] [Web] Record playlist origin in web history events
 
 The library recently-played sort for playlists reads
 the playlist id stored on each local history event.
@@ -22,7 +22,7 @@ Assisted-By: Meta
  1 file changed, 14 insertions(+), 207 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 3c788a14..c97e7adc 100644
+index 3c788a14a..c97e7adc8 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -2,12 +2,6 @@

@@ -1,7 +1,7 @@
-From f56d97717f7c10bc77a6a2ddc261d566d23c9997 Mon Sep 17 00:00:00 2001
+From 3cd05dfc9ec6f54b3bc80f6f472191e38010b009 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 013/131] [Web] Adapt proxy client to server module
+Subject: [PATCH] [Web] Adapt proxy client to server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -52,7 +52,7 @@ Assisted-By: Meta
  1 file changed, 51 insertions(+), 33 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index f7eeebbe..76444660 100644
+index 32afaa7b1..e8b523d81 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -19,6 +19,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -148,7 +148,7 @@ index f7eeebbe..76444660 100644
          } catch (error: Exception) {
              onFailure()
              throw error
-@@ -480,11 +490,13 @@ class ProxyMusicService(
+@@ -482,11 +492,13 @@ class ProxyMusicService(
      override suspend fun completePlaylistPage(
          initial: PlaylistPage,
          applyContentFilters: Boolean,
@@ -165,7 +165,7 @@ index f7eeebbe..76444660 100644
  
      override fun playlistPages(
          initial: PlaylistPage,
-@@ -525,22 +537,24 @@ class ProxyMusicService(
+@@ -527,22 +539,24 @@ class ProxyMusicService(
      override suspend fun continuePlaylistPage(
          page: PlaylistPage,
          applyContentFilters: Boolean,
@@ -195,7 +195,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun playlistContainsSong(
          playlistId: String,
-@@ -551,17 +565,17 @@ class ProxyMusicService(
+@@ -553,17 +567,17 @@ class ProxyMusicService(
              "playlistContainsSong",
              PlaylistContainsSongRequest(playlistId, videoId, allowOfflineFallback),
              playlistId = playlistId,
@@ -216,7 +216,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun startRadioQueue(
          videoId: String,
-@@ -583,10 +597,10 @@ class ProxyMusicService(
+@@ -585,10 +599,10 @@ class ProxyMusicService(
          post("continueRadioQueue", ContinueRadioQueueRequest(continuation))
  
      override suspend fun startArtistRadio(channelId: String): List<SongItem> =
@@ -229,7 +229,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun getMusicVideoCounterpart(
          videoId: String,
-@@ -610,10 +624,10 @@ class ProxyMusicService(
+@@ -612,10 +626,10 @@ class ProxyMusicService(
          ).value
  
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
@@ -242,7 +242,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
          nullableRead {
-@@ -631,11 +645,15 @@ class ProxyMusicService(
+@@ -633,11 +647,15 @@ class ProxyMusicService(
              ).value
          }
  
@@ -262,7 +262,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
          nullableRead {
-@@ -660,7 +678,7 @@ class ProxyMusicService(
+@@ -662,7 +680,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, LikeVideoRequest>(
              "likeVideo",
              LikeVideoRequest(videoId),
@@ -271,7 +271,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun likeVideos(
          videoIds: List<String>,
-@@ -683,13 +701,13 @@ class ProxyMusicService(
+@@ -685,13 +703,13 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, DislikeVideoRequest>(
              "dislikeVideo",
              DislikeVideoRequest(videoId),
@@ -287,7 +287,7 @@ index f7eeebbe..76444660 100644
  
      override suspend fun subscribeChannel(
          channelId: String,
-@@ -698,7 +716,7 @@ class ProxyMusicService(
+@@ -700,7 +718,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, SubscribeChannelRequest>(
              "subscribeChannel",
              SubscribeChannelRequest(channelId, subscribe),

@@ -1,7 +1,7 @@
-From 760ae6f0ef052c1157a94f4bcfd5dc1c96b08a35 Mon Sep 17 00:00:00 2001
+From 5372639082746dab289640cc7ed25f1f954b9f2b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
-Subject: [PATCH 085/131] [Web] Dismiss the player on swipe down past the mini
+Subject: [PATCH] [Web] Dismiss the player on swipe down past the mini
  player
 
 Android already dismisses the player sheet when it is
@@ -41,7 +41,7 @@ Assisted-By: Meta
  2 files changed, 51 insertions(+), 6 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 97036f95..01c77185 100644
+index 0a76a0511..87e6251f1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -105,6 +105,9 @@ import androidx.compose.ui.platform.LocalDensity
@@ -62,7 +62,7 @@ index 97036f95..01c77185 100644
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
  import com.metrolist.shared.generated.resources.offline_mode
-@@ -2427,7 +2431,10 @@ fun MobileApp(
+@@ -2432,7 +2436,10 @@ fun MobileApp(
                                  },
                              collapsedHeaderHeight = miniPlayerHeight,
                              prepareDismissal = {
@@ -74,7 +74,7 @@ index 97036f95..01c77185 100644
                                      {
                                          // A track change during the swipe makes the stop stale; bring the new track's mini player back.
                                          if (stopDismissedPlayback()) {
-@@ -2436,6 +2443,7 @@ fun MobileApp(
+@@ -2441,6 +2448,7 @@ fun MobileApp(
                                              sheetState.collapseSoft()
                                          }
                                      }
@@ -82,7 +82,7 @@ index 97036f95..01c77185 100644
                                  }
                              },
                              isCollapsedContentClickable = false,
-@@ -2453,11 +2461,30 @@ fun MobileApp(
+@@ -2458,11 +2466,30 @@ fun MobileApp(
                                  val isArtistSubscribed = rememberArtistSubscription(database, artistId)
                                  val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
                                  val subscriptionError = stringResource(Res.string.error_occurred)
@@ -118,7 +118,7 @@ index 97036f95..01c77185 100644
                                      MiniPlayer(
                                          isActive = miniPlayerActive,
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 62224109..7dcfb528 100644
+index 622241094..7dcfb528e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -75,7 +75,7 @@ import kotlin.random.Random

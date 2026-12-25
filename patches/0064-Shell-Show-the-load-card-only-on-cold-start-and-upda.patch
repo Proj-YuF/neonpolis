@@ -1,7 +1,7 @@
-From c4cc2e1b1ac9360f25df2cbd54bccce1423aa678 Mon Sep 17 00:00:00 2001
+From b095e19611f8b98faf7b71507f3072a42c91d773 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:48:03 +0000
-Subject: [PATCH 064/131] [Shell] Show the load card only on cold start and
+Subject: [PATCH] [Shell] Show the load card only on cold start and
  update
 
 The initial-load card painted on every load, including
@@ -33,7 +33,7 @@ Assisted-By: Meta
  4 files changed, 59 insertions(+), 15 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 75efaa9b..2e270005 100644
+index 75efaa9be..2e270005d 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
 @@ -10,6 +10,52 @@
@@ -90,7 +90,7 @@ index 75efaa9b..2e270005 100644
  // beforeinstallprompt can fire while Wasm still loads,
  // and an unhandled event is gone for the session. The
 diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
-index 1a10e0a4..03eb94f3 100644
+index 1a10e0a48..03eb94f30 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
 @@ -95,6 +95,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
@@ -102,7 +102,7 @@ index 1a10e0a4..03eb94f3 100644
  #load-card .row{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px;font-variant-numeric:tabular-nums}
  #load-card .bar{height:4px;border-radius:2px;background:var(--md-sys-color-surface-container-highest);margin-top:12px;overflow:hidden}
 diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
-index b7f18fca..1eea6f89 100644
+index b7f18fca6..1eea6f893 100644
 --- a/webApp/src/wasmJsMain/resources/shell.js
 +++ b/webApp/src/wasmJsMain/resources/shell.js
 @@ -1,14 +1,3 @@
@@ -139,7 +139,7 @@ index b7f18fca..1eea6f89 100644
    var totals=window.__LOAD_TOTALS__||null;
    var el=function(id){return document.getElementById(id);};
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index a02c59f4..9ecbc3ca 100644
+index a02c59f4a..9ecbc3ca6 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -158,6 +158,12 @@ self.addEventListener("activate", (event) => {

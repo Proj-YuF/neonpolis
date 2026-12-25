@@ -1,7 +1,7 @@
-From 55b3cad79412b1184cb4dfd993578f67a59a1d33 Mon Sep 17 00:00:00 2001
+From 1f7c9a8928ba1f26e8683116c3be2df35d8680e7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:31:27 +0000
-Subject: [PATCH 061/131] [Web] Seed the initial tab from the URL fragment on
+Subject: [PATCH] [Web] Seed the initial tab from the URL fragment on
  web
 
 A cold #library deep link booted the home tab, which
@@ -31,10 +31,10 @@ Assisted-By: Meta
  2 files changed, 24 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 289ccb5e..fb7b0021 100644
+index 2b9d39e74..96d092059 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -514,10 +514,16 @@ fun MobileApp(
+@@ -519,10 +519,16 @@ fun MobileApp(
              if (isEmpty()) add(MobileRoute.EasterEgg)
          }
      val defaultTab =
@@ -55,7 +55,7 @@ index 289ccb5e..fb7b0021 100644
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
      val selectedTabState = remember { mutableStateOf(defaultTab) }
      var selectedTab by selectedTabState
-@@ -527,7 +533,9 @@ fun MobileApp(
+@@ -532,7 +538,9 @@ fun MobileApp(
              mutableStateListOf<MobileRouteEntry>().apply {
                  if (initialSettingsPage != null) {
                      add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))
@@ -67,7 +67,7 @@ index 289ccb5e..fb7b0021 100644
                  }
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 8d72dc77..4a2300d7 100644
+index 8d72dc77c..4a2300d7b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -386,13 +386,16 @@ private fun WebApp() {

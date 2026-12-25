@@ -1,7 +1,7 @@
-From 38e9bc1bf9541613a8bab2e06dd733926894206b Mon Sep 17 00:00:00 2001
+From 3111f827ac73e15af4da892f4bd59b1e30643c34 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 079/131] [Tests] Cover foreign library import
+Subject: [PATCH] [Tests] Cover foreign library import
 
 Exercise foreign and Prism backup imports against the
 suspend reader, including invalid and partial input.
@@ -13,7 +13,7 @@ Assisted-By: Meta
  2 files changed, 50 insertions(+), 47 deletions(-)
 
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
-index eb8876f0..c9eb9b7d 100644
+index eb8876f0b..c9eb9b7dc 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
 @@ -603,7 +603,7 @@ class ForeignLibraryImportTest {
@@ -36,7 +36,7 @@ index eb8876f0..c9eb9b7d 100644
      private suspend fun withDestination(block: suspend (MusicDatabase) -> Unit) {
          val database = getDatabaseBuilder(directory.resolve("metrolist.db")).build()
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
-index a31e6cc5..5914c54e 100644
+index a31e6cc58..5914c54e0 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
 @@ -148,55 +148,57 @@ class PrismBackupImportTest {

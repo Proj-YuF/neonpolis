@@ -1,7 +1,7 @@
-From a9699862cc3e48314b3e537c7f3f46fba7cee6a9 Mon Sep 17 00:00:00 2001
+From e3de53af35bb47b68f34e1c718edba250ccc9940 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:14:00 +0000
-Subject: [PATCH 044/131] [Web] Follow a lone song with its radio on web
+Subject: [PATCH] [Web] Follow a lone song with its radio on web
 
 The web player played a lone song as a one-item queue.
 Auto-load-more appended one radio page to the queue
@@ -46,7 +46,7 @@ Assisted-By: Meta
  1 file changed, 325 insertions(+), 38 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 086353be..75728bea 100644
+index 086353beb..75728beac 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -13,11 +13,15 @@ import com.metrolist.shared.db.localUtcOffsetMinutes

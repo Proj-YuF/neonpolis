@@ -1,7 +1,7 @@
-From 6df0fc634aed83c62a4b9d585c02f3a36ba7ea70 Mon Sep 17 00:00:00 2001
+From cd5e0a431d70b88abaae59e2bfb7c0ee299f8469 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:17 +0000
-Subject: [PATCH 124/131] [Metrolist] Log home load failures with their
+Subject: [PATCH] [Metrolist] Log home load failures with their
  exception
 
 Home showed its error state with no exception anywhere
@@ -21,7 +21,7 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 733493f0..09724a2f 100644
+index 733493f0d..09724a2ff 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -240,6 +240,7 @@ internal suspend fun <T> homeRequestResult(

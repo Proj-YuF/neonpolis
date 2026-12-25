@@ -1,7 +1,7 @@
-From 7901f0559fc3a7a6e5ee424230c9ccfaf2dda206 Mon Sep 17 00:00:00 2001
+From f2f6b71fbb32c13cdd201a6e4c19968dd01956c8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 04:46:15 +0000
-Subject: [PATCH 089/131] [Web] Handle Media Session seekto on web
+Subject: [PATCH] [Web] Handle Media Session seekto on web
 
 The web player registered Media Session handlers for
 play, pause, stop, next, previous, and seek backward
@@ -24,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 22 insertions(+), 6 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 19120513..12f107a4 100644
+index 19120513e..12f107a4c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -59,12 +59,6 @@ import kotlin.js.JsString

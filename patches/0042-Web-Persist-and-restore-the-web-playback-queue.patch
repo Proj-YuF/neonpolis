@@ -1,7 +1,7 @@
-From 63c9e36f064652e94e21c7cae665fcb5ab9c0566 Mon Sep 17 00:00:00 2001
+From e07c632b351ca10b2c77dfba5102e5a270d1a70c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:41:04 +0000
-Subject: [PATCH 042/131] [Web] Persist and restore the web playback queue
+Subject: [PATCH] [Web] Persist and restore the web playback queue
 
 Persistent queue, resume-on-open, and
 remember-shuffle-and-repeat persisted on web but the
@@ -27,7 +27,7 @@ Assisted-By: Meta
  1 file changed, 134 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 72377c31..ff51b93b 100644
+index 72377c31c..ff51b93bd 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.playback.SleepTimerController

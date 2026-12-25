@@ -1,7 +1,7 @@
-From 977407aa0708fde65933b69b8fe6e0a93a6d404f Mon Sep 17 00:00:00 2001
+From 65adcff0bd966513b592b4fc3b1783a6d9470072 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:30:49 +0000
-Subject: [PATCH 024/131] [Proxy] Serve web distribution from proxy
+Subject: [PATCH] [Proxy] Serve web distribution from proxy
 
 One deployment serves the PWA and the typed API
 same-origin. The proxy hosts the web distribution from
@@ -25,7 +25,7 @@ Assisted-By: Meta
  2 files changed, 17 insertions(+)
 
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
-index 862bfbc6..4587143d 100644
+index 862bfbc6f..4587143d6 100644
 --- a/proxy/build.gradle.kts
 +++ b/proxy/build.gradle.kts
 @@ -60,3 +60,13 @@ tasks.named<Sync>("installDist") {
@@ -43,7 +43,7 @@ index 862bfbc6..4587143d 100644
 +    }
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index f67ce9a2..0507ad86 100644
+index f67ce9a27..0507ad861 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -80,6 +80,7 @@ import io.ktor.http.HttpStatusCode

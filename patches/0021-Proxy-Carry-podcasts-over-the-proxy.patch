@@ -1,7 +1,7 @@
-From c0cf75ef09f6207812aae7e8abe913065426e771 Mon Sep 17 00:00:00 2001
+From a5fca08b17c73295e60dba8726bace2b4b7cde06 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:16 +0000
-Subject: [PATCH 021/131] [Proxy] Carry podcasts over the proxy
+Subject: [PATCH] [Proxy] Carry podcasts over the proxy
 
 Podcast pages never loaded on web. Search, home, and the
 library all surface podcasts, and the podcast route exists,
@@ -44,7 +44,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PodcastProxyTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 4e50d11f..f67ce9a2 100644
+index 4e50d11f8..f67ce9a27 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -261,7 +261,7 @@ index 4e50d11f..f67ce9a2 100644
          request.enabledProviders.ifEmpty { LyricsProvider.userConfigurable }.toSet()
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/PodcastProxyTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/PodcastProxyTest.kt
 new file mode 100644
-index 00000000..2237adb1
+index 000000000..2237adb17
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/PodcastProxyTest.kt
 @@ -0,0 +1,102 @@
@@ -368,7 +368,7 @@ index 00000000..2237adb1
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index 6ae0a735..31f5d382 100644
+index 6ae0a7353..31f5d382f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -10,11 +10,14 @@ import com.metrolist.shared.model.AlbumPage
@@ -466,7 +466,7 @@ index 6ae0a735..31f5d382 100644
 +typealias SetEpisodeSavedResponse = ValueResponse<String>
 +typealias GetNewPodcastEpisodesResponse = List<SongItem>
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 8e490f82..1031e6ea 100644
+index dc169b113..0f65322cd 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -516,7 +516,7 @@ index 8e490f82..1031e6ea 100644
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
-@@ -956,54 +965,133 @@ class ProxyMusicService(
+@@ -958,54 +967,133 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  

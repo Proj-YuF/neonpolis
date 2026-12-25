@@ -1,7 +1,7 @@
-From 1a0dc4238af94e385cce55832ad1361a1ebcd8db Mon Sep 17 00:00:00 2001
+From c3a6038eaa9474317674d5b0dc1ca335e0ca28d9 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:24:17 -0600
-Subject: [PATCH 114/131] [Metrolist] Soft ripple for toggle buttons and chips
+Subject: [PATCH] [Metrolist] Soft ripple for toggle buttons and chips
 
 Material3 ToggleButton draws the stock Compose ripple
 internally and ignores LocalIndication; it is also the
@@ -37,7 +37,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
-index 51d03d5b..83ddafdd 100644
+index fc1a28d86..980a3895f 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/RecognitionScreen.kt
 @@ -69,7 +69,7 @@ import androidx.compose.material3.MaterialTheme
@@ -50,7 +50,7 @@ index 51d03d5b..83ddafdd 100644
  import androidx.compose.material3.ToggleButtonDefaults
  import androidx.compose.material3.ToggleButtonShapes
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
-index f24d408a..53d276b0 100644
+index f24d408a2..53d276b0e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt
 @@ -14,7 +14,7 @@ import androidx.compose.material3.ButtonDefaults
@@ -63,7 +63,7 @@ index f24d408a..53d276b0 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.ui.Alignment
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
-index 23473f1a..af3e9769 100644
+index 23473f1a5..af3e97696 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
 @@ -22,7 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -76,7 +76,7 @@ index 23473f1a..af3e9769 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.remember
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
-index 981f7dcc..776a1255 100644
+index 981f7dcc9..776a1255e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SegmentedToggle.kt
 @@ -10,7 +10,7 @@ import androidx.compose.material3.ButtonGroupDefaults
@@ -89,7 +89,7 @@ index 981f7dcc..776a1255 100644
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
-index b6f2d5d8..6edd7605 100644
+index b6f2d5d83..6edd76054 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/StaticPlayerButtonShapes.kt
 @@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
@@ -103,7 +103,7 @@ index b6f2d5d8..6edd7605 100644
  import androidx.compose.runtime.Composable
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
 new file mode 100644
-index 00000000..c250fb02
+index 000000000..c250fb029
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
 @@ -0,0 +1,75 @@
@@ -183,7 +183,7 @@ index 00000000..c250fb02
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-index 9dede928..6f0afcb1 100644
+index 9dede9281..6f0afcb1f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 @@ -75,7 +75,7 @@ import androidx.compose.material3.Scaffold
@@ -196,7 +196,7 @@ index 9dede928..6f0afcb1 100644
  import androidx.compose.material3.ToggleButtonShapes
  import androidx.compose.material3.TopAppBar
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
-index e752063c..f78a80c3 100644
+index 9358cb75f..b1902d2c4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 @@ -62,7 +62,7 @@ import androidx.compose.material3.IconButtonDefaults
@@ -209,7 +209,7 @@ index e752063c..f78a80c3 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 817aacf5..ac58c58a 100644
+index 5db0afe40..e6818f4df 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 @@ -89,7 +89,7 @@ import androidx.compose.material3.LoadingIndicator
@@ -222,10 +222,10 @@ index 817aacf5..ac58c58a 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
-index 4a709013..18e3cd0e 100644
+index aaea28bd2..afd04dbe4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
-@@ -43,7 +43,7 @@ import androidx.compose.material3.SplitButtonDefaults
+@@ -44,7 +44,7 @@ import androidx.compose.material3.SplitButtonDefaults
  import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
  import com.metrolist.shared.ui.components.softripple.TextButton
@@ -235,7 +235,7 @@ index 4a709013..18e3cd0e 100644
  import androidx.compose.runtime.DisposableEffect
  import androidx.compose.runtime.Immutable
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
-index 02d72704..54bcc191 100644
+index 54310b258..6484aabb1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 @@ -58,7 +58,7 @@ import androidx.compose.material3.MaterialShapes

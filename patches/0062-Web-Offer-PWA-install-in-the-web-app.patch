@@ -1,7 +1,7 @@
-From e3e625c8d25e73899fc1c353534c9b00eeecb1b8 Mon Sep 17 00:00:00 2001
+From 34a52c2801355c0e0393f5bb7f9443a576f72bf7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:15:37 -0500
-Subject: [PATCH 062/131] [Web] Offer PWA install in the web app
+Subject: [PATCH] [Web] Offer PWA install in the web app
 
 The manifest is rich-install ready (screenshots,
 shortcuts, maskable icon) and the offline shell and
@@ -35,10 +35,10 @@ Assisted-By: Meta
  3 files changed, 89 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 33478158..7af982fa 100644
+index 655f076f5..56a4370c6 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -3298,6 +3298,12 @@
+@@ -3300,6 +3300,12 @@
      <!-- Updater -->
      <!-- Translators: Heading for available in the app updates. -->
      <string name="update_available_title">Update available</string>
@@ -52,7 +52,7 @@ index 33478158..7af982fa 100644
      <!-- Casting -->
      <!-- Translators: Label for cast in the connected-player controls and full player. -->
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 4a2300d7..507e9d84 100644
+index 4a2300d7b..507e9d84d 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,6 +4,7 @@ package com.metrolist.web
@@ -163,7 +163,7 @@ index 4a2300d7..507e9d84 100644
          // Update prompt: apply on restart, never interrupt
          // playback or downloads (DESIGN ruling 15).
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index d78ce66d..f41453d1 100644
+index d78ce66de..f41453d13 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -17,6 +17,23 @@

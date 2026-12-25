@@ -1,7 +1,7 @@
-From 2548aec25c375108c6aa0834c8ef0bce139489c1 Mon Sep 17 00:00:00 2001
+From 438084b6a3473af19a7d3690181970d7c661593a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:45:01 +0000
-Subject: [PATCH 048/131] [Web] Download complete files over proxy media ranges
+Subject: [PATCH] [Web] Download complete files over proxy media ranges
 
 The proxy media endpoint answers every request with a
 bounded 206 range, including a request with no Range
@@ -42,7 +42,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
-index 61cb6448..f8eeb3f0 100644
+index 61cb64484..f8eeb3f06 100644
 --- a/webApp/build.gradle.kts
 +++ b/webApp/build.gradle.kts
 @@ -42,6 +42,8 @@ kotlin {
@@ -55,7 +55,7 @@ index 61cb6448..f8eeb3f0 100644
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}")
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 65a02cd4..05330b38 100644
+index 65a02cd4b..05330b38f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -277,7 +277,7 @@ private fun WebApp() {
@@ -114,7 +114,7 @@ index 65a02cd4..05330b38 100644
          loginContent = { _, onBack, _, _ ->
              Column(Modifier.fillMaxSize().padding(24.dp)) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 17a8c1a0..96d658f2 100644
+index 17a8c1a03..96d658f27 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -2,43 +2,169 @@
@@ -645,7 +645,7 @@ index 17a8c1a0..96d658f2 100644
      val token = "est${tokenCounter++}"
      startEstimateJs(token.toJsString())
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index e22e3cde..0fd93309 100644
+index e22e3cde6..0fd933090 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -2,6 +2,8 @@
@@ -767,7 +767,7 @@ index e22e3cde..0fd93309 100644
      }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 new file mode 100644
-index 00000000..22c5b244
+index 000000000..22c5b244a
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -0,0 +1,455 @@
@@ -1227,7 +1227,7 @@ index 00000000..22c5b244
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 11343c8c..a02c59f4 100644
+index 11343c8c6..a02c59f4a 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -339,7 +339,7 @@ async function serveOpfsFile(request, url, prefix, directory) {

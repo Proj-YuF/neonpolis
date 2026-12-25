@@ -1,7 +1,7 @@
-From dd8789ec680874b98631f60bc8f8e2b5298449a2 Mon Sep 17 00:00:00 2001
+From 94e7c5f007acf391708ff6e6ee6e8b2880da2584 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:35 +0000
-Subject: [PATCH 130/131] [Metrolist] Show playlist search no-results once
+Subject: [PATCH] [Metrolist] Show playlist search no-results once
  paging ends
 
 A playlist search with no matches showed a blank
@@ -26,7 +26,7 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
-index 3a782fba..7be3cf5e 100644
+index 3a782fbaa..7be3cf5e5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
 @@ -514,7 +514,7 @@ fun PlaylistContent(

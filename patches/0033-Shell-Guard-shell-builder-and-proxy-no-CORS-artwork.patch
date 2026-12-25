@@ -1,7 +1,7 @@
-From f778a202daf6ff37c3c274c7712ae4eb1c47f2d5 Mon Sep 17 00:00:00 2001
+From 5430c8b0da01ab474b668a0cfbcf7f1171c6c1c8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:24:30 +0000
-Subject: [PATCH 033/131] [Shell] Guard shell builder and proxy no-CORS artwork
+Subject: [PATCH] [Shell] Guard shell builder and proxy no-CORS artwork
 
 The skeleton builder ran on resize after the first Compose
 frame removed the shell and threw on a null root. The load
@@ -21,7 +21,7 @@ Assisted-By: Meta
  1 file changed, 13 insertions(+), 8 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index c3d0f63a..11343c8c 100644
+index c3d0f63a2..11343c8c6 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -194,8 +194,7 @@ self.addEventListener("fetch", (event) => {

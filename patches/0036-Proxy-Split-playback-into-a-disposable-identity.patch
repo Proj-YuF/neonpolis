@@ -1,7 +1,7 @@
-From 162a4beb1615cffd359981fc091424c2ab94d4bf Mon Sep 17 00:00:00 2001
+From be9327fa0dd70edad450113fcd4e0c45015e9dce Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:18:27 +0000
-Subject: [PATCH 036/131] [Proxy] Split playback into a disposable identity
+Subject: [PATCH] [Proxy] Split playback into a disposable identity
 
 Attested playback resolved under the client session's own
 extractor and stream resolver, sharing the browsing
@@ -33,7 +33,7 @@ Assisted-By: Meta
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 new file mode 100644
-index 00000000..cbbdbd2c
+index 000000000..cbbdbd2c9
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 @@ -0,0 +1,102 @@
@@ -140,7 +140,7 @@ index 00000000..cbbdbd2c
 +        }
 +    }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 27e90cae..4ff659f9 100644
+index 27e90caeb..4ff659f9c 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -70,7 +70,6 @@ import com.metrolist.shared.model.PodcastPage
@@ -184,7 +184,7 @@ index 27e90cae..4ff659f9 100644
              "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 new file mode 100644
-index 00000000..c1e6be08
+index 000000000..c1e6be084
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 @@ -0,0 +1,141 @@
@@ -330,7 +330,7 @@ index 00000000..c1e6be08
 +}
 +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 6d7fcfc4..b5371eb5 100644
+index 6d7fcfc43..b5371eb52 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -1,11 +1,6 @@

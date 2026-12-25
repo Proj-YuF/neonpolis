@@ -1,7 +1,7 @@
-From 434f580f85b1410f08ff13c93449156259c37940 Mon Sep 17 00:00:00 2001
+From ae7aa10f2e1b5a2444fc63eada316669ad4d2d11 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:26:12 -0600
-Subject: [PATCH 122/131] [Metrolist] Soft ripple for sheets and snackbar
+Subject: [PATCH] [Metrolist] Soft ripple for sheets and snackbar
 
 Dialogs and sheets here are custom wrappers; their
 buttons and menu rows are covered by those families and
@@ -28,7 +28,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftSheets.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DynamicNotificationPill.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DynamicNotificationPill.kt
-index 7885e79b..d5c11c6c 100644
+index 7885e79b9..d5c11c6c1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DynamicNotificationPill.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DynamicNotificationPill.kt
 @@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.padding
@@ -69,7 +69,7 @@ index 7885e79b..d5c11c6c 100644
 +    }
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ModalBottomSheet.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ModalBottomSheet.kt
-index a1626368..34098f51 100644
+index a16263682..34098f51f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ModalBottomSheet.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ModalBottomSheet.kt
 @@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
@@ -91,7 +91,7 @@ index a1626368..34098f51 100644
      gesturesEnabled: Boolean = true,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftSheets.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftSheets.kt
 new file mode 100644
-index 00000000..98eb106b
+index 000000000..98eb106b3
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftSheets.kt
 @@ -0,0 +1,27 @@
@@ -123,7 +123,7 @@ index 00000000..98eb106b
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-index d80cd80b..478c2398 100644
+index d1d9620c8..6107dffd1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 @@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape

@@ -1,7 +1,7 @@
-From a6237793535703d73a6b18272912f06c7fc5e838 Mon Sep 17 00:00:00 2001
+From d9bfaee8b44a6088d4a668ca7756614527f1377b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:16 +0000
-Subject: [PATCH 095/131] [Metrolist] Key settings root groups by page, not
+Subject: [PATCH] [Metrolist] Key settings root groups by page, not
  title
 
 Opening Settings on web crashed composition with a
@@ -22,7 +22,7 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
-index e0acfcd4..413b36a4 100644
+index e0acfcd40..413b36a4b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 @@ -575,7 +575,7 @@ private fun SettingsNavigationPane(

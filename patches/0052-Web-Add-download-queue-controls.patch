@@ -1,7 +1,7 @@
-From d52a60ea56dba556333a82ded3da1cf7f97b5b3f Mon Sep 17 00:00:00 2001
+From e4f30ff2df50051c3070b5a5c272022d1901d795 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:36 +0000
-Subject: [PATCH 052/131] [Web] Add download queue controls
+Subject: [PATCH] [Web] Add download queue controls
 
 Downloads on web were a custom popup hanging off the top
 app bar indicator: counts, rows, retry, dismiss, and
@@ -43,7 +43,7 @@ Assisted-By: Meta
  delete mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 10bce04b..026c958c 100644
+index 10bce04bb..026c958cd 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -369,6 +369,20 @@ private fun WebApp() {
@@ -69,7 +69,7 @@ index 10bce04b..026c958c 100644
          onRouteFragmentChanged = { fragment, isRoot ->
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 deleted file mode 100644
-index dcfc5474..00000000
+index dcfc5474b..000000000
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 +++ /dev/null
 @@ -1,296 +0,0 @@
@@ -370,7 +370,7 @@ index dcfc5474..00000000
 -    }
 -}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 031e94ef..96da9b87 100644
+index 031e94efc..96da9b870 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -34,7 +34,14 @@ import kotlin.js.toJsString

@@ -1,0 +1,45 @@
+From a1b61d3d80ac0c0f197df7180be5e48738b41f84 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 20:07:38 -0600
+Subject: [PATCH] [Metrolist] Clip soft ripple to component shape
+
+State layer and press ripple (radial colour gradient, solid core fading to transparent edge) now clip to the indication shape outline instead of the bounding rect, so rounded/pill surfaces no longer show square ripple corners.
+
+Assisted-By: OpenAI
+---
+ .../kotlin/com/metrolist/shared/ui/components/SoftRipple.kt | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+index efbb2d308..54d0e9c28 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
+@@ -42,13 +42,15 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.geometry.isSpecified
+ import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.addOutline
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.Shape
+ import androidx.compose.ui.graphics.drawOutline
+ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+ import androidx.compose.ui.graphics.drawscope.DrawScope
+ import androidx.compose.ui.graphics.drawscope.Stroke
+-import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.drawscope.clipPath
+ import androidx.compose.ui.graphics.drawscope.inset
+ import androidx.compose.ui.graphics.isSpecified
+ import androidx.compose.ui.input.InputMode
+@@ -282,7 +284,7 @@ private class SoftRippleNode(
+             } else {
+                 this@SoftRippleNode.currentValueOf<Color>(LocalContentColor)
+             }
+-        clipRect {
++        clipPath(Path().apply { addOutline(factory.shape.createOutline(size, layoutDirection, this@draw)) }) {
+             val stateAlpha = max(hoverAlpha.value, dragAlpha.value)
+             if (stateAlpha > 0f) {
+                 drawRect(color = color, alpha = stateAlpha)
+-- 
+2.43.0
+

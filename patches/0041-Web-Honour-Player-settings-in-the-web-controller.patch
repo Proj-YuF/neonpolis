@@ -1,7 +1,7 @@
-From 665052a2959d132dc77ba4b1a0e6bbb54954b503 Mon Sep 17 00:00:00 2001
+From a1cf869250d9eb177a720cb499fb34aa9ddb5455 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:40:20 +0000
-Subject: [PATCH 041/131] [Web] Honour Player settings in the web controller
+Subject: [PATCH] [Web] Honour Player settings in the web controller
 
 The web playback controller read no settings at all, so
 most of the Player page persisted choices nothing acted
@@ -35,7 +35,7 @@ Assisted-By: Meta
  2 files changed, 434 insertions(+), 20 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 951a0d06..65a02cd4 100644
+index 951a0d063..65a02cd4b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -45,6 +45,7 @@ import com.metrolist.shared.network.createHttpClient
@@ -61,7 +61,7 @@ index 951a0d06..65a02cd4 100644
      }
      val listenTogetherManager = remember(playbackController) {
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 479cd7a4..72377c31 100644
+index 479cd7a4b..72377c31c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -4,6 +4,25 @@ package com.metrolist.web

@@ -1,7 +1,7 @@
-From 7ba11e2369ba06c6826544e3f2cc06a90b26ffea Mon Sep 17 00:00:00 2001
+From 8e946f05d1a1f19c3bae14467466eaf1b9339a7e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 076/131] [Metrolist] Move foreign library import to common
+Subject: [PATCH] [Metrolist] Move foreign library import to common
 
 Move foreign library import into common code so both
 synchronous and asynchronous database drivers can use it.
@@ -19,7 +19,7 @@ diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLib
 similarity index 96%
 rename from shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
 rename to shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
-index 4dc91318..6d9811ca 100644
+index 4dc913181..6d9811ca5 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
 @@ -46,7 +46,7 @@ import kotlin.time.Instant
@@ -173,7 +173,7 @@ index 4dc91318..6d9811ca 100644
      userId: String? = null,
      map: (ForeignRow) -> T,
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/backup/IosBackupRestoreManager.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/backup/IosBackupRestoreManager.kt
-index e48bc705..c6184a32 100644
+index e48bc7051..c6184a322 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/backup/IosBackupRestoreManager.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/backup/IosBackupRestoreManager.kt
 @@ -242,14 +242,17 @@ class IosBackupRestoreManager(
@@ -198,7 +198,7 @@ index e48bc705..c6184a32 100644
                      library.withPrismBackupData { entry ->
                          prismDataFiles[entry]?.let { path -> fs.read(path.toPath()) { readUtf8() } }
 diff --git a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/backup/ForeignBackupArchive.kt b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/backup/ForeignBackupArchive.kt
-index b658bdcb..3a6cd024 100644
+index b658bdcbb..3a6cd024a 100644
 --- a/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/backup/ForeignBackupArchive.kt
 +++ b/shared/src/jvmSharedMain/kotlin/com/metrolist/shared/backup/ForeignBackupArchive.kt
 @@ -35,12 +35,15 @@ suspend fun MusicDatabase.importForeignBackup(

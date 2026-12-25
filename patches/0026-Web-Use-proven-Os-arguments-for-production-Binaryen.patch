@@ -1,7 +1,7 @@
-From 817848a5f3776ab42e926e3feb3a2e4385339e5d Mon Sep 17 00:00:00 2001
+From 39475131ce3b3d820c40b37bd916e9c96f914cd4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:46:28 +0000
-Subject: [PATCH 026/131] [Web] Use proven -Os arguments for production
+Subject: [PATCH] [Web] Use proven -Os arguments for production
  Binaryen
 
 The Kotlin plugin default Binaryen arguments run
@@ -42,7 +42,7 @@ Assisted-By: Meta
  1 file changed, 19 insertions(+)
 
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
-index c65b3379..61cb6448 100644
+index c65b3379c..61cb64484 100644
 --- a/webApp/build.gradle.kts
 +++ b/webApp/build.gradle.kts
 @@ -4,6 +4,7 @@ import org.gradle.api.provider.Property

@@ -1,7 +1,7 @@
-From 3a394a8bf9d4d545e76121e07b8a3283860010ba Mon Sep 17 00:00:00 2001
+From 8728e0ed23d9d62697ae31e72b9f15e2fe6a7d43 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 04:06:09 +0000
-Subject: [PATCH 126/131] [Metrolist] List a picker-created playlist before its
+Subject: [PATCH] [Metrolist] List a picker-created playlist before its
  flow emits
 
 Creating a playlist from the add-to-playlist picker
@@ -25,7 +25,7 @@ Assisted-By: Meta
  1 file changed, 10 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
-index c394e86f..3e7ecdb5 100644
+index c394e86f1..3e7ecdb58 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlaylistActions.kt
 @@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role

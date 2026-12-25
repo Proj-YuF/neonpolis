@@ -1,7 +1,7 @@
-From e4e5711d8c1bca9db80ac61c3d6bb1e31d80f622 Mon Sep 17 00:00:00 2001
+From 14d2cbe5dd98e44929245528db0692815910a998 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:47:21 +0000
-Subject: [PATCH 097/131] [Web] Gate unsupported capabilities in the UI
+Subject: [PATCH] [Web] Gate unsupported capabilities in the UI
 
 PlatformCapabilities only covered account, client SABR,
 playback tracking, and devtools, so post-MVP surfaces
@@ -72,7 +72,7 @@ Assisted-By: Meta
  16 files changed, 201 insertions(+), 51 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
-index db16303c..3831a722 100644
+index db16303c0..3831a7226 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
 @@ -47,6 +47,8 @@ object ReturnYouTubeDislike {
@@ -85,7 +85,7 @@ index db16303c..3831a722 100644
          // The service answers unknown IDs with all-zero counts.
          if (votes.deleted || votes.viewCount <= 0) return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
-index d724dcdb..15cb68ad 100644
+index d724dcdb9..15cb68ad9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/ListenTogetherManager.kt
 @@ -54,6 +54,7 @@ import com.metrolist.shared.listentogether.network.createListenTogetherMessageCo
@@ -133,7 +133,7 @@ index d724dcdb..15cb68ad 100644
                  val code = sanitizeRoomCode(roomCode)
                  if (code.isBlank()) return false
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-index 869d8540..9bb18e8c 100644
+index 869d85402..9bb18e8c3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 @@ -132,6 +132,7 @@ import com.metrolist.shared.generated.resources.clear
@@ -222,7 +222,7 @@ index 869d8540..9bb18e8c 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
-index f5cf21ab..56741151 100644
+index f5cf21aba..567411511 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongAlbum.kt
 @@ -13,7 +13,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -235,7 +235,7 @@ index f5cf21ab..56741151 100644
      return if (album == song.album) song else song.copy(album = album)
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
-index ab1e0d55..579e2f88 100644
+index ab1e0d559..579e2f881 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
 @@ -144,7 +144,7 @@ fun SongDetailsContent(
@@ -266,7 +266,7 @@ index ab1e0d55..579e2f88 100644
                      watchInformationLoading = false
                  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
-index c88eb64f..94ca654e 100644
+index c88eb64f1..94ca654e0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
 @@ -33,6 +33,7 @@ import com.metrolist.shared.generated.resources.unavailable
@@ -287,7 +287,7 @@ index c88eb64f..94ca654e 100644
  
      @Composable
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 294f0586..7e378191 100644
+index 294f05864..7e3781913 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -419,7 +419,7 @@ index 294f0586..7e378191 100644
          runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
              settings.musicVideoQuality = it
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
-index edd26500..26a52f22 100644
+index edd26500f..26a52f222 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
 @@ -23,6 +23,7 @@ import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
@@ -476,7 +476,7 @@ index edd26500..26a52f22 100644
                  id = "deviceConnectName",
                  title = stringResource(Res.string.device_connect_name_label),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
-index e87bf34d..08627e20 100644
+index e87bf34d2..08627e20f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsRegistration.kt
 @@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
@@ -521,7 +521,7 @@ index e87bf34d..08627e20 100644
                  romanizationLanguages.forEach { (language, checked) ->
                      switch(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-index c3da30cb..e224a2f0 100644
+index c3da30cba..e224a2f0d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 @@ -15,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
@@ -552,7 +552,7 @@ index c3da30cb..e224a2f0 100644
                  settings.castEnabled = it
              }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
-index ee55ceea..0962a6b8 100644
+index ee55ceea1..0962a6b80 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PrivacySettingsRegistration.kt
 @@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.type
@@ -590,7 +590,7 @@ index ee55ceea..0962a6b8 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index 264b0159..30016897 100644
+index 264b0159e..300168974 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 @@ -74,6 +74,7 @@ import com.metrolist.shared.generated.resources.*
@@ -644,7 +644,7 @@ index 264b0159..30016897 100644
          ).toTypedArray(),
      )
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
-index 3623c4d0..d1720f91 100644
+index 3623c4d05..d1720f919 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsShareDialog.kt
 @@ -224,7 +224,7 @@ internal fun StatisticsShareDialog(
@@ -657,7 +657,7 @@ index 3623c4d0..d1720f91 100644
                              throw error
                          } catch (_: Exception) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedSoundtrack.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedSoundtrack.kt
-index 92551f04..842d6ef4 100644
+index 92551f043..842d6ef48 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedSoundtrack.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedSoundtrack.kt
 @@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
@@ -678,7 +678,7 @@ index 92551f04..842d6ef4 100644
                  !playback.isVideoResolving && !playback.sleepTimerState.isActive && !playback.sleepTimerState.stopAfterCurrentSong
  
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
-index bf68df57..1166a6f4 100644
+index bf68df575..1166a6f45 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
 @@ -1,6 +1,13 @@
@@ -697,7 +697,7 @@ index bf68df57..1166a6f4 100644
      actual val account: Boolean = false
      actual val clientSabr: Boolean = false
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 12f107a4..3c788a14 100644
+index 12f107a4c..3c788a14a 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -5,6 +5,8 @@ package com.metrolist.web

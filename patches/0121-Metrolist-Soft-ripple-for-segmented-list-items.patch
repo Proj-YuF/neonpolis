@@ -1,7 +1,7 @@
-From f98cdd7af9045f7186582ef5a9b1685b3b31af09 Mon Sep 17 00:00:00 2001
+From f30b1c4ed3137e7b635bf4585d35af15382d8762 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:26:47 -0600
-Subject: [PATCH 121/131] [Metrolist] Soft ripple for segmented list items
+Subject: [PATCH] [Metrolist] Soft ripple for segmented list items
 
 Same wrapper pattern as the rest of this surface family:
 disable the stock ripple for the subtree
@@ -21,7 +21,7 @@ Assisted-By: Meta
  2 files changed, 178 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
-index 50cb4e52..b8d55de0 100644
+index 50cb4e521..b8d55de05 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
 @@ -43,7 +43,7 @@ import com.metrolist.shared.ui.components.softripple.OutlinedButton
@@ -34,7 +34,7 @@ index 50cb4e52..b8d55de0 100644
  import androidx.compose.material3.Text
  import androidx.compose.material3.ToggleButtonShapes
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
-index 389f0c75..50e6e524 100644
+index 389f0c75b..50e6e5246 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 @@ -9,6 +9,7 @@ import androidx.compose.material3.ListItemDefaults

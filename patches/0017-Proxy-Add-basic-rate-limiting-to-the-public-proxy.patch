@@ -1,7 +1,7 @@
-From 5c7e6e22ce4228200bbe3fa29eabb1273a1ab447 Mon Sep 17 00:00:00 2001
+From b32b7ad18586310dda03c12c9b01ce90640125ef Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:12:19 +0000
-Subject: [PATCH 017/131] [Proxy] Add basic rate limiting to the public proxy
+Subject: [PATCH] [Proxy] Add basic rate limiting to the public proxy
 
 The site is public with no access gateway, so basic
 rate limiting in the proxy is the whole access story.
@@ -60,7 +60,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/RequestBoundsTest.kt
 
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
-index 83ac2dfd..862bfbc6 100644
+index 83ac2dfd4..862bfbc6f 100644
 --- a/proxy/build.gradle.kts
 +++ b/proxy/build.gradle.kts
 @@ -49,6 +49,7 @@ dependencies {
@@ -72,7 +72,7 @@ index 83ac2dfd..862bfbc6 100644
  
  tasks.withType<AbstractArchiveTask>().configureEach {
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
-index daf2a462..3e933b26 100644
+index daf2a4629..3e933b262 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 @@ -21,6 +21,7 @@ class ProxyException(
@@ -84,7 +84,7 @@ index daf2a462..3e933b26 100644
      fun toProxyError(): ProxyError = ProxyError(code, message ?: "request failed", retryable)
  }
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index a179940b..446974fd 100644
+index a179940b9..446974fd3 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -55,31 +55,67 @@ import com.metrolist.shared.model.isVideoSong
@@ -391,7 +391,7 @@ index a179940b..446974fd 100644
          }
  
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index 9503ccfa..b01d0b8a 100644
+index 9503ccfa7..b01d0b8a9 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -42,6 +42,12 @@ const val MEDIA_RANGE_CAP_BYTES: Long = 1_048_576L
@@ -417,7 +417,7 @@ index 9503ccfa..b01d0b8a 100644
          val payloadBytes =
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
 new file mode 100644
-index 00000000..26c7b92c
+index 000000000..26c7b92cd
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
 @@ -0,0 +1,253 @@
@@ -676,7 +676,7 @@ index 00000000..26c7b92c
 +    MessageDigest.isEqual(a.encodeToByteArray(), b.encodeToByteArray())
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt
 new file mode 100644
-index 00000000..f6030bcd
+index 000000000..f6030bcd6
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/RateLimitTest.kt
 @@ -0,0 +1,187 @@
@@ -869,7 +869,7 @@ index 00000000..f6030bcd
 +}
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/RequestBoundsTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/RequestBoundsTest.kt
 new file mode 100644
-index 00000000..b43661bd
+index 000000000..b43661bd5
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/RequestBoundsTest.kt
 @@ -0,0 +1,29 @@
@@ -903,7 +903,7 @@ index 00000000..b43661bd
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 690aeca1..c4a6ac23 100644
+index a73f279fa..e5ecb1375 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -108,6 +108,7 @@ import kotlinx.coroutines.sync.withLock
@@ -935,7 +935,7 @@ index 690aeca1..c4a6ac23 100644
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
              }
-@@ -1011,6 +1019,8 @@ class ProxyMusicService(
+@@ -1013,6 +1021,8 @@ class ProxyMusicService(
      companion object {
          const val COOKIE_STORAGE_KEY = "metrolist.cookies"
          const val COOKIE_HEADER = "X-Metrolist-Cookie"

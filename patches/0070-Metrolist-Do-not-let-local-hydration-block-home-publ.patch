@@ -1,7 +1,7 @@
-From 094b81fb4020344a99c2e6360b22cfad4e0fa88f Mon Sep 17 00:00:00 2001
+From 1b49a8eec5462e898d01b9fa9c171f9e80be58a5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:25:11 +0000
-Subject: [PATCH 070/131] [Metrolist] Do not let local hydration block home
+Subject: [PATCH] [Metrolist] Do not let local hydration block home
  publish
 
 Between decoding the home response and publishing it,
@@ -24,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 18 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 75015ec4..50abff54 100644
+index 75015ec4e..50abff542 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1655,7 +1655,15 @@ class HomeViewModel(

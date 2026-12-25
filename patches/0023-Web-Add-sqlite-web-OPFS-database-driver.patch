@@ -1,7 +1,7 @@
-From b8fb3283018ae0c30f4d4e1720958c6bea1d0e31 Mon Sep 17 00:00:00 2001
+From 899709886f36a8d13314471dea63edafb2aa0773 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH 023/131] [Web] Add sqlite-web OPFS database driver
+Subject: [PATCH] [Web] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -36,7 +36,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 655ba2d1..f1d7d895 100644
+index 655ba2d1c..f1d7d8954 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -141,6 +141,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
@@ -49,7 +49,7 @@ index 655ba2d1..f1d7d895 100644
  ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 1b9866cc..aff8c8a1 100644
+index 581b86205..5efb08e97 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -550,6 +550,8 @@ kotlin {
@@ -62,7 +62,7 @@ index 1b9866cc..aff8c8a1 100644
                      implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
                          exclude(group = "org.jetbrains.skiko", module = "skiko")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
-index f7d0458c..32fa34bc 100644
+index f7d0458c1..32fa34bc6 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 @@ -1,18 +1,39 @@
@@ -114,7 +114,7 @@ index f7d0458c..32fa34bc 100644
 +internal actual fun Throwable.isDatabaseReadFailure(): Boolean = false
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 new file mode 100644
-index 00000000..a23ef846
+index 000000000..a23ef8468
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 @@ -0,0 +1,117 @@
@@ -237,7 +237,7 @@ index 00000000..a23ef846
 +fun reloadWebPage() = jsReloadPage()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 new file mode 100644
-index 00000000..c54b8c12
+index 000000000..c54b8c121
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 @@ -0,0 +1,673 @@
@@ -915,7 +915,7 @@ index 00000000..c54b8c12
 +
 +internal suspend fun jsFetch(path: JsString): String = jsCallbackResult { jsFetchCallback(path, it) }
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
-index 9a593afb..c65b3379 100644
+index 9a593afb4..c65b3379c 100644
 --- a/webApp/build.gradle.kts
 +++ b/webApp/build.gradle.kts
 @@ -1,3 +1,12 @@
@@ -1008,7 +1008,7 @@ index 9a593afb..c65b3379 100644
 +    dependsOn(fetchSqliteWasm)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 2d328914..77d23736 100644
+index 2d328914f..77d237364 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -94,7 +94,9 @@ private external fun removeShell()
@@ -1023,7 +1023,7 @@ index 2d328914..77d23736 100644
              if (reloading) return;
 diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
 new file mode 100644
-index 00000000..ad12a257
+index 000000000..ad12a257c
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
 @@ -0,0 +1,328 @@

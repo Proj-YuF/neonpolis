@@ -1,7 +1,7 @@
-From bfa85fa1b1d054c85133750127f972db192ed645 Mon Sep 17 00:00:00 2001
+From fa26e827cfd1358d8b2c4bdd4675f62ad08e673c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:26:45 -0600
-Subject: [PATCH 119/131] [Metrolist] Soft ripple for small FAB
+Subject: [PATCH] [Metrolist] Soft ripple for small FAB
 
 Same wrapper pattern as the rest of this surface family:
 disable the stock ripple for the subtree
@@ -21,7 +21,7 @@ Assisted-By: Meta
  2 files changed, 29 insertions(+), 1 deletion(-)
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
-index 74002151..52a4b6c0 100644
+index 740021510..52a4b6c06 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
 @@ -29,7 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -34,7 +34,7 @@ index 74002151..52a4b6c0 100644
  import com.metrolist.shared.ui.components.softripple.TextButton
  import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
-index 0d425232..d373179f 100644
+index 0d4252325..d373179ff 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
 @@ -14,6 +14,7 @@ import androidx.compose.material3.FloatingActionButton as M3FloatingActionButton
