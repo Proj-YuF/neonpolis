@@ -1,4 +1,4 @@
-From daf01f3f7d91fa586f08d93eabcfc7eb4273ef4a Mon Sep 17 00:00:00 2001
+From 4ac36cbb6a1a781449a417a1368e77a31ca214fb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:30:57 +0000
 Subject: [PATCH] [Metrolist] Fix upstream Kotlin warnings
@@ -33,10 +33,10 @@ Assisted-By: Meta
  .../com/metrolist/shared/cast/DlnaSession.kt  |  2 +-
  .../shared/remoteapi/RemoteApiServer.jvm.kt   |  2 +-
  .../com/metrolist/shared/api/SongVotes.kt     | 21 +++++++++++
- .../metrolist/shared/api/YouTubeRepository.kt | 27 ++------------
+ .../metrolist/shared/api/YouTubeRepository.kt | 22 ++----------
  .../playback/PlaybackDiagnosticDetails.kt     | 36 ++++++++++---------
  .../metrolist/shared/api/ProxyMusicService.kt |  4 ++-
- 24 files changed, 78 insertions(+), 87 deletions(-)
+ 24 files changed, 78 insertions(+), 82 deletions(-)
  rename shared/src/{nonWebMain => commonMain}/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt (91%)
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt
@@ -440,28 +440,10 @@ index d9df39f60..e329f0290 100644
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 758f93312..dff267b2b 100644
+index 4df28069b..d4166560e 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -772,17 +772,12 @@ class YouTubeRepository(
-         useLocalCache: Boolean = false,
-     ): Map<String, List<YTItem>> =
-         getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache).getOrDefault(emptyMap())
--        applyContentFilters: Boolean,
--        allowOfflineFallback: Boolean,
--    ): Map<String, List<YTItem>> = getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback).getOrDefault(emptyMap())
- 
-     override suspend fun getPlaylistResult(
-         playlistId: String,
-         applyContentFilters: Boolean = true,
-         allowOfflineFallback: Boolean = true,
-         useLocalCache: Boolean = false,
--        applyContentFilters: Boolean,
--        allowOfflineFallback: Boolean,
-     ): Result<Map<String, List<YTItem>>> =
-         try {
-             val initial = getPlaylistPageData(playlistId, applyContentFilters, useLocalCache)
-@@ -1116,8 +1111,6 @@ class YouTubeRepository(
+@@ -1111,8 +1111,6 @@ class YouTubeRepository(
  
      override fun invalidatePlaylistMembership(playlistId: String) = playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
  
@@ -470,7 +452,7 @@ index 758f93312..dff267b2b 100644
      override fun checkPlaylistSession(session: PlaybackTrackingSession) {
          currentPageSession(session.session)
      }
-@@ -3127,6 +3120,8 @@ class YouTubeRepository(
+@@ -3122,6 +3120,8 @@ class YouTubeRepository(
          }
  }
  
@@ -479,7 +461,7 @@ index 758f93312..dff267b2b 100644
  internal fun PlaylistItem.isUserPlaylist(): Boolean =
      !id.equals("LM", ignoreCase = true) &&
          !id.equals("VLLM", ignoreCase = true) &&
-@@ -3134,21 +3129,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3129,21 +3129,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("VLRDPN", ignoreCase = true) &&
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)

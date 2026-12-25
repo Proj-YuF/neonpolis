@@ -1,4 +1,4 @@
-From 046e2650a2e891075685aeeb83882742b21e1ccd Mon Sep 17 00:00:00 2001
+From f2320f82b59832c73bba22fa551f30f76994e8f4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -59,7 +59,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt | 19 ++++++--
+ .../metrolist/shared/api/YouTubeRepository.kt | 38 +++++++++------
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 101 insertions(+), 21 deletions(-)
+ 48 files changed, 108 insertions(+), 33 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
@@ -371,7 +371,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 965aa0c93..0f464ee93 100644
+index 965aa0c93..91af3f74f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -104,6 +104,7 @@ import com.metrolist.shared.state.youTubeLanguage
@@ -390,7 +390,47 @@ index 965aa0c93..0f464ee93 100644
      private val playlistEdits =
          YouTubePlaylistEdits(
              innerTube,
-@@ -2864,7 +2866,8 @@ class YouTubeRepository(
+@@ -765,22 +767,17 @@ class YouTubeRepository(
+ 
+     override suspend fun getPlaylist(
+         playlistId: String,
+-        applyContentFilters: Boolean = true,
+-        allowOfflineFallback: Boolean = true,
+-        useLocalCache: Boolean = false,
+-    ): Map<String, List<YTItem>> =
+-        getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache).getOrDefault(emptyMap())
+         applyContentFilters: Boolean,
+         allowOfflineFallback: Boolean,
+-    ): Map<String, List<YTItem>> = getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback).getOrDefault(emptyMap())
++        useLocalCache: Boolean,
++    ): Map<String, List<YTItem>> =
++        getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache).getOrDefault(emptyMap())
+ 
+     override suspend fun getPlaylistResult(
+         playlistId: String,
+-        applyContentFilters: Boolean = true,
+-        allowOfflineFallback: Boolean = true,
+-        useLocalCache: Boolean = false,
+         applyContentFilters: Boolean,
+         allowOfflineFallback: Boolean,
++        useLocalCache: Boolean,
+     ): Result<Map<String, List<YTItem>>> =
+         try {
+             val initial = getPlaylistPageData(playlistId, applyContentFilters, useLocalCache)
+@@ -795,9 +792,9 @@ class YouTubeRepository(
+ 
+     override suspend fun getPlaylistPageData(
+         playlistId: String,
+-        applyContentFilters: Boolean = true,
+-        useLocalCache: Boolean = false,
+-        removeUnavailablePlaylistOnNotFound: Boolean = true,
++        applyContentFilters: Boolean,
++        useLocalCache: Boolean,
++        removeUnavailablePlaylistOnNotFound: Boolean,
+     ): PlaylistPage {
+         val id = playlistId.toPlaylistBrowseId()
+         val voteRevision = SongLikeState.voteObservationRevision()
+@@ -2864,7 +2861,8 @@ class YouTubeRepository(
      override suspend fun getSongMetadataForImport(videoId: String): SongItem? =
          getSongsMetadata(listOf(videoId), throwOnFailure = true).firstOrNull()
  
@@ -400,7 +440,7 @@ index 965aa0c93..0f464ee93 100644
  
      private suspend fun getSongsMetadata(
          videoIds: List<String>,
-@@ -2875,8 +2878,18 @@ class YouTubeRepository(
+@@ -2875,8 +2873,18 @@ class YouTubeRepository(
              check(!throwOnFailure || offline.size == videoIds.size) { "Network unavailable for track resolution" }
              return offline
          }

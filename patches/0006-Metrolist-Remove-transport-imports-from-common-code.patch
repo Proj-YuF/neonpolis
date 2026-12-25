@@ -1,4 +1,4 @@
-From 7363924d79727084e92df6c4ec88db4061e4c8eb Mon Sep 17 00:00:00 2001
+From 0b0c932de582aa3cae9491e0fb6ea941b51b773e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
 Subject: [PATCH] [Metrolist] Remove transport imports from common code
@@ -2460,7 +2460,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 454c10fea..467495f3a 100644
+index 2065e4e90..9f624cdf8 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2507,7 +2507,7 @@ index 454c10fea..467495f3a 100644
  
      override fun browseUsesLogin(browseId: String?): Boolean =
          innerTube.useLoginForBrowse || browseId?.startsWith("FEmusic_library") == true ||
-@@ -1745,16 +1744,14 @@ class YouTubeRepository(
+@@ -1740,16 +1739,14 @@ class YouTubeRepository(
      override val sessionStateFlow
          get() = innerTube.sessionFlow.map { it.toSessionState(innerTube.hasSapCookieAuth(it)) }
  
@@ -2526,7 +2526,7 @@ index 454c10fea..467495f3a 100644
  
      override suspend fun removeSearchHistoryItems(
          feedbackTokens: List<String>,
-@@ -2174,6 +2171,12 @@ class YouTubeRepository(
+@@ -2169,6 +2166,12 @@ class YouTubeRepository(
  
      override suspend fun removeHistoryItems(feedbackTokens: List<String>) = historyOperations.removeHistoryItems(feedbackTokens)
  
@@ -2539,7 +2539,7 @@ index 454c10fea..467495f3a 100644
      private val playbackTracking = YouTubePlaybackTracking(innerTube)
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -3131,7 +3134,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3126,7 +3129,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  
