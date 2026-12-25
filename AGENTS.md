@@ -37,6 +37,21 @@ Rules for anyone, human or agent, working in this repository.
   exemption is a fold that cannot replay cleanly because
   later patches overlap the same hunks; say so in the
   commit message, and fold at the next rebase instead.
+- This is a patch set on top of Metrolist, not a patch
+  set on top of ourselves. A fix for an issue a patch
+  introduced edits that patch. Never fold rebase or seam
+  fixes into a later catch-all patch to avoid conflicts.
+  Conflicts during folding are resolved in the composed
+  tree, patch by patch, not bypassed.
+
+## Warnings gate
+
+- Do not fix warnings that already exist upstream.
+  There is no warnings patch.
+- A patch must not introduce new warnings. Compare
+  warning counts before and after the series; any new
+  warning is a gate failure and its fix folds into the
+  patch that introduced it.
 
 ## Licensing position
 
