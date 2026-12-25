@@ -1,4 +1,4 @@
-From f2320f82b59832c73bba22fa551f30f76994e8f4 Mon Sep 17 00:00:00 2001
+From 8a884585bdbc48bd7808be573251824c81ae822a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -59,7 +59,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt | 38 +++++++++------
+ .../metrolist/shared/api/YouTubeRepository.kt | 40 +++++++++-------
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 108 insertions(+), 33 deletions(-)
+ 48 files changed, 109 insertions(+), 34 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
@@ -371,7 +371,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 965aa0c93..91af3f74f 100644
+index 965aa0c93..7af30d831 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -104,6 +104,7 @@ import com.metrolist.shared.state.youTubeLanguage
@@ -430,6 +430,15 @@ index 965aa0c93..91af3f74f 100644
      ): PlaylistPage {
          val id = playlistId.toPlaylistBrowseId()
          val voteRevision = SongLikeState.voteObservationRevision()
+@@ -814,7 +811,7 @@ class YouTubeRepository(
+                             if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
+                             emptyList(),
+                             emptySet(),
+-                            requestSession,
++                            requestSession.toSessionState(innerTube.hasSapCookieAuth()),
+                             isOffline = false,
+                         )
+                     }
 @@ -2864,7 +2861,8 @@ class YouTubeRepository(
      override suspend fun getSongMetadataForImport(videoId: String): SongItem? =
          getSongsMetadata(listOf(videoId), throwOnFailure = true).firstOrNull()
