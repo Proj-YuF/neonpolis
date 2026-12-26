@@ -1,4 +1,4 @@
-From 48c0dd95cfca596a064c4923feedcbdef5d37025 Mon Sep 17 00:00:00 2001
+From ac3ff1504ecc56a95654dfedddf9400e13fd5100 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
 Subject: [PATCH] [Web] Add web settings and backup pages
@@ -68,8 +68,8 @@ Assisted-By: Meta
  .../metrolist/shared/ui/mobile/MobileApp.kt   |  2 +
  .../shared/ui/settings/BackupRestorePage.kt   | 89 ++++++++++---------
  .../shared/ui/settings/IosSettingsHost.web.kt | 68 ++++++++++++--
- .../com/metrolist/web/WebSettingsPages.kt     |  3 +
- 5 files changed, 114 insertions(+), 50 deletions(-)
+ .../com/metrolist/web/WebSettingsPages.kt     |  2 +
+ 5 files changed, 113 insertions(+), 50 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
 index 92e844138..6d43d2181 100644
@@ -85,7 +85,7 @@ index 92e844138..6d43d2181 100644
  const val BACKUP_MANIFEST_ENTRY = "backup.json"
  const val BACKUP_DATABASE_ENTRY = "song.db"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index fd45dcecb..228b6520e 100644
+index eca5306d6..ff2f196eb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -390,6 +390,7 @@ fun MobileApp(
@@ -96,7 +96,7 @@ index fd45dcecb..228b6520e 100644
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
-@@ -1771,6 +1772,7 @@ fun MobileApp(
+@@ -1770,6 +1771,7 @@ fun MobileApp(
                                                      description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                  ),
                                              ),
@@ -311,7 +311,7 @@ index 69c6e3f28..6916c138b 100644
  @Suppress("UNUSED_PARAMETER")
  actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 22c5b244a..3bd7328ff 100644
+index 22c5b244a..ab3b92d04 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -66,6 +66,7 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
@@ -322,15 +322,7 @@ index 22c5b244a..3bd7328ff 100644
  import com.metrolist.shared.web.deleteWebOpfsFile
  import com.metrolist.shared.web.discardPendingWebRestore
  import com.metrolist.shared.web.downloadWebFile
-@@ -214,6 +215,7 @@ fun WebStorageSettingsPage(
-     database: MusicDatabase,
-     onDownloads: () -> Unit,
- ) {
-+fun WebStorageSettingsPage(onDownloads: () -> Unit) {
-     val formatFileSize = rememberFileSizeFormatter()
-     val scope = rememberCoroutineScope()
-     var usage by remember { mutableStateOf<WebStorageUsage?>(null) }
-@@ -294,6 +296,7 @@ fun WebStorageSettingsPage(
+@@ -294,6 +295,7 @@ fun WebStorageSettingsPage(
                          scope.launch {
                              try {
                                  clearDownloads(database)

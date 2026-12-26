@@ -23,7 +23,7 @@ Every subject carries exactly one category header:
 - `[Brand]` product identity and labelling
 - `[Tests]` test-only changes
 
-121 patches:
+120 patches:
 
 - `0001-Metrolist-Add-account-DTOs-and-session-state-surface.patch` [Metrolist] Add account DTOs and session-state surface
 - `0002-Metrolist-Extract-MusicService-interface-from-reposi.patch` [Metrolist] Extract MusicService interface from repository
@@ -142,7 +142,6 @@ Every subject carries exactly one category header:
 - `0115-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
 - `0116-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
 - `0117-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
-- `0118-Metrolist-Fix-upstream-Kotlin-warnings.patch` [Metrolist] Fix upstream Kotlin warnings
-- `0119-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
-- `0120-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
-- `0121-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation
+- `0118-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
+- `0119-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
+- `0120-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation

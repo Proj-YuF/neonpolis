@@ -1,4 +1,4 @@
-From 1f38bf01c69f8c370bb0f08704c307102743a644 Mon Sep 17 00:00:00 2001
+From 902a62bb0d90f27b10cc4795f6e58a6a75732eec Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
 Subject: [PATCH] [Metrolist] Remove transport imports from common code
@@ -455,10 +455,10 @@ index ba660fd86..0d2463a9c 100644
 +    authUser: String,
 +): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index a6cb34030..b452719b8 100644
+index 6189372f0..8ab5584bd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -309,6 +309,8 @@ interface MusicService {
+@@ -311,6 +311,8 @@ interface MusicService {
  
      suspend fun removeHistoryItems(feedbackTokens: List<String>)
  
@@ -2460,7 +2460,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index c9e1f4b71..c1bdde730 100644
+index 3a85630ab..58c353b3f 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2512,7 +2512,7 @@ index c9e1f4b71..c1bdde730 100644
  
      override fun browseUsesLogin(browseId: String?): Boolean =
          innerTube.useLoginForBrowse || browseId?.startsWith("FEmusic_library") == true ||
-@@ -1743,8 +1738,7 @@ class YouTubeRepository(
+@@ -1741,8 +1736,7 @@ class YouTubeRepository(
      override val sessionStateFlow
          get() = innerTube.sessionFlow.map { it.toSessionState(innerTube.hasSapCookieAuth(it)) }
  
@@ -2522,7 +2522,7 @@ index c9e1f4b71..c1bdde730 100644
  
      override fun startsWithTokenlessAudio(audioQuality: AudioQuality): Boolean =
          innerTube.startsWithTokenlessAudio(audioQuality)
-@@ -1754,8 +1748,7 @@ class YouTubeRepository(
+@@ -1752,8 +1746,7 @@ class YouTubeRepository(
      override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry>? =
          withSearchHistorySession(resolveCurrentSession(session)) { it.getSearchHistory() }
  
@@ -2532,7 +2532,7 @@ index c9e1f4b71..c1bdde730 100644
  
      override suspend fun removeSearchHistoryItems(
          feedbackTokens: List<String>,
-@@ -2175,6 +2168,12 @@ class YouTubeRepository(
+@@ -2173,6 +2166,12 @@ class YouTubeRepository(
  
      override suspend fun removeHistoryItems(feedbackTokens: List<String>) = historyOperations.removeHistoryItems(feedbackTokens)
  
@@ -2545,14 +2545,11 @@ index c9e1f4b71..c1bdde730 100644
      private val playbackTracking = YouTubePlaybackTracking(innerTube)
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -3133,7 +3132,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3130,4 +3129,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  
 -
- internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
-     val context = this["responseContext"].asObject() ?: return false
-     context["mainAppWebResponseContext"]
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
 index 0f9230328..6c840f8e3 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt

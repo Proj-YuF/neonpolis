@@ -1,4 +1,4 @@
-From d51fafdf6fdd61fae55cea71ebec1b0fefb406de Mon Sep 17 00:00:00 2001
+From 2f847ec6f60cb56df2578356f3097cfd906f0a1e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -37,14 +37,15 @@ behind stubs or the service surface in later patches.
 
 Assisted-By: Meta
 ---
- shared/build.gradle.kts                       | 19 ++++++--
- .../shared/youtube/playback/RetryAfter.kt     | 14 ++++++
- .../shared/db/PlaylistMembershipRepairTest.kt |  8 +++-
+ shared/build.gradle.kts                       | 19 ++++--
+ .../youtube/playback/ExtractionCooldown.kt    | 22 ++-----
+ .../shared/youtube/playback/RetryAfter.kt     | 14 ++++
+ .../shared/db/PlaylistMembershipRepairTest.kt |  8 ++-
  .../shared/api/BrowseContinuationPager.kt     |  0
- .../com/metrolist/shared/api/SongVotes.kt     |  0
+ .../com/metrolist/shared/api/SongVotes.kt     | 21 ++++++
  .../shared/api/YouTubeAccountParser.kt        |  0
- .../shared/api/YouTubeAiLabelFetch.kt         | 48 +++++++++++++++++++
- .../shared/api/YouTubeAlbumParser.kt          | 23 +++++++--
+ .../shared/api/YouTubeAiLabelFetch.kt         | 48 ++++++++++++++
+ .../shared/api/YouTubeAlbumParser.kt          | 23 ++++++-
  .../shared/api/YouTubeArtistParser.kt         |  0
  .../shared/api/YouTubeBrowseOperations.kt     |  0
  .../shared/api/YouTubeHistoryOperations.kt    |  0
@@ -59,7 +60,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt | 48 +++++++++++--------
+ .../metrolist/shared/api/YouTubeRepository.kt | 66 ++++++++-----------
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -71,7 +72,6 @@ Assisted-By: Meta
  .../youtube/lyrics/InnerTubeLyricsApi.kt      |  0
  .../playback/CachedPlaybackMetadata.kt        |  0
  .../youtube/playback/DefaultStreamResolver.kt |  3 +-
- .../youtube/playback/ExtractionCooldown.kt    | 12 -----
  .../youtube/playback/LocalAudioSource.kt      |  0
  .../PageBoundPoTokenJavaScriptRuntime.kt      |  0
  .../playback/PageBoundPoTokenMinter.kt        |  0
@@ -85,10 +85,10 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 135 insertions(+), 42 deletions(-)
+ 48 files changed, 159 insertions(+), 67 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
+ rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (86%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt (100%)
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt (90%)
@@ -106,7 +106,7 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubePodcastEpisodeParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubePodcastParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt (100%)
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRepository.kt (99%)
+ rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeRepository.kt (98%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeSearchOperations.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeSearchParser.kt (100%)
@@ -118,7 +118,6 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/CachedPlaybackMetadata.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt (99%)
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt (93%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/LocalAudioSource.kt (100%)
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PageBoundPoTokenJavaScriptRuntime.kt
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PageBoundPoTokenMinter.kt
@@ -194,6 +193,58 @@ index aab4ee1e0..bce5dec22 100644
              }
          getByName("desktopMain") {
              dependsOn(jvmSharedMain)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
+index d3e6197a8..76a58ffdd 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
+@@ -1,13 +1,11 @@
+ package com.metrolist.shared.youtube.playback
+ 
+-import com.metrolist.innertubex.InnerTubeHttpException
+-import com.metrolist.innertubex.extraction.StreamResolveException
++import com.metrolist.shared.playback.transportHttpStatusOrNull
+ import io.ktor.client.plugins.api.Send
+ import io.ktor.client.plugins.api.createClientPlugin
+ import io.ktor.client.statement.bodyAsChannel
+ import io.ktor.http.HttpHeaders
+ import io.ktor.http.encodedPath
+-import io.ktor.http.fromHttpToGmtDate
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.currentCoroutineContext
+ import kotlinx.coroutines.sync.Mutex
+@@ -131,7 +129,7 @@ internal class ExtractionCooldown(
+ 
+ // InnerTubeX catches ordinary failures to try another client; cancellation must escape that loop.
+ internal class ExtractionDeferred : CancellationException() {
+-    val failure = StreamResolveException(StreamResolveException.Reason.NETWORK, "Unable to fetch stream data from YouTube.")
++    val failure = IllegalStateException("Unable to fetch stream data from YouTube.")
+ }
+ 
+ private class ExtractionAttempt(
+@@ -162,21 +160,9 @@ internal val ExtractionHttpCooldown =
+         }
+     }
+ 
+-internal fun retryAfterDelayMs(
+-    value: String?,
+-    nowMs: Long,
+-): Long? {
+-    val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+-    if (text.all(Char::isDigit)) {
+-        return text.toLongOrNull()?.coerceAtMost(Long.MAX_VALUE / 1_000L)?.times(1_000L)
+-    }
+-    return runCatching { (text.fromHttpToGmtDate().timestamp - nowMs).coerceAtLeast(0L) }.getOrNull()
+-}
+-
+ // Only an answer from YouTube says that it is overloaded. A request that never got one points at the connection, and
+ // backing off then refuses the retries that would work once the connection returns.
+ private fun Throwable.isTransientExtractionFailure(): Boolean {
+-    if (this is InnerTubeHttpException) return status.value in setOf(408, 429, 500, 502, 503, 504)
+-    return this is StreamResolveException && reason == StreamResolveException.Reason.NETWORK &&
+-        cause?.isTransientExtractionFailure() == true
++    transportHttpStatusOrNull()?.let { return it in setOf(408, 429, 500, 502, 503, 504) }
++    return cause?.isTransientExtractionFailure() == true
+ }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
 new file mode 100644
 index 000000000..4e374abf6
@@ -246,9 +297,52 @@ similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVotes.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/SongVotes.kt
-similarity index 100%
+similarity index 86%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVotes.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/SongVotes.kt
+index d9df39f60..e329f0290 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVotes.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/SongVotes.kt
+@@ -2,6 +2,7 @@ package com.metrolist.shared.api
+ 
+ import com.metrolist.innertubex.InnerTube
+ import com.metrolist.innertubex.models.response.BrowseResponse
++import com.metrolist.shared.api.YouTubeResponseParser.asArray
+ import com.metrolist.shared.api.YouTubeResponseParser.asObject
+ import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
+ import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
+@@ -14,7 +15,9 @@ import kotlinx.coroutines.withContext
+ import kotlinx.serialization.json.JsonArray
+ import kotlinx.serialization.json.JsonElement
+ import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.booleanOrNull
+ import kotlinx.serialization.json.decodeFromJsonElement
++import kotlinx.serialization.json.jsonPrimitive
+ 
+ private class RowVoteContext(
+     val id: String?,
+@@ -144,3 +147,21 @@ internal fun InnerTube.acceptsHomeVisitorBootstrap(session: InnerTube.SessionSna
+     val visitor = sessionSnapshot().visitorData ?: return false
+     return sessionSnapshotWithVisitorData(session, visitor) != null
+ }
++
++internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
++    val context = this["responseContext"].asObject() ?: return false
++    context["mainAppWebResponseContext"]
++        .asObject()
++        ?.get("loggedOut")
++        ?.jsonPrimitive
++        ?.booleanOrNull
++        ?.let { return it }
++    return context["serviceTrackingParams"].asArray().orEmpty().any { service ->
++        service.asObject()?.let { tracking ->
++            tracking["service"].primitiveText() == "GFEEDBACK" &&
++                tracking["params"].asArray().orEmpty().any { param ->
++                    param.asObject()?.let { it["key"].primitiveText() == "logged_in" && it["value"].primitiveText() == "0" } == true
++                }
++        } == true
++    }
++}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
@@ -419,10 +513,10 @@ similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRadioParser.kt
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-similarity index 99%
+similarity index 98%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 50233f3e2..12a2b1498 100644
+index 50233f3e2..cf6b95cba 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -104,9 +104,12 @@ import com.metrolist.shared.state.youTubeLanguage
@@ -495,7 +589,16 @@ index 50233f3e2..12a2b1498 100644
                              isOffline = false,
                          )
                      }
-@@ -1146,12 +1145,9 @@ class YouTubeRepository(
+@@ -1118,8 +1117,6 @@ class YouTubeRepository(
+ 
+     override fun invalidatePlaylistMembership(playlistId: String) = playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
+ 
+-    internal fun checkPlaylistSession(session: PlaybackTrackingSession) {
+-        currentPageSession(session.snapshot)
+     override fun checkPlaylistSession(session: PlaybackTrackingSession) {
+         currentPageSession(session.session)
+     }
+@@ -1146,12 +1143,9 @@ class YouTubeRepository(
          page: PlaylistPage,
          applyContentFilters: Boolean,
      ) {
@@ -509,7 +612,7 @@ index 50233f3e2..12a2b1498 100644
      }
  
      private suspend fun loadPlaylistMembership(
-@@ -2871,7 +2867,8 @@ class YouTubeRepository(
+@@ -2871,7 +2865,8 @@ class YouTubeRepository(
      override suspend fun getSongMetadataForImport(videoId: String): SongItem? =
          getSongsMetadata(listOf(videoId), throwOnFailure = true).firstOrNull()
  
@@ -519,7 +622,7 @@ index 50233f3e2..12a2b1498 100644
  
      private suspend fun getSongsMetadata(
          videoIds: List<String>,
-@@ -2882,8 +2879,18 @@ class YouTubeRepository(
+@@ -2882,8 +2877,18 @@ class YouTubeRepository(
              check(!throwOnFailure || offline.size == videoIds.size) { "Network unavailable for track resolution" }
              return offline
          }
@@ -540,14 +643,27 @@ index 50233f3e2..12a2b1498 100644
          val session = innerTube.sessionSnapshot()
          return try {
              videoIds.distinct().chunked(50).flatMap { ids ->
-@@ -3115,6 +3122,7 @@ class YouTubeRepository(
-         } catch (_: Exception) {
-             null
-         }
-+    }
- }
+@@ -3126,20 +3131,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+         !id.equals("VLSE", ignoreCase = true)
  
- internal fun PlaylistItem.isUserPlaylist(): Boolean =
+ 
+-internal fun JsonObject.isYouTubeLoggedOut(): Boolean {
+-    val context = this["responseContext"].asObject() ?: return false
+-    context["mainAppWebResponseContext"]
+-        .asObject()
+-        ?.get("loggedOut")
+-        ?.jsonPrimitive
+-        ?.booleanOrNull
+-        ?.let { return it }
+-    return context["serviceTrackingParams"].asArray().orEmpty().any { service ->
+-        service.asObject()?.let { tracking ->
+-            tracking["service"].primitiveText() == "GFEEDBACK" &&
+-                tracking["params"].asArray().orEmpty().any { param ->
+-                    param.asObject()?.let { it["key"].primitiveText() == "logged_in" && it["value"].primitiveText() == "0" } == true
+-                }
+-        } == true
+-    }
+-}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
@@ -612,39 +728,6 @@ index 95761f780..8c299258f 100644
                      CUTOFF_PROFILES
                  } else {
                      CUTOFF_PROFILES +
-diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
-similarity index 93%
-rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
-rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
-index d3e6197a8..f918e7acd 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
-+++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
-@@ -7,7 +7,6 @@ import io.ktor.client.plugins.api.createClientPlugin
- import io.ktor.client.statement.bodyAsChannel
- import io.ktor.http.HttpHeaders
- import io.ktor.http.encodedPath
--import io.ktor.http.fromHttpToGmtDate
- import kotlinx.coroutines.CancellationException
- import kotlinx.coroutines.currentCoroutineContext
- import kotlinx.coroutines.sync.Mutex
-@@ -162,17 +161,6 @@ internal val ExtractionHttpCooldown =
-         }
-     }
- 
--internal fun retryAfterDelayMs(
--    value: String?,
--    nowMs: Long,
--): Long? {
--    val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
--    if (text.all(Char::isDigit)) {
--        return text.toLongOrNull()?.coerceAtMost(Long.MAX_VALUE / 1_000L)?.times(1_000L)
--    }
--    return runCatching { (text.fromHttpToGmtDate().timestamp - nowMs).coerceAtLeast(0L) }.getOrNull()
--}
--
- // Only an answer from YouTube says that it is overloaded. A request that never got one points at the connection, and
- // backing off then refuses the retries that would work once the connection returns.
- private fun Throwable.isTransientExtractionFailure(): Boolean {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/LocalAudioSource.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/LocalAudioSource.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/LocalAudioSource.kt

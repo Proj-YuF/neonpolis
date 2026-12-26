@@ -1,4 +1,4 @@
-From 8d239a45a386f331b40f0ae1da9348adb0f6f5a9 Mon Sep 17 00:00:00 2001
+From 79330f7ee3dea34754813ff551d3bdaeaedee679 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
 Subject: [PATCH] [Web] Add proxy client
@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 970 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 972 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1029 insertions(+)
+ 4 files changed, 1031 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -89,10 +89,10 @@ index 000000000..18c53813c
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 000000000..32afaa7b1
+index 000000000..be053b642
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,970 @@
+@@ -0,0 +1,972 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.api
@@ -547,6 +547,7 @@ index 000000000..32afaa7b1
 +        playlistId: String,
 +        applyContentFilters: Boolean,
 +        allowOfflineFallback: Boolean,
++        useLocalCache: Boolean,
 +    ): Map<String, List<YTItem>> =
 +        getPlaylistPageData(playlistId, applyContentFilters).sections
 +
@@ -554,8 +555,9 @@ index 000000000..32afaa7b1
 +        playlistId: String,
 +        applyContentFilters: Boolean,
 +        allowOfflineFallback: Boolean,
++        useLocalCache: Boolean,
 +    ): Result<Map<String, List<YTItem>>> =
-+        runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
++        runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache) }
 +
 +    override suspend fun getPlaylistSuggestions(
 +        playlistId: String,

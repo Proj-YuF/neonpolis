@@ -1,8 +1,7 @@
-From f51bf0442bc8130a8bdcb58f0113f41318cd24dc Mon Sep 17 00:00:00 2001
+From a6dcb894751a15270d757965a5655ca70c4f1397 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:32:08 +0000
-Subject: [PATCH] [Metrolist] Clone playback stream types into common
- code
+Subject: [PATCH] [Metrolist] Clone playback stream types into common code
 
 Common playback code imports the transport library for
 stream hints, quality, diagnostics, resolve failures, and
@@ -59,7 +58,7 @@ Assisted-By: Meta
  .../shared/utils/ClientPlaybackNonce.kt       |  10 +
  .../shared/viewmodels/PlayerViewModel.kt      |   4 +-
  .../youtube/extraction/models/ContentHints.kt |  18 +-
- .../playback/PlaybackDiagnosticDetails.kt     |  63 ++----
+ .../playback/PlaybackDiagnosticDetails.kt     |  81 ++------
  .../youtube/playback/PlaybackErrorMessage.kt  |   7 +-
  .../youtube/playback/PlaybackErrorMessages.kt |  10 +-
  .../youtube/playback/PlaybackResource.kt      |  25 +--
@@ -92,12 +91,12 @@ Assisted-By: Meta
  .../youtube/extraction/models/ContentHints.kt |   7 +
  .../youtube/playback/DefaultStreamResolver.kt |  25 ++-
  .../MetrolistPlayerConfigRepository.kt        |   0
- .../playback/PlaybackDiagnosticDetails.kt     |  68 +++++++
+ .../playback/PlaybackDiagnosticDetails.kt     |  72 +++++++
  .../youtube/playback/PlaybackTrackingData.kt  |   0
  .../youtube/playback/StreamTypeConverters.kt  |  73 +++++++
  .../playback/WebPlaybackResourceMapping.kt    |  29 +++
  .../youtube/strategy/ClientHealthTracker.kt   |   2 +-
- 64 files changed, 731 insertions(+), 266 deletions(-)
+ 64 files changed, 735 insertions(+), 284 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/IncompleteAudioDownloadException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/SabrFailure.kt
@@ -784,10 +783,10 @@ index d6b4d1794..dc060debf 100644
 +
 +expect fun isDevtoolsPlaybackOverride(id: String): Boolean
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
-index 7016924b4..57601a0f3 100644
+index 7016924b4..cb57603b5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
-@@ -1,20 +1,12 @@
+@@ -1,20 +1,11 @@
  package com.metrolist.shared.youtube.playback
  
 -import com.metrolist.innertubex.InnerTube
@@ -798,7 +797,7 @@ index 7016924b4..57601a0f3 100644
 -import com.metrolist.innertubex.sabr.SabrBootstrap
 -import com.metrolist.innertubex.sabr.SabrProtocolException
  import com.metrolist.shared.BuildConfig
- import com.metrolist.shared.auth.musicMembership
+-import com.metrolist.shared.auth.musicMembership
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.playback.PlaybackFailure
  import com.metrolist.shared.playback.findPlaybackHttpStatusCode
@@ -809,7 +808,7 @@ index 7016924b4..57601a0f3 100644
  
  internal fun presenceLabel(value: String?): String =
      if (value.isNullOrBlank()) {
-@@ -39,7 +31,7 @@ fun playbackEnvironmentSnapshot(): Map<String, String> =
+@@ -39,7 +30,7 @@ fun playbackEnvironmentSnapshot(): Map<String, String> =
              .onFailure { error ->
                  put("settingsSnapshot", "unavailable: ${error::class.simpleName ?: "unknown"}")
              }
@@ -818,7 +817,7 @@ index 7016924b4..57601a0f3 100644
              .onFailure { error ->
                  put("sessionSnapshot", "unavailable: ${error::class.simpleName ?: "unknown"}")
              }
-@@ -67,7 +59,7 @@ fun Settings.toPlaybackLogDetails(): Map<String, String> =
+@@ -67,30 +58,13 @@ fun Settings.toPlaybackLogDetails(): Map<String, String> =
          put("skipSilence", skipSilence.toString())
          put("crossfadeEnabled", crossfadeEnabled.toString())
          put("crossfadeDuration", crossfadeDuration.toString())
@@ -827,7 +826,30 @@ index 7016924b4..57601a0f3 100644
          put("playerConfigRemoteSourceUrl", presenceLabel(playerConfigRemoteSourceUrl))
          put("playerConfigRemoteFetchedAt", playerConfigRemoteFetchedAt.toString())
          put("volume", volume.toString())
-@@ -173,45 +165,6 @@ fun StreamDiagnostics.toPlaybackLogDetails(): Map<String, String> =
+         put("accountName", presenceLabel(accountName.takeIf { it.isNotBlank() }))
+     }
+ 
+-fun InnerTube.toPlaybackSessionLogDetails(): Map<String, String> {
+-    val session = sessionSnapshot()
+-    return buildMap {
+-        put("signedIn", hasSapCookieAuth(session).toString())
+-        put("musicMembership", session.musicMembership().name)
+-        put("hl", session.locale.hl)
+-        put("gl", session.locale.gl)
+-        put("visitorData", presenceLabel(session.visitorData))
+-        put("dataSyncId", presenceLabel(session.dataSyncId))
+-        put("authUser", presenceLabel(session.authUser))
+-        put("useLoginForBrowse", session.useLoginForBrowse.toString())
+-        put("regionOverrideActive", session.regionOverrideActive.toString())
+-        put("cookie", presenceLabel(session.cookie))
+-        put("sapisid", presenceLabel(session.sapisid))
+-    }
+-}
+-
+ fun ContentHints.toPlaybackLogDetails(): Map<String, String> =
+     buildMap {
+         put("explicit", isExplicit?.toString() ?: "unknown")
+@@ -173,45 +147,6 @@ fun StreamDiagnostics.toPlaybackLogDetails(): Map<String, String> =
          }
      }
  
@@ -873,7 +895,7 @@ index 7016924b4..57601a0f3 100644
  fun throwableDiagnostics(error: Throwable?): Map<String, String> {
      if (error == null) return emptyMap()
      return buildMap {
-@@ -244,8 +197,8 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
+@@ -244,8 +179,8 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
                      current.diagnostics?.let { putAll(it.toPlaybackLogDetails()) }
                  }
  
@@ -884,7 +906,7 @@ index 7016924b4..57601a0f3 100644
                  }
              }
          }
-@@ -321,3 +274,9 @@ fun PlaybackResource.toPlaybackLogDetails(): Map<String, String> =
+@@ -321,3 +256,9 @@ fun PlaybackResource.toPlaybackLogDetails(): Map<String, String> =
          expiresAt?.let { put("expiresAt", it.toString()) }
          streamDiagnostics?.let { putAll(it.toPlaybackLogDetails()) }
      }
@@ -1570,7 +1592,7 @@ index 97c6aa5cc..c3be7651f 100644
  data class PlaybackBenchmarkEnvironment(
      val httpClient: HttpClient,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 12a2b1498..c9e1f4b71 100644
+index cf6b95cba..3a85630ab 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,7 @@ package com.metrolist.shared.api
@@ -1912,13 +1934,15 @@ rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/M
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/MetrolistPlayerConfigRepository.kt
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
 new file mode 100644
-index 000000000..fcfd47a72
+index 000000000..ff82066cf
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,72 @@
 +@file:JvmName("PlaybackDiagnosticDetailsDirect")
 +
 +package com.metrolist.shared.youtube.playback
++
++import com.metrolist.shared.auth.musicMembership
 +
 +import com.metrolist.innertubex.InnerTube
 +import com.metrolist.innertubex.extraction.TokenProviderCapabilities
@@ -1929,22 +1953,6 @@ index 000000000..fcfd47a72
 +
 +actual val playerConfigRemoteEnabled: Boolean
 +    get() = MetrolistPlayerConfigRepository.enabled
-+
-+fun InnerTube.toPlaybackSessionLogDetails(): Map<String, String> {
-+    val session = sessionSnapshot()
-+    return buildMap {
-+        put("signedIn", hasSapCookieAuth(session).toString())
-+        put("hl", session.locale.hl)
-+        put("gl", session.locale.gl)
-+        put("visitorData", presenceLabel(session.visitorData))
-+        put("dataSyncId", presenceLabel(session.dataSyncId))
-+        put("authUser", presenceLabel(session.authUser))
-+        put("useLoginForBrowse", session.useLoginForBrowse.toString())
-+        put("regionOverrideActive", session.regionOverrideActive.toString())
-+        put("cookie", presenceLabel(session.cookie))
-+        put("sapisid", presenceLabel(session.sapisid))
-+    }
-+}
 +
 +actual fun SabrBootstrapHandle.toPlaybackLogDetails(): Map<String, String> =
 +    buildMap {
@@ -1984,6 +1992,24 @@ index 000000000..fcfd47a72
 +    val summary = diagnosticSummary()
 +    return if (summary.isBlank()) emptyMap() else mapOf("clientHealth" to summary)
 +}
++
++fun InnerTube.toPlaybackSessionLogDetails(): Map<String, String> {
++    val session = sessionSnapshot()
++    return buildMap {
++        put("signedIn", hasSapCookieAuth(session).toString())
++        put("musicMembership", session.musicMembership().name)
++        put("hl", session.locale.hl)
++        put("gl", session.locale.gl)
++        put("visitorData", presenceLabel(session.visitorData))
++        put("dataSyncId", presenceLabel(session.dataSyncId))
++        put("authUser", presenceLabel(session.authUser))
++        put("useLoginForBrowse", session.useLoginForBrowse.toString())
++        put("regionOverrideActive", session.regionOverrideActive.toString())
++        put("cookie", presenceLabel(session.cookie))
++        put("sapisid", presenceLabel(session.sapisid))
++    }
++}
++
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt

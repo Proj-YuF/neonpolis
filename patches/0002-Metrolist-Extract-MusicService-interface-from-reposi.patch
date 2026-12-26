@@ -1,8 +1,7 @@
-From e31d49d5d5d0f402b724d6bf9892a6b413518854 Mon Sep 17 00:00:00 2001
+From 7f968a909d39a638b62b3ab4c50f2b289998dfee Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:48:36 +0000
-Subject: [PATCH] [Metrolist] Extract MusicService interface from
- repository
+Subject: [PATCH] [Metrolist] Extract MusicService interface from repository
 
 Shared UI and state code call the concrete repository type,
 so a proxy-backed implementation has nowhere to plug in and
@@ -42,7 +41,7 @@ Assisted-By: Meta
  .../state/playback/DesktopPlaybackLibrary.kt  |   5 +-
  .../desktop/ui/screens/PlaylistScreen.kt      |   7 +-
  .../metrolist/shared/api/BrowsePageLoader.kt  |   4 +-
- .../com/metrolist/shared/api/MusicService.kt  | 517 ++++++++++++++++++
+ .../com/metrolist/shared/api/MusicService.kt  | 519 ++++++++++++++++++
  .../metrolist/shared/api/PlaybackTracking.kt  |  49 ++
  .../com/metrolist/shared/api/PlaylistPage.kt  |   4 +-
  .../com/metrolist/shared/api/SessionState.kt  |  17 +
@@ -83,7 +82,7 @@ Assisted-By: Meta
  .../shared/db/PlaylistMembershipRepairTest.kt |   9 +-
  .../shared/playback/IosPlaybackController.kt  |   4 +-
  .../benchmark/PlaybackBenchmarkRunner.kt      |  16 +-
- 50 files changed, 1130 insertions(+), 471 deletions(-)
+ 50 files changed, 1132 insertions(+), 471 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaybackTracking.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
@@ -386,10 +385,10 @@ index eff795bee..a43d79dce 100644
      val token = if (shelfIndex >= 0) current.sections[shelfIndex].continuation!! else current.continuation ?: return current
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 new file mode 100644
-index 000000000..7f0616328
+index 000000000..7f9adc4e5
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -0,0 +1,517 @@
+@@ -0,0 +1,519 @@
 +package com.metrolist.shared.api
 +
 +import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
@@ -484,12 +483,14 @@ index 000000000..7f0616328
 +        playlistId: String,
 +        applyContentFilters: Boolean = true,
 +        allowOfflineFallback: Boolean = true,
++        useLocalCache: Boolean = false,
 +    ): Map<String, List<YTItem>>
 +
 +    suspend fun getPlaylistResult(
 +        playlistId: String,
 +        applyContentFilters: Boolean = true,
 +        allowOfflineFallback: Boolean = true,
++        useLocalCache: Boolean = false,
 +    ): Result<Map<String, List<YTItem>>>
 +
 +    suspend fun getPlaylistPageData(

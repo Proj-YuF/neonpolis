@@ -1,4 +1,4 @@
-From 31a738e90973d3addd71a4ad017669c44882a755 Mon Sep 17 00:00:00 2001
+From c1c5e99242fd2fdd9ec6605bb6a034aeeb5986c0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:45:41 +0000
 Subject: [PATCH] [Web] Integrate web actuals with seam expects
@@ -81,7 +81,7 @@ Assisted-By: Meta
  .../playback/YouTubePlaybackReporter.kt       |   5 +-
  .../shared/playlist/PendingPlaylistAdds.kt    |   2 +-
  .../shared/playlist/PlaylistMutations.kt      |   2 +-
- .../playlistimport/PlaylistImportManager.kt   |  15 +-
+ .../playlistimport/PlaylistImportManager.kt   |  13 +-
  .../shared/scrobble/ScrobbleManager.kt        |   5 +-
  .../metrolist/shared/state/AlbumLikeState.kt  |   2 +-
  .../shared/state/ArtistSubscribeState.kt      |   2 +-
@@ -90,14 +90,14 @@ Assisted-By: Meta
  .../shared/ui/mobile/MobileLibrary.kt         |   5 +-
  .../ui/player/PlayerArtworkBackground.kt      |   5 +-
  .../shared/ui/player/PlayerArtworkHandoff.kt  |   5 +-
- .../ui/player/PlayerTrackPresentation.kt      |   5 +-
+ .../ui/player/PlayerTrackPresentation.kt      |   7 +-
  .../shared/ui/utils/AppDiagnostics.kt         |   5 +-
  .../shared/utils/ArtworkSizingInterceptor.kt  |  20 +--
  .../metrolist/shared/utils/IoDispatcher.kt    |   5 +
  .../shared/viewmodels/HomeViewModel.kt        |   3 -
  .../shared/viewmodels/PlayerViewModel.kt      |  22 +--
  .../shared/db/DesktopDatabaseMigrationTest.kt |   2 +-
- .../shared/db/PlaylistMembershipRepairTest.kt |   6 -
+ .../shared/db/PlaylistMembershipRepairTest.kt |   7 -
  .../shared/ui/mobile/IosLoginScreen.kt        |   4 +-
  .../shared/api/YouTubePlaybackTracking.kt     |   7 +-
  .../shared/backup/BackupDatabaseValidation.kt |   0
@@ -111,7 +111,7 @@ Assisted-By: Meta
  .../network/ListenTogetherGzip.kt             |  34 ++++
  .../metrolist/shared/utils/IoDispatcher.kt    |   8 +
  .../shared/api/DirectMusicService.web.kt      |  30 ++--
- .../metrolist/shared/api/ProxyMusicService.kt | 165 ++++++++++--------
+ .../metrolist/shared/api/ProxyMusicService.kt | 167 ++++++++++--------
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  75 ++++++--
  .../metrolist/shared/auth/LiveSession.web.kt  |  14 ++
  .../com/metrolist/shared/cast/Cast.web.kt     |   5 +-
@@ -126,7 +126,7 @@ Assisted-By: Meta
  .../shared/playback/VideoPlayer.web.kt        |   3 +-
  .../shared/settings/PlatformSettings.web.kt   |  21 +--
  .../shared/state/ContentRegionLocale.web.kt   |   3 +-
- .../shared/state/MusicBackend.web.kt          |  39 +++++
+ .../shared/state/MusicBackend.web.kt          |  39 ++++
  .../ui/components/SwipeGestureHandler.web.kt  |  11 --
  .../shared/ui/settings/IosSettingsHost.web.kt |   6 +-
  .../ui/statistics/StatisticsFormatter.web.kt  |   9 +-
@@ -142,7 +142,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   2 +
  .../playback/PlaybackDiagnosticDetails.web.kt |   7 +
  .../playback/SabrBootstrapHandle.web.kt       |  22 +--
- 103 files changed, 797 insertions(+), 594 deletions(-)
+ 103 files changed, 802 insertions(+), 592 deletions(-)
  delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibrary.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/db/RecoverySql.kt
@@ -1317,7 +1317,7 @@ index 1464781bd..492e0a502 100644
  class PlaylistPartiallyUpdatedException(
      val updatedName: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
-index b874c955e..7aeea803f 100644
+index b874c955e..3694013d8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
 @@ -25,9 +25,6 @@ import com.metrolist.shared.model.artworkExplicitness
@@ -1330,13 +1330,11 @@ index b874c955e..7aeea803f 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.NonCancellable
  import kotlinx.coroutines.async
-@@ -44,6 +41,18 @@ import kotlinx.datetime.toLocalDateTime
+@@ -44,6 +41,16 @@ import kotlinx.datetime.toLocalDateTime
  import org.jetbrains.compose.resources.getString
  import kotlin.time.Clock
  import kotlin.time.Duration.Companion.milliseconds
 +import kotlin.math.abs
-+import kotlin.time.Clock
-+import kotlin.time.Duration.Companion.milliseconds
 +
 +internal suspend fun resolveSongByVideoIdOrFallback(
 +    videoId: String?,
@@ -1543,7 +1541,7 @@ index a7e4c469a..b522f778f 100644
          }
      }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerTrackPresentation.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerTrackPresentation.kt
-index 718fd9a76..4efbe6e85 100644
+index 718fd9a76..253249236 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerTrackPresentation.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerTrackPresentation.kt
 @@ -22,11 +22,10 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
@@ -1563,6 +1561,15 @@ index 718fd9a76..4efbe6e85 100644
          if (active) {
              songs
                  .withPlayerTrackArtwork(initialArtwork = value.artwork) { url ->
+-                    withContext(Dispatchers.IO) {
++                    withContext(ioDispatcher) {
+                         val request =
+                             ImageRequest
+                                 .Builder(context)
+@@ -176,7 +175,7 @@ internal fun rememberPreparedAdjacentArtwork(
+         urls.filter { it.isNotBlank() && it !in prepared }.forEach { url ->
+             launch {
+                 val artwork =
 -                    withContext(Dispatchers.IO) {
 +                    withContext(ioDispatcher) {
                          val request =
@@ -1821,10 +1828,18 @@ index e2b2d2e3e..6f659dd58 100644
  import com.metrolist.shared.model.AlbumPage
  import com.metrolist.shared.model.AlbumTiny
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
-index 4f5e4fd59..a66ff27e0 100644
+index 4f5e4fd59..4cbe6edaf 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/db/PlaylistMembershipRepairTest.kt
-@@ -43,12 +43,6 @@ import kotlin.test.assertFailsWith
+@@ -6,7 +6,6 @@ import com.metrolist.shared.api.YouTubeRepository
+ import com.metrolist.shared.auth.YouTubeSyncState
+ import com.metrolist.shared.api.ClientMusicService
+ import com.metrolist.shared.api.MusicService
+-import com.metrolist.shared.api.YouTubeRepository
+ import com.metrolist.shared.db.entities.PlaylistEntity
+ import com.metrolist.shared.model.PlaylistItem
+ import com.metrolist.shared.model.SongItem
+@@ -43,12 +42,6 @@ import kotlin.test.assertFailsWith
  import kotlin.test.assertFalse
  import kotlin.test.assertNull
  import kotlin.test.assertTrue
@@ -2221,7 +2236,7 @@ index 18c53813c..58e5c9883 100644
 +    authUser: String,
 +): MusicService = ProxyMusicService(initialCookie = cookie, persistCookie = false)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index e8b523d81..d6bfa485f 100644
+index a1559dddb..361a46e11 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -3,10 +3,11 @@
@@ -2426,25 +2441,33 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun getArtistSongs(
          channelId: String,
-@@ -462,15 +490,13 @@ class ProxyMusicService(
+@@ -462,17 +490,25 @@ class ProxyMusicService(
          playlistId: String,
          applyContentFilters: Boolean,
          allowOfflineFallback: Boolean,
--    ): Map<String, List<YTItem>> =
--        getPlaylistPageData(playlistId, applyContentFilters).sections
++<<<<<<< ours
+         useLocalCache: Boolean,
+     ): Map<String, List<YTItem>> =
+         getPlaylistPageData(playlistId, applyContentFilters).sections
++=======
 +    ): Map<String, List<YTItem>> = getPlaylistPageData(playlistId, applyContentFilters).sections
++>>>>>>> theirs
  
      override suspend fun getPlaylistResult(
          playlistId: String,
          applyContentFilters: Boolean,
          allowOfflineFallback: Boolean,
--    ): Result<Map<String, List<YTItem>>> =
--        runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
++<<<<<<< ours
+         useLocalCache: Boolean,
+     ): Result<Map<String, List<YTItem>>> =
+         runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache) }
++=======
 +    ): Result<Map<String, List<YTItem>>> = runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
++>>>>>>> theirs
  
      override suspend fun getPlaylistSuggestions(
          playlistId: String,
-@@ -569,8 +595,7 @@ class ProxyMusicService(
+@@ -571,8 +607,7 @@ class ProxyMusicService(
              playlistId = playlistId,
          ).value ?: false
  
@@ -2454,7 +2477,7 @@ index e8b523d81..d6bfa485f 100644
  
  
      override suspend fun startRadio(videoId: String): List<SongItem> =
-@@ -582,8 +607,7 @@ class ProxyMusicService(
+@@ -584,8 +619,7 @@ class ProxyMusicService(
      override suspend fun startRadioQueue(
          videoId: String,
          classic: Boolean?,
@@ -2464,7 +2487,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun startRadioQueue(
          videoId: String,
-@@ -625,6 +649,12 @@ class ProxyMusicService(
+@@ -627,6 +661,12 @@ class ProxyMusicService(
              GetSongMetadataRequest(videoId),
          ).value
  
@@ -2477,7 +2500,7 @@ index e8b523d81..d6bfa485f 100644
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
          post<List<SongItem>, GetSongsMetadataRequest>(
              "getSongsMetadata",
-@@ -654,8 +684,7 @@ class ProxyMusicService(
+@@ -656,8 +696,7 @@ class ProxyMusicService(
              PlayerRequest(videoId, formatPreference = "aac", quality = "auto"),
          )
  
@@ -2487,7 +2510,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
          nullableRead {
-@@ -725,8 +754,7 @@ class ProxyMusicService(
+@@ -727,8 +766,7 @@ class ProxyMusicService(
  
      override fun isHistorySyncEnabled(): Boolean = hello?.historySyncEnabled ?: false
  
@@ -2497,7 +2520,7 @@ index e8b523d81..d6bfa485f 100644
  
      override fun playbackTrackingSession(): PlaybackTrackingSession =
          PlaybackTrackingSession(
-@@ -735,28 +763,25 @@ class ProxyMusicService(
+@@ -737,28 +775,25 @@ class ProxyMusicService(
              identityFingerprint = sessionFlow.value.sessionKey,
          )
  
@@ -2532,7 +2555,7 @@ index e8b523d81..d6bfa485f 100644
      }
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -791,14 +816,9 @@ class ProxyMusicService(
+@@ -793,14 +828,9 @@ class ProxyMusicService(
      ): Boolean = false
  
  
@@ -2549,7 +2572,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun getLibraryUploadSongsResult(
          limit: Int?,
-@@ -810,7 +830,7 @@ class ProxyMusicService(
+@@ -812,7 +842,7 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  
@@ -2558,7 +2581,7 @@ index e8b523d81..d6bfa485f 100644
  
      override fun getPodcastPages(
          podcastId: String,
-@@ -818,27 +838,27 @@ class ProxyMusicService(
+@@ -820,27 +850,27 @@ class ProxyMusicService(
          initialPage: PodcastPage?,
      ): Flow<PodcastPage> = emptyFlow()
  
@@ -2592,7 +2615,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun setEpisodeSaved(
          episodeId: String,
-@@ -852,11 +872,11 @@ class ProxyMusicService(
+@@ -854,11 +884,11 @@ class ProxyMusicService(
          playlistSetVideoId: String?,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Podcasts are not available on the web yet."))
  
@@ -2607,7 +2630,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) {
          // Remote history is empty on web; local removal proceeds.
-@@ -874,8 +894,7 @@ class ProxyMusicService(
+@@ -876,8 +906,7 @@ class ProxyMusicService(
      ) {
      }
  
@@ -2617,7 +2640,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun uploadSong(
          fileName: String,
-@@ -883,21 +902,21 @@ class ProxyMusicService(
+@@ -885,21 +914,21 @@ class ProxyMusicService(
          content: () -> ByteReadChannel,
      ): UploadSongResult = unsupported("Uploads")
  
@@ -2642,7 +2665,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun renamePlaylist(
          playlistId: String,
-@@ -914,15 +933,15 @@ class ProxyMusicService(
+@@ -916,15 +945,15 @@ class ProxyMusicService(
          image: ByteArray,
      ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
  
@@ -2661,7 +2684,7 @@ index e8b523d81..d6bfa485f 100644
  
      override fun cachedPlaylistMembership(
          playlistId: String,
-@@ -944,7 +963,7 @@ class ProxyMusicService(
+@@ -946,7 +975,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -2670,7 +2693,7 @@ index e8b523d81..d6bfa485f 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -952,7 +971,7 @@ class ProxyMusicService(
+@@ -954,7 +983,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
