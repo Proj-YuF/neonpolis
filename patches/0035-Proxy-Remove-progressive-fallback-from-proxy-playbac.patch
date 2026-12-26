@@ -1,4 +1,4 @@
-From eed8ac1e25c1f22467e26168287cf848d2388681 Mon Sep 17 00:00:00 2001
+From cec1ca3445baf52c550b58b7031f0172660eb0f4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
 Subject: [PATCH] [Proxy] Remove progressive fallback from proxy
@@ -33,9 +33,8 @@ Assisted-By: Meta
  proxy/Containerfile                           |  26 ++
  .../main/kotlin/com/metrolist/proxy/Main.kt   |  69 ++++-
  .../main/kotlin/com/metrolist/proxy/Media.kt  | 252 ++++--------------
- .../youtube/playback/DefaultStreamResolver.kt |   1 +
  .../youtube/playback/SabrStreamingToken.kt    |  79 ++++++
- 5 files changed, 222 insertions(+), 205 deletions(-)
+ 4 files changed, 221 insertions(+), 205 deletions(-)
  create mode 100644 proxy/Containerfile
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
@@ -548,18 +547,6 @@ index 08c72496e..317c7889f 100644
 -        call.respondBytes(bytes, contentType, HttpStatusCode.PartialContent)
 -    }
  }
-diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-index 4e75c962d..d326fb210 100644
---- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-+++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-@@ -1271,6 +1271,7 @@ class DefaultStreamResolver(
-             (audioBootstrap ?: videoBootstrap)
-                 ?.takeIf { audioBootstrap?.poToken == null || videoBootstrap?.poToken == null }
-                 ?.let { streamingTokenSupplier(it, profileId, innerTube, tokenProvider) }
-+                ?.let { sabrStreamingTokenSupplier(it, profileId, innerTube, tokenProvider) }
-         val durationSeconds = finiteDurationSeconds ?: sourceDurationSeconds?.takeIf { it > 0L }
-         val isHls =
-             mimeType.orEmpty().contains("mpegurl", ignoreCase = true) ||
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 index e69de29bb..1443d5149 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
