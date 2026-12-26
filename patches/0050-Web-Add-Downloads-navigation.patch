@@ -44,10 +44,10 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileA
 index b631aaadf..fa644736f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -387,6 +387,16 @@ fun MobileApp(
+@@ -387,7 +387,16 @@ fun MobileApp(
      // built-in ones. The web host puts its downloads
      // indicator here; other hosts leave it empty.
-     topBarActions: @Composable () -> Unit = {},
+-    topBarActions: @Composable () -> Unit = {},
 +    topBarActions: @Composable (onOpenDownloads: () -> Unit) -> Unit = {},
 +    downloadsPageContent: (@Composable (onBack: () -> Unit) -> Unit)? = null,
 +    downloadQueuePanel: (@Composable (onSeeAll: () -> Unit) -> Unit)? = null,
