@@ -1,4 +1,4 @@
-From 2dacbfb461cd0302aad006c9ede7436a51d07eb0 Mon Sep 17 00:00:00 2001
+From ef82db3f181419ed72fb5f1725315663330938a3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
 Subject: [PATCH 104/123] [Shell] Check for updates via version.txt build hash
@@ -22,10 +22,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 4dcdfca63..1cbf71fca 100644
+index 71517576b..e7b011994 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -226,6 +226,9 @@ private external fun installPromptState(): Int
+@@ -227,6 +227,9 @@ private external fun installPromptState(): Int
          if (!prompt) return;
          window.__metrolistInstallPrompt = null;
          prompt.prompt();

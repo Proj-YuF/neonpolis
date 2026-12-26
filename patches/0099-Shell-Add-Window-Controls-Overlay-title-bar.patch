@@ -1,4 +1,4 @@
-From 079266029d4133087e78c59965b2b62681a8827e Mon Sep 17 00:00:00 2001
+From a0f01ac5c4bee0cbc9b756103ca045d8db1b3414 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:46 +0000
 Subject: [PATCH 099/123] [Shell] Add Window Controls Overlay title bar
@@ -109,10 +109,10 @@ index 6373350c2..f7c0a12e5 100644
      PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
-index 9f3979ff7..7bb39c698 100644
+index bfd99c7cd..cf6a55e04 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
-@@ -155,6 +155,17 @@ internal suspend fun storeDesktopCollectionCover(
+@@ -161,6 +161,17 @@ internal suspend fun storeDesktopCollectionCover(
  
  internal fun resizePointerIcon(): PointerIcon = PointerIcon.Default
  

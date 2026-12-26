@@ -1,4 +1,4 @@
-From eeb00360501e8deedf8ff7f39a79b8acc9d8cc73 Mon Sep 17 00:00:00 2001
+From 14ad4ce3f1421e019b63429af56a4901870a5735 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:46 +0000
 Subject: [PATCH 098/123] [Web] Route desktop form factor to desktop UI
@@ -10,19 +10,19 @@ and database in Main.
 
 Assisted-By: Meta
 ---
- .../com/metrolist/desktop/ui/DesktopRoot.kt   | 206 ++++++++++++++++++
- .../kotlin/com/metrolist/web/Main.kt          |  75 +++----
- .../metrolist/web/WindowControlsOverlay.kt    |  62 ++++++
- 3 files changed, 299 insertions(+), 44 deletions(-)
+ .../com/metrolist/desktop/ui/DesktopRoot.kt   | 251 ++++++++++++++++++
+ .../kotlin/com/metrolist/web/Main.kt          | 122 +++++----
+ .../metrolist/web/WindowControlsOverlay.kt    |  62 +++++
+ 3 files changed, 385 insertions(+), 50 deletions(-)
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
 new file mode 100644
-index 000000000..1d34e5ae4
+index 000000000..09b562414
 --- /dev/null
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,251 @@
 +package com.metrolist.desktop.ui
 +
 +import androidx.compose.animation.core.MutableTransitionState
@@ -77,17 +77,21 @@ index 000000000..1d34e5ae4
 +import com.metrolist.shared.ui.navigation.Navigator
 +import com.metrolist.shared.ui.navigation.Screen
 +import com.metrolist.shared.ui.navigation.rememberNavigationState
++import com.metrolist.shared.ui.playback.KeyboardShortcutLayer
 +import com.metrolist.shared.ui.playback.LocalPlaybackController
 +import com.metrolist.shared.ui.playback.PlaybackController
 +import com.metrolist.shared.ui.screens.SupportPrompt
 +import com.metrolist.shared.ui.components.PopupVisibility
 +
 +// Desktop form factor root, mirrors the desktop
-+// window content without window, tray, or shortcuts.
++// window content without window or tray.
 +@Composable
 +fun DesktopWindowScope.DesktopRoot(
 +    playbackController: PlaybackController,
 +    toggleFullscreen: () -> Unit,
++    deepLinks: kotlinx.coroutines.flow.Flow<String> =
++        kotlinx.coroutines.flow.emptyFlow(),
++    onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
 +) {
 +    val clipboard = LocalClipboard.current
 +    DisposableEffect(clipboard) {
@@ -124,6 +128,40 @@ index 000000000..1d34e5ae4
 +        DesktopNavigation.bind(navigator)
 +        onDispose { DesktopNavigation.unbind(navigator) }
 +    }
++    LaunchedEffect(deepLinks) {
++        deepLinks.collect { callback ->
++            val path = callback.removePrefix("metrolist://").substringBefore('?').trim('/')
++            when {
++                path == "home" -> navigator.navigateToRoot(Screen.Home)
++                path == "search" -> navigator.navigateToRoot(Screen.Search)
++                path == "library" -> navigator.navigateToRoot(Screen.Library)
++                path == "player" -> PlayerState.enterExpanded()
++                path == "watch" -> {
++                    val videoId =
++                        callback.substringAfter("v=", "").substringBefore('&')
++                            .takeIf(String::isNotBlank)
++                    if (videoId != null) PlayerState.playFromId(videoId)
++                }
++            }
++        }
++    }
++    LaunchedEffect(navigator.state.currentRoute, PlayerState.isExpanded) {
++        val fragment =
++            if (PlayerState.isExpanded) {
++                "player"
++            } else {
++                when (navigator.state.currentRoute) {
++                    Screen.Search -> "search"
++                    Screen.Library -> "library"
++                    else -> "home"
++                }
++            }
++        onRouteFragmentChanged(
++            fragment,
++            !PlayerState.isExpanded &&
++                navigator.state.currentRoute == navigator.state.topLevelRoute,
++        )
++    }
 +    val downloadStates = LibraryState.downloadStates
 +    val downloadedSongIds =
 +        remember(downloadStates) {
@@ -135,7 +173,14 @@ index 000000000..1d34e5ae4
 +        LocalPlaybackController provides playbackController,
 +        LocalDownloadedSongIds provides downloadedSongIds,
 +    ) {
-+        DesktopRootContent(toggleFullscreen)
++        KeyboardShortcutLayer(
++            controller = playbackController,
++            onSearch = { UiState.showFloatingSearch = !UiState.showFloatingSearch },
++            onToggleExpanded = { PlayerState.toggleExpandedMode() },
++            onToggleFullscreen = toggleFullscreen,
++        ) {
++            DesktopRootContent(toggleFullscreen)
++        }
 +    }
 +}
 +
@@ -230,10 +275,23 @@ index 000000000..1d34e5ae4
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e27c99da8..4dcdfca63 100644
+index e27c99da8..71517576b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -53,12 +53,18 @@ import com.metrolist.shared.settings.Settings
+@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.ComposeViewport
+ import com.github.terrakok.navigation3.browser.HierarchicalBrowserNavigation
+-import com.github.terrakok.navigation3.browser.buildBrowserHistoryFragment
+ import coil3.BitmapImage
+ import coil3.ImageLoader
+ import coil3.PlatformContext
+@@ -49,16 +48,24 @@ import com.metrolist.shared.network.createHttpClient
+ import com.metrolist.shared.repository.LyricsRepository
+ import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
++import com.metrolist.shared.settings.BlockedContent
+ import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.SongMetadataState
  import com.metrolist.shared.state.contentCountryCodes
@@ -247,12 +305,49 @@ index e27c99da8..4dcdfca63 100644
 +import com.metrolist.shared.ui.settings.SettingsPageId
  import com.metrolist.shared.ui.theme.ThemeColorExtractor
  import com.metrolist.shared.ui.theme.getGradientColors
++import com.metrolist.shared.utils.ArtworkSizingInterceptor
 +import com.metrolist.shared.web.applyPendingWebRestore
 +import com.metrolist.shared.web.discardWebRestoreRollback
  import com.metrolist.shared.utils.artworkColors
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
-@@ -406,15 +412,11 @@ fun main() {
+@@ -344,11 +351,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+ @OptIn(ExperimentalCoilApi::class)
+ private fun configureImageLoader() {
+     SingletonImageLoader.setSafe { context: PlatformContext ->
+-        ImageLoader
+-            .Builder(context)
+-            .components {
+-                add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
+-            }.build()
++        lateinit var loader: ImageLoader
++        loader =
++            ImageLoader
++                .Builder(context)
++                .components {
++                    add(ArtworkSizingInterceptor { loader })
++                    add(
++                        KtorNetworkFetcherFactory(
++                            httpClient = {
++                                io.ktor.client.HttpClient {
++                                    install(
++                                        io.ktor.client.plugins.api.createClientPlugin("StripCacheControl") {
++                                            onRequest { request, _ ->
++                                                request.headers.remove(io.ktor.http.HttpHeaders.CacheControl)
++                                            }
++                                        },
++                                    )
++                                }
++                            },
++                            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
++                        ),
++                    )
++                }.build()
++        loader
+     }
+ }
+ 
+@@ -406,15 +432,11 @@ fun main() {
      startBrowserNetworkMonitor()
      configureImageLoader()
      startWebKoin()
@@ -268,7 +363,7 @@ index e27c99da8..4dcdfca63 100644
              WebApp()
          }
      }
-@@ -445,26 +447,6 @@ private fun WebApp() {
+@@ -445,26 +467,6 @@ private fun WebApp() {
              }
          }
      }
@@ -295,7 +390,7 @@ index e27c99da8..4dcdfca63 100644
      var updateState by remember { mutableStateOf(readWebUpdateState()) }
      var installState by remember { mutableStateOf(0) }
      var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-@@ -480,6 +462,9 @@ private fun WebApp() {
+@@ -480,6 +482,9 @@ private fun WebApp() {
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
      val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
      val playbackController = remember { WebPlaybackController(database) }
@@ -305,8 +400,19 @@ index e27c99da8..4dcdfca63 100644
      LaunchedEffect(database) {
          SongLikeState.recoverDatabaseLikes(database)
          launch {
-@@ -492,10 +477,10 @@ private fun WebApp() {
+@@ -490,12 +495,21 @@ private fun WebApp() {
+             }
+         }
          SongMetadataState.bind(database, scope)
++        launch {
++            try {
++                BlockedContent.refreshAiSlopBlocklist()
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Throwable) {
++                // An unavailable blocklist must not cancel the composition.
++            }
++        }
          // File, index, and database row can disagree after
          // eviction or a download from before records existed.
 -        val _ = runCatching { reconcileDownloads(database) }
@@ -318,7 +424,7 @@ index e27c99da8..4dcdfca63 100644
      }
      val listenTogetherManager = remember(playbackController) {
          val monotonicOrigin = TimeSource.Monotonic.markNow()
-@@ -581,7 +566,17 @@ private fun WebApp() {
+@@ -581,7 +595,23 @@ private fun WebApp() {
              applyHash(initialHash)
          }
      }
@@ -330,6 +436,12 @@ index e27c99da8..4dcdfca63 100644
 +            DesktopRoot(
 +                playbackController = playbackController,
 +                toggleFullscreen = { toggleBrowserFullscreen() },
++                deepLinks = remember(deepLinks) { deepLinks.receiveAsFlow() },
++                onRouteFragmentChanged = { fragment, isRoot ->
++                    routeFragment.value = fragment
++                    atRootDestination.value = isRoot
++                    replaceFragment(fragment.toJsString(), isRoot)
++                },
 +            )
 +        }
 +        }
@@ -337,7 +449,7 @@ index e27c99da8..4dcdfca63 100644
          database = database,
          playbackController = playbackController,
          listenTogetherManager = listenTogetherManager,
-@@ -596,7 +591,7 @@ private fun WebApp() {
+@@ -596,7 +626,7 @@ private fun WebApp() {
          },
          rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
          touchExplorationEnabled = false,
@@ -346,7 +458,7 @@ index e27c99da8..4dcdfca63 100644
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
          systemLanguage = languageTag.substringBefore('-'),
          contentLanguageChoices = languageChoices,
-@@ -612,20 +607,8 @@ private fun WebApp() {
+@@ -612,20 +642,8 @@ private fun WebApp() {
              }.getOrDefault(emptyList())
              downloadSongs(database, songs)
          },
@@ -367,7 +479,7 @@ index e27c99da8..4dcdfca63 100644
          topBarActions = { onOpenDownloads ->
              WebDownloadIndicator(onOpenDownloads)
          },
-@@ -658,10 +641,6 @@ private fun WebApp() {
+@@ -658,10 +676,6 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -378,7 +490,7 @@ index e27c99da8..4dcdfca63 100644
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage(database)
                  else -> {}
              }
-@@ -681,3 +660,11 @@ private fun WebApp() {
+@@ -681,3 +695,11 @@ private fun WebApp() {
      )
      }
  }

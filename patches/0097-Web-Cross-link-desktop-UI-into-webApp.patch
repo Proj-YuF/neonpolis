@@ -1,4 +1,4 @@
-From 4c2cd5bbfc74439432d915c32b71919ef08b8dd2 Mon Sep 17 00:00:00 2001
+From 407e4298d8c16598b0dc4a7010ba50044a5ca040 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:42 +0000
 Subject: [PATCH 097/123] [Web] Cross-link desktop UI into webApp
@@ -55,30 +55,35 @@ Assisted-By: Meta
  .../screens/settings/BackupRestoreSettings.kt |  50 +-
  .../settings/PlaybackEventLogSection.kt       |  33 +-
  .../ui/screens/settings/SettingsOverlay.kt    |  52 +-
- .../ui/screens/settings/StorageSettings.kt    |  33 +-
+ .../ui/screens/settings/StorageSettings.kt    |  41 +-
  .../screens/settings/UpdatesSettingsScreen.kt |   5 +-
  .../com/metrolist/desktop/ui/theme/Theme.kt   |   3 +-
  .../desktop/utils/CollectionCoverStore.kt     |  13 +
  .../desktop/utils/DesktopFileDialogs.kt       |  25 +
  .../metrolist/desktop/utils/DesktopFileRef.kt |  34 +
  .../desktop/utils/DesktopFontManager.kt       |   2 +
+ .../desktop/utils/DesktopImageLoader.kt       |  10 +
  .../desktop/utils/DesktopUiPlatform.kt        |  69 ++
  .../desktop/utils/PlaylistCoverImage.kt       |  29 +-
  .../shared/model/SongMetadataActions.kt       |   0
  .../metrolist/shared/playback/VideoPlayer.kt  |  34 +-
  .../DesktopPlayerConnectedButtonGroup.kt      |   9 +-
  .../ui/components/PlayerControlGroupLayout.kt |   0
- .../metrolist/shared/ui/mobile/MobileApp.kt   |   4 -
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  11 +-
+ .../shared/ui/playback/KeyboardShortcuts.kt   | 129 ++++
  .../ui/settings/SharedIntegrationsScreen.kt   |   1 +
  .../metrolist/shared/playback/VideoPlayer.kt  |  41 +-
  .../playlistimport/PlaylistTextReader.kt      |   6 +
  .../metrolist/shared/api/ProxyMusicService.kt |   9 -
  .../shared/playback/VideoPlayer.web.kt        |  18 +-
  .../playlistimport/PlaylistTextReader.web.kt  |  43 ++
+ .../shared/ui/theme/WebFontManager.kt         |   2 +-
  .../shared/ui/utils/BlurCompat.web.kt         |  14 +
  .../shared/utils/HistoryMonthFormat.web.kt    |  13 +
  .../com/metrolist/shared/utils/OsUtil.web.kt  |  16 +
  .../metrolist/shared/web/WebDiagnosticsLog.kt |  21 +
+ .../com/metrolist/shared/web/WebFileJs.kt     |  52 ++
+ .../com/metrolist/shared/web/WebPicker.kt     |  31 +
  webApp/build.gradle.kts                       |  60 ++
  .../desktop/auth/DesktopDiscordLoginShim.kt   |  17 +
  .../desktop/backup/DesktopBackupShim.kt       |  83 +++
@@ -97,7 +102,7 @@ Assisted-By: Meta
  .../desktop/ui/screens/ExcludedStubs.kt       |  10 +
  .../update/DesktopUpdateManagerShim.kt        |  11 +
  .../desktop/update/GitHubDesktopRelease.kt    |  21 +
- .../desktop/utils/DesktopUtilsShim.kt         | 337 +++++++++
+ .../desktop/utils/DesktopUtilsShim.kt         | 367 ++++++++++
  .../desktop/window/DesktopWindowShim.kt       |  16 +
  .../jna/structure/WindowsVersionShim.kt       |   3 +
  .../com/metrolist/innertubex/InnerTubeShim.kt |  23 +
@@ -110,13 +115,14 @@ Assisted-By: Meta
  .../DesktopAnimatedArtworkCacheShim.kt        |  15 +
  .../ui/settings/ClientCapabilityChipsShim.kt  |  27 +
  .../metrolist/web/WebPlaybackController.kt    | 197 +-----
- 94 files changed, 2987 insertions(+), 567 deletions(-)
+ 99 files changed, 3250 insertions(+), 573 deletions(-)
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/CollectionCoverStore.kt
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopFileRef.kt
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
  rename shared/src/{jvmSharedMain => commonMain}/kotlin/com/metrolist/shared/model/SongMetadataActions.kt (100%)
  rename shared/src/{desktopMain => commonMain}/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt (98%)
  rename shared/src/{desktopMain => commonMain}/kotlin/com/metrolist/shared/ui/components/PlayerControlGroupLayout.kt (100%)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/KeyboardShortcuts.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playlistimport/PlaylistTextReader.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/HistoryMonthFormat.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/OsUtil.web.kt
@@ -2354,7 +2360,7 @@ index 2641b5168..23d3a8234 100644
                                  HomeState.fetchHomeData()
                              }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/StorageSettings.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/StorageSettings.kt
-index 2f0a4b6d4..9b5a6b473 100644
+index 2f0a4b6d4..c632a4a76 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/StorageSettings.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/settings/StorageSettings.kt
 @@ -27,6 +27,8 @@ import com.metrolist.desktop.storage.DownloadManager
@@ -2366,7 +2372,15 @@ index 2f0a4b6d4..9b5a6b473 100644
  import com.metrolist.shared.api.musicvideo.MusicVideoResolver
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.animated_artwork_cache
-@@ -90,6 +92,7 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+@@ -71,7 +73,6 @@ import com.metrolist.shared.generated.resources.song_cache
+ import com.metrolist.shared.generated.resources.unlimited
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.storage.DesktopAnimatedArtworkCache
+-import com.metrolist.shared.storage.ResizableImageDiskCache
+ import com.metrolist.shared.storage.SongCacheLimitsMb
+ import com.metrolist.shared.storage.cacheAllocationBytes
+ import com.metrolist.shared.storage.songCacheLimitIndex
+@@ -90,6 +91,7 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
  import com.metrolist.shared.ui.utils.verticalScrollWithDrag
  import com.metrolist.shared.utils.containsNormalized
  import com.metrolist.shared.utils.normalizeForSearch
@@ -2374,7 +2388,7 @@ index 2f0a4b6d4..9b5a6b473 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.delay
-@@ -100,7 +103,6 @@ import org.jetbrains.compose.resources.StringResource
+@@ -100,7 +102,6 @@ import org.jetbrains.compose.resources.StringResource
  import org.jetbrains.compose.resources.getString
  import org.jetbrains.compose.resources.stringResource
  import org.koin.compose.koinInject
@@ -2382,7 +2396,15 @@ index 2f0a4b6d4..9b5a6b473 100644
  import kotlin.math.roundToInt
  
  private data class StorageUsage(
-@@ -155,13 +157,12 @@ fun StorageSettingsScreen(
+@@ -131,7 +132,6 @@ fun StorageSettingsScreen(
+     val scope = rememberCoroutineScope()
+     val context = LocalPlatformContext.current
+     val visibility = LocalVisualWorkActive.current
+-    val imageCache = remember { DesktopImageLoader.create(context).diskCache as ResizableImageDiskCache }
+     val resolver: MusicVideoResolver = koinInject()
+     var usage by remember { mutableStateOf<StorageUsage?>(null) }
+     var maxSongMb by remember { mutableStateOf<Long?>(null) }
+@@ -155,22 +155,21 @@ fun StorageSettingsScreen(
          val knownDownloads = usage?.downloads
          if (!scanDownloads && knownDownloads == null) return
          val snapshot =
@@ -2398,9 +2420,10 @@ index 2f0a4b6d4..9b5a6b473 100644
                              }
                          } else {
                              checkNotNull(knownDownloads)
-@@ -169,8 +170,8 @@ fun StorageSettingsScreen(
+                         },
                      songs = SongCacheManager.getCacheSizeBytes(),
-                     images = imageCache.size,
+-                    images = imageCache.size,
++                    images = DesktopImageLoader.cacheSizeBytes(context),
                      animatedArtwork = DesktopAnimatedArtworkCache.get().sizeBytes(),
 -                    capacity = directory.totalSpace,
 -                    directory = directory.absolutePath,
@@ -2409,16 +2432,19 @@ index 2f0a4b6d4..9b5a6b473 100644
                      videoEntries = resolver.getCacheEntryCount(),
                  ) to SongCacheManager.getMaxCacheSizeMB()
              }
-@@ -249,7 +250,7 @@ fun StorageSettingsScreen(
+@@ -249,9 +248,9 @@ fun StorageSettingsScreen(
      ) {
          perform {
              val actual =
 -                withContext(Dispatchers.IO) {
 +                withContext(ioDispatcher) {
                      when (type) {
-                         CacheType.IMAGE -> imageCache.size
+-                        CacheType.IMAGE -> imageCache.size
++                        CacheType.IMAGE -> DesktopImageLoader.cacheSizeBytes(context)
                          CacheType.SONG -> SongCacheManager.getCacheSizeBytes()
-@@ -263,7 +264,7 @@ fun StorageSettingsScreen(
+                         CacheType.ANIMATED_ARTWORK -> DesktopAnimatedArtworkCache.get().sizeBytes()
+                     }
+@@ -263,10 +262,10 @@ fun StorageSettingsScreen(
                      CacheType.ANIMATED_ARTWORK -> animatedTitle
                  }
              val apply: suspend () -> Unit = {
@@ -2426,8 +2452,12 @@ index 2f0a4b6d4..9b5a6b473 100644
 +                withContext(ioDispatcher) {
                      when (type) {
                          CacheType.IMAGE -> {
-                             imageCache.resize(value * 1024 * 1024)
-@@ -336,7 +337,7 @@ fun StorageSettingsScreen(
+-                            imageCache.resize(value * 1024 * 1024)
++                            DesktopImageLoader.resizeCache(context, value * 1024 * 1024)
+                             Settings.shared.maxImageCacheSize = value.toInt()
+                         }
+ 
+@@ -336,7 +335,7 @@ fun StorageSettingsScreen(
                          if (!busy) {
                              confirmation =
                                  StorageConfirmation(clearDownloads, clearDownloadsMessage) {
@@ -2436,7 +2466,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                                  }
                          }
                      },
-@@ -351,7 +352,7 @@ fun StorageSettingsScreen(
+@@ -351,7 +350,7 @@ fun StorageSettingsScreen(
                          if (!busy) {
                              confirmation =
                                  StorageConfirmation(clearSongs, clearSongsMessage) {
@@ -2445,7 +2475,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                                  }
                          }
                      },
-@@ -366,7 +367,7 @@ fun StorageSettingsScreen(
+@@ -366,7 +365,7 @@ fun StorageSettingsScreen(
                          if (!busy) {
                              confirmation =
                                  StorageConfirmation(clearImages, clearImagesMessage) {
@@ -2454,7 +2484,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                                  }
                          }
                      },
-@@ -381,7 +382,7 @@ fun StorageSettingsScreen(
+@@ -381,7 +380,7 @@ fun StorageSettingsScreen(
                          if (!busy) {
                              confirmation =
                                  StorageConfirmation(clearAnimated, clearAnimatedMessage) {
@@ -2463,7 +2493,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                                  }
                          }
                      },
-@@ -397,7 +398,7 @@ fun StorageSettingsScreen(
+@@ -397,7 +396,7 @@ fun StorageSettingsScreen(
                      onClick = {
                          confirmation =
                              StorageConfirmation(clearVideo, clearVideoMessage) {
@@ -2472,7 +2502,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                              }
                      },
                      trailingContent = {
-@@ -425,7 +426,7 @@ fun StorageSettingsScreen(
+@@ -425,7 +424,7 @@ fun StorageSettingsScreen(
                          scope.launch {
                              val directory =
                                  try {
@@ -2481,7 +2511,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                                  } catch (e: CancellationException) {
                                      throw e
                                  } catch (_: Exception) {
-@@ -435,7 +436,7 @@ fun StorageSettingsScreen(
+@@ -435,7 +434,7 @@ fun StorageSettingsScreen(
                              directory?.let {
                                  perform(
                                      Res.string.download_folder_unavailable,
@@ -2490,7 +2520,7 @@ index 2f0a4b6d4..9b5a6b473 100644
                              }
                          }
                      },
-@@ -445,7 +446,7 @@ fun StorageSettingsScreen(
+@@ -445,7 +444,7 @@ fun StorageSettingsScreen(
                      StorageSettingRow(stringResource(Res.string.reset), isLast = true, enabled = !busy, onClick = {
                          perform(
                              Res.string.download_folder_unavailable,
@@ -2679,6 +2709,27 @@ index 864e6f52c..76d8c2609 100644
      suspend fun importCustom(source: File): Result<String> =
          // Imports share one staging directory, so a second one waits for the first to finish.
          customImportLock.withLock {
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopImageLoader.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopImageLoader.kt
+index b035c7768..d4a40af5e 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopImageLoader.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopImageLoader.kt
+@@ -87,6 +87,16 @@ object DesktopImageLoader {
+     }
+ 
+     @Synchronized
++    fun cacheSizeBytes(context: PlatformContext): Long =
++        (create(context).diskCache as? ResizableImageDiskCache)?.size ?: 0L
++
++    fun resizeCache(
++        context: PlatformContext,
++        maxBytes: Long,
++    ) {
++        (create(context).diskCache as? ResizableImageDiskCache)?.resize(maxBytes)
++    }
++
+     fun evictArtwork(url: String?) {
+         imageLoader?.evictArtworkCache(url)
+     }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
 new file mode 100644
 index 000000000..6373350c2
@@ -2911,7 +2962,7 @@ similarity index 100%
 rename from shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/PlayerControlGroupLayout.kt
 rename to shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControlGroupLayout.kt
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index d42c6333b..cf0fb1bd3 100644
+index d42c6333b..80229eb41 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -120,12 +120,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -2941,6 +2992,169 @@ index d42c6333b..cf0fb1bd3 100644
  import com.metrolist.shared.ui.navigation.resolve
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+@@ -291,6 +287,7 @@ import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
+ import com.metrolist.shared.ui.navigation.isNavigationBar
+ import com.metrolist.shared.ui.navigation.navigationPopupSource
+ import com.metrolist.shared.ui.navigation.rememberNavigationMotion
++import com.metrolist.shared.ui.playback.KeyboardShortcutLayer
+ import com.metrolist.shared.ui.playback.LocalPlaybackController
+ import com.metrolist.shared.ui.playback.PlaybackController
+ import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
+@@ -993,6 +990,11 @@ fun MobileApp(
+         pureBlack = pureBlack,
+         seedFromArtwork = artworkSeedColor != null,
+     ) {
++      KeyboardShortcutLayer(
++        controller = playbackController,
++        onSearch = { selectTab(MobileRoute.Search) },
++        onToggleExpanded = { setPlayerVisible(!showPlayer) },
++      ) {
+         deviceConnectManager?.let { manager ->
+             val deviceState by manager.state.collectAsState()
+             DeviceConnectPairingHost(deviceState, manager::approvePairing, manager::rejectPairing)
+@@ -2756,6 +2758,7 @@ fun MobileApp(
+             }
+         }
+     }
++      }
+ }
+ 
+ @Composable
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/KeyboardShortcuts.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/KeyboardShortcuts.kt
+new file mode 100644
+index 000000000..280ab2396
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/playback/KeyboardShortcuts.kt
+@@ -0,0 +1,129 @@
++package com.metrolist.shared.ui.playback
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.input.key.Key
++import androidx.compose.ui.input.key.KeyEventType
++import androidx.compose.ui.input.key.isCtrlPressed
++import androidx.compose.ui.input.key.isMetaPressed
++import androidx.compose.ui.input.key.isShiftPressed
++import androidx.compose.ui.input.key.key
++import androidx.compose.ui.input.key.onPreviewKeyEvent
++import androidx.compose.ui.input.key.type
++import androidx.compose.ui.platform.InterceptPlatformTextInput
++import androidx.compose.ui.platform.PlatformTextInputInterceptor
++import com.metrolist.shared.settings.Settings
++
++/**
++ * Shared keyboard shortcuts for every form factor, so web
++ * and Android with a keyboard get the desktop keys.
++ * Playback keys act on [controller]; search and player
++ * presentation stay with the host through callbacks.
++ * Shortcuts never fire while a text field is editing.
++ */
++@Composable
++fun KeyboardShortcutLayer(
++    controller: PlaybackController,
++    onSearch: () -> Unit = {},
++    onToggleExpanded: () -> Unit = {},
++    onToggleFullscreen: () -> Unit = {},
++    content: @Composable () -> Unit,
++) {
++    val keyFocus = remember { PlaybackKeyFocus() }
++    val textInputInterceptor =
++        remember(keyFocus) {
++            PlatformTextInputInterceptor { request, next ->
++                val session = Any()
++                keyFocus.setTextInputActive(session, true)
++                try {
++                    next.startInputMethod(request)
++                } finally {
++                    keyFocus.setTextInputActive(session, false)
++                }
++            }
++        }
++    CompositionLocalProvider(LocalPlaybackKeyFocus provides keyFocus) {
++        InterceptPlatformTextInput(textInputInterceptor) {
++            Box(
++                Modifier
++                    .fillMaxSize()
++                    .onPreviewKeyEvent { event ->
++                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
++                        val primary = event.isCtrlPressed || event.isMetaPressed
++                        if (primary && (event.key == Key.K || event.key == Key.F)) {
++                            onSearch()
++                            return@onPreviewKeyEvent true
++                        }
++                        if (primary || keyFocus.textInputActive) return@onPreviewKeyEvent false
++                        val seekMs = Settings.shared.seekDurationSeconds * 1000L
++                        when (event.key) {
++                            Key.Spacebar -> controller.togglePlayPause()
++                            Key.DirectionRight ->
++                                if (event.isShiftPressed) {
++                                    controller.skipToNext()
++                                } else {
++                                    controller.seekTo(controller.currentPositionMs() + seekMs)
++                                }
++                            Key.DirectionLeft ->
++                                if (event.isShiftPressed) {
++                                    controller.skipToPrevious()
++                                } else {
++                                    controller.seekTo(
++                                        (controller.currentPositionMs() - seekMs).coerceAtLeast(0L),
++                                    )
++                                }
++                            Key.DirectionUp ->
++                                controller.setPlaybackVolume(
++                                    ((controller.playbackVolume?.value ?: Settings.shared.volume) + 0.05f)
++                                        .coerceAtMost(1f),
++                                )
++                            Key.DirectionDown ->
++                                controller.setPlaybackVolume(
++                                    ((controller.playbackVolume?.value ?: Settings.shared.volume) - 0.05f)
++                                        .coerceAtLeast(0f),
++                                )
++                            Key.N -> controller.skipToNext()
++                            Key.P -> controller.skipToPrevious()
++                            Key.M -> {
++                                val volume = controller.playbackVolume?.value ?: Settings.shared.volume
++                                controller.setPlaybackVolume(if (volume > 0f) 0f else Settings.shared.volume)
++                            }
++                            Key.S -> controller.toggleShuffle()
++                            Key.R -> controller.toggleRepeat()
++                            Key.V -> controller.toggleVideoMode()
++                            Key.T -> onToggleExpanded()
++                            Key.F -> onToggleFullscreen()
++                            Key.Slash -> onSearch()
++                            Key.Zero, Key.One, Key.Two, Key.Three, Key.Four,
++                            Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine,
++                            -> {
++                                val tenth =
++                                    when (event.key) {
++                                        Key.Zero -> 0
++                                        Key.One -> 1
++                                        Key.Two -> 2
++                                        Key.Three -> 3
++                                        Key.Four -> 4
++                                        Key.Five -> 5
++                                        Key.Six -> 6
++                                        Key.Seven -> 7
++                                        Key.Eight -> 8
++                                        else -> 9
++                                    }
++                                val durationMs = controller.state.value.durationMs
++                                if (durationMs > 0L) controller.seekTo(durationMs / 10L * tenth)
++                            }
++                            else -> return@onPreviewKeyEvent false
++                        }
++                        true
++                    },
++            ) {
++                content()
++            }
++        }
++    }
++}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 index 264b0159e..03a4e28a8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
@@ -3139,6 +3353,19 @@ index 000000000..46a7b1e7e
 +    }
 +    return chars.concatToString()
 +}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
+index cdd68d2dc..1cb44f27c 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebFontManager.kt
+@@ -32,7 +32,7 @@ import org.jetbrains.skia.impl.use
+  * it synchronously and falls back to the default family until
+  * the OPFS read lands.
+  */
+-internal object WebFontManager {
++object WebFontManager {
+     private const val IMPORTED_FONT_FILE = "app_font.ttf"
+     private const val IMPORTED_FONT_OTF_FILE = "app_font.otf"
+ 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
 index c17653531..1b48bbf1c 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
@@ -3229,6 +3456,111 @@ index 000000000..6adaf2358
 +
 +    fun exportText(): String = if (Settings.shared.enableLogging) lines.joinToString("\n") else ""
 +}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+index 4007822c9..ed05c0b1d 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
+@@ -89,6 +89,58 @@ internal external fun jsPickFile(
+     callback: (JsString) -> Unit,
+ )
+ 
++@JsFun(
++    """(accept, maxBytes, callback) => {
++        let finished = false;
++        const finish = (value) => { if (!finished) { finished = true; callback(value); } };
++        const toBase64 = (buffer) => {
++            const bytes = new Uint8Array(buffer);
++            let binary = '';
++            for (let i = 0; i < bytes.length; i += 0x8000) {
++                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
++            }
++            return btoa(binary);
++        };
++        const readFiles = async (files) => {
++            if (!files || files.length === 0) { finish('cancel'); return; }
++            try {
++                const parts = ['ok', String(files.length)];
++                for (const file of files) {
++                    if (file.size > maxBytes) { finish('toolarge:' + file.size); return; }
++                    const buffer = await file.arrayBuffer();
++                    parts.push(file.name, file.type || '', toBase64(buffer));
++                }
++                finish(parts.join('\n'));
++            } catch (e) { finish('err:' + (e && e.message ? e.message : String(e))); }
++        };
++        const input = document.createElement('input');
++        input.type = 'file';
++        input.accept = accept;
++        input.multiple = true;
++        input.style.display = 'none';
++        const cleanup = () => { input.remove(); window.removeEventListener('focus', onFocus); };
++        const onFocus = () => {
++            setTimeout(() => {
++                if (!finished && (!input.files || input.files.length === 0)) { cleanup(); finish('cancel'); }
++            }, 500);
++        };
++        input.addEventListener('change', () => {
++            const files = Array.from(input.files || []);
++            cleanup();
++            readFiles(files);
++        });
++        input.addEventListener('cancel', () => { cleanup(); finish('cancel'); });
++        document.body.appendChild(input);
++        window.addEventListener('focus', onFocus);
++        input.click();
++    }""",
++)
++internal external fun jsPickFiles(
++    accept: JsString,
++    maxBytes: Double,
++    callback: (JsString) -> Unit,
++)
++
+ @JsFun(
+     """(fileName, mimeType, base64) => {
+         const binary = atob(base64);
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
+index f36583ae9..f95f08849 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPicker.kt
+@@ -57,6 +57,37 @@ suspend fun pickWebFile(
+     }
+ }
+ 
++suspend fun pickWebFiles(
++    accept: String,
++    maxBytes: Long,
++): List<WebPickedFile> {
++    val result =
++        suspendCancellableCoroutine { continuation ->
++            jsPickFiles(accept.toJsString(), maxBytes.toDouble()) { value ->
++                if (continuation.isActive) continuation.resume(value.toString())
++            }
++        }
++    return when {
++        result == "cancel" -> emptyList()
++        result.startsWith("toolarge:") ->
++            throw WebFileTooLargeException(result.removePrefix("toolarge:").toLongOrNull() ?: maxBytes + 1)
++        result.startsWith("err:") -> throw IllegalStateException(result.removePrefix("err:"))
++        result.startsWith("ok\n") -> {
++            val parts = result.split("\n")
++            val count = parts.getOrNull(1)?.toIntOrNull() ?: 0
++            (0 until count).map { index ->
++                val base = 2 + index * 3
++                WebPickedFile(
++                    name = parts.getOrElse(base) { "" },
++                    mimeType = parts.getOrElse(base + 1) { "" },
++                    bytes = Base64.decode(parts.getOrElse(base + 2) { "" }),
++                )
++            }
++        }
++        else -> throw IllegalStateException("Unexpected file picker result")
++    }
++}
++
+ fun webLocationOrigin(): String = jsLocationOrigin().toString()
+ 
+ fun downloadWebFile(
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
 index 51fb703ff..f0936b5c1 100644
 --- a/webApp/build.gradle.kts
@@ -5116,10 +5448,10 @@ index 000000000..7fe96e935
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
 new file mode 100644
-index 000000000..9f3979ff7
+index 000000000..bfd99c7cd
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
-@@ -0,0 +1,337 @@
+@@ -0,0 +1,367 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.desktop.utils
@@ -5148,6 +5480,9 @@ index 000000000..9f3979ff7
 +import com.metrolist.shared.viewmodels.downloadArtistPhoto
 +import com.metrolist.shared.web.downloadWebFile
 +import com.metrolist.shared.web.pickWebFile
++import com.metrolist.shared.ui.theme.WebFontManager
++import com.metrolist.shared.web.WebPickedFile
++import com.metrolist.shared.web.pickWebFiles
 +import com.metrolist.shared.web.webLocationOrigin
 +import com.metrolist.shared.web.writeWebOpfsFile
 +import kotlinx.coroutines.CancellationException
@@ -5223,7 +5558,10 @@ index 000000000..9f3979ff7
 +internal suspend fun pickDesktopFiles(
 +    title: String,
 +    extensions: List<String> = emptyList(),
-+): List<DesktopFileRef> = listOfNotNull(pickDesktopFile(title, extensions))
++): List<DesktopFileRef> =
++    pickWebFiles(acceptFor(extensions), 64L * 1024 * 1024).map {
++        DesktopFileRef(it.name, it.bytes)
++    }
 +
 +internal suspend fun saveDesktopFile(
 +    title: String,
@@ -5386,29 +5724,53 @@ index 000000000..9f3979ff7
 +}
 +
 +object DesktopFontManager {
-+    val revision: Int = 0
++    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
++    val revision: Int get() = Settings.shared.iosCustomFontRevision.toInt()
 +    val downloadableOptions: List<FontOption> = emptyList()
 +
-+    fun importCustom(source: DesktopFileRef): Result<String> =
-+        Result.failure(UnsupportedOperationException("Custom fonts are not available on the web"))
++    fun importCustom(source: DesktopFileRef): Result<String> {
++        val name = source.name.substringBeforeLast('.')
++        scope.launch {
++            val imported =
++                WebFontManager.importFont(
++                    WebPickedFile(source.name, "", source.bytes),
++                )
++            if (imported != null) Settings.shared.appFont = FontOption.CUSTOM
++        }
++        return Result.success(name)
++    }
 +
 +    suspend fun download(option: FontOption): Result<Unit> =
 +        Result.failure(UnsupportedOperationException("Font downloads are not available on the web"))
 +
-+    fun customFontName(): String? = null
++    fun customFontName(): String? =
++        Settings.shared.iosCustomFontName.takeIf(String::isNotBlank)
 +
-+    fun installedOptions(): Set<FontOption> = emptySet()
++    fun installedOptions(): Set<FontOption> =
++        if (customFontName() != null) setOf(FontOption.CUSTOM) else emptySet()
 +
-+    fun loadFontFamily(option: FontOption): FontFamily? = null
++    fun loadFontFamily(option: FontOption): FontFamily? {
++        if (option != FontOption.CUSTOM) return null
++        scope.launch { WebFontManager.loadImportedFont() }
++        return WebFontManager.fontFamily
++    }
 +
 +    fun supportsLanguage(
 +        option: FontOption,
 +        languageTag: String,
-+    ): Boolean = false
++    ): Boolean = option == FontOption.CUSTOM
 +}
 +
 +object DesktopImageLoader {
 +    fun create(context: PlatformContext): ImageLoader = ImageLoader.Builder(context).build()
++
++    // Browser image cache is not a resizable disk cache.
++    fun cacheSizeBytes(context: PlatformContext): Long = 0L
++
++    fun resizeCache(
++        context: PlatformContext,
++        maxBytes: Long,
++    ) = Unit
 +
 +    fun evictArtwork(url: String?) = Unit
 +

@@ -1,4 +1,4 @@
-From d8127957ca8061754384b6e2933578d965ce38a5 Mon Sep 17 00:00:00 2001
+From f873a58346758f5dce03e3df7b031eb89f5ad9b1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
 Subject: [PATCH 115/123] [Web] Fix contributor avatars and URL-safe base64
@@ -23,9 +23,8 @@ Assisted-By: Meta
  .../shared/api/lyrics/LyprioLyricsProvider.kt |  4 +-
  .../shared/ui/screens/AboutContent.kt         |  2 +-
  .../metrolist/shared/utils/Base64Tolerant.kt  | 21 ++++++
- .../kotlin/com/metrolist/web/Main.kt          | 30 +++++++--
  webApp/src/wasmJsMain/resources/sw.js         | 66 ++-----------------
- 6 files changed, 58 insertions(+), 69 deletions(-)
+ 5 files changed, 33 insertions(+), 64 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
@@ -126,54 +125,6 @@ index 000000000..7553f1f84
 +    val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
 +    return Base64.Default.decode(padded)
 +}
-diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 1cbf71fca..4efc181a3 100644
---- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-+++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.settings.SettingsChoice
- import com.metrolist.shared.ui.settings.SettingsPageId
- import com.metrolist.shared.ui.theme.ThemeColorExtractor
- import com.metrolist.shared.ui.theme.getGradientColors
-+import com.metrolist.shared.utils.ArtworkSizingInterceptor
- import com.metrolist.shared.web.applyPendingWebRestore
- import com.metrolist.shared.web.discardWebRestoreRollback
- import com.metrolist.shared.utils.artworkColors
-@@ -353,11 +354,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
- @OptIn(ExperimentalCoilApi::class)
- private fun configureImageLoader() {
-     SingletonImageLoader.setSafe { context: PlatformContext ->
--        ImageLoader
--            .Builder(context)
--            .components {
--                add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
--            }.build()
-+        lateinit var loader: ImageLoader
-+        loader =
-+            ImageLoader
-+                .Builder(context)
-+                .components {
-+                    add(ArtworkSizingInterceptor { loader })
-+                    add(
-+                        KtorNetworkFetcherFactory(
-+                            httpClient = {
-+                                io.ktor.client.HttpClient {
-+                                    install(
-+                                        io.ktor.client.plugins.api.createClientPlugin("StripCacheControl") {
-+                                            onRequest { request, _ ->
-+                                                request.headers.remove(io.ktor.http.HttpHeaders.CacheControl)
-+                                            }
-+                                        },
-+                                    )
-+                                }
-+                            },
-+                            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
-+                        ),
-+                    )
-+                }.build()
-+        loader
-     }
- }
- 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
 index a462f697c..23e18eea5 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
