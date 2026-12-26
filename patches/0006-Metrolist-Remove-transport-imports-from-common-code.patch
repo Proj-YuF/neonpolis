@@ -1,4 +1,4 @@
-From ee0ca49d3f8437078027064e65af12c631622eaf Mon Sep 17 00:00:00 2001
+From f0a8e2b8c124009c04bf995c871fb1eca36e981c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
 Subject: [PATCH] [Metrolist] Remove transport imports from common code
@@ -2460,7 +2460,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index aece14845..883b7469a 100644
+index feaa9de3f..8c26def6f 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2539,7 +2539,7 @@ index aece14845..883b7469a 100644
      private val playbackTracking = YouTubePlaybackTracking(innerTube)
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -3123,7 +3126,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3124,7 +3127,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  

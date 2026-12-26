@@ -1,4 +1,4 @@
-From bc8b9ed31684433d485ec2cda66f3e274d37b06e Mon Sep 17 00:00:00 2001
+From 98cc71629e1e5f03ca76903b02372d3b517f6cb0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:30:57 +0000
 Subject: [PATCH] [Metrolist] Fix upstream Kotlin warnings
@@ -440,7 +440,7 @@ index d9df39f60..e329f0290 100644
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index ab7cd23a8..84bdda2d5 100644
+index 2043c4f8a..555e40bd4 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -1111,8 +1111,6 @@ class YouTubeRepository(
@@ -452,8 +452,8 @@ index ab7cd23a8..84bdda2d5 100644
      override fun checkPlaylistSession(session: PlaybackTrackingSession) {
          currentPageSession(session.session)
      }
-@@ -3119,6 +3117,8 @@ class YouTubeRepository(
-         }
+@@ -3120,6 +3118,8 @@ class YouTubeRepository(
+     }
  }
  
 +}
@@ -461,7 +461,7 @@ index ab7cd23a8..84bdda2d5 100644
  internal fun PlaylistItem.isUserPlaylist(): Boolean =
      !id.equals("LM", ignoreCase = true) &&
          !id.equals("VLLM", ignoreCase = true) &&
-@@ -3126,21 +3126,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3127,21 +3127,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("VLRDPN", ignoreCase = true) &&
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)

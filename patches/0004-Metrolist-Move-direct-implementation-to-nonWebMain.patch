@@ -1,4 +1,4 @@
-From 93ddcfd2c6f59353916888c5b46882f0db2888b1 Mon Sep 17 00:00:00 2001
+From cec7d0997865384442d2713a7cad2130f4de7844 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -59,7 +59,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt | 45 +++++++++--------
+ .../metrolist/shared/api/YouTubeRepository.kt | 46 ++++++++++--------
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 110 insertions(+), 38 deletions(-)
+ 48 files changed, 111 insertions(+), 38 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
@@ -371,7 +371,7 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 965aa0c93..4c9e5016d 100644
+index 965aa0c93..3815bc364 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -104,6 +104,7 @@ import com.metrolist.shared.state.youTubeLanguage
@@ -484,6 +484,14 @@ index 965aa0c93..4c9e5016d 100644
          val session = innerTube.sessionSnapshot()
          return try {
              videoIds.distinct().chunked(50).flatMap { ids ->
+@@ -3108,6 +3113,7 @@ class YouTubeRepository(
+         } catch (_: Exception) {
+             null
+         }
++    }
+ }
+ 
+ internal fun PlaylistItem.isUserPlaylist(): Boolean =
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeResponseParser.kt
