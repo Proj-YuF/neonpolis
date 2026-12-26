@@ -1,4 +1,4 @@
-From cec1ca3445baf52c550b58b7031f0172660eb0f4 Mon Sep 17 00:00:00 2001
+From 25026f618bb6a1fcb44831e05fa09d9b3ec3d848 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
 Subject: [PATCH] [Proxy] Remove progressive fallback from proxy
@@ -548,7 +548,7 @@ index 08c72496e..317c7889f 100644
 -    }
  }
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-index e69de29bb..1443d5149 100644
+index e69de29bb..f2c00ba48 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 @@ -0,0 +1,79 @@
@@ -566,7 +566,7 @@ index e69de29bb..1443d5149 100644
 +
 +// Providers that switch routes must check the client requirements before reading either cache.
 +internal interface RouteAwareTokenProvider : TokenProvider {
-+    fun supportsPoTokenKinds(kinds: Set<PoTokenProviderKind>): Boolean = kinds.any { it in capabilities.providers }
++    override fun supportsPoTokenKinds(kinds: Set<PoTokenProviderKind>): Boolean = kinds.any { it in capabilities.providers }
 +
 +    suspend fun getPoToken(
 +        videoId: String,
