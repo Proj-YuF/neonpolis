@@ -1,4 +1,4 @@
-From 25026f618bb6a1fcb44831e05fa09d9b3ec3d848 Mon Sep 17 00:00:00 2001
+From d9c4d8c2d5290addd974b4cce7d9dd6cae4b567e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 19:55:28 +0000
 Subject: [PATCH] [Proxy] Remove progressive fallback from proxy
@@ -33,8 +33,8 @@ Assisted-By: Meta
  proxy/Containerfile                           |  26 ++
  .../main/kotlin/com/metrolist/proxy/Main.kt   |  69 ++++-
  .../main/kotlin/com/metrolist/proxy/Media.kt  | 252 ++++--------------
- .../youtube/playback/SabrStreamingToken.kt    |  79 ++++++
- 4 files changed, 221 insertions(+), 205 deletions(-)
+ .../youtube/playback/SabrStreamingToken.kt    |  73 +++++
+ 4 files changed, 215 insertions(+), 205 deletions(-)
  create mode 100644 proxy/Containerfile
 
 diff --git a/proxy/Containerfile b/proxy/Containerfile
@@ -548,10 +548,10 @@ index 08c72496e..317c7889f 100644
 -    }
  }
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-index e69de29bb..f2c00ba48 100644
+index e69de29bb..9a9cf0c76 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,73 @@
 +package com.metrolist.shared.youtube.playback
 +
 +import com.metrolist.innertubex.InnerTube
@@ -568,12 +568,6 @@ index e69de29bb..f2c00ba48 100644
 +internal interface RouteAwareTokenProvider : TokenProvider {
 +    override fun supportsPoTokenKinds(kinds: Set<PoTokenProviderKind>): Boolean = kinds.any { it in capabilities.providers }
 +
-+    suspend fun getPoToken(
-+        videoId: String,
-+        visitorData: String,
-+        cookie: String?,
-+        acceptedKinds: Set<PoTokenProviderKind>?,
-+    ): PoTokenResult?
 +}
 +
 +internal fun sabrStreamingTokenSupplier(
