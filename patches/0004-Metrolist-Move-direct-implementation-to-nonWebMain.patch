@@ -1,4 +1,4 @@
-From 1b5d605fcd5c2e5d6e4941bdb54ca5dce1547a32 Mon Sep 17 00:00:00 2001
+From d51fafdf6fdd61fae55cea71ebec1b0fefb406de Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -44,7 +44,7 @@ Assisted-By: Meta
  .../com/metrolist/shared/api/SongVotes.kt     |  0
  .../shared/api/YouTubeAccountParser.kt        |  0
  .../shared/api/YouTubeAiLabelFetch.kt         | 48 +++++++++++++++++++
- .../shared/api/YouTubeAlbumParser.kt          |  0
+ .../shared/api/YouTubeAlbumParser.kt          | 23 +++++++--
  .../shared/api/YouTubeArtistParser.kt         |  0
  .../shared/api/YouTubeBrowseOperations.kt     |  0
  .../shared/api/YouTubeHistoryOperations.kt    |  0
@@ -85,13 +85,13 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 115 insertions(+), 39 deletions(-)
+ 48 files changed, 135 insertions(+), 42 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt (100%)
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAiLabelFetch.kt
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt (100%)
+ rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt (90%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeArtistParser.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeBrowseOperations.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/YouTubeHistoryOperations.kt (100%)
@@ -308,9 +308,60 @@ index 000000000..c98f4745a
 +    return response.body?.let { decodeYouTubeJson(it).aiMusicLabel(videoId) }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
-similarity index 100%
+similarity index 90%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
+index 0e15a5f9b..4a65df2d0 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeAlbumParser.kt
+@@ -59,7 +59,11 @@ internal object YouTubeAlbumParser {
+                     ?.jsonPrimitive
+                     ?.contentOrNull
+ 
+-        if (playlistId == null && !albumId.startsWith("FEmusic_library_privately_owned_release")) return null
++        val resolvedPlaylistId =
++            playlistId ?: response.header?.musicDetailHeaderRenderer?.findPlaylistId()
++                ?: response.header?.musicResponsiveHeaderRenderer?.findPlaylistId()
++                ?: response.contents?.twoColumnBrowseResultsRenderer?.findPlaylistId()
++        if (resolvedPlaylistId == null && !albumId.startsWith("FEmusic_library_privately_owned_release")) return null
+ 
+         val header =
+             response.contents
+@@ -74,7 +78,7 @@ internal object YouTubeAlbumParser {
+                 ?: response.header?.musicDetailHeaderRenderer
+                 ?: response.header?.musicResponsiveHeaderRenderer
+ 
+-        if (header == null && playlistId == null) return null
++        if (header == null && resolvedPlaylistId == null) return null
+ 
+         val title =
+             header
+@@ -250,7 +254,7 @@ internal object YouTubeAlbumParser {
+                 thumbnail = thumbnail,
+                 artists = artists,
+                 year = year,
+-                playlistId = playlistId,
++                playlistId = resolvedPlaylistId,
+                 songCount =
+                     header
+                         ?.get("secondSubtitle")
+@@ -289,3 +293,16 @@ internal object YouTubeAlbumParser {
+         return otherVersions to artistAlbums
+     }
+ }
++
++private fun kotlinx.serialization.json.JsonElement.findPlaylistId(): String? {
++    when (this) {
++        is kotlinx.serialization.json.JsonObject -> {
++            this["watchPlaylistEndpoint"]?.jsonObject?.get("playlistId")?.jsonPrimitive?.contentOrNull?.let { return it }
++            this["watchEndpoint"]?.jsonObject?.get("playlistId")?.jsonPrimitive?.contentOrNull?.let { return it }
++            values.forEach { it.findPlaylistId()?.let { id -> return id } }
++        }
++        is JsonArray -> forEach { it.findPlaylistId()?.let { id -> return id } }
++        else -> Unit
++    }
++    return null
++}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeArtistParser.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeArtistParser.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeArtistParser.kt
