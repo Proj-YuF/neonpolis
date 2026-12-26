@@ -13,6 +13,15 @@ Configuration is by environment variable:
 - `PROXY_MEDIA_SECRET`: signing secret for media URLs.
   Set a long random value, keep it out of the repository.
 - `WEB_ROOT`: static web distribution directory, default `web`.
+- `PROXY_LASTFM_API_KEY`: Last.fm API key for read calls
+  (artist info, photos, listening history). Server-side
+  only; the web bundle holds no key. Without it the
+  scrape-backed reads still work and history is absent.
+  No Last.fm secret is needed or accepted: scrobbling is
+  off on web.
+- `PROXY_RETENTION_MAX_DAYS`: maximum days any stored
+  proxy state may live, default 30. Current lifetimes
+  are minutes to hours; the cap only binds if set lower.
 
 Run it behind HTTPS, rate-limit the public endpoints, and
 treat session and media URLs as credentials. Deployment

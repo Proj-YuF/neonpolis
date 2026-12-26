@@ -1,0 +1,181 @@
+From f255aa6154b87c1e5ecfa590e97d9d986f116d71 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:39:01 +0000
+Subject: [PATCH 125/127] [Web] Guard against soft-lock with an error card
+
+An exception that kills composition leaves a zombie
+app: JS, audio, and network stay alive while the canvas
+stops updating, with no way out but a manual reload the
+user has to guess at.
+
+The app now heartbeats from composition every two
+seconds. The shell guard watches it while the page is
+visible and shows an error card with Reload when the
+heartbeat stops. Uncaught errors only arm a check, so
+a benign error while the app stays alive shows nothing.
+Dismiss suppresses the card for a minute. No reporting.
+
+Background jobs on the web scope also get a coroutine
+exception handler, so one failed job logs instead of
+taking composition down with it.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 30 ++++++++-
+ webApp/src/wasmJsMain/resources/shell-head.js | 67 +++++++++++++++++++
+ webApp/src/wasmJsMain/resources/shell.css     |  5 ++
+ 3 files changed, 101 insertions(+), 1 deletion(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 1a08e5cad..cbe9df306 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -73,6 +73,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
+ import com.metrolist.shared.youtube.playback.ContentHints
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
++import kotlinx.coroutines.CoroutineExceptionHandler
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.channels.Channel
+ import kotlinx.coroutines.flow.receiveAsFlow
+@@ -94,6 +95,15 @@ import kotlin.time.TimeSource
+ @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
+ private external fun removeShell()
+ 
++// No-soft-lock guard heartbeat: shell-head.js watches
++// this and shows an error card with Reload if it stops
++// while the page is visible.
++@JsFun("() => { window.__neonpolisBooted = true; window.__neonpolisHeartbeat = Date.now(); }")
++private external fun heartbeat()
++
++@JsFun("(message) => { console.error(message); }")
++private external fun consoleError(message: JsString)
++
+ @JsFun(
+     """() => {
+         const root = document.getElementById('root');
+@@ -448,6 +458,12 @@ private fun WebApp() {
+         removeShell()
+         registerServiceWorker()
+     }
++    LaunchedEffect(Unit) {
++        while (true) {
++            heartbeat()
++            delay(2_000)
++        }
++    }
+     val resolvedFormFactor = Settings.shared.formFactorOverride.resolve()
+     val usesDirectionalNavigation =
+         resolvedFormFactor == AdaptiveFormFactor.TELEVISION ||
+@@ -479,7 +495,19 @@ private fun WebApp() {
+             installState = installPromptState()
+         }
+     }
+-    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
++    // A failed background job must not kill composition:
++    // log it and keep the app alive. Failures that do
++    // stop composition stop the heartbeat, and the shell
++    // guard shows the error card.
++    val scope =
++        remember {
++            CoroutineScope(
++                SupervisorJob() + Dispatchers.Main +
++                    CoroutineExceptionHandler { _, error ->
++                        consoleError("neonpolis background job failed: ${error.message}".toJsString())
++                    },
++            )
++        }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+     val playbackController = remember { WebPlaybackController(database) }
+     LaunchedEffect(playbackController, database) {
+diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
+index 8743d5944..940611961 100644
+--- a/webApp/src/wasmJsMain/resources/shell-head.js
++++ b/webApp/src/wasmJsMain/resources/shell-head.js
+@@ -256,3 +256,70 @@ window.addEventListener('appinstalled',function(){
+     if(saved)apply(JSON.parse(saved),false);
+   }catch(e){}
+ })();
++
++// No-soft-lock guard. The Compose app heartbeats every
++// two seconds once booted. If the heartbeat stops while
++// the page is visible, composition is dead even though
++// JS, audio, and network may still look alive: show an
++// error card with Reload instead of a zombie canvas.
++// Uncaught errors only arm a check; a benign error while
++// the heartbeat advances shows nothing. No reporting.
++window.__neonpolisHeartbeat=0;
++window.__neonpolisBooted=false;
++(function(){
++  var dismissedAt=0,graceUntil=0,shown=false;
++  function show(){
++    if(shown||!document.body)return;
++    shown=true;
++    var card=document.createElement('div');
++    card.id='error-card';
++    card.setAttribute('role','alertdialog');
++    card.setAttribute('aria-live','assertive');
++    var title=document.createElement('div');
++    title.className='t';
++    title.textContent='neonpolis stopped responding';
++    var body=document.createElement('div');
++    body.className='row';
++    body.textContent='Something failed and the app cannot continue. Reloading usually fixes it.';
++    var reload=document.createElement('button');
++    reload.type='button';
++    reload.textContent='Reload';
++    reload.addEventListener('click',function(){location.reload();});
++    var dismiss=document.createElement('button');
++    dismiss.type='button';
++    dismiss.className='dismiss';
++    dismiss.textContent='Dismiss';
++    dismiss.addEventListener('click',function(){
++      dismissedAt=Date.now();
++      shown=false;
++      card.remove();
++    });
++    card.appendChild(title);
++    card.appendChild(body);
++    card.appendChild(reload);
++    card.appendChild(dismiss);
++    document.body.appendChild(card);
++    reload.focus();
++  }
++  window.__neonpolisShowErrorCard=show;
++  function stale(limit){
++    return window.__neonpolisBooted&&
++      document.visibilityState==='visible'&&
++      Date.now()>graceUntil&&
++      Date.now()-dismissedAt>60000&&
++      Date.now()-window.__neonpolisHeartbeat>limit;
++  }
++  setInterval(function(){if(stale(20000))show();},5000);
++  function arm(){
++    if(!window.__neonpolisBooted)return;
++    setTimeout(function(){if(stale(6000))show();},6000);
++  }
++  window.addEventListener('error',arm,true);
++  window.addEventListener('unhandledrejection',arm);
++  document.addEventListener('visibilitychange',function(){
++    // Timers throttle while hidden; give the heartbeat a
++    // chance to resume before calling the app dead.
++    if(document.visibilityState==='visible')
++      graceUntil=Date.now()+10000;
++  });
++})();
+diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
+index 81b0cae27..e1fd67fd5 100644
+--- a/webApp/src/wasmJsMain/resources/shell.css
++++ b/webApp/src/wasmJsMain/resources/shell.css
+@@ -124,3 +124,8 @@ html.load-card-off #load-card{display:none}
+ #titlebar-drag{position:fixed;left:env(titlebar-area-x,0);top:env(titlebar-area-y,0);width:env(titlebar-area-width,0);height:env(titlebar-area-height,0);app-region:drag;z-index:3;pointer-events:none}
+ #titlebar-no-drag{position:fixed;inset:0;z-index:4;pointer-events:none}
+ #titlebar-no-drag .hole{position:fixed;app-region:no-drag;pointer-events:none}
++#error-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:min(320px,calc(100dvw - 32px));padding:16px;border-radius:16px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font-family:"Google Sans Flex",Roboto,system-ui,sans-serif;box-shadow:0 8px 32px rgb(0 0 0/.35)}
++#error-card .t{font-size:16px;line-height:24px;font-weight:500}
++#error-card .row{font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant);margin-top:4px}
++#error-card button{margin-top:12px;border:0;border-radius:20px;padding:10px 24px;background:var(--md-sys-color-primary);color:var(--md-sys-color-surface-bright);font:500 14px "Google Sans Flex",Roboto,system-ui,sans-serif;cursor:pointer}
++#error-card button.dismiss{background:transparent;color:var(--md-sys-color-primary);margin-left:8px}
+-- 
+2.43.0
+

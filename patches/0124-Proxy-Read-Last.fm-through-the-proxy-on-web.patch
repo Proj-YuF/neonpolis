@@ -1,0 +1,1184 @@
+From 1415585a85dce8774840b9d1193395f098bc4172 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:38:38 +0000
+Subject: [PATCH 124/127] [Proxy] Read Last.fm through the proxy on web
+
+Last.fm reads ran direct from the browser with no key
+initialized, so artist pages hit CORS failures and the
+section silently never loaded. Scrobbling settings were
+also reachable on web even though no scrobble manager
+runs there.
+
+Add typed /api/lastfm endpoints (artist, photo-details,
+history) that run the upstream parsers server-side and
+return DTOs. The key comes from PROXY_LASTFM_API_KEY,
+server-side only; no secret is accepted and nothing is
+cached on the server. Without a key the scrape-backed
+reads still work and history is absent.
+
+Shared UI now reads through a LastFmReads seam: direct
+on non-web, proxy on web, failure is an absent section.
+Gate scrobbling settings and the expired-session notice
+behind a platform capability, false on web, stored
+credentials untouched.
+
+Assisted-By: Meta
+---
+ .../desktop/state/content/ArtistState.kt      |  41 +---
+ .../kotlin/com/metrolist/proxy/LastFmProxy.kt | 186 ++++++++++++++++++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  28 +++
+ .../com/metrolist/proxy/LastFmProxyTest.kt    |  57 ++++++
+ .../shared/api/lastfm/LastFmHistoryCache.kt   |   3 +-
+ .../shared/api/lastfm/LastFmPhotoCache.kt     |   3 +-
+ .../shared/api/lastfm/LastFmReads.kt          |  47 +++++
+ .../shared/api/proxy/ProxyContract.kt         |  68 +++++++
+ .../shared/platform/PlatformCapabilities.kt   |   2 +
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |   4 +-
+ .../ui/settings/SharedIntegrationsScreen.kt   | 158 ++++++++-------
+ .../shared/ui/wrapped/WrappedScreen.kt        |   5 +-
+ .../shared/viewmodels/AboutArtistViewModel.kt |   5 +-
+ .../shared/viewmodels/LastFmArtistCache.kt    |  39 ++--
+ .../shared/api/lastfm/LastFmReads.nonWeb.kt   |  58 ++++++
+ .../shared/platform/PlatformCapabilities.kt   |   1 +
+ .../shared/api/lastfm/LastFmReads.web.kt      | 141 +++++++++++++
+ .../platform/PlatformCapabilities.web.kt      |   1 +
+ 18 files changed, 696 insertions(+), 151 deletions(-)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/LastFmProxy.kt
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/LastFmProxyTest.kt
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.kt
+ create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.nonWeb.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt
+
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
+index 5bd51e11c..38e56bbd3 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
+@@ -15,6 +15,7 @@ import com.metrolist.desktop.state.playback.DiscordRpcState
+ import com.metrolist.desktop.state.playback.PlayerState
+ import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
+ import com.metrolist.shared.api.lastfm.LastFM
++import com.metrolist.shared.api.lastfm.LastFmReads
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.generated.resources.Res
+ import com.metrolist.shared.generated.resources.error_occurred
+@@ -25,7 +26,6 @@ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.settings.BlockedContent
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalInnerTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.state.resolveArtistSubscribed
+ import com.metrolist.shared.state.setArtistSubscribed
+@@ -50,11 +50,6 @@ import kotlinx.coroutines.flow.drop
+ import kotlinx.coroutines.isActive
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+-import kotlinx.serialization.json.JsonObject
+-import kotlinx.serialization.json.contentOrNull
+-import kotlinx.serialization.json.jsonArray
+-import kotlinx.serialization.json.jsonObject
+-import kotlinx.serialization.json.jsonPrimitive
+ import org.jetbrains.compose.resources.getString
+ import org.koin.core.context.GlobalContext
+ 
+@@ -363,15 +358,13 @@ object ArtistState {
+         artistMetadataLoadJob =
+             AppState.scope.launch(ioDispatcher) {
+                 try {
+-                    val info = LastFM.getArtistInfo(GlobalInnerTube.client, name)
+-                    val scraped = if (info == null) LastFM.scrapeArtistPage(GlobalInnerTube.client, name) else null
+-                    val audience = LastFM.parseArtistAudience(info, scraped)
+-                    val imageUrl = lastFmImageFromInfo(info) ?: scraped?.avatarUrl
++                    val metadata = LastFmReads.artistMetadata(name, LastFM.contentLanguage())
++                    val imageUrl = metadata?.photos?.firstOrNull()?.url
+ 
+                     withContext(Dispatchers.Main) {
+                         if (artistId != null && retainedArtistId != artistId) return@withContext
+-                        artistGenres = audience.genres
+-                        artistLastFmListeners = audience.listeners
++                        artistGenres = metadata?.tags.orEmpty()
++                        artistLastFmListeners = metadata?.listeners
+                         lastFmImageUrl = imageUrl
+ 
+                         if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
+@@ -553,32 +546,10 @@ object ArtistState {
+ 
+     internal suspend fun fetchLastFmIcon(name: String): String? =
+         try {
+-            lastFmImageFromInfo(LastFM.getArtistInfo(GlobalInnerTube.client, name))
++            LastFmReads.artistMetadata(name, LastFM.contentLanguage())?.photos?.firstOrNull()?.url
+         } catch (e: Exception) {
+             Logger.w("ArtistState", "Last.fm icon fetch failed", e)
+             null
+         }
+ 
+-    private fun lastFmImageFromInfo(artistInfo: JsonObject?): String? {
+-        val images = artistInfo?.get("image")?.jsonArray
+-        val largeImage =
+-            images
+-                ?.lastOrNull()
+-                ?.jsonObject
+-                ?.get("#text")
+-                ?.jsonPrimitive
+-                ?.contentOrNull
+-        if (largeImage?.isNotBlank() == true) {
+-            return largeImage
+-        }
+-        images?.forEach { imageElement ->
+-            val url = imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
+-            if (url?.isNotBlank() == true &&
+-                url != "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
+-            ) {
+-                return url
+-            }
+-        }
+-        return null
+-    }
+ }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/LastFmProxy.kt b/proxy/src/main/kotlin/com/metrolist/proxy/LastFmProxy.kt
+new file mode 100644
+index 000000000..59a79be8f
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/LastFmProxy.kt
+@@ -0,0 +1,186 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.lastfm.LastFM
++import com.metrolist.shared.api.proxy.LastFmArtistRequest
++import com.metrolist.shared.api.proxy.LastFmArtistResponse
++import com.metrolist.shared.api.proxy.LastFmHistoryRequest
++import com.metrolist.shared.api.proxy.LastFmHistoryResponse
++import com.metrolist.shared.api.proxy.LastFmListenDto
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsRequest
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsResponse
++import com.metrolist.shared.api.proxy.LastFmPhotoDto
++import io.ktor.client.HttpClient
++import io.ktor.client.engine.cio.CIO
++import io.ktor.client.plugins.HttpTimeout
++import io.ktor.client.plugins.compression.ContentEncoding
++import kotlinx.coroutines.CancellationException
++
++internal const val MAX_LASTFM_ARTIST_CHARS: Int = 512
++internal const val MAX_LASTFM_CATALOG_TITLES: Int = 200
++internal const val MAX_LASTFM_TITLE_CHARS: Int = 512
++internal const val MAX_LASTFM_USER_CHARS: Int = 128
++internal const val MAX_LASTFM_LANGUAGE_CHARS: Int = 16
++internal const val MAX_LASTFM_PAGE_URL_CHARS: Int = 2_048
++
++/**
++ * Last.fm reads for the web client. The API key lives
++ * only here, supplied as PROXY_LASTFM_API_KEY; the web
++ * bundle holds no key and makes no direct Last.fm call.
++ * No secret is accepted: reads do not need one, and
++ * scrobbling is off on web.
++ *
++ * Without a key the scrape-backed reads still work and
++ * history is simply absent. Nothing is cached server
++ * side; the client keeps its own artist/photo cache.
++ */
++class LastFmProxy(
++    apiKey: String?,
++    private val httpClient: HttpClient = defaultClient(),
++) {
++    init {
++        // initialize() ignores blank values, so a missing
++        // key leaves the upstream parsers in scrape mode.
++        LastFM.initialize(apiKey.orEmpty(), "")
++    }
++
++    suspend fun artist(request: LastFmArtistRequest): LastFmArtistResponse {
++        val artist = request.artist.trim()
++        if (artist.isEmpty() || artist.length > MAX_LASTFM_ARTIST_CHARS) {
++            throw badRequest("artist out of bounds")
++        }
++        if (request.catalogTitles.size > MAX_LASTFM_CATALOG_TITLES ||
++            request.catalogTitles.any { it.length > MAX_LASTFM_TITLE_CHARS }
++        ) {
++            throw badRequest("catalog titles out of bounds")
++        }
++        val language = request.language.trim()
++        if (language.isEmpty() || language.length > MAX_LASTFM_LANGUAGE_CHARS) {
++            throw badRequest("language out of bounds")
++        }
++        return try {
++            val info = LastFM.getArtistInfo(httpClient, artist, language)
++            val apiTitles =
++                if (info != null) {
++                    LastFM.getArtistTopTitles(httpClient, artist, language)
++                } else {
++                    null
++                }
++            val page =
++                if (apiTitles == null) {
++                    LastFM.scrapeArtistPage(httpClient, artist, language)
++                } else {
++                    null
++                }
++            val lastFmTitles = apiTitles ?: page?.topTitles.orEmpty()
++            val matched =
++                request.catalogTitles.isNotEmpty() &&
++                    LastFM.catalogsMatch(request.catalogTitles, lastFmTitles)
++            val audience = LastFM.parseArtistAudience(info, page)
++            val fallbackPhotos =
++                listOfNotNull(LastFM.parseArtistImage(info), page?.avatarUrl)
++            val photos =
++                if (matched || request.catalogTitles.isEmpty()) {
++                    LastFM.getArtistPhotos(httpClient, artist, language)
++                } else {
++                    emptyList()
++                }
++            LastFmArtistResponse(
++                matched = matched,
++                photos =
++                    (photos + fallbackPhotos)
++                        .filter { it.isNotBlank() }
++                        .distinct()
++                        .map { LastFmPhotoDto(it, LastFM.photoPageUrl(artist, it)) },
++                tags = audience.genres,
++                summary = LastFM.parseArtistBio(info, page, language),
++                listeners = audience.listeners,
++                scrobbles = audience.scrobbles,
++                similarArtists = audience.similarArtists,
++            )
++        } catch (error: CancellationException) {
++            throw error
++        } catch (_: Exception) {
++            // Absent section, no banner, no soft-lock.
++            LastFmArtistResponse()
++        }
++    }
++
++    suspend fun photoDetails(
++        request: LastFmPhotoDetailsRequest,
++    ): LastFmPhotoDetailsResponse {
++        val pageUrl = request.pageUrl.trim()
++        if (pageUrl.length > MAX_LASTFM_PAGE_URL_CHARS) {
++            throw badRequest("page url out of bounds")
++        }
++        // getPhotoDetails only accepts last.fm photo page
++        // URLs; anything else is an absent section, so the
++        // proxy cannot be used as an open fetcher.
++        val details =
++            try {
++                LastFM.getPhotoDetails(httpClient, pageUrl)
++            } catch (error: CancellationException) {
++                throw error
++            } catch (_: Exception) {
++                null
++            }
++        return LastFmPhotoDetailsResponse(
++            title = details?.title,
++            description = details?.description,
++            authorName = details?.authorName,
++            authorProfileUrl = details?.authorProfileUrl,
++            authorAvatarUrl = details?.authorAvatarUrl,
++            uploadDate = details?.uploadDate,
++        )
++    }
++
++    suspend fun history(request: LastFmHistoryRequest): LastFmHistoryResponse {
++        val user = request.user.trim()
++        if (user.isEmpty() || user.length > MAX_LASTFM_USER_CHARS) {
++            throw badRequest("user out of bounds")
++        }
++        if (request.sinceMs > request.untilMs) {
++            throw badRequest("history range out of bounds")
++        }
++        val listens =
++            LastFM.getListeningHistory(
++                httpClient,
++                user,
++                request.sinceMs,
++                request.untilMs,
++            ).getOrElse { error ->
++                if (error is CancellationException) throw error
++                return LastFmHistoryResponse()
++            }
++        return LastFmHistoryResponse(
++            listens =
++                listens.map {
++                    LastFmListenDto(
++                        title = it.title,
++                        artist = it.artist,
++                        album = it.album,
++                        timestampMs = it.timestampMs,
++                        thumbnail = it.thumbnail,
++                    )
++                },
++        )
++    }
++
++    companion object {
++        fun fromEnv(env: (String) -> String? = System::getenv): LastFmProxy =
++            LastFmProxy(env("PROXY_LASTFM_API_KEY")?.takeIf { it.isNotBlank() })
++
++        private fun defaultClient(): HttpClient =
++            HttpClient(CIO) {
++                install(ContentEncoding) {
++                    gzip(0.9F)
++                    deflate(0.8F)
++                }
++                install(HttpTimeout) {
++                    requestTimeoutMillis = 30_000
++                    connectTimeoutMillis = 15_000
++                    socketTimeoutMillis = 30_000
++                }
++                expectSuccess = false
++            }
++    }
++}
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index b86a60f80..164cbc4b3 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -40,6 +40,9 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
+ import com.metrolist.shared.api.proxy.GetSongLibraryFeedbackTokenRequest
+ import com.metrolist.shared.api.proxy.GetSongsMetadataRequest
+ import com.metrolist.shared.api.proxy.HomeSectionsContinuationResponse
++import com.metrolist.shared.api.proxy.LastFmArtistRequest
++import com.metrolist.shared.api.proxy.LastFmHistoryRequest
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsRequest
+ import com.metrolist.shared.api.proxy.LikeVideoRequest
+ import com.metrolist.shared.api.proxy.LyricsRequest
+ import com.metrolist.shared.api.proxy.MarkEpisodePlayedRequest
+@@ -139,6 +142,7 @@ fun main() {
+     val sessions = SessionRegistry()
+     val handles = HandleStore()
+     val media = MediaStore(System.getenv("PROXY_MEDIA_SECRET"))
++    val lastFm = LastFmProxy.fromEnv()
+     val rateConfig = RateLimitConfig.fromEnv()
+     val limiter = RateLimiter(rateConfig)
+ 
+@@ -273,6 +277,30 @@ fun main() {
+                     call.respond(VisitorDataResponse(visitorData))
+                 }
+             }
++            post("/api/lastfm/{method}") {
++                val method = call.parameters["method"].orEmpty()
++                guarded(call, "lastfm/$method", RateClass.API, needsSession = false) {
++                    when (method) {
++                        "artist" -> {
++                            call.respond(lastFm.artist(receiveOrBad<LastFmArtistRequest>(call)))
++                        }
++
++                        "photo-details" -> {
++                            call.respond(
++                                lastFm.photoDetails(receiveOrBad<LastFmPhotoDetailsRequest>(call)),
++                            )
++                        }
++
++                        "history" -> {
++                            call.respond(lastFm.history(receiveOrBad<LastFmHistoryRequest>(call)))
++                        }
++
++                        else -> {
++                            throw unsupported("lastfm/$method")
++                        }
++                    }
++                }
++            }
+             post("/api/playlist-import/parse") {
+                 guarded(call, "playlist-import/parse", RateClass.API, needsSession = false) {
+                     val request = receiveOrBad<PlaylistImportParseRequest>(call)
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/LastFmProxyTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/LastFmProxyTest.kt
+new file mode 100644
+index 000000000..daf34f542
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/LastFmProxyTest.kt
+@@ -0,0 +1,57 @@
++package com.metrolist.proxy
++
++import com.metrolist.shared.api.proxy.LastFmArtistRequest
++import com.metrolist.shared.api.proxy.LastFmHistoryRequest
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsRequest
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.fail
++import org.junit.Test
++
++class LastFmProxyTest {
++    private val proxy = LastFmProxy(apiKey = null)
++
++    private suspend fun assertBadRequest(block: suspend () -> Unit) {
++        try {
++            block()
++            fail("expected a bad-request ProxyException")
++        } catch (error: ProxyException) {
++            assertEquals(400, error.status.value)
++        }
++    }
++
++    @Test
++    fun outOfBoundsArtistRequestsAreRejectedWithoutAFetch() =
++        runBlocking {
++            assertBadRequest { proxy.artist(LastFmArtistRequest("  ", language = "en")) }
++            assertBadRequest {
++                proxy.artist(
++                    LastFmArtistRequest(
++                        "Artist",
++                        catalogTitles = List(MAX_LASTFM_CATALOG_TITLES + 1) { "Title" },
++                        language = "en",
++                    ),
++                )
++            }
++            assertBadRequest { proxy.artist(LastFmArtistRequest("Artist", language = "")) }
++        }
++
++    @Test
++    fun outOfBoundsHistoryRequestsAreRejectedWithoutAFetch() =
++        runBlocking {
++            assertBadRequest { proxy.history(LastFmHistoryRequest("  ", 0, 1)) }
++            assertBadRequest { proxy.history(LastFmHistoryRequest("user", 2, 1)) }
++        }
++
++    @Test
++    fun nonLastFmPhotoUrlsAreAnAbsentSectionNotAnOpenFetch() =
++        runBlocking {
++            val response =
++                proxy.photoDetails(
++                    LastFmPhotoDetailsRequest("https://example.com/music/Artist/+images/abc"),
++                )
++            assertNull(response.title)
++            assertNull(response.authorName)
++        }
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmHistoryCache.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmHistoryCache.kt
+index 46dfd5944..5022739d3 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmHistoryCache.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmHistoryCache.kt
+@@ -1,7 +1,6 @@
+ package com.metrolist.shared.api.lastfm
+ 
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.utils.Logger
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.sync.Mutex
+@@ -61,7 +60,7 @@ object LastFmHistoryCache {
+         user: String,
+         sinceMs: Long,
+         untilMs: Long,
+-    ) = LastFM.getListeningHistory(GlobalYouTube.client, user, sinceMs, untilMs).getOrThrow()
++    ) = LastFmReads.history(user, sinceMs, untilMs).getOrThrow()
+ 
+     private const val TAG = "LastFmHistoryCache"
+     private const val REFRESH_INTERVAL_MS = 5 * 60_000L
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
+index 89d4f62df..5f4d7d16c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmPhotoCache.kt
+@@ -1,7 +1,6 @@
+ package com.metrolist.shared.api.lastfm
+ 
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.update
+@@ -119,7 +118,7 @@ internal class LastFmPhotoCache(
+             LastFmPhotoCache(
+                 read = { Settings.shared.lastFmPhotoCacheJson },
+                 write = { Settings.shared.lastFmPhotoCacheJson = it },
+-                load = { url -> LastFM.getPhotoDetails(GlobalYouTube.client, url, LastFM.renderedPageLoader) },
++                load = { url -> LastFmReads.photoDetails(url) },
+             )
+         }
+     }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.kt
+new file mode 100644
+index 000000000..9be109993
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.kt
+@@ -0,0 +1,47 @@
++package com.metrolist.shared.api.lastfm
++
++import com.metrolist.shared.viewmodels.LastFmArtistData
++
++/**
++ * Last.fm read calls, the only Last.fm surface shared UI
++ * uses. Non-web platforms call Last.fm directly with the
++ * key their host initialized. Web goes through the typed
++ * proxy: the browser holds no key and makes no direct
++ * Last.fm request, so a Last.fm or CORS failure is an
++ * absent section, never a soft-locked page.
++ *
++ * Scrobbling is not here. It stays a host concern and is
++ * off on web.
++ */
++expect object LastFmReads {
++    /**
++     * Artist metadata and photos. Returns null when the
++     * catalog match cannot be verified against
++     * [catalogTitles], or when the read fails. Callers
++     * that do not need a verified match pass no titles
++     * and use [artistMetadata] instead.
++     */
++    suspend fun artist(
++        artistName: String,
++        catalogTitles: List<String>,
++        language: String,
++    ): LastFmArtistData?
++
++    /**
++     * Artist metadata without catalog verification, for
++     * surfaces that only show genres, listeners, and an
++     * image. Null when the read fails.
++     */
++    suspend fun artistMetadata(
++        artistName: String,
++        language: String,
++    ): LastFmArtistData?
++
++    suspend fun photoDetails(pageUrl: String): LastFmPhotoDetails?
++
++    suspend fun history(
++        user: String,
++        sinceMs: Long,
++        untilMs: Long,
++    ): Result<List<LastFmListen>>
++}
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+index d0285c8b0..188f998fc 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
+@@ -537,3 +537,71 @@ data class PlaylistImportParseResponse(
+     val coverUrl: String? = null,
+     val errorKey: String? = null,
+ )
++
++// Last.fm reads. The web client never talks to Last.fm
++// directly and never holds an API key: the proxy runs the
++// upstream parsers server-side and returns only these DTOs.
++// Failure is an absent section, never an error banner, so
++// responses carry no error field.
++@Serializable
++data class LastFmArtistRequest(
++    val artist: String,
++    val catalogTitles: List<String> = emptyList(),
++    val language: String,
++)
++
++@Serializable
++data class LastFmPhotoDto(
++    val url: String,
++    val pageUrl: String? = null,
++)
++
++@Serializable
++data class LastFmArtistResponse(
++    // True when the Last.fm catalog matches the supplied
++    // YouTube catalog titles. Metadata is returned either
++    // way; callers that need a verified match check this.
++    val matched: Boolean = false,
++    val photos: List<LastFmPhotoDto> = emptyList(),
++    val tags: List<String> = emptyList(),
++    val summary: String? = null,
++    val listeners: String? = null,
++    val scrobbles: String? = null,
++    val similarArtists: List<String> = emptyList(),
++)
++
++@Serializable
++data class LastFmPhotoDetailsRequest(
++    val pageUrl: String,
++)
++
++@Serializable
++data class LastFmPhotoDetailsResponse(
++    val title: String? = null,
++    val description: String? = null,
++    val authorName: String? = null,
++    val authorProfileUrl: String? = null,
++    val authorAvatarUrl: String? = null,
++    val uploadDate: String? = null,
++)
++
++@Serializable
++data class LastFmHistoryRequest(
++    val user: String,
++    val sinceMs: Long,
++    val untilMs: Long,
++)
++
++@Serializable
++data class LastFmListenDto(
++    val title: String,
++    val artist: String,
++    val album: String? = null,
++    val timestampMs: Long,
++    val thumbnail: String? = null,
++)
++
++@Serializable
++data class LastFmHistoryResponse(
++    val listens: List<LastFmListenDto> = emptyList(),
++)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index 7103c4234..7da10b17b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -30,6 +30,8 @@ expect object PlatformCapabilities {
+     val bluetoothResume: Boolean
+ 
+     val discordPresence: Boolean
++
++    val scrobbling: Boolean
+ }
+ 
+ class UnsupportedFeatureException(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+index 7287fc599..765557c05 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
+@@ -210,6 +210,7 @@ import com.metrolist.shared.model.toSongItem
+ import com.metrolist.shared.musiclink.MusicLinkTarget
+ import com.metrolist.shared.musiclink.PendingPlaylistImport
+ import com.metrolist.shared.musiclink.parseExternalMusicLink
++import com.metrolist.shared.platform.PlatformCapabilities
+ import com.metrolist.shared.playback.LocalPlayerSession
+ import com.metrolist.shared.playback.PlaybackSnackbarEvents
+ import com.metrolist.shared.playback.SleepTimerState
+@@ -2420,7 +2421,8 @@ fun MobileApp(
+             }
+             PopupVisibility(
+                 visible =
+-                    ScrobbleSessions.showLastFmExpiredNotice.collectAsState().value &&
++                    PlatformCapabilities.scrobbling &&
++                        ScrobbleSessions.showLastFmExpiredNotice.collectAsState().value &&
+                         !YouTubeSessionState.showExpiredSessionNotice.collectAsState().value,
+             ) {
+                 AlertDialog(
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+index 83418bea4..bf8109da2 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
+@@ -634,86 +634,92 @@ private fun buildIntegrationsRegistry(
+     val activeScrobblers = ScrobbleProvider.entries.filter { it.scrobbleEnabled && scrobbleAccounts[it] != null }
+     val scrobbleTimingEnabled = settings.scrobblingEnabled && activeScrobblers.isNotEmpty()
+ 
+-    builder.page(
+-        id = SettingsPageId.SCROBBLING,
+-        title = stringResource(Res.string.scrobbling),
+-        subtitle =
+-            settingsPageSubtitle(
+-                stringResource(Res.string.settings_lastfm_overview),
+-                integrationStatus(
+-                    settings.scrobblingEnabled && ScrobbleProvider.entries.any { it.scrobbleEnabled },
+-                    activeScrobblers.joinToString { scrobbleProviderNames.getValue(it) },
+-                    requiresAccount = true,
++    // Scrobbling is off where the platform cannot do it
++    // (web): settings hidden, no calls, stored
++    // credentials untouched.
++    if (PlatformCapabilities.scrobbling) {
++        builder.page(
++            id = SettingsPageId.SCROBBLING,
++            title = stringResource(Res.string.scrobbling),
++            subtitle =
++                settingsPageSubtitle(
++                    stringResource(Res.string.settings_lastfm_overview),
++                    integrationStatus(
++                        settings.scrobblingEnabled && ScrobbleProvider.entries.any { it.scrobbleEnabled },
++                        activeScrobblers.joinToString { scrobbleProviderNames.getValue(it) },
++                        requiresAccount = true,
++                    ),
+                 ),
+-            ),
+-        icon = MetrolistIcons.Outlined.MusicHistory,
+-        tone = SettingsTone.ROSE,
+-        searchTerms = scrobbleProviderNames.values.toList(),
+-    ) {
+-        group("scrobbleMaster", "") {
+-            mainSwitch(
+-                id = "scrobblingEnabled",
+-                title = stringResource(Res.string.scrobble_enable),
+-                checked = settings.scrobblingEnabled,
+-                description = stringResource(Res.string.scrobbling_description),
+-            ) { settings.scrobblingEnabled = it }
+-        }
+-        ScrobbleProvider.entries.forEach { provider ->
+-            group("scrobbleProvider${provider.name}", scrobbleProviderNames.getValue(provider), enabled = settings.scrobblingEnabled) {
+-                scrobbleProviderItems(
+-                    provider = provider,
+-                    account = scrobbleAccounts[provider],
+-                    onOpenLogin = { onOpenLogin(provider) },
+-                    onDisconnect = { onDisconnectScrobble(provider) },
+-                )
++            icon = MetrolistIcons.Outlined.MusicHistory,
++            tone = SettingsTone.ROSE,
++            searchTerms = scrobbleProviderNames.values.toList(),
++        ) {
++            group("scrobbleMaster", "") {
++                mainSwitch(
++                    id = "scrobblingEnabled",
++                    title = stringResource(Res.string.scrobble_enable),
++                    checked = settings.scrobblingEnabled,
++                    description = stringResource(Res.string.scrobbling_description),
++                ) { settings.scrobblingEnabled = it }
+             }
+-        }
+-        group("scrobbleTiming", stringResource(Res.string.advanced), enabled = scrobbleTimingEnabled) {
+-            slider(
+-                id = "lastFmDelay",
+-                title = stringResource(Res.string.scrobble_delay),
+-                description = stringResource(Res.string.scrobble_delay_description),
+-                valueLabel =
+-                    stringResource(
+-                        Res.string.lastfm_scrobble_percentage,
+-                        (settings.lastFmDelayPercent * 100).roundToInt(),
+-                        stringResource(Res.string.percent_symbol),
+-                    ),
+-                value = settings.lastFmDelayPercent,
+-                range = 0.1f..1f,
+-                steps = 89,
+-                enabled = scrobbleTimingEnabled,
+-                valueFormatter = {
+-                    stringResource(
+-                        Res.string.lastfm_scrobble_percentage,
+-                        (it * 100).roundToInt(),
+-                        stringResource(Res.string.percent_symbol),
++            ScrobbleProvider.entries.forEach { provider ->
++                group("scrobbleProvider${provider.name}", scrobbleProviderNames.getValue(provider), enabled = settings.scrobblingEnabled) {
++                    scrobbleProviderItems(
++                        provider = provider,
++                        account = scrobbleAccounts[provider],
++                        onOpenLogin = { onOpenLogin(provider) },
++                        onDisconnect = { onDisconnectScrobble(provider) },
+                     )
+-                },
+-            ) { settings.lastFmDelayPercent = it }
+-            slider(
+-                id = "lastFmMinDuration",
+-                title = stringResource(Res.string.minimum_song_duration),
+-                description = stringResource(Res.string.scrobble_min_duration_description),
+-                valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
+-                value = settings.lastFmMinDuration.toFloat(),
+-                range = 10f..600f,
+-                steps = 589,
+-                enabled = scrobbleTimingEnabled,
+-                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+-            ) { settings.lastFmMinDuration = it.toInt() }
+-            slider(
+-                id = "lastFmMaxDelay",
+-                title = stringResource(Res.string.scrobble_max_delay),
+-                description = stringResource(Res.string.scrobble_max_delay_description),
+-                valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMaxDelay, settings.lastFmMaxDelay),
+-                value = settings.lastFmMaxDelay.toFloat(),
+-                range = 30f..600f,
+-                steps = 569,
+-                enabled = scrobbleTimingEnabled,
+-                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+-            ) { settings.lastFmMaxDelay = it.toInt() }
++                }
++            }
++            group("scrobbleTiming", stringResource(Res.string.advanced), enabled = scrobbleTimingEnabled) {
++                slider(
++                    id = "lastFmDelay",
++                    title = stringResource(Res.string.scrobble_delay),
++                    description = stringResource(Res.string.scrobble_delay_description),
++                    valueLabel =
++                        stringResource(
++                            Res.string.lastfm_scrobble_percentage,
++                            (settings.lastFmDelayPercent * 100).roundToInt(),
++                            stringResource(Res.string.percent_symbol),
++                        ),
++                    value = settings.lastFmDelayPercent,
++                    range = 0.1f..1f,
++                    steps = 89,
++                    enabled = scrobbleTimingEnabled,
++                    valueFormatter = {
++                        stringResource(
++                            Res.string.lastfm_scrobble_percentage,
++                            (it * 100).roundToInt(),
++                            stringResource(Res.string.percent_symbol),
++                        )
++                    },
++                ) { settings.lastFmDelayPercent = it }
++                slider(
++                    id = "lastFmMinDuration",
++                    title = stringResource(Res.string.minimum_song_duration),
++                    description = stringResource(Res.string.scrobble_min_duration_description),
++                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
++                    value = settings.lastFmMinDuration.toFloat(),
++                    range = 10f..600f,
++                    steps = 589,
++                    enabled = scrobbleTimingEnabled,
++                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
++                ) { settings.lastFmMinDuration = it.toInt() }
++                slider(
++                    id = "lastFmMaxDelay",
++                    title = stringResource(Res.string.scrobble_max_delay),
++                    description = stringResource(Res.string.scrobble_max_delay_description),
++                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMaxDelay, settings.lastFmMaxDelay),
++                    value = settings.lastFmMaxDelay.toFloat(),
++                    range = 30f..600f,
++                    steps = 569,
++                    enabled = scrobbleTimingEnabled,
++                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
++                ) { settings.lastFmMaxDelay = it.toInt() }
++            }
+         }
++
+     }
+ 
+     host.deviceConnect?.let { builder.deviceConnectPage(it) }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
+index 8243338b8..3b3aa847d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
+@@ -117,7 +117,7 @@ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.em
+ import androidx.compose.ui.unit.sp
+ import com.metrolist.shared.api.isAlbumBrowseId
+-import com.metrolist.shared.api.lastfm.LastFM
++import com.metrolist.shared.api.lastfm.LastFmReads
+ import com.metrolist.shared.api.lastfm.LastFmListen
+ import com.metrolist.shared.db.HistoryAlbumStatistic
+ import com.metrolist.shared.db.HistoryArtistStatistic
+@@ -173,7 +173,6 @@ import com.metrolist.shared.generated.resources.wrapped_top_song
+ import com.metrolist.shared.generated.resources.wrapped_year
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+ import com.metrolist.shared.ui.icons.MetrolistIcons
+@@ -360,7 +359,7 @@ fun WrappedScreen(
+             val (since, until) = range.wrappedHistoryBounds()
+             lastFm =
+                 withTimeout(1_800_000) {
+-                    LastFM.getListeningHistory(GlobalYouTube.client, lastFmUser, since, until).getOrThrow()
++                    LastFmReads.history(lastFmUser, since, until).getOrThrow()
+                 }
+             lastFmLoaded = true
+         } catch (_: TimeoutCancellationException) {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
+index 48186c78f..8759c7e31 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/AboutArtistViewModel.kt
+@@ -1,9 +1,7 @@
+ package com.metrolist.shared.viewmodels
+ 
+ import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
+-import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.utils.Logger
+-import io.ktor.client.HttpClient
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Job
+@@ -43,7 +41,6 @@ class AboutArtistViewModel(
+     private val artistId: String,
+     private val artistName: String,
+     private val scope: CoroutineScope,
+-    private val client: HttpClient = GlobalYouTube.client,
+     private val cache: LastFmArtistCache = LastFmArtistCache.shared,
+ ) {
+     private val _uiState = MutableStateFlow(cache.get(artistId).let { AboutArtistUiState(lastFmData = it, isLoading = it == null) })
+@@ -81,7 +78,7 @@ class AboutArtistViewModel(
+             scope.launch {
+                 Logger.d(TAG, "load start artistId=$artistId cached=${_uiState.value.lastFmData != null}")
+                 try {
+-                    cache.refresh(artistId, artistName, catalogTitles, client, forceLoad)
++                    cache.refresh(artistId, artistName, catalogTitles, forceLoad)
+                     _uiState.update { it.copy(lastFmData = cache.get(artistId) ?: LastFmArtistData(), isLoading = false, hasError = false) }
+                 } catch (e: CancellationException) {
+                     throw e
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
+index 24eb11005..1ee78773b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LastFmArtistCache.kt
+@@ -1,9 +1,8 @@
+ package com.metrolist.shared.viewmodels
+ 
+ import com.metrolist.shared.api.lastfm.LastFM
++import com.metrolist.shared.api.lastfm.LastFmReads
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
+-import io.ktor.client.HttpClient
+ import kotlinx.coroutines.CoroutineDispatcher
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.Flow
+@@ -56,7 +55,6 @@ class LastFmArtistCache internal constructor(
+         artistId: String,
+         artistName: String,
+         catalogTitles: List<String>,
+-        client: HttpClient = GlobalYouTube.client,
+         force: Boolean = false,
+     ) = withContext(dispatcher) {
+         refreshLock.withLock {
+@@ -66,31 +64,16 @@ class LastFmArtistCache internal constructor(
+                 cached != null && cached.data.photos.isNotEmpty() && cached.fetchedAtMillis > 0 &&
+                     now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
+             if (!force && isRecent && cached.language == language) return@withLock
+-            val matched = LastFM.getMatchedArtist(client, artistName, catalogTitles, language) ?: return@withLock
+-            val audience = LastFM.parseArtistAudience(matched.info, matched.page)
+-            val fallbackPhotos = listOfNotNull(LastFM.parseArtistImage(matched.info), matched.page?.avatarUrl)
+-
+-            fun toPhotos(vararg sources: List<String>) =
+-                mergeLastFmArtistPhotos(*sources).map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
+-            val metadata =
+-                LastFmArtistData(
+-                    photos =
+-                        cached
+-                            ?.data
+-                            ?.photos
+-                            .orEmpty()
+-                            .ifEmpty { toPhotos(fallbackPhotos) },
+-                    tags = audience.genres,
+-                    summary = LastFM.parseArtistBio(matched.info, matched.page, language),
+-                    listeners = audience.listeners,
+-                    scrobbles = audience.scrobbles,
+-                    similarArtists = audience.similarArtists,
+-                )
+-            store(artistId, metadata, 0, language)
+-            val photos = LastFM.getArtistPhotos(client, artistName, language)
+-            if (photos.isNotEmpty()) {
+-                store(artistId, metadata.copy(photos = toPhotos(photos, fallbackPhotos)), now(), language)
+-            }
++            val data = LastFmReads.artist(artistName, catalogTitles, language) ?: return@withLock
++            // Keep photos already cached when a refresh
++            // returns metadata without any.
++            val merged =
++                if (data.photos.isEmpty()) {
++                    data.copy(photos = cached?.data?.photos.orEmpty())
++                } else {
++                    data
++                }
++            store(artistId, merged, if (merged.photos.isNotEmpty()) now() else 0, language)
+         }
+     }
+ 
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.nonWeb.kt
+new file mode 100644
+index 000000000..241db0f3b
+--- /dev/null
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.nonWeb.kt
+@@ -0,0 +1,58 @@
++package com.metrolist.shared.api.lastfm
++
++import com.metrolist.shared.state.GlobalYouTube
++import com.metrolist.shared.viewmodels.ArtistPhoto
++import com.metrolist.shared.viewmodels.LastFmArtistData
++import com.metrolist.shared.viewmodels.mergeLastFmArtistPhotos
++
++actual object LastFmReads {
++    actual suspend fun artist(
++        artistName: String,
++        catalogTitles: List<String>,
++        language: String,
++    ): LastFmArtistData? {
++        val client = GlobalYouTube.client
++        val matched = LastFM.getMatchedArtist(client, artistName, catalogTitles, language) ?: return null
++        val audience = LastFM.parseArtistAudience(matched.info, matched.page)
++        val fallbackPhotos = listOfNotNull(LastFM.parseArtistImage(matched.info), matched.page?.avatarUrl)
++        val photos = LastFM.getArtistPhotos(client, artistName, language)
++        return LastFmArtistData(
++            photos =
++                mergeLastFmArtistPhotos(photos, fallbackPhotos)
++                    .map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) },
++            tags = audience.genres,
++            summary = LastFM.parseArtistBio(matched.info, matched.page, language),
++            listeners = audience.listeners,
++            scrobbles = audience.scrobbles,
++            similarArtists = audience.similarArtists,
++        )
++    }
++
++    actual suspend fun artistMetadata(
++        artistName: String,
++        language: String,
++    ): LastFmArtistData? {
++        val client = GlobalYouTube.client
++        val info = LastFM.getArtistInfo(client, artistName, language)
++        val scraped = if (info == null) LastFM.scrapeArtistPage(client, artistName, language) else null
++        val audience = LastFM.parseArtistAudience(info, scraped)
++        val image = LastFM.parseArtistImage(info) ?: scraped?.avatarUrl
++        return LastFmArtistData(
++            photos = listOfNotNull(image).map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) },
++            tags = audience.genres,
++            summary = LastFM.parseArtistBio(info, scraped, language),
++            listeners = audience.listeners,
++            scrobbles = audience.scrobbles,
++            similarArtists = audience.similarArtists,
++        )
++    }
++
++    actual suspend fun photoDetails(pageUrl: String): LastFmPhotoDetails? =
++        LastFM.getPhotoDetails(GlobalYouTube.client, pageUrl, LastFM.renderedPageLoader)
++
++    actual suspend fun history(
++        user: String,
++        sinceMs: Long,
++        untilMs: Long,
++    ): Result<List<LastFmListen>> = LastFM.getListeningHistory(GlobalYouTube.client, user, sinceMs, untilMs)
++}
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+index d15e3f9a6..178670b09 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
+@@ -18,4 +18,5 @@ actual object PlatformCapabilities {
+     actual val crashReporting: Boolean = true
+     actual val bluetoothResume: Boolean = true
+     actual val discordPresence: Boolean = true
++    actual val scrobbling: Boolean = true
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt
+new file mode 100644
+index 000000000..27a344e30
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt
+@@ -0,0 +1,141 @@
++package com.metrolist.shared.api.lastfm
++
++import com.metrolist.shared.api.proxy.LastFmArtistRequest
++import com.metrolist.shared.api.proxy.LastFmArtistResponse
++import com.metrolist.shared.api.proxy.LastFmHistoryRequest
++import com.metrolist.shared.api.proxy.LastFmHistoryResponse
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsRequest
++import com.metrolist.shared.api.proxy.LastFmPhotoDetailsResponse
++import com.metrolist.shared.viewmodels.ArtistPhoto
++import com.metrolist.shared.viewmodels.LastFmArtistData
++import com.metrolist.shared.web.WebLocalStorage
++import io.ktor.client.HttpClient
++import io.ktor.client.engine.js.Js
++import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
++import io.ktor.client.request.header
++import io.ktor.client.request.post
++import io.ktor.client.request.setBody
++import io.ktor.client.statement.bodyAsText
++import io.ktor.http.ContentType
++import io.ktor.http.contentType
++import io.ktor.http.isSuccess
++import io.ktor.serialization.kotlinx.json.json
++import kotlinx.coroutines.CancellationException
++import kotlinx.serialization.DeserializationStrategy
++import kotlinx.serialization.SerializationStrategy
++import kotlinx.serialization.json.Json
++
++private val lastFmJson =
++    Json {
++        classDiscriminator = "kind"
++        ignoreUnknownKeys = true
++        explicitNulls = false
++    }
++
++private val lastFmClient by lazy {
++    HttpClient(Js) {
++        install(ContentNegotiation) { json(lastFmJson) }
++        expectSuccess = false
++    }
++}
++
++// Every failure is an absent section: null here, never a
++// thrown network error for shared UI to soft-lock on.
++private suspend fun <Req, Res> postLastFm(
++    path: String,
++    request: Req,
++    requestSerializer: SerializationStrategy<Req>,
++    responseSerializer: DeserializationStrategy<Res>,
++): Res? =
++    try {
++        val response =
++            lastFmClient.post(path) {
++                contentType(ContentType.Application.Json)
++                WebLocalStorage.get("metrolist.clientId")?.takeIf(String::isNotBlank)?.let {
++                    header("X-Metrolist-Client", it)
++                }
++                setBody(lastFmJson.encodeToString(requestSerializer, request))
++            }
++        if (!response.status.isSuccess()) {
++            null
++        } else {
++            lastFmJson.decodeFromString(responseSerializer, response.bodyAsText())
++        }
++    } catch (error: CancellationException) {
++        throw error
++    } catch (_: Exception) {
++        null
++    } catch (_: Throwable) {
++        null
++    }
++
++private fun LastFmArtistResponse.toData(): LastFmArtistData =
++    LastFmArtistData(
++        photos = photos.map { ArtistPhoto(it.url, it.pageUrl) },
++        tags = tags,
++        summary = summary,
++        listeners = listeners,
++        scrobbles = scrobbles,
++        similarArtists = similarArtists,
++    )
++
++actual object LastFmReads {
++    actual suspend fun artist(
++        artistName: String,
++        catalogTitles: List<String>,
++        language: String,
++    ): LastFmArtistData? =
++        postLastFm(
++            "/api/lastfm/artist",
++            LastFmArtistRequest(artistName, catalogTitles, language),
++            LastFmArtistRequest.serializer(),
++            LastFmArtistResponse.serializer(),
++        )?.takeIf { it.matched }?.toData()
++
++    actual suspend fun artistMetadata(
++        artistName: String,
++        language: String,
++    ): LastFmArtistData? =
++        postLastFm(
++            "/api/lastfm/artist",
++            LastFmArtistRequest(artistName, emptyList(), language),
++            LastFmArtistRequest.serializer(),
++            LastFmArtistResponse.serializer(),
++        )?.toData()
++
++    actual suspend fun photoDetails(pageUrl: String): LastFmPhotoDetails? =
++        postLastFm(
++            "/api/lastfm/photo-details",
++            LastFmPhotoDetailsRequest(pageUrl),
++            LastFmPhotoDetailsRequest.serializer(),
++            LastFmPhotoDetailsResponse.serializer(),
++        )?.let {
++            LastFmPhotoDetails(
++                title = it.title,
++                description = it.description,
++                authorName = it.authorName,
++                authorProfileUrl = it.authorProfileUrl,
++                authorAvatarUrl = it.authorAvatarUrl,
++                uploadDate = it.uploadDate,
++            )
++        }
++
++    actual suspend fun history(
++        user: String,
++        sinceMs: Long,
++        untilMs: Long,
++    ): Result<List<LastFmListen>> {
++        val response =
++            postLastFm(
++                "/api/lastfm/history",
++                LastFmHistoryRequest(user, sinceMs, untilMs),
++                LastFmHistoryRequest.serializer(),
++                LastFmHistoryResponse.serializer(),
++            ) ?: return Result.failure(IllegalStateException("Last.fm history unavailable"))
++        return Result.success(
++            response.listens.map {
++                LastFmListen(it.title, it.artist, it.album, it.timestampMs, it.thumbnail)
++            },
++        )
++    }
++}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+index 6a508c05d..659e70787 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
+@@ -16,4 +16,5 @@ actual object PlatformCapabilities {
+     actual val crashReporting: Boolean = false
+     actual val bluetoothResume: Boolean = false
+     actual val discordPresence: Boolean = false
++    actual val scrobbling: Boolean = false
+ }
+-- 
+2.43.0
+
