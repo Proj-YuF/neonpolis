@@ -1,4 +1,4 @@
-From c1c5e99242fd2fdd9ec6605bb6a034aeeb5986c0 Mon Sep 17 00:00:00 2001
+From 0ace2d87d38fce15f2fda675e405b7a1d282c9da Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:45:41 +0000
 Subject: [PATCH] [Web] Integrate web actuals with seam expects
@@ -117,7 +117,7 @@ Assisted-By: Meta
  .../com/metrolist/shared/cast/Cast.web.kt     |   5 +-
  .../shared/db/DatabaseDowngradeMessage.web.kt |   5 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |   7 +-
- .../shared/deviceconnect/DeviceConnect.web.kt |   5 +-
+ .../shared/deviceconnect/DeviceConnect.web.kt |   2 +-
  .../network/ListenTogetherMessageCodec.web.kt |  16 +-
  .../shared/network/HttpClientProvider.web.kt  |   2 -
  .../platform/PlatformCapabilities.web.kt      |  29 +--
@@ -142,7 +142,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   2 +
  .../playback/PlaybackDiagnosticDetails.web.kt |   7 +
  .../playback/SabrBootstrapHandle.web.kt       |  22 +--
- 103 files changed, 802 insertions(+), 592 deletions(-)
+ 103 files changed, 801 insertions(+), 590 deletions(-)
  delete mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibrary.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/db/RecoverySql.kt
@@ -2865,29 +2865,18 @@ index d86439de5..f7d0458c1 100644
 -        .addCallback(SongPlayTimeRecovery)
          .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-index 9724c1008..342c4cb5d 100644
+index f097a8472..9cf5f917c 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-@@ -2,8 +2,8 @@
- 
+@@ -3,7 +3,7 @@
  package com.metrolist.shared.deviceconnect
  
--import com.metrolist.shared.api.UnsupportedFeatureException
  import com.metrolist.shared.network.createHttpClient
+-import com.metrolist.shared.api.UnsupportedFeatureException
 +import com.metrolist.shared.platform.UnsupportedFeatureException
  import com.metrolist.shared.web.jsNavigatorPlatform
  import io.ktor.client.HttpClient
- 
-@@ -75,8 +75,7 @@ actual class DeviceDiscoveryController actual constructor(
- 
- actual fun createDeviceConnectHttpClient(): HttpClient = createHttpClient()
- 
--actual fun getDeviceModelString(): String =
--    jsNavigatorPlatform().toString().ifBlank { "Web" }
-+actual fun getDeviceModelString(): String = jsNavigatorPlatform().toString().ifBlank { "Web" }
- 
- internal actual fun getDefaultDeviceName(): String = "Metrolist Web"
- 
+ import kotlin.js.JsString
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt
 index daf7c66f0..bd38661f0 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/listentogether/network/ListenTogetherMessageCodec.web.kt

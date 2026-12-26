@@ -1,4 +1,4 @@
-From a32bb34030f983fc20585a4525a3a574d1765a9b Mon Sep 17 00:00:00 2001
+From 3eda163152f655c0ae9600eac198d5f2b623e25a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
 Subject: [PATCH] [Web] Add webMain actuals
@@ -20,10 +20,13 @@ Add web actuals for the common expect surface: real small
 implementations where the browser provides them (console
 logging, window.open, navigator and Intl formatting,
 localStorage settings, pure-Kotlin MD5, Ktor Js client),
-unsupported stubs where it cannot (cast, DeviceConnect,
-listen-together codec, wrapped audio, blur, marquee), and
-structural stubs for VideoPlayer and the Room builder,
-which still needs an OPFS SQLite driver. Pre-rebase
+unsupported stubs where it cannot (cast, DeviceConnect EC
+and AES-GCM, listen-together codec, wrapped audio, blur,
+marquee), and structural stubs for VideoPlayer and the
+Room builder, which still needs an OPFS SQLite driver.
+DeviceCrypto hash, HMAC, HKDF, and secure random are real
+implementations, because enabled features call them and a
+throwing stub froze the composition. Pre-rebase
 actuals for the patch 5 expects are included and marked;
 their signatures need reconciling at rebase.
 
@@ -49,7 +52,7 @@ Assisted-By: Meta
  .../com/metrolist/shared/cast/Cast.web.kt     |  15 ++
  .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
- .../shared/deviceconnect/DeviceConnect.web.kt | 100 ++++++++++++
+ .../shared/deviceconnect/DeviceConnect.web.kt | 129 ++++++++++++++++
  .../shared/discord/DiscordPlatform.web.kt     |  14 ++
  .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
  .../shared/network/HttpClientProvider.web.kt  |  35 +++++
@@ -86,7 +89,7 @@ Assisted-By: Meta
  .../extraction/models/ProgressiveAudio.web.kt |   3 +
  .../playback/PlaybackLogPlatform.web.kt       |  15 ++
  .../playback/SabrBootstrapHandle.web.kt       |  20 +++
- 41 files changed, 1277 insertions(+)
+ 41 files changed, 1306 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
@@ -211,20 +214,26 @@ index 000000000..d86439de5
 +        .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 new file mode 100644
-index 000000000..9724c1008
+index 000000000..f097a8472
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,129 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.deviceconnect
 +
-+import com.metrolist.shared.api.UnsupportedFeatureException
 +import com.metrolist.shared.network.createHttpClient
++import com.metrolist.shared.api.UnsupportedFeatureException
 +import com.metrolist.shared.web.jsNavigatorPlatform
 +import io.ktor.client.HttpClient
++import kotlin.js.JsString
++import okio.ByteString.Companion.toByteString
 +
 +actual object DeviceCrypto {
++    // EC key agreement and AES-GCM serve only DeviceConnect, which
++    // is capability-gated off on web. Hash, HMAC, HKDF, and secure
++    // random are general primitives that enabled features call, so
++    // they are implemented here instead of throwing.
 +    private fun unsupported(): Nothing =
 +        throw UnsupportedFeatureException(
 +            "DeviceConnect is not available on the web yet.",
@@ -241,7 +250,11 @@ index 000000000..9724c1008
 +        ikm: ByteArray,
 +        salt: ByteArray?,
 +        info: ByteArray,
-+    ): ByteArray = unsupported()
++    ): ByteArray {
++        // Matches the JVM actual: single-block expand, 32-byte output.
++        val prk = hmacSha256(salt ?: ByteArray(32), ikm)
++        return hmacSha256(prk, info + byteArrayOf(1))
++    }
 +
 +    actual fun aesGcmEncrypt(
 +        key: ByteArray,
@@ -258,12 +271,32 @@ index 000000000..9724c1008
 +    actual fun hmacSha256(
 +        key: ByteArray,
 +        data: ByteArray,
-+    ): ByteArray = unsupported()
++    ): ByteArray = data.toByteString().hmacSha256(key.toByteString()).toByteArray()
 +
-+    actual fun sha256(data: ByteArray): ByteArray = unsupported()
++    actual fun sha256(data: ByteArray): ByteArray = data.toByteString().sha256().toByteArray()
 +
-+    actual fun secureRandomBytes(n: Int): ByteArray = unsupported()
++    actual fun secureRandomBytes(n: Int): ByteArray {
++        require(n >= 0) { "byte count must not be negative" }
++        if (n == 0) return ByteArray(0)
++        return jsSecureRandomBytes(n)
++            .toString()
++            .split(',')
++            .map { it.toInt().toByte() }
++            .toByteArray()
++    }
 +}
++
++@JsFun(
++    """(n) => {
++        const out = new Uint8Array(n);
++        for (let offset = 0; offset < n; offset += 65536) {
++            crypto.getRandomValues(
++                out.subarray(offset, Math.min(n, offset + 65536)));
++        }
++        return Array.from(out).join(',');
++    }""",
++)
++private external fun jsSecureRandomBytes(n: Int): JsString
 +
 +actual class DeviceDiscoveryController actual constructor(
 +    context: Any,
@@ -292,8 +325,7 @@ index 000000000..9724c1008
 +
 +actual fun createDeviceConnectHttpClient(): HttpClient = createHttpClient()
 +
-+actual fun getDeviceModelString(): String =
-+    jsNavigatorPlatform().toString().ifBlank { "Web" }
++actual fun getDeviceModelString(): String = jsNavigatorPlatform().toString().ifBlank { "Web" }
 +
 +internal actual fun getDefaultDeviceName(): String = "Metrolist Web"
 +
