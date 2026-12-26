@@ -1,7 +1,7 @@
-From 7b1ee74f8da2eb40d743f71701561be7a0c1738d Mon Sep 17 00:00:00 2001
+From 8cf1746c61036e65237d68bd27d0a4024b8eaad3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 01:54:03 +0000
-Subject: [PATCH] [Web] Complete playlist pages in getPlaylist
+Subject: [PATCH 046/123] [Web] Complete playlist pages in getPlaylist
 
 ProxyMusicService.getPlaylist returned the first playlist
 page alone, which holds at most 100 songs, so downloading
@@ -20,8 +20,8 @@ Assisted-By: Meta
 ---
  .../com/metrolist/shared/api/PlaylistPage.kt  | 14 +++++
  .../api/PlaylistDownloadPaginationTest.kt     | 62 +++++++++++++++++++
- .../metrolist/shared/api/ProxyMusicService.kt | 17 ++---
- 3 files changed, 82 insertions(+), 11 deletions(-)
+ .../metrolist/shared/api/ProxyMusicService.kt |  9 ++-
+ 3 files changed, 82 insertions(+), 3 deletions(-)
  create mode 100644 shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
@@ -118,33 +118,24 @@ index 000000000..4ce7f502d
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 87be128bb..cbb0f616d 100644
+index d9ae3d59c..5ec87db4e 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -561,25 +561,20 @@ class ProxyMusicService(
-         playlistId: String,
+@@ -564,8 +564,7 @@ class ProxyMusicService(
          applyContentFilters: Boolean,
          allowOfflineFallback: Boolean,
--<<<<<<< ours
          useLocalCache: Boolean,
 -    ): Map<String, List<YTItem>> =
 -        getPlaylistPageData(playlistId, applyContentFilters).sections
--=======
--    ): Map<String, List<YTItem>> = getPlaylistPageData(playlistId, applyContentFilters).sections
-->>>>>>> theirs
 +    ): Map<String, List<YTItem>> = getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache).getOrDefault(emptyMap())
  
      override suspend fun getPlaylistResult(
          playlistId: String,
-         applyContentFilters: Boolean,
+@@ -573,7 +572,11 @@ class ProxyMusicService(
          allowOfflineFallback: Boolean,
--<<<<<<< ours
          useLocalCache: Boolean,
      ): Result<Map<String, List<YTItem>>> =
 -        runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback, useLocalCache) }
--=======
--    ): Result<Map<String, List<YTItem>>> = runCatching { getPlaylist(playlistId, applyContentFilters, allowOfflineFallback) }
-->>>>>>> theirs
 +        runCatching {
 +            completePlaylistSections(getPlaylistPageData(playlistId, applyContentFilters), allowOfflineFallback) { initial ->
 +                completePlaylistPage(initial, applyContentFilters)

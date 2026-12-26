@@ -1,7 +1,7 @@
-From 2f847ec6f60cb56df2578356f3097cfd906f0a1e Mon Sep 17 00:00:00 2001
+From bc2c0c441f1344744840925a9bf0e29b7cf9726e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
-Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
+Subject: [PATCH 004/123] [Metrolist] Move direct implementation to nonWebMain
 
 Common code still declares the transport dependency, so a
 web target cannot resolve the shared module even though
@@ -38,13 +38,13 @@ behind stubs or the service surface in later patches.
 Assisted-By: Meta
 ---
  shared/build.gradle.kts                       | 19 ++++--
- .../youtube/playback/ExtractionCooldown.kt    | 22 ++-----
+ .../youtube/playback/ExtractionCooldown.kt    | 22 ++----
  .../shared/youtube/playback/RetryAfter.kt     | 14 ++++
  .../shared/db/PlaylistMembershipRepairTest.kt |  8 ++-
  .../shared/api/BrowseContinuationPager.kt     |  0
  .../com/metrolist/shared/api/SongVotes.kt     | 21 ++++++
  .../shared/api/YouTubeAccountParser.kt        |  0
- .../shared/api/YouTubeAiLabelFetch.kt         | 48 ++++++++++++++
+ .../shared/api/YouTubeAiLabelFetch.kt         | 48 +++++++++++++
  .../shared/api/YouTubeAlbumParser.kt          | 23 ++++++-
  .../shared/api/YouTubeArtistParser.kt         |  0
  .../shared/api/YouTubeBrowseOperations.kt     |  0
@@ -60,7 +60,7 @@ Assisted-By: Meta
  .../shared/api/YouTubePodcastEpisodeParser.kt |  0
  .../shared/api/YouTubePodcastParser.kt        |  0
  .../shared/api/YouTubeRadioParser.kt          |  0
- .../metrolist/shared/api/YouTubeRepository.kt | 66 ++++++++-----------
+ .../metrolist/shared/api/YouTubeRepository.kt | 67 +++++++------------
  .../shared/api/YouTubeResponseParser.kt       |  0
  .../shared/api/YouTubeSearchOperations.kt     |  0
  .../shared/api/YouTubeSearchParser.kt         |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 159 insertions(+), 67 deletions(-)
+ 48 files changed, 158 insertions(+), 69 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (86%)
@@ -133,7 +133,7 @@ Assisted-By: Meta
  rename shared/src/{commonTest => nonWebTest}/kotlin/com/metrolist/shared/api/YouTubeMetadataParsingTest.kt (100%)
 
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index aab4ee1e0..bce5dec22 100644
+index 220f78d72..2c811b7f9 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -383,7 +383,6 @@ kotlin {
@@ -159,7 +159,7 @@ index aab4ee1e0..bce5dec22 100644
              }
          getByName("androidHostTest") {
              dependsOn(jvmSharedTest)
-@@ -454,15 +457,23 @@ kotlin {
+@@ -454,9 +457,16 @@ kotlin {
                  implementation(libs.androidx.test.runner)
              }
          }
@@ -177,14 +177,15 @@ index aab4ee1e0..bce5dec22 100644
                  dependencies {
                      implementation(project(":listenTogetherProto"))
                      compileOnly(libs.sentry)
-                     implementation(libs.ktor.client.logging)
-                     implementation(libs.ktor.client.cio)
+@@ -472,6 +482,7 @@ kotlin {
+                         exclude(group = "com.microsoft.onnxruntime")
+                     }
                      implementation(libs.okhttp)
 +                    implementation(libs.datastore)
                  }
              }
          getByName("androidMain") {
-@@ -493,7 +504,7 @@ kotlin {
+@@ -503,7 +514,7 @@ kotlin {
          // Desktop and iOS both render through Skia.
          val skikoMain =
              create("skikoMain") {
@@ -516,23 +517,26 @@ diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeReposi
 similarity index 98%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 50233f3e2..cf6b95cba 100644
+index d0294633a..a3f6f6af1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -104,9 +104,12 @@ import com.metrolist.shared.state.youTubeLanguage
- import com.metrolist.shared.utils.Logger
- import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
- import com.metrolist.shared.youtube.logging.YtLogger
-+<<<<<<< HEAD:shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
- import com.metrolist.shared.youtube.playback.AudioQuality
- import com.metrolist.shared.youtube.playback.ContentHints
- import com.metrolist.shared.youtube.playback.startsWithTokenlessAudio
-+=======
-+>>>>>>> 6857f56b5 ([Metrolist] Move direct implementation to nonWebMain):shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
- import com.metrolist.shared.youtube.playback.ExtractionCooldown
+@@ -113,6 +113,7 @@ import com.metrolist.shared.youtube.playback.ExtractionCooldown
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
-@@ -195,6 +198,7 @@ class YouTubeRepository(
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
++import com.metrolist.shared.youtube.playback.StreamResolver
+ import io.ktor.client.plugins.ResponseException
+ import io.ktor.client.request.get
+ import io.ktor.client.statement.HttpResponse
+@@ -180,6 +181,7 @@ internal fun JsonObject.searchContinuationShelf(): SearchContinuationShelf? {
+ 
+ class YouTubeRepository(
+     private val innerTube: InnerTube,
++    private val streamResolverProvider: () -> StreamResolver? = { null },
+     private val databaseProvider: () -> MusicDatabase? = { null },
+     private val offlineSongAvailabilityProvider: () -> OfflineSongAvailability? = { null },
+     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+@@ -195,6 +197,7 @@ class YouTubeRepository(
      }
  
      private val playlistMembership = YouTubePlaylistMembership(nowMs)
@@ -540,7 +544,7 @@ index 50233f3e2..cf6b95cba 100644
      private val playlistEdits =
          YouTubePlaylistEdits(
              innerTube,
-@@ -769,22 +773,17 @@ class YouTubeRepository(
+@@ -769,22 +772,17 @@ class YouTubeRepository(
  
      override suspend fun getPlaylist(
          playlistId: String,
@@ -567,7 +571,7 @@ index 50233f3e2..cf6b95cba 100644
      ): Result<Map<String, List<YTItem>>> =
          try {
              val initial = getPlaylistPageData(playlistId, applyContentFilters, useLocalCache)
-@@ -799,9 +798,9 @@ class YouTubeRepository(
+@@ -799,9 +797,9 @@ class YouTubeRepository(
  
      override suspend fun getPlaylistPageData(
          playlistId: String,
@@ -580,7 +584,7 @@ index 50233f3e2..cf6b95cba 100644
      ): PlaylistPage {
          val id = playlistId.toPlaylistBrowseId()
          val voteRevision = SongLikeState.voteObservationRevision()
-@@ -818,7 +817,7 @@ class YouTubeRepository(
+@@ -818,7 +816,7 @@ class YouTubeRepository(
                              if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
                              emptyList(),
                              emptySet(),
@@ -589,7 +593,7 @@ index 50233f3e2..cf6b95cba 100644
                              isOffline = false,
                          )
                      }
-@@ -1118,8 +1117,6 @@ class YouTubeRepository(
+@@ -1118,8 +1116,6 @@ class YouTubeRepository(
  
      override fun invalidatePlaylistMembership(playlistId: String) = playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
  
@@ -598,7 +602,7 @@ index 50233f3e2..cf6b95cba 100644
      override fun checkPlaylistSession(session: PlaybackTrackingSession) {
          currentPageSession(session.session)
      }
-@@ -1146,12 +1143,9 @@ class YouTubeRepository(
+@@ -1146,12 +1142,9 @@ class YouTubeRepository(
          page: PlaylistPage,
          applyContentFilters: Boolean,
      ) {
@@ -612,7 +616,16 @@ index 50233f3e2..cf6b95cba 100644
      }
  
      private suspend fun loadPlaylistMembership(
-@@ -2871,7 +2865,8 @@ class YouTubeRepository(
+@@ -2173,8 +2166,6 @@ class YouTubeRepository(
+ 
+     override fun isHistorySyncEnabled(): Boolean = historyOperations.isHistorySyncEnabled()
+ 
+-    override suspend fun getHistory(): List<YouTubeHistoryEntry> = historyOperations.getHistory()
+-
+     override suspend fun getHistoryResult(): YouTubeHistoryResult = historyOperations.getHistoryResult()
+ 
+     override suspend fun removeHistoryItems(feedbackTokens: List<String>) = historyOperations.removeHistoryItems(feedbackTokens)
+@@ -2881,7 +2872,8 @@ class YouTubeRepository(
      override suspend fun getSongMetadataForImport(videoId: String): SongItem? =
          getSongsMetadata(listOf(videoId), throwOnFailure = true).firstOrNull()
  
@@ -622,7 +635,7 @@ index 50233f3e2..cf6b95cba 100644
  
      private suspend fun getSongsMetadata(
          videoIds: List<String>,
-@@ -2882,8 +2877,18 @@ class YouTubeRepository(
+@@ -2892,8 +2884,18 @@ class YouTubeRepository(
              check(!throwOnFailure || offline.size == videoIds.size) { "Network unavailable for track resolution" }
              return offline
          }
@@ -643,7 +656,7 @@ index 50233f3e2..cf6b95cba 100644
          val session = innerTube.sessionSnapshot()
          return try {
              videoIds.distinct().chunked(50).flatMap { ids ->
-@@ -3126,20 +3131,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3136,20 +3138,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("VLSE", ignoreCase = true)
  
  

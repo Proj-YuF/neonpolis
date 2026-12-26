@@ -1,7 +1,7 @@
-From 3eda163152f655c0ae9600eac198d5f2b623e25a Mon Sep 17 00:00:00 2001
+From 734a0241a32fd09c8227196c869de0fa42a126c8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH] [Web] Add webMain actuals
+Subject: [PATCH 010/123] [Web] Add webMain actuals
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -50,20 +50,23 @@ Assisted-By: Meta
 ---
  .../shared/backup/PrismPreferencesXml.web.kt  |  15 ++
  .../com/metrolist/shared/cast/Cast.web.kt     |  15 ++
+ .../cast/sendspin/SendspinDecoder.web.kt      |  18 +++
  .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
- .../shared/deviceconnect/DeviceConnect.web.kt | 129 ++++++++++++++++
+ .../shared/deviceconnect/DeviceConnect.web.kt | 138 +++++++++++++++++
  .../shared/discord/DiscordPlatform.web.kt     |  14 ++
  .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
  .../shared/network/HttpClientProvider.web.kt  |  35 +++++
  .../platform/PlatformCapabilities.web.kt      |  30 ++++
  .../playback/TokenlessStreamRenewal.web.kt    |  28 ++++
  .../shared/playback/VideoPlayer.web.kt        |  46 ++++++
+ .../shared/playback/automix/Automix.web.kt    |   7 +
+ .../playlist/PlaylistCoverStorage.web.kt      |  69 +++++++++
  .../shared/remoteapi/RemoteApiServer.web.kt   |  21 +++
- .../shared/settings/PlatformSettings.web.kt   | 113 ++++++++++++++
+ .../shared/settings/PlatformSettings.web.kt   | 119 ++++++++++++++
  .../settings/PlayerCollapseButtonDefault.kt   |   3 +
  .../shared/state/ContentRegionLocale.web.kt   |  23 +++
- .../ui/components/SwipeGestureHandler.web.kt  |  32 ++++
+ .../ui/components/SwipeGestureHandler.web.kt  |  30 ++++
  .../shared/ui/components/TrackMarquee.web.kt  |  17 ++
  .../lyrics/LyricsDisplaySync.web.kt           |  14 ++
  .../shared/ui/crash/CrashScreenshots.web.kt   |   6 +
@@ -85,13 +88,16 @@ Assisted-By: Meta
  .../shared/utils/SearchNormalization.web.kt   |  12 ++
  .../shared/utils/SystemCountry.web.kt         |  15 ++
  .../shared/utils/WebCookieUtils.web.kt        |   3 +
+ .../metrolist/shared/utils/XdgUtils.web.kt    |   9 ++
  .../com/metrolist/shared/web/WebInterop.kt    | 145 ++++++++++++++++++
  .../extraction/models/ProgressiveAudio.web.kt |   3 +
  .../playback/PlaybackLogPlatform.web.kt       |  15 ++
  .../playback/SabrBootstrapHandle.web.kt       |  20 +++
- 41 files changed, 1306 insertions(+)
+ shared/src/webMain/kotlin/java/io/File.kt     |  12 ++
+ 46 files changed, 1434 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/sendspin/SendspinDecoder.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
@@ -101,6 +107,8 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playback/TokenlessStreamRenewal.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playback/VideoPlayer.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playback/automix/Automix.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/playlist/PlaylistCoverStorage.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt
@@ -127,10 +135,12 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/SearchNormalization.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/SystemCountry.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/WebCookieUtils.web.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/utils/XdgUtils.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/extraction/models/ProgressiveAudio.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackLogPlatform.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/youtube/playback/SabrBootstrapHandle.web.kt
+ create mode 100644 shared/src/webMain/kotlin/java/io/File.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
 new file mode 100644
@@ -174,6 +184,30 @@ index 000000000..df1338fa2
 +    readTimeoutMs: Int,
 +): CastSocket =
 +    throw UnsupportedFeatureException("Cast is not available on the web yet.")
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/cast/sendspin/SendspinDecoder.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/cast/sendspin/SendspinDecoder.web.kt
+new file mode 100644
+index 000000000..5e91ac562
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/cast/sendspin/SendspinDecoder.web.kt
+@@ -0,0 +1,18 @@
++package com.metrolist.shared.cast.sendspin
++
++import com.metrolist.shared.cast.CastMedia
++import com.metrolist.shared.platform.UnsupportedFeatureException
++
++internal actual fun platformSendspinDecoder(): SendspinDecoder = UnsupportedSendspinDecoder
++
++internal actual val canDecodeSendspinWebm = false
++
++private object UnsupportedSendspinDecoder : SendspinDecoder {
++    override fun open(
++        input: SendspinHttpInput,
++        media: CastMedia,
++        positionMs: Long,
++        sampleRate: Int,
++    ): SendspinPcm =
++        throw UnsupportedFeatureException("Sendspin is not available on the web yet.")
++}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/HistoryDate.web.kt
 new file mode 100644
 index 000000000..978a9a9dc
@@ -214,10 +248,10 @@ index 000000000..d86439de5
 +        .addMigrations(*DATABASE_MIGRATIONS)
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
 new file mode 100644
-index 000000000..f097a8472
+index 000000000..0f9f34f7c
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnect.web.kt
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,138 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.deviceconnect
@@ -262,6 +296,13 @@ index 000000000..f097a8472
 +        associatedData: ByteArray,
 +    ): ByteArray = unsupported()
 +
++    actual fun aesGcmEncrypt(
++        key: ByteArray,
++        plaintext: ByteArray,
++        associatedData: ByteArray,
++        iv: ByteArray,
++    ): ByteArray = unsupported()
++
 +    actual fun aesGcmDecrypt(
 +        key: ByteArray,
 +        data: ByteArray,
@@ -274,6 +315,8 @@ index 000000000..f097a8472
 +    ): ByteArray = data.toByteString().hmacSha256(key.toByteString()).toByteArray()
 +
 +    actual fun sha256(data: ByteArray): ByteArray = data.toByteString().sha256().toByteArray()
++
++    actual fun sha512(data: ByteArray): ByteArray = data.toByteString().sha512().toByteArray()
 +
 +    actual fun secureRandomBytes(n: Int): ByteArray {
 +        require(n >= 0) { "byte count must not be negative" }
@@ -565,6 +608,94 @@ index 000000000..3a573d6d2
 +
 +    actual fun close() = Unit
 +}
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playback/automix/Automix.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/playback/automix/Automix.web.kt
+new file mode 100644
+index 000000000..b68d7c287
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/playback/automix/Automix.web.kt
+@@ -0,0 +1,7 @@
++package com.metrolist.shared.playback.automix
++
++actual object Automix {
++    actual val isSupported = false
++}
++
++internal actual fun mixingLivePreview(onFocusLost: () -> Unit): MixingLivePreview = error("Mix is not available on the web")
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/playlist/PlaylistCoverStorage.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/playlist/PlaylistCoverStorage.web.kt
+new file mode 100644
+index 000000000..9cdb68ede
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/playlist/PlaylistCoverStorage.web.kt
+@@ -0,0 +1,69 @@
++package com.metrolist.shared.playlist
++
++import com.metrolist.shared.api.MusicService
++import com.metrolist.shared.db.MusicDatabase
++import com.metrolist.shared.model.PlaylistItem
++import com.metrolist.shared.model.canEdit
++import com.metrolist.shared.web.deleteWebOpfsFile
++import com.metrolist.shared.web.webLocationOrigin
++import com.metrolist.shared.web.writeWebOpfsFile
++import java.io.File
++import kotlinx.coroutines.CancellationException
++import kotlin.uuid.Uuid
++
++private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
++
++/** Stores [image] as the cover of [playlist], or removes its custom cover when [image] is null. */
++suspend fun savePlaylistCover(
++    database: MusicDatabase,
++    repository: MusicService,
++    directory: File,
++    playlist: PlaylistItem,
++    image: ByteArray?,
++    uploadToYouTube: Boolean,
++): Result<Unit> =
++    try {
++        val previousCover =
++            database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl ?: playlist.customThumbnail
++        if (uploadToYouTube) {
++            check(!playlist.isLocal && playlist.canEdit && repository.canManagePlaylists())
++            if (image == null) {
++                val _ =
++                    removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = true)
++                        .getOrThrow()
++            } else {
++                val _ = uploadStoredPlaylistCover(database, repository, playlist.id, image, playlist).getOrThrow()
++            }
++            if (database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl != previousCover) {
++                deleteLocalCover(previousCover)
++            }
++        } else if (image == null) {
++            val _ =
++                removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = false)
++                    .getOrThrow()
++            deleteLocalCover(previousCover)
++        } else {
++            val fileName = "${Uuid.random()}.jpg"
++            check(writeWebOpfsFile("playlist_covers/$fileName", image)) { "Could not store playlist cover" }
++            try {
++                val coverUrl = webLocationOrigin() + PLAYLIST_COVER_PREFIX + fileName
++                setStoredPlaylistCover(database, playlist.id, coverUrl, playlist)
++                    .getOrThrow()
++            } catch (error: Throwable) {
++                val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
++                throw error
++            }
++            if (previousCover?.substringAfter(PLAYLIST_COVER_PREFIX) != fileName) deleteLocalCover(previousCover)
++        }
++        Result.success(Unit)
++    } catch (error: CancellationException) {
++        throw error
++    } catch (error: Exception) {
++        Result.failure(error)
++    }
++
++private suspend fun deleteLocalCover(coverUrl: String?) {
++    val fileName = coverUrl?.substringAfter(PLAYLIST_COVER_PREFIX, "")?.takeIf { it.isNotEmpty() } ?: return
++    if (fileName.isBlank() || '/' in fileName || ".." in fileName) return
++    val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
++}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/remoteapi/RemoteApiServer.web.kt
 new file mode 100644
 index 000000000..e0bb12d3b
@@ -594,10 +725,10 @@ index 000000000..e0bb12d3b
 +actual fun remoteApiNetworkAddresses(): List<String> = emptyList()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
 new file mode 100644
-index 000000000..ff206ff25
+index 000000000..4669decf3
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlatformSettings.web.kt
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,119 @@
 +package com.metrolist.shared.settings
 +
 +import com.metrolist.shared.web.WebLocalStorage
@@ -711,6 +842,12 @@ index 000000000..ff206ff25
 +internal actual fun defaultMinimizeToTrayOnClose(): Boolean = false
 +
 +internal actual fun isDesktopMac(): Boolean = false
++
++// No OS keyring on web, so the prompt never closes.
++val desktopKeyringPromptClosed: kotlinx.coroutines.flow.StateFlow<Boolean> =
++    kotlinx.coroutines.flow.MutableStateFlow(false)
++
++fun requestDesktopKeyringPrompt() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt b/shared/src/webMain/kotlin/com/metrolist/shared/settings/PlayerCollapseButtonDefault.kt
 new file mode 100644
 index 000000000..c81edc94a
@@ -751,10 +888,10 @@ index 000000000..97cef11da
 +    if (tag.isBlank()) tag else jsCanonicalLocale(tag.toJs()).toString()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt
 new file mode 100644
-index 000000000..d04e6327e
+index 000000000..305b8bf20
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/components/SwipeGestureHandler.web.kt
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,30 @@
 +/*
 + * Patch 5 pre-rebase actuals.
 + *
@@ -771,7 +908,6 @@ index 000000000..d04e6327e
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.runtime.Composable
 +import androidx.compose.ui.Modifier
-+import androidx.compose.ui.graphics.Shape
 +
 +@Composable
 +actual fun SwipeGestureHandler(
@@ -782,7 +918,6 @@ index 000000000..d04e6327e
 +    enabled: Boolean,
 +    removeOnSwipeLeft: Boolean,
 +    enableSwipeRight: Boolean,
-+    shape: Shape,
 +    content: @Composable () -> Unit,
 +) {
 +    Box(modifier) { content() }
@@ -1477,6 +1612,21 @@ index 000000000..19f7ad0fc
 +package com.metrolist.shared.utils
 +
 +actual suspend fun clearWebCookies() = Unit
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/XdgUtils.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/XdgUtils.web.kt
+new file mode 100644
+index 000000000..569901aa4
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/utils/XdgUtils.web.kt
+@@ -0,0 +1,9 @@
++package com.metrolist.shared.utils
++
++// Cross-linked desktop state builds cover paths from the
++// XDG data home. Web storage ignores the path.
++object XdgUtils {
++    fun getXdgDataHome(): String = ""
++
++    fun getXdgCacheHome(): String = ""
++}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 new file mode 100644
 index 000000000..3db7cfc74
@@ -1683,6 +1833,24 @@ index 000000000..79643c8a7
 + */
 +actual class SabrBootstrapHandle actual constructor() {
 +    actual fun close() = Unit
++}
+diff --git a/shared/src/webMain/kotlin/java/io/File.kt b/shared/src/webMain/kotlin/java/io/File.kt
+new file mode 100644
+index 000000000..fb4228968
+--- /dev/null
++++ b/shared/src/webMain/kotlin/java/io/File.kt
+@@ -0,0 +1,12 @@
++package java.io
++
++// Path handle for cross-linked desktop state files. The
++// web cover storage ignores the directory and stores in
++// OPFS instead.
++class File(
++    val path: String,
++) {
++    constructor(parent: String, child: String) : this("$parent/$child")
++
++    constructor(parent: File, child: String) : this("${parent.path}/$child")
 +}
 -- 
 2.43.0

@@ -1,7 +1,7 @@
-From 6d5a4f80257f21e6fa6818a1713a30c0263475de Mon Sep 17 00:00:00 2001
+From 19840dfa25025094f92b26e4868b2f96649c3c80 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:35:52 +0000
-Subject: [PATCH] [Metrolist] Add account DTOs and session-state
+Subject: [PATCH 001/123] [Metrolist] Add account DTOs and session-state
  surface
 
 Account types in repository and UI signatures come from the
@@ -39,20 +39,20 @@ Assisted-By: Meta
  .../metrolist/shared/state/GlobalYouTube.kt   |  26 +++--
  .../metrolist/shared/ui/TokenLoginScreen.kt   |   2 +-
  .../shared/ui/components/AccountPicker.kt     |  10 +-
- .../metrolist/shared/ui/mobile/MobileApp.kt   |  13 ++-
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  10 +-
  .../shared/viewmodels/HomeViewModel.kt        | 103 ++++++------------
  .../shared/viewmodels/LibraryViewModel.kt     |   7 +-
  .../shared/viewmodels/SearchViewModel.kt      |  25 ++---
  .../shared/ui/TokenLoginParsingTest.kt        |   2 +-
  .../settings/LinuxCredentialRecoveryTest.kt   |  30 ++---
  .../shared/ui/mobile/IosLoginScreen.kt        |  12 +-
- 20 files changed, 274 insertions(+), 175 deletions(-)
+ 20 files changed, 271 insertions(+), 175 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
-index 328eef8c0..249986d58 100644
+index c61bc034a..0d9476042 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
 @@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
@@ -71,7 +71,7 @@ index 328eef8c0..249986d58 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.ui.LocalIsTv
  import com.metrolist.shared.ui.components.AccountPickerList
-@@ -103,6 +103,7 @@ import com.metrolist.shared.utils.BlockScreenshots
+@@ -104,6 +104,7 @@ import com.metrolist.shared.utils.BlockScreenshots
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.youtube.logging.YtLogger
  import io.ktor.http.Url
@@ -79,7 +79,7 @@ index 328eef8c0..249986d58 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CompletableDeferred
  import kotlinx.coroutines.Deferred
-@@ -117,7 +118,6 @@ import kotlinx.serialization.json.contentOrNull
+@@ -118,7 +119,6 @@ import kotlinx.serialization.json.contentOrNull
  import org.jetbrains.compose.resources.getString
  import org.jetbrains.compose.resources.stringResource
  import timber.log.Timber
@@ -87,7 +87,7 @@ index 328eef8c0..249986d58 100644
  
  private enum class LoginStage {
      Authenticating,
-@@ -223,8 +223,8 @@ fun LoginScreen(
+@@ -225,8 +225,8 @@ fun LoginScreen(
  
      var webViewRef by remember { mutableStateOf<WebView?>(null) }
      val popupWebViews = remember { mutableSetOf<WebView>() }
@@ -115,7 +115,7 @@ index 54e5e4e27..072fab53d 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.GlobalYouTube
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
-index d2691a9a0..138650409 100644
+index efd393995..53925df83 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
 @@ -51,7 +51,6 @@ import com.metrolist.desktop.web.DesktopWebViewAvailability
@@ -134,7 +134,7 @@ index d2691a9a0..138650409 100644
  import com.metrolist.shared.playlistimport.awaitProviderCredentials
  import com.metrolist.shared.ui.components.AccountPickerList
  import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-@@ -100,6 +100,9 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+@@ -101,6 +101,9 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
  import com.metrolist.shared.utils.OsUtil
  import com.metrolist.shared.utils.clearWebCookies
  import com.metrolist.shared.youtube.logging.YtLogger
@@ -144,7 +144,7 @@ index d2691a9a0..138650409 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.currentCoroutineContext
-@@ -114,9 +117,6 @@ import kotlinx.serialization.json.Json
+@@ -115,9 +118,6 @@ import kotlinx.serialization.json.Json
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.stringResource
@@ -154,7 +154,7 @@ index d2691a9a0..138650409 100644
  
  private enum class LoginStage {
      Authenticating,
-@@ -289,8 +289,8 @@ private fun WindowsAccountContent(
+@@ -291,8 +291,8 @@ private fun WindowsAccountContent(
          mutableStateOf(AuthData(authManager.innerTubeCookie, authManager.visitorData, authManager.dataSyncId, authManager.authUser))
      }
      val scope = rememberCoroutineScope()
@@ -165,7 +165,7 @@ index d2691a9a0..138650409 100644
      var busy by remember { mutableStateOf(true) }
      var failed by remember { mutableStateOf(false) }
      var needsLogin by remember { mutableStateOf(!authManager.isLoggedIn) }
-@@ -651,8 +651,8 @@ private fun WebViewContent(
+@@ -653,8 +653,8 @@ private fun WebViewContent(
      val coroutineScope = rememberCoroutineScope()
      var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
      var pendingAuthData by remember { mutableStateOf<AuthData?>(null) }
@@ -176,7 +176,7 @@ index d2691a9a0..138650409 100644
      var hasCompletedLogin by remember { mutableStateOf(false) }
      var validationFailed by remember { mutableStateOf(false) }
      var completionAttempt by remember { mutableStateOf(0) }
-@@ -912,14 +912,14 @@ internal data class AuthData(
+@@ -914,14 +914,14 @@ internal data class AuthData(
      val authUser: String,
  )
  
@@ -299,12 +299,12 @@ index 34a3d5691..4db3e12f7 100644
          byline = textFromRuns("accountByline"),
          channelHandle = textFromRuns("channelHandle"),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 4a4d15861..d18613c1c 100644
+index 4e51793db..d097d1245 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -5,10 +5,8 @@ import com.metrolist.innertubex.InnerTubeHttpException
+@@ -4,10 +4,8 @@ import com.metrolist.innertubex.InnerTube
+ import com.metrolist.innertubex.InnerTubeHttpException
  import com.metrolist.innertubex.bodyAsTextLimited
- import com.metrolist.innertubex.extraction.ContentHints
  import com.metrolist.innertubex.extraction.PlaybackTrackingData
 -import com.metrolist.innertubex.models.AccountInfo
  import com.metrolist.innertubex.models.YouTubeClient
@@ -313,7 +313,7 @@ index 4a4d15861..d18613c1c 100644
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
  import com.metrolist.innertubex.models.response.PlayerResponse
-@@ -65,6 +63,8 @@ import com.metrolist.shared.generated.resources.albums
+@@ -64,6 +62,8 @@ import com.metrolist.shared.generated.resources.albums
  import com.metrolist.shared.generated.resources.artists
  import com.metrolist.shared.generated.resources.playlists
  import com.metrolist.shared.generated.resources.songs
@@ -348,7 +348,7 @@ index 4a4d15861..d18613c1c 100644
  
  internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
  internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
-@@ -427,7 +428,7 @@ class YouTubeRepository(
+@@ -426,7 +427,7 @@ class YouTubeRepository(
          }
      }
  
@@ -357,7 +357,7 @@ index 4a4d15861..d18613c1c 100644
          var status: Int? = null
          val requestSession = innerTube.sessionSnapshot()
          return try {
-@@ -1920,22 +1921,32 @@ class YouTubeRepository(
+@@ -1914,22 +1915,32 @@ class YouTubeRepository(
  
      suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
  
@@ -598,7 +598,7 @@ index 000000000..95011a512
 +        get() = name.takeIf { it.isNotBlank() } ?: channelHandle ?: byline ?: "Account"
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index e3025e7d3..8312b6747 100644
+index 88d883ae8..da150af4e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -5,7 +5,10 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -644,7 +644,7 @@ index e3025e7d3..8312b6747 100644
  
      val repository: YouTubeRepository =
          YouTubeRepository(
-@@ -72,12 +84,12 @@ object GlobalYouTube {
+@@ -71,12 +83,12 @@ object GlobalYouTube {
      val playbackSessionGeneration: Long get() = playbackSessionGenerationCounter.value
  
      private val _regionApplied =
@@ -659,7 +659,7 @@ index e3025e7d3..8312b6747 100644
  
      fun updateCookie(cookie: String?) {
          innerTube.cookie = cookie
-@@ -127,8 +139,8 @@ object GlobalYouTube {
+@@ -126,8 +138,8 @@ object GlobalYouTube {
              settings.lastHomePageJson = ""
          }
  
@@ -670,7 +670,7 @@ index e3025e7d3..8312b6747 100644
          innerTube.regionOverrideActive = false
          playbackSessionGenerationCounter.incrementAndGet()
  
-@@ -138,7 +150,7 @@ object GlobalYouTube {
+@@ -137,7 +149,7 @@ object GlobalYouTube {
                  "(contentLanguage=$contentLanguage contentCountry=$contentCountry " +
                  "systemLanguage=$systemLanguage systemCountry=$systemCountry)",
          )
@@ -732,31 +732,21 @@ index fe813db70..7be16a870 100644
      onClick: () -> Unit,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index f48553d29..647669575 100644
+index 782231286..4fa36b42e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -105,6 +105,12 @@ import androidx.compose.ui.platform.LocalFocusManager
+@@ -105,6 +105,10 @@ import androidx.compose.ui.platform.LocalFocusManager
  import androidx.compose.ui.platform.LocalLayoutDirection
  import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  import androidx.compose.ui.text.style.TextAlign
-+=======
 +import androidx.compose.ui.semantics.stateDescription
 +import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.text.style.TextOverflow
 +import androidx.compose.ui.unit.LayoutDirection
-+>>>>>>> d026f1de2 (fixup! [Metrolist] Add account DTOs and session-state surface)
  import androidx.compose.ui.unit.dp
  import androidx.compose.ui.zIndex
  import androidx.lifecycle.Lifecycle
-@@ -246,6 +252,7 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
- import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
- import com.metrolist.shared.ui.menu.settingsPage
- import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
-+<<<<<<< HEAD
- import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
- import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
- import com.metrolist.shared.ui.navigation.LocalContentObscured
-@@ -316,6 +323,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -326,6 +330,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -765,7 +755,7 @@ index f48553d29..647669575 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -334,8 +343,6 @@ import org.jetbrains.compose.resources.painterResource
+@@ -345,8 +351,6 @@ import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.rememberResourceEnvironment
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -774,7 +764,7 @@ index f48553d29..647669575 100644
  
  private data class MobileMenuSelection(
      val item: YTItem,
-@@ -524,7 +531,7 @@ fun MobileApp(
+@@ -537,7 +541,7 @@ fun MobileApp(
      }
      val containers = remember { NavigationContainerState() }
      val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab
@@ -1343,7 +1333,7 @@ index ee84f960a..e79a3dd0e 100644
              val root = createTempDirectory("metrolist-migration-recovery").toFile()
              try {
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
-index 16b803377..cfa5ba969 100644
+index 3013b3d33..9b4ff32a0 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
 @@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
@@ -1362,7 +1352,7 @@ index 16b803377..cfa5ba969 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.ui.components.AccountPickerList
  import com.metrolist.shared.ui.components.AlertDialog
-@@ -71,6 +71,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
+@@ -72,6 +72,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.sanitizeDataSyncId
  import com.metrolist.shared.utils.BlockScreenshots
  import com.metrolist.shared.utils.Logger
@@ -1371,7 +1361,7 @@ index 16b803377..cfa5ba969 100644
  import kotlinx.cinterop.ExperimentalForeignApi
  import kotlinx.cinterop.ObjCSignatureOverride
  import kotlinx.coroutines.CancellationException
-@@ -99,8 +101,6 @@ import platform.WebKit.WKWebView
+@@ -100,8 +102,6 @@ import platform.WebKit.WKWebView
  import platform.WebKit.WKWebViewConfiguration
  import platform.WebKit.WKWindowFeatures
  import platform.darwin.NSObject
@@ -1380,7 +1370,7 @@ index 16b803377..cfa5ba969 100644
  
  private enum class IosLoginStage {
      AUTHENTICATING,
-@@ -141,8 +141,8 @@ internal fun IosLoginScreen(
+@@ -143,8 +143,8 @@ internal fun IosLoginScreen(
      var stage by remember { mutableStateOf(IosLoginStage.AUTHENTICATING) }
      var isLoading by remember { mutableStateOf(true) }
      var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -1391,7 +1381,7 @@ index 16b803377..cfa5ba969 100644
      val extractionError = stringResource(Res.string.authentication_data_extraction_failed)
      val genericError = stringResource(Res.string.error)
      val loginError = stringResource(Res.string.login_failed_with_error, genericError)
-@@ -177,7 +177,7 @@ internal fun IosLoginScreen(
+@@ -179,7 +179,7 @@ internal fun IosLoginScreen(
  
      fun extractAndContinue(
          switchingAccount: Boolean,

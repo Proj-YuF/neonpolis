@@ -1,7 +1,7 @@
-From ccb5dc67857904524ae1c7930b4d5a62b01f622c Mon Sep 17 00:00:00 2001
+From 217f9f5c74b8e1c637d7a7059c02ce20e7cf1c61 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:15:37 -0500
-Subject: [PATCH] [Web] Offer PWA install in the web app
+Subject: [PATCH 062/123] [Web] Offer PWA install in the web app
 
 The manifest is rich-install ready (screenshots,
 shortcuts, maskable icon) and the offline shell and
@@ -35,10 +35,10 @@ Assisted-By: Meta
  3 files changed, 89 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 655f076f5..56a4370c6 100644
+index a254935e9..24f7dd0bb 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -3300,6 +3300,12 @@
+@@ -3489,6 +3489,12 @@
      <!-- Updater -->
      <!-- Translators: Heading for available in the app updates. -->
      <string name="update_available_title">Update available</string>
@@ -52,7 +52,7 @@ index 655f076f5..56a4370c6 100644
      <!-- Casting -->
      <!-- Translators: Label for cast in the connected-player controls and full player. -->
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 4a2300d7b..507e9d84d 100644
+index bda204967..ab72f9b51 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,6 +4,7 @@ package com.metrolist.web
@@ -127,7 +127,7 @@ index 4a2300d7b..507e9d84d 100644
          }
      }
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
-@@ -519,6 +556,34 @@ private fun WebApp() {
+@@ -520,6 +557,34 @@ private fun WebApp() {
              }
          },
      )

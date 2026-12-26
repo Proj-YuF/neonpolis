@@ -1,4 +1,4 @@
-From bb87b23e17555c4208589a94b21e6024a5cac2e3 Mon Sep 17 00:00:00 2001
+From 248d94837bd27b090e98cd1305c01ef44e92e58d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:35 +0000
 Subject: [PATCH 120/123] [Metrolist] Show playlist search no-results once
@@ -26,10 +26,10 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
-index a5f6aa5cf..d15245007 100644
+index 7f3f1c798..c250e451f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt
-@@ -514,7 +514,7 @@ fun PlaylistContent(
+@@ -563,7 +563,7 @@ fun PlaylistContent(
                                          )
                                      }
  
@@ -38,7 +38,7 @@ index a5f6aa5cf..d15245007 100644
                                          Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                              Text(
                                                  text = stringResource(Res.string.search_no_results),
-@@ -724,7 +724,7 @@ fun PlaylistContent(
+@@ -776,7 +776,7 @@ fun PlaylistContent(
                                  }
                              }
  

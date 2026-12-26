@@ -1,7 +1,7 @@
-From 5f33bdd625967c53896cf3e4f6c9f509769f7f7c Mon Sep 17 00:00:00 2001
+From 262092dbd7e55a871a4a1cdb616d4aa35104cfaa Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
-Subject: [PATCH] [Web] Dismiss the player on swipe down past the mini
+Subject: [PATCH 085/123] [Web] Dismiss the player on swipe down past the mini
  player
 
 Android already dismisses the player sheet when it is
@@ -41,10 +41,10 @@ Assisted-By: Meta
  2 files changed, 51 insertions(+), 9 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index bf9ab9f14..88c2e79ba 100644
+index 47607e223..d52a609c3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -105,6 +105,9 @@ import androidx.compose.ui.platform.LocalDensity
+@@ -105,14 +105,14 @@ import androidx.compose.ui.platform.LocalDensity
  import androidx.compose.ui.platform.LocalFocusManager
  import androidx.compose.ui.platform.LocalLayoutDirection
  import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -52,12 +52,10 @@ index bf9ab9f14..88c2e79ba 100644
 +import androidx.compose.ui.semantics.customActions
 +import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextAlign
- =======
  import androidx.compose.ui.semantics.stateDescription
-@@ -112,9 +115,6 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.ui.text.style.TextOverflow
  import androidx.compose.ui.unit.LayoutDirection
- >>>>>>> d026f1de2 (fixup! [Metrolist] Add account DTOs and session-state surface)
 -import androidx.compose.ui.semantics.CustomAccessibilityAction
 -import androidx.compose.ui.semantics.customActions
 -import androidx.compose.ui.semantics.semantics
@@ -72,7 +70,7 @@ index bf9ab9f14..88c2e79ba 100644
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
  import com.metrolist.shared.generated.resources.offline_mode
-@@ -2434,7 +2435,10 @@ fun MobileApp(
+@@ -2461,7 +2462,10 @@ fun MobileApp(
                                  },
                              collapsedHeaderHeight = miniPlayerHeight,
                              prepareDismissal = {
@@ -84,7 +82,7 @@ index bf9ab9f14..88c2e79ba 100644
                                      {
                                          // A track change during the swipe makes the stop stale; bring the new track's mini player back.
                                          if (stopDismissedPlayback()) {
-@@ -2443,6 +2447,7 @@ fun MobileApp(
+@@ -2470,6 +2474,7 @@ fun MobileApp(
                                              sheetState.collapseSoft()
                                          }
                                      }
@@ -92,7 +90,7 @@ index bf9ab9f14..88c2e79ba 100644
                                  }
                              },
                              isCollapsedContentClickable = false,
-@@ -2460,11 +2465,30 @@ fun MobileApp(
+@@ -2487,11 +2492,30 @@ fun MobileApp(
                                  val isArtistSubscribed = rememberArtistSubscription(database, artistId)
                                  val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
                                  val subscriptionError = stringResource(Res.string.error_occurred)

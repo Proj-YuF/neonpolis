@@ -1,7 +1,7 @@
-From 7e9bd1c9f5be5cf90f50acec7a0d4c06849f751d Mon Sep 17 00:00:00 2001
+From 1598e1a06be29967df6637dfeb8e465875b4a706 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:36 +0000
-Subject: [PATCH] [Web] Add download queue controls
+Subject: [PATCH 052/123] [Web] Add download queue controls
 
 Downloads on web were a custom popup hanging off the top
 app bar indicator: counts, rows, retry, dismiss, and
@@ -43,10 +43,10 @@ Assisted-By: Meta
  delete mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 10bce04bb..026c958cd 100644
+index afd0996d3..7bbcf2e81 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -369,6 +369,20 @@ private fun WebApp() {
+@@ -370,6 +370,20 @@ private fun WebApp() {
              WebDownloadIndicator { song ->
                  scope.launch { downloadSongs(database, listOf(song)) }
              }

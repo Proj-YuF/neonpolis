@@ -1,7 +1,7 @@
-From 4356889694eb8ce57eb3c4e38a9ab58272d75280 Mon Sep 17 00:00:00 2001
+From ab27937b2ca36e63ee7be3be38fdf46e7c0276fa Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:38 +0000
-Subject: [PATCH] [Web] Add sqlite-web OPFS database driver
+Subject: [PATCH 023/123] [Web] Add sqlite-web OPFS database driver
 
 The web database builder was a stub with no driver, so
 opening the database on web failed. It now installs
@@ -36,10 +36,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sqlite-worker.js
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 655ba2d1c..f1d7d8954 100644
+index 2eb889b07..24f23eaed 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
-@@ -141,6 +141,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
+@@ -144,6 +144,8 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
  sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
  sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
  sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-rc01" }
@@ -49,10 +49,10 @@ index 655ba2d1c..f1d7d8954 100644
  ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
  ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 581b86205..5efb08e97 100644
+index 05b5e9d25..6c70f69f9 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
-@@ -550,6 +550,8 @@ kotlin {
+@@ -560,6 +560,8 @@ kotlin {
              maybeCreate("webMain").apply {
                  dependsOn(skikoMain)
                  dependencies {
@@ -1008,7 +1008,7 @@ index 9a593afb4..c65b3379c 100644
 +    dependsOn(fetchSqliteWasm)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 2d328914f..77d237364 100644
+index 97aeb102f..ae3fa29f5 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -94,7 +94,9 @@ private external fun removeShell()

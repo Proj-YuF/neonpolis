@@ -1,7 +1,7 @@
-From 3f8f6f38dc61295374ebb3f4e63e8536cd791274 Mon Sep 17 00:00:00 2001
+From e2f51bbd2bf5b44294bc018d68a601dea18dce72 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
-Subject: [PATCH] [Web] Add Updates page
+Subject: [PATCH 066/123] [Web] Add Updates page
 
 A deploy left the running build able to fetch lazy
 composeResources and font files from the next build at
@@ -36,7 +36,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 507e9d84d..a5bf2e929 100644
+index ab72f9b51..1a53b6529 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,7 +4,6 @@ package com.metrolist.web
@@ -152,7 +152,7 @@ index 507e9d84d..a5bf2e929 100644
              installState = installPromptState()
          }
      }
-@@ -536,6 +547,14 @@ private fun WebApp() {
+@@ -537,6 +548,14 @@ private fun WebApp() {
              atRootDestination.value = isRoot
              replaceFragment(fragment.toJsString(), isRoot)
          },
@@ -167,7 +167,7 @@ index 507e9d84d..a5bf2e929 100644
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
-@@ -556,43 +575,5 @@ private fun WebApp() {
+@@ -557,43 +576,5 @@ private fun WebApp() {
              }
          },
      )

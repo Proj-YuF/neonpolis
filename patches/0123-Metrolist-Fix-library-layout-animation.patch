@@ -1,4 +1,4 @@
-From 4211d08989feae5afe810c81946439205ae3952c Mon Sep 17 00:00:00 2001
+From 404f16cf9e4d5f72d2d1879a2a2cf0d9cc01ada3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 05:00:52 +0000
 Subject: [PATCH 123/123] [Metrolist] Fix library layout animation
@@ -19,7 +19,7 @@ Assisted-By: Meta
  1 file changed, 6 insertions(+), 10 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
-index 791f38892..c0875c717 100644
+index 9bbfa5e1b..816d27f64 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
 @@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContent
@@ -30,7 +30,7 @@ index 791f38892..c0875c717 100644
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
  import androidx.compose.animation.togetherWith
-@@ -528,22 +527,19 @@ fun LibraryContent(
+@@ -527,22 +526,19 @@ fun LibraryContent(
          val retainedScrollState = scrollState
          val motionScheme = MaterialTheme.motionScheme
          val artworkBounds = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec<Rect>() } }

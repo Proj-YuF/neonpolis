@@ -1,7 +1,7 @@
-From 04c5ff2c1922e5a8d200e677107c0af54df82388 Mon Sep 17 00:00:00 2001
+From d756459143e724703178bb990bde53ae4369aed7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:01 +0000
-Subject: [PATCH] [Web] Make the automotive form factor work on web
+Subject: [PATCH 091/123] [Web] Make the automotive form factor work on web
 
 The Appearance override and user-agent inference could
 select the automotive layout on web, and the adaptive
@@ -53,10 +53,10 @@ Assisted-By: Meta
  3 files changed, 74 insertions(+), 55 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 86723a75b..085fec7e6 100644
+index b5dc87822..0eb83cb4e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -920,9 +920,8 @@ fun MobileApp(
+@@ -932,9 +932,8 @@ fun MobileApp(
  
      val formFactor = Settings.shared.formFactorOverride.resolve()
      val isTv = formFactor == AdaptiveFormFactor.TELEVISION
@@ -68,7 +68,7 @@ index 86723a75b..085fec7e6 100644
      val selectedRailFocusRequester = remember { FocusRequester() }
      val contentFocusRequester = remember { FocusRequester() }
      val miniPlayerFocusRequester = remember { FocusRequester() }
-@@ -964,7 +963,9 @@ fun MobileApp(
+@@ -976,7 +975,9 @@ fun MobileApp(
          remember(navigationItems.map { it.key }) { navigationItems.map { FocusRequester() } }
      var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
      var floatingNavBarHeight by remember { mutableStateOf(0.dp) }
@@ -79,7 +79,7 @@ index 86723a75b..085fec7e6 100644
      val floatingContentInset = if (useFloatingNavBar && routeStack.isEmpty()) floatingNavBarHeight else 0.dp
      val miniPlayerHeight =
          when (Settings.shared.miniPlayerType) {
-@@ -1006,15 +1007,10 @@ fun MobileApp(
+@@ -1019,15 +1020,10 @@ fun MobileApp(
              LocalPlaybackController provides playbackController,
              LocalContentObscured provides
                  (playerState.currentSong != null && playerSheetSettled),
@@ -98,7 +98,7 @@ index 86723a75b..085fec7e6 100644
                      withFrameNanos { }
                      val _ = runCatching { selectedRailFocusRequester.requestFocus() }
                  }
-@@ -1040,7 +1036,7 @@ fun MobileApp(
+@@ -1053,7 +1049,7 @@ fun MobileApp(
                  navigationItemVerticalArrangement = Arrangement.Center,
                  containerColor = MaterialTheme.colorScheme.surface,
                  itemModifier = { route ->
@@ -107,7 +107,7 @@ index 86723a75b..085fec7e6 100644
                          Modifier
                      } else {
                          val index = navigationItems.indexOfFirst { it.key == route }
-@@ -1052,26 +1048,44 @@ fun MobileApp(
+@@ -1065,26 +1061,44 @@ fun MobileApp(
                                  bringIntoView = false,
                              ).focusRequester(navigationItemFocusRequesters[index])
                              .focusProperties {
@@ -168,7 +168,7 @@ index 86723a75b..085fec7e6 100644
                              }.then(
                                  if (selectedTab == route) {
                                      Modifier.focusRequester(selectedRailFocusRequester)
-@@ -2234,21 +2248,23 @@ fun MobileApp(
+@@ -2244,21 +2258,23 @@ fun MobileApp(
                          enabled = routeStack.isNotEmpty(),
                          onBack = ::back,
                          modifier =
@@ -199,7 +199,7 @@ index 86723a75b..085fec7e6 100644
                                                  routeStack.isEmpty()
                                              ) {
                                                  selectedRailFocusRequester.requestFocus()
-@@ -2272,6 +2288,7 @@ fun MobileApp(
+@@ -2282,6 +2298,7 @@ fun MobileApp(
                                      val stateKey = entry?.saveableStateKey(route) ?: "tab:$route"
                                      routeStateHolder.SaveableStateProvider(stateKey) {
                                          TvRouteFocus(
@@ -207,7 +207,7 @@ index 86723a75b..085fec7e6 100644
                                              requestInitialFocus =
                                                  entry != null && entry == routeStack.lastOrNull() && !showPlayer,
                                          ) {
-@@ -2583,7 +2600,7 @@ fun MobileApp(
+@@ -2610,7 +2627,7 @@ fun MobileApp(
                                              left = collapsedLeft,
                                              right = collapsedRight,
                                          ).then(
@@ -216,7 +216,7 @@ index 86723a75b..085fec7e6 100644
                                                  Modifier
                                              } else {
                                                  Modifier
-@@ -2667,12 +2684,11 @@ fun MobileApp(
+@@ -2688,12 +2705,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -249,7 +249,7 @@ index 7b23e2231..5a12acd05 100644
          return
      }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 863e65858..5f4a4a635 100644
+index 14b4acf4b..085436f5e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -113,15 +113,14 @@ private external fun focusComposeCanvas(): Boolean

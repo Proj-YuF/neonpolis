@@ -1,7 +1,7 @@
-From 7388441c88d279f9e5ad01d2c8f5b43d3c12055a Mon Sep 17 00:00:00 2001
+From d2b0db3d5480f440f5987463458d579487d24776 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:25:08 +0000
-Subject: [PATCH] [Web] Gate Discord presence on web
+Subject: [PATCH 088/123] [Web] Gate Discord presence on web
 
 Discord rich presence was reachable in web settings even
 though it cannot work there. The gateway itself is plain
@@ -92,10 +92,10 @@ index d79d96735..7103c4234 100644
  
  class UnsupportedFeatureException(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index e00458ea1..264b0159e 100644
+index 5b2dc7d91..6d5075f11 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-@@ -179,7 +179,9 @@ fun SharedIntegrationsScreen(
+@@ -180,7 +180,9 @@ fun SharedIntegrationsScreen(
      modifier: Modifier = Modifier,
  ) {
      DisposableEffect(host.platform, Settings.shared.enableDiscordIntegration) {
@@ -106,7 +106,7 @@ index e00458ea1..264b0159e 100644
          onDispose { setDiscordSettingsVisible(false) }
      }
      val scope = rememberCoroutineScope()
-@@ -289,8 +291,9 @@ private fun buildIntegrationsRegistry(
+@@ -290,8 +292,9 @@ private fun buildIntegrationsRegistry(
      val builder = SettingsUiRegistryBuilder()
      val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
      val discordLoggedIn = !accessToken.isNullOrBlank()
@@ -118,7 +118,7 @@ index e00458ea1..264b0159e 100644
      val discordStatus =
          when {
              host.discordLoginInProgress || connectionStatus == DiscordRpcManager.Status.Authorizing -> {
-@@ -336,14 +339,18 @@ private fun buildIntegrationsRegistry(
+@@ -337,14 +340,18 @@ private fun buildIntegrationsRegistry(
          subtitle =
              settingsPageSubtitle(
                  stringResource(Res.string.settings_discord_overview),
@@ -145,7 +145,7 @@ index e00458ea1..264b0159e 100644
              ),
          icon = MetrolistIconsBrand.Discord,
          tone = SettingsTone.ORANGE,
-@@ -352,8 +359,16 @@ private fun buildIntegrationsRegistry(
+@@ -353,8 +360,16 @@ private fun buildIntegrationsRegistry(
              mainSwitch(
                  id = "discordEnabled",
                  title = stringResource(Res.string.discord_enable_rich_presence),
@@ -164,7 +164,7 @@ index e00458ea1..264b0159e 100644
              ) {
                  settings.enableDiscordIntegration = it
                  notifyDiscordChanged()
-@@ -362,7 +377,7 @@ private fun buildIntegrationsRegistry(
+@@ -363,7 +378,7 @@ private fun buildIntegrationsRegistry(
          group(
              "discordAccount",
              stringResource(Res.string.account),
@@ -173,7 +173,7 @@ index e00458ea1..264b0159e 100644
              footer = if (discordSettingsEnabled) stringResource(Res.string.discord_activity_sharing_hint) else null,
          ) {
              if (discordError != null) {
-@@ -386,7 +401,7 @@ private fun buildIntegrationsRegistry(
+@@ -387,7 +402,7 @@ private fun buildIntegrationsRegistry(
                      title = stringResource(Res.string.action_login),
                      description = stringResource(Res.string.discord_login_description),
                      valueLabel = discordStatus,
@@ -182,7 +182,7 @@ index e00458ea1..264b0159e 100644
                  ) {
                      runCatching { DiscordRpcManager.auth.createSession() }
                          .onSuccess(host.onStartDiscordLogin)
-@@ -400,7 +415,7 @@ private fun buildIntegrationsRegistry(
+@@ -401,7 +416,7 @@ private fun buildIntegrationsRegistry(
              description = stringResource(Res.string.discord_presence_status_warning),
              enabled = discordSettingsEnabled,
          ) {
@@ -191,7 +191,7 @@ index e00458ea1..264b0159e 100644
                  custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
                      val position =
                          host.playbackPosition?.takeIf { host.playback?.isPlaying == true }?.let { source ->
-@@ -430,7 +445,7 @@ private fun buildIntegrationsRegistry(
+@@ -431,7 +446,7 @@ private fun buildIntegrationsRegistry(
                  id = "refreshPresence",
                  title = stringResource(Res.string.discord_refresh_rpc),
                  description = stringResource(Res.string.discord_refresh_rpc_description),
@@ -200,7 +200,7 @@ index e00458ea1..264b0159e 100644
              ) {
                  scope.launch { refreshDiscordPresence(host, presenceStrings) }
              }
-@@ -834,7 +849,7 @@ private fun buildIntegrationsRegistry(
+@@ -751,7 +766,7 @@ private fun buildIntegrationsRegistry(
      builder.rootGroup(
          stringResource(Res.string.integrations),
          *listOfNotNull(

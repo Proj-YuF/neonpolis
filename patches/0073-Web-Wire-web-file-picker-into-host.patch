@@ -1,7 +1,7 @@
-From 36075e26edb68a38b8697b4e44bf36bbd2217f76 Mon Sep 17 00:00:00 2001
+From d74088f7d96360b62cb977aaa3a341efe15bff23 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH] [Web] Wire web file picker into host
+Subject: [PATCH 073/123] [Web] Wire web file picker into host
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -70,7 +70,7 @@ Assisted-By: Meta
  3 files changed, 27 insertions(+), 10 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 0b70b0102..9315e3e12 100644
+index da48dae5f..8bd60700c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -342,6 +342,8 @@ fun main() {
@@ -82,15 +82,16 @@ index 0b70b0102..9315e3e12 100644
              WebApp()
          }
      }
-@@ -497,11 +499,12 @@ private fun WebApp() {
+@@ -497,12 +499,13 @@ private fun WebApp() {
          lyricsShareAction = { viewModel ->
              { text: String -> shareTextJs(text.toJsString()) }
          },
 -        onExportStatistics = { false },
++        onExportStatistics = { image -> exportStatisticsImage(image) },
+         onExportPlaylist = { title, format, songs -> exportPlaylistWeb(title, format, songs) },
 -        onPickPlaylistCover = { null },
 -        onSavePlaylistCover = { _, _, _ ->
 -            Result.failure(UnsupportedOperationException("Playlist covers are not available on the web yet."))
-+        onExportStatistics = { image -> exportStatisticsImage(image) },
 +        onPickPlaylistCover = { pickPlaylistCover() },
 +        onSavePlaylistCover = { playlist, bytes, uploadToYouTube ->
 +            savePlaylistCover(database, playlist, bytes, uploadToYouTube)
@@ -99,7 +100,7 @@ index 0b70b0102..9315e3e12 100644
          touchExplorationEnabled = false,
          resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
-@@ -565,6 +568,9 @@ private fun WebApp() {
+@@ -566,6 +569,9 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)

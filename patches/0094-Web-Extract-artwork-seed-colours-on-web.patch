@@ -1,7 +1,7 @@
-From ce04184ee0930cce61dc2a63333f9b023159a699 Mon Sep 17 00:00:00 2001
+From 8f5e0f8df2f462cc0bfd5ab180e89a4bf98147c3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:25:38 +0000
-Subject: [PATCH] [Web] Extract artwork seed colours on web
+Subject: [PATCH 094/123] [Web] Extract artwork seed colours on web
 
 The web ThemeColorExtractor returned the default theme colour
 and the player platform service returned no artwork colours,
@@ -17,15 +17,15 @@ involved, so cross-origin artwork cannot taint extraction.
 Assisted-By: Meta
 
 ---
- .../com/metrolist/shared/ui/theme/WebTheme.kt | 71 ++++++++++++-------
+ .../com/metrolist/shared/ui/theme/WebTheme.kt | 66 +++++++++++--------
  .../kotlin/com/metrolist/web/Main.kt          | 21 ++++--
- 2 files changed, 60 insertions(+), 32 deletions(-)
+ 2 files changed, 55 insertions(+), 32 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 2db9d41ab..991eeca13 100644
+index 2db9d41ab..628459252 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-@@ -30,14 +30,52 @@ import org.jetbrains.skia.impl.use
+@@ -30,14 +30,47 @@ import org.jetbrains.skia.impl.use
  @Composable
  internal actual fun rememberReducedMotion(): Boolean = remember { jsPrefersReducedMotion() }
  
@@ -41,19 +41,14 @@ index 2db9d41ab..991eeca13 100644
 +            pixels.argb[y * pixels.width + x]
 +        }
 +    }
-+
-+    actual fun isArtworkBright(image: Any): Boolean {
-+        val pixels = readArgbPixels(image) ?: return false
-+        return isArtworkBright(pixels.argb.asList())
-+    }
-+
+ 
+-    actual fun isArtworkBright(image: Any): Boolean = false
 +    private class ArgbPixels(
 +        val width: Int,
 +        val height: Int,
 +        val argb: IntArray,
 +    )
- 
--    actual fun isArtworkBright(image: Any): Boolean = false
++
 +    private fun readArgbPixels(image: Any): ArgbPixels? {
 +        val source =
 +            when (image) {
@@ -84,7 +79,7 @@ index 2db9d41ab..991eeca13 100644
  }
  
  @Composable
-@@ -58,7 +96,6 @@ internal actual fun systemLocaleList(): LocaleList =
+@@ -58,7 +91,6 @@ internal actual fun systemLocaleList(): LocaleList =
      }
  
  @Composable
@@ -92,7 +87,7 @@ index 2db9d41ab..991eeca13 100644
  actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
      val choice = Settings.shared.webFontChoice
      LaunchedEffect(Unit) { WebFontManager.loadImportedFont() }
-@@ -110,23 +147,3 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
+@@ -110,23 +142,3 @@ private fun ColorScheme.toShellThemeJson(darkTheme: Boolean): String =
          "\"onSurfaceVariant\":\"${onSurfaceVariant.toShellHex()}\"," +
          "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
          "}"
@@ -117,7 +112,7 @@ index 2db9d41ab..991eeca13 100644
 -        }
 -}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 5f4a4a635..e27c99da8 100644
+index 085436f5e..2df6c543f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -27,6 +27,8 @@ import coil3.SingletonImageLoader

@@ -1,4 +1,4 @@
-From 767fa662595420729da97f8bdc9daac718b96744 Mon Sep 17 00:00:00 2001
+From 68a7440bdb07716c3a074ab88d900cbc6c7845f7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:43:05 +0000
 Subject: [PATCH 112/123] [Metrolist] Apply soft ripple at call sites
@@ -118,7 +118,7 @@ index be7a83a4e..f2c7171bb 100755
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
-index 9d111b677..190cac8aa 100644
+index 9b6695642..68b9ba0dd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountMenu.kt
 @@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialShapes
@@ -129,7 +129,7 @@ index 9d111b677..190cac8aa 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
-@@ -278,7 +277,7 @@ internal fun AccountMenuContent(
+@@ -282,7 +281,7 @@ internal fun AccountMenuContent(
                          .background(colorScheme.surfaceContainer)
                          .clickable(
                              interactionSource = tokenInteraction,
@@ -138,7 +138,7 @@ index 9d111b677..190cac8aa 100644
                              role = Role.Button,
                          ) {
                              onDismiss(onTokenLogin)
-@@ -504,7 +503,7 @@ private fun AccountMenuHero(
+@@ -527,7 +526,7 @@ private fun AccountMenuHero(
                  .clip(heroShape)
                  .background(colorScheme.surfaceContainer)
                  .tvRowActions()
@@ -219,10 +219,10 @@ index c0db689a3..146e7c690 100644
          verticalAlignment = Alignment.CenterVertically,
          horizontalArrangement = Arrangement.Center,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
-index 5d8814a22..d78d8c89a 100644
+index ccb4074c1..0766f4ad0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerBottomControls.kt
-@@ -80,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
+@@ -79,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
  @Composable
  internal fun Modifier.focusedPlayerBorder(
      shape: Shape,
@@ -232,10 +232,10 @@ index 5d8814a22..d78d8c89a 100644
  ): Modifier = focusOutline(shape, color, borderWidth)
  
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 083646d9c..59ad13d38 100644
+index 790a13437..025a0220c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -271,6 +271,7 @@ import com.metrolist.shared.ui.components.previousQueueIndex
+@@ -269,6 +269,7 @@ import com.metrolist.shared.ui.components.previousQueueIndex
  import com.metrolist.shared.ui.components.previousQueueItem
  import com.metrolist.shared.ui.components.previousTrackFromSwipe
  import com.metrolist.shared.ui.components.rememberBottomSheetState
@@ -243,7 +243,7 @@ index 083646d9c..59ad13d38 100644
  import com.metrolist.shared.ui.components.rememberTrackMarquee
  import com.metrolist.shared.ui.components.sheetBackContent
  import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
-@@ -3570,6 +3571,7 @@ fun PlayerScreen(
+@@ -3489,6 +3490,7 @@ fun PlayerScreen(
                                      val queueBackdropIsDark =
                                          rememberUpdatedState(playerAppColorScheme.surfaceContainerLow.luminance() < 0.5f)
                                      CompositionLocalProvider(
@@ -251,7 +251,7 @@ index 083646d9c..59ad13d38 100644
                                          LocalPlayerAppColorScheme provides playerAppColorScheme,
                                          LocalPlayerBackdropIsDark provides queueBackdropIsDark,
                                      ) {
-@@ -3676,7 +3678,10 @@ fun PlayerScreen(
+@@ -3595,7 +3597,10 @@ fun PlayerScreen(
                                  ),
                          ) {
                              MaterialTheme(colorScheme = playerAppColorScheme) {
@@ -263,7 +263,7 @@ index 083646d9c..59ad13d38 100644
                                      BottomSheet(
                                          state = queueSheetState,
                                          backHandlerEnabled = isPlayerBackHandlerEnabled,
-@@ -3722,7 +3727,7 @@ fun PlayerScreen(
+@@ -3642,7 +3647,7 @@ fun PlayerScreen(
                      }
  
                      MaterialTheme(colorScheme = playerAppColorScheme) {
@@ -273,18 +273,18 @@ index 083646d9c..59ad13d38 100644
                                  platform.PlayerMenu(
                                      viewModel = viewModel,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-index 7a1a7d7e3..b14084223 100644
+index 2b1697e52..2f5dff123 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-@@ -161,6 +161,7 @@ import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
- import com.metrolist.shared.ui.components.PlayerMenuAction
+@@ -173,6 +173,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
  import com.metrolist.shared.ui.components.ReorderMenu
+ import com.metrolist.shared.ui.components.SwipeActionBackground
  import com.metrolist.shared.ui.components.aiLabeledIds
 +import com.metrolist.shared.ui.components.SoftRippleProvider
  import com.metrolist.shared.ui.components.animateCurrentSongColors
  import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
  import com.metrolist.shared.ui.components.currentSongSemantics
-@@ -2003,44 +2004,46 @@ fun QueueScreen(
+@@ -2047,44 +2048,46 @@ fun QueueScreen(
          if (track != null && song != null) {
              val appColorScheme = LocalPlayerAppColorScheme.current ?: MaterialTheme.colorScheme
              MaterialTheme(colorScheme = appColorScheme) {
@@ -369,7 +369,7 @@ index 7a1a7d7e3..b14084223 100644
          } else {
              trackMenuEntryKey = null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
-index b29a31c86..b8c824259 100644
+index 9d40fcbaa..0d729b504 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 @@ -66,7 +66,6 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
@@ -380,15 +380,15 @@ index b29a31c86..b8c824259 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
-@@ -156,6 +155,7 @@ import com.metrolist.shared.ui.components.focusOutline
- import com.metrolist.shared.ui.components.images.AsyncImage
+@@ -159,6 +158,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
  import com.metrolist.shared.ui.components.isAiLabeled
+ import com.metrolist.shared.ui.components.isLikedAsState
  import com.metrolist.shared.ui.components.rememberScrollingFabState
 +import com.metrolist.shared.ui.components.softRippleIndication
  import com.metrolist.shared.ui.components.withStaticCorners
  import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.menu.artworkMenuActions
-@@ -869,7 +869,7 @@ fun StatisticsDetailScreen(
+@@ -872,7 +872,7 @@ fun StatisticsDetailScreen(
                              .combinedClickable(
                                  enabled = !isLoading && item.isClickable,
                                  interactionSource = interactions,
@@ -398,7 +398,7 @@ index b29a31c86..b8c824259 100644
                                      pendingPlay.cancel()
                                      (onItemClick ?: onPlayItem)?.invoke(item)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
-index a7c6ebfe5..0156557c8 100644
+index 7a44586d0..01841ec14 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DiscordRpcEditing.kt
 @@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
@@ -417,7 +417,7 @@ index a7c6ebfe5..0156557c8 100644
  import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.icons.MetrolistIconsBrand
  import com.metrolist.shared.utils.MetrolistClock
-@@ -629,7 +629,7 @@ internal fun DiscordTemplateEditorRow(
+@@ -628,7 +628,7 @@ internal fun DiscordTemplateEditorRow(
                  .clickable(
                      enabled = enabled,
                      interactionSource = interactionSource,
@@ -514,7 +514,7 @@ index 413b36a4b..c605d7754 100644
                                      if (item.control == SettingsControl.CHOICE) {
                                          { choiceMenuExpanded = true }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-index 3d0e41240..d8da07b86 100644
+index 3ab5cc6f7..ae75a7c96 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 @@ -35,6 +35,7 @@ import com.materialkolor.material3.dynamicColorScheme

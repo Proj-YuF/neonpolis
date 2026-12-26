@@ -1,4 +1,4 @@
-From f873a58346758f5dce03e3df7b031eb89f5ad9b1 Mon Sep 17 00:00:00 2001
+From 9bcf2bb9cbacb41eebf75892090aebbc80f9e3bb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
 Subject: [PATCH 115/123] [Web] Fix contributor avatars and URL-safe base64
@@ -57,18 +57,18 @@ index 2eaa17d52..3a82377b7 100644
  
      private fun generateKeyword(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
-index f60c5f315..3187f6fe8 100644
+index fd32f4def..fe0c09211 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
-@@ -11,6 +11,7 @@ import com.metrolist.shared.model.LyricsWithProvider
- import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
+@@ -12,6 +12,7 @@ import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
+ import com.metrolist.shared.network.OfflineModeGuard
  import com.metrolist.shared.network.TextResponse
  import com.metrolist.shared.network.readTextLimited
 +import com.metrolist.shared.utils.decodeBase64Tolerant
  import io.ktor.client.HttpClient
  import io.ktor.client.plugins.HttpTimeout
  import io.ktor.client.plugins.compression.ContentEncoding
-@@ -35,7 +36,6 @@ import kotlinx.coroutines.withTimeoutOrNull
+@@ -36,7 +37,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.serialization.Serializable
  import kotlinx.serialization.encodeToString
  import kotlinx.serialization.json.Json
@@ -76,7 +76,7 @@ index f60c5f315..3187f6fe8 100644
  import kotlin.io.encoding.ExperimentalEncodingApi
  import kotlin.random.Random
  import kotlin.time.Clock
-@@ -446,7 +446,7 @@ internal fun lyprioEndpointOrNull(
+@@ -448,7 +448,7 @@ internal fun lyprioEndpointOrNull(
          return null
      }
      val key =

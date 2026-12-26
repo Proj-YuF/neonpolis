@@ -1,7 +1,7 @@
-From 371fc23457540c83efd9b91e50ad95bd85708a61 Mon Sep 17 00:00:00 2001
+From 3f2314ffbe6996f4a9357f3aa1d2d4c5984843c5 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH] [Web] Adapt proxy client to server module
+Subject: [PATCH 013/123] [Web] Adapt proxy client to server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -52,7 +52,7 @@ Assisted-By: Meta
  1 file changed, 51 insertions(+), 33 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 32afaa7b1..e8b523d81 100644
+index 3357047b5..fb6fa78f6 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -19,6 +19,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -63,7 +63,7 @@ index 32afaa7b1..e8b523d81 100644
  import com.metrolist.shared.api.proxy.GetMusicVideoCounterpartRequest
  import com.metrolist.shared.api.proxy.GetPlaylistPageDataRequest
  import com.metrolist.shared.api.proxy.GetPlaylistPlaybackPageRequest
-@@ -74,6 +75,7 @@ import com.metrolist.shared.model.SearchSummaryPage
+@@ -76,6 +77,7 @@ import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
  import com.metrolist.shared.web.WebLocalStorage
@@ -71,7 +71,7 @@ index 32afaa7b1..e8b523d81 100644
  import com.metrolist.shared.web.jsNavigatorLanguage
  import io.ktor.client.HttpClient
  import io.ktor.client.engine.js.Js
-@@ -149,6 +151,8 @@ class ProxyMusicService(
+@@ -151,6 +153,8 @@ class ProxyMusicService(
                  accountKey = "",
                  signInKey = "",
                  visitorKey = "",
@@ -80,7 +80,7 @@ index 32afaa7b1..e8b523d81 100644
              ),
          )
  
-@@ -201,9 +205,15 @@ class ProxyMusicService(
+@@ -203,9 +207,15 @@ class ProxyMusicService(
          method: String,
          request: Req,
          playlistId: String? = null,
@@ -97,7 +97,7 @@ index 32afaa7b1..e8b523d81 100644
                  contentType(ContentType.Application.Json)
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
-@@ -309,10 +319,10 @@ class ProxyMusicService(
+@@ -311,10 +321,10 @@ class ProxyMusicService(
          isPersonal: Boolean,
          loadAllPages: Boolean,
      ): Pair<List<HomeSection>, String?> =
@@ -110,7 +110,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun getBrowseShelfContinuation(
          token: String,
-@@ -324,19 +334,19 @@ class ProxyMusicService(
+@@ -326,19 +336,19 @@ class ProxyMusicService(
          browseId: String,
          params: String?,
      ): List<YTItem> =
@@ -134,7 +134,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun getSearchSummary(
          query: String,
-@@ -381,10 +391,10 @@ class ProxyMusicService(
+@@ -383,10 +393,10 @@ class ProxyMusicService(
          onFailure: suspend () -> Unit,
      ): List<SongItem> =
          try {
@@ -148,7 +148,7 @@ index 32afaa7b1..e8b523d81 100644
          } catch (error: Exception) {
              onFailure()
              throw error
-@@ -482,11 +492,13 @@ class ProxyMusicService(
+@@ -486,11 +496,13 @@ class ProxyMusicService(
      override suspend fun completePlaylistPage(
          initial: PlaylistPage,
          applyContentFilters: Boolean,
@@ -165,7 +165,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override fun playlistPages(
          initial: PlaylistPage,
-@@ -527,22 +539,24 @@ class ProxyMusicService(
+@@ -531,22 +543,24 @@ class ProxyMusicService(
      override suspend fun continuePlaylistPage(
          page: PlaylistPage,
          applyContentFilters: Boolean,
@@ -195,7 +195,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun playlistContainsSong(
          playlistId: String,
-@@ -553,17 +567,17 @@ class ProxyMusicService(
+@@ -557,17 +571,17 @@ class ProxyMusicService(
              "playlistContainsSong",
              PlaylistContainsSongRequest(playlistId, videoId, allowOfflineFallback),
              playlistId = playlistId,
@@ -216,7 +216,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun startRadioQueue(
          videoId: String,
-@@ -585,10 +599,10 @@ class ProxyMusicService(
+@@ -589,10 +603,10 @@ class ProxyMusicService(
          post("continueRadioQueue", ContinueRadioQueueRequest(continuation))
  
      override suspend fun startArtistRadio(channelId: String): List<SongItem> =
@@ -229,7 +229,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun getMusicVideoCounterpart(
          videoId: String,
-@@ -612,10 +626,10 @@ class ProxyMusicService(
+@@ -616,10 +630,10 @@ class ProxyMusicService(
          ).value
  
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
@@ -242,7 +242,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? =
          nullableRead {
-@@ -633,11 +647,15 @@ class ProxyMusicService(
+@@ -637,11 +651,15 @@ class ProxyMusicService(
              ).value
          }
  
@@ -262,7 +262,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
          nullableRead {
-@@ -662,7 +680,7 @@ class ProxyMusicService(
+@@ -666,7 +684,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, LikeVideoRequest>(
              "likeVideo",
              LikeVideoRequest(videoId),
@@ -271,7 +271,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun likeVideos(
          videoIds: List<String>,
-@@ -685,13 +703,13 @@ class ProxyMusicService(
+@@ -689,13 +707,13 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, DislikeVideoRequest>(
              "dislikeVideo",
              DislikeVideoRequest(videoId),
@@ -287,7 +287,7 @@ index 32afaa7b1..e8b523d81 100644
  
      override suspend fun subscribeChannel(
          channelId: String,
-@@ -700,7 +718,7 @@ class ProxyMusicService(
+@@ -704,7 +722,7 @@ class ProxyMusicService(
          post<ValueResponse<Boolean>, SubscribeChannelRequest>(
              "subscribeChannel",
              SubscribeChannelRequest(channelId, subscribe),

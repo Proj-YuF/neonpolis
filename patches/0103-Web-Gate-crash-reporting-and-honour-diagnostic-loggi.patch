@@ -1,4 +1,4 @@
-From 8f274f04228f5acdb5e8c755f2f5f9423d1b7a26 Mon Sep 17 00:00:00 2001
+From 469dd90d23a7945dbad7aa167ee72ed3515f59a3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:16 +0000
 Subject: [PATCH 103/123] [Web] Gate crash reporting and honour diagnostic
@@ -33,10 +33,10 @@ Assisted-By: Meta
  3 files changed, 20 insertions(+), 12 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-index e224a2f0d..b6c7d291f 100644
+index edcc2aee6..d2e93cb36 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-@@ -437,8 +437,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+@@ -460,8 +460,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                  switch(
                      id = "resumeOnBluetoothConnect",
                      title = stringResource(Res.string.resume_on_bluetooth_connect),

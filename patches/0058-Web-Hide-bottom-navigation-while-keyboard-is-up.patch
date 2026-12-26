@@ -1,7 +1,7 @@
-From e8717a86857cf1b2c10ed4eb599a8ff8610a0231 Mon Sep 17 00:00:00 2001
+From a785c73d0681ebc283f23ee206668aa9fc4b1ebb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:07:45 +0000
-Subject: [PATCH] [Web] Hide bottom navigation while keyboard is up
+Subject: [PATCH 058/123] [Web] Hide bottom navigation while keyboard is up
 
 Android runs edge-to-edge with adjustResize: text screens pad by the IME inset and the mini player hides at compact height while the keyboard is up. The web shell now matches. A common rememberImeBottomInset reads WindowInsets.ime off-web; on web the VirtualKeyboard API overlays content and geometrychange reports its height, with a visualViewport fallback for Safari and Firefox. MobileApp hides the bottom navigation bar while the keyboard is up, collapses the mini player slot at compact height, and pads content by the inset where the keyboard overlays it.
 
@@ -19,13 +19,13 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index b425ab315..9e7e3c333 100644
+index 93194d279..5b17fa8b5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -252,6 +252,12 @@ import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
+@@ -255,6 +255,12 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
+ import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
  import com.metrolist.shared.ui.menu.settingsPage
  import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
- <<<<<<< HEAD
 +import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
 +import com.metrolist.shared.ui.navigation.LocalImeBottomInset
 +import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
@@ -35,7 +35,7 @@ index b425ab315..9e7e3c333 100644
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
  import com.metrolist.shared.ui.navigation.LocalContentObscured
-@@ -947,7 +953,11 @@ fun MobileApp(
+@@ -960,7 +966,11 @@ fun MobileApp(
              val deviceState by manager.state.collectAsState()
              DeviceConnectPairingHost(deviceState, manager::approvePairing, manager::rejectPairing)
          }
@@ -47,7 +47,7 @@ index b425ab315..9e7e3c333 100644
              LocalNavigationContainerState provides containers,
              LocalPlaybackController provides playbackController,
              LocalContentObscured provides
-@@ -965,11 +975,12 @@ fun MobileApp(
+@@ -978,11 +988,12 @@ fun MobileApp(
                  items = navigationItems,
                  selectedKey = selectedTab,
                  onSelect = ::selectTab,
@@ -61,7 +61,7 @@ index b425ab315..9e7e3c333 100644
                  navigationItemVerticalArrangement = Arrangement.Center,
                  containerColor = MaterialTheme.colorScheme.surface,
              ) {
-@@ -1110,7 +1121,9 @@ fun MobileApp(
+@@ -1123,7 +1134,9 @@ fun MobileApp(
                      },
                      bottomBar = {
                          // The floating bar's height sits under the mini player slot; lists scroll behind both.

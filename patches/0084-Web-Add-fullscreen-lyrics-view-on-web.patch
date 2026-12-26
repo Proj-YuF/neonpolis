@@ -1,7 +1,7 @@
-From aabe6053eb146709fc3f473d81a43a1ddb369a7c Mon Sep 17 00:00:00 2001
+From 847121533b728885d2c1d876e1263d29f7dc7cb8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:52:03 +0000
-Subject: [PATCH] [Web] Add fullscreen lyrics view on web
+Subject: [PATCH 084/123] [Web] Add fullscreen lyrics view on web
 
 Expanded lyrics were fullscreen only inside the app: the
 browser chrome stayed, wide windows had no landscape
@@ -42,10 +42,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 228b6520e..bf9ab9f14 100644
+index e515638e0..47607e223 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2517,6 +2517,11 @@ fun MobileApp(
+@@ -2538,6 +2538,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -75,10 +75,10 @@ index 000000000..018ccc628
 +    onExit: () -> Unit,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index c4dd3f90d..b9ed0b2f7 100644
+index 07d0059da..07c62ca16 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1698,6 +1698,14 @@ fun PlayerScreen(
+@@ -1692,6 +1692,14 @@ fun PlayerScreen(
                      viewModel.setLyricsExpanded(false)
                  }
              }

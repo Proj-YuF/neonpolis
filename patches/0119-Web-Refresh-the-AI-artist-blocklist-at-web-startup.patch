@@ -1,4 +1,4 @@
-From bda4570a34c573cde22d6d1e523e40ab1af457c4 Mon Sep 17 00:00:00 2001
+From 8eb079de820e2b06df16cca53a6cf038f75b5260 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:24 +0000
 Subject: [PATCH 119/123] [Web] Refresh the AI artist blocklist at web startup
@@ -22,7 +22,7 @@ Assisted-By: Meta
  1 file changed, 3 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e7b011994..71517576b 100644
+index b5cf2c302..1a08e5cad 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -227,9 +227,6 @@ private external fun installPromptState(): Int

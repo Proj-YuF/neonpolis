@@ -1,7 +1,7 @@
-From 04a06785c36948ed090a78c6ad826b4306252862 Mon Sep 17 00:00:00 2001
+From 84eae5ea46ef22e50fdea0cf83a105190506d39e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:33 +0000
-Subject: [PATCH] [Web] Consume browser safe-area insets inside the
+Subject: [PATCH 068/123] [Web] Consume browser safe-area insets inside the
  canvas
 
 Compose Multiplatform 1.13 can feed the CSS safe-area
@@ -110,10 +110,10 @@ index cd17a37d1..75cb94428 100644
                          state.isDragging = false
                          if (!completed) state.resumeAnimation()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 45f54dca4..fd45dcecb 100644
+index c6ae24637..ff766d5de 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -1219,6 +1219,16 @@ fun MobileApp(
+@@ -1232,6 +1232,16 @@ fun MobileApp(
                                          } else {
                                              Modifier
                                          },
@@ -159,7 +159,7 @@ index e13ccc3e3..ba40055e1 100644
                      .padding(contentPadding)
                      .padding(bottom = bottomInset),
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index a5bf2e929..0b70b0102 100644
+index 1a53b6529..da48dae5f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -337,6 +337,13 @@ fun main() {

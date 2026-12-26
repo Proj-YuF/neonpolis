@@ -1,7 +1,7 @@
-From 13a70ca1a94dc3d466e78f6b8c4c7afc87006380 Mon Sep 17 00:00:00 2001
+From 9da2e9efd85ff20efe4b78d191be489ba4822ae4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:32:48 +0000
-Subject: [PATCH] [Web] Bundle Google Sans Flex as the web default font
+Subject: [PATCH 081/123] [Web] Bundle Google Sans Flex as the web default font
 
 The web host rendered typography in the platform default
 family, and the Fonts settings page only offered custom
@@ -64,10 +64,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/fonts/OFL.txt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index f1d3cdafd..54cb997fd 100644
+index 25f30aabc..aadea6e91 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -1134,6 +1134,12 @@
+@@ -1156,6 +1156,12 @@
      <!-- Translators: Option or section label for google sans in the font settings. -->
      <string name="app_font_google_sans" translatable="false">Google Sans</string>
      <!-- Translators: Font family name shown in the font settings. -->
@@ -81,7 +81,7 @@ index f1d3cdafd..54cb997fd 100644
      <!-- Translators: Font family name shown in the font settings. -->
      <string name="app_font_maple_mono" translatable="false">Maple Mono</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-index 102d1b83a..6d209a403 100644
+index 9f8e654e2..dd9f7c0e4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
 @@ -67,6 +67,8 @@ val DensityScaleKey = "density_scale_factor"
@@ -94,7 +94,7 @@ index 102d1b83a..6d209a403 100644
  val FloatingNavBarKey = "floatingNavBar"
  val FloatingTopBarKey = "floatingTopBar"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
-index 0dd90af65..490366152 100644
+index a38f36583..7893c9421 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/SettingEnums.kt
 @@ -14,6 +14,19 @@ enum class ThemeMode {
@@ -118,10 +118,10 @@ index 0dd90af65..490366152 100644
      NOTHING,
      CONTINUE,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 4f3e75bf7..91c362ed9 100644
+index c4160416c..21a84db8c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -264,6 +264,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
+@@ -269,6 +269,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
  import com.metrolist.shared.constants.VarispeedKey
  import com.metrolist.shared.constants.VideoViewerVisibleKey
  import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -129,7 +129,7 @@ index 4f3e75bf7..91c362ed9 100644
  import com.metrolist.shared.constants.WrappedCardDismissedYearKey
  import com.metrolist.shared.constants.WrappedCardV141ResetKey
  import com.metrolist.shared.constants.YouTubeCanvasQualityKey
-@@ -420,6 +421,7 @@ class Settings(
+@@ -425,6 +426,7 @@ class Settings(
      var matugenTheme by preference(MatugenThemeKey, false)
  
      var appFont by preference(FontOption.SYSTEM)

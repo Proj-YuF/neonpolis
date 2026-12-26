@@ -1,7 +1,7 @@
-From 9338c6feb839aae5b3543c2a3a095fefd94a1346 Mon Sep 17 00:00:00 2001
+From d05ac29a3d8a323efd8eb76b80d6997531ee1e2e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:16 +0000
-Subject: [PATCH] [Proxy] Carry podcasts over the proxy
+Subject: [PATCH 021/123] [Proxy] Carry podcasts over the proxy
 
 Podcast pages never loaded on web. Search, home, and the
 library all surface podcasts, and the podcast route exists,
@@ -466,7 +466,7 @@ index 6ae0a7353..31f5d382f 100644
 +typealias SetEpisodeSavedResponse = ValueResponse<String>
 +typealias GetNewPodcastEpisodesResponse = List<SongItem>
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index dc169b113..0f65322cd 100644
+index a36f8f549..0ffcff44f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -508,7 +508,7 @@ index dc169b113..0f65322cd 100644
  import com.metrolist.shared.api.proxy.StartArtistRadioRequest
  import com.metrolist.shared.api.proxy.StartRadioQueueRequest
  import com.metrolist.shared.api.proxy.StartRadioRequest
-@@ -103,7 +113,6 @@ import kotlinx.coroutines.SupervisorJob
+@@ -105,7 +115,6 @@ import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.MutableStateFlow
@@ -516,7 +516,7 @@ index dc169b113..0f65322cd 100644
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
-@@ -958,54 +967,133 @@ class ProxyMusicService(
+@@ -962,54 +971,133 @@ class ProxyMusicService(
          onUpdate: (List<SongItem>) -> Unit,
      ): List<SongItem>? = null
  

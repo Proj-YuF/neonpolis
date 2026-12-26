@@ -1,4 +1,4 @@
-From 14ad4ce3f1421e019b63429af56a4901870a5735 Mon Sep 17 00:00:00 2001
+From c7fe17bf61065bff582473a7ea1e8870c7b345d6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:46 +0000
 Subject: [PATCH 098/123] [Web] Route desktop form factor to desktop UI
@@ -10,19 +10,42 @@ and database in Main.
 
 Assisted-By: Meta
 ---
- .../com/metrolist/desktop/ui/DesktopRoot.kt   | 251 ++++++++++++++++++
+ .../desktop/storage/SongCacheManager.kt       |   4 +-
+ .../com/metrolist/desktop/ui/DesktopRoot.kt   | 250 ++++++++++++++++++
  .../kotlin/com/metrolist/web/Main.kt          | 122 +++++----
  .../metrolist/web/WindowControlsOverlay.kt    |  62 +++++
- 3 files changed, 385 insertions(+), 50 deletions(-)
+ 4 files changed, 386 insertions(+), 52 deletions(-)
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
 
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
+index d49626cbb..affd06a94 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
+@@ -27,7 +27,7 @@ import com.metrolist.shared.playback.ffmpeg.CapturedPlaybackStream
+ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
+ import com.metrolist.shared.playback.playbackAudioQuality
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
++import com.metrolist.shared.state.GlobalInnerTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.storage.audioCacheBudget
+ import com.metrolist.shared.utils.PortableMode
+@@ -516,7 +516,7 @@ object SongCacheManager {
+     internal fun mixCapture(songId: String) =
+         getSessionPreCachedResource(
+             songId,
+-            sessionFingerprint = GlobalYouTube.innerTube.sessionSnapshot().playbackSessionIdentityFingerprint(),
++            sessionFingerprint = GlobalInnerTube.instance.sessionSnapshot().playbackSessionIdentityFingerprint(),
+         )
+ 
+     fun getSessionPreCachedResource(
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
 new file mode 100644
-index 000000000..09b562414
+index 000000000..c864af369
 --- /dev/null
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,250 @@
 +package com.metrolist.desktop.ui
 +
 +import androidx.compose.animation.core.MutableTransitionState
@@ -242,7 +265,6 @@ index 000000000..09b562414
 +                    seedColor = UiState.seedColor,
 +                    toggleFullscreen = toggleFullscreen,
 +                    onBackgroundFocusChanged = {},
-+                    onFocus = { requestFocus() },
 +                )
 +            }
 +            if (UiState.isRefreshingApp) {
@@ -275,7 +297,7 @@ index 000000000..09b562414
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e27c99da8..71517576b 100644
+index 2df6c543f..1a08e5cad 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -449,7 +471,7 @@ index e27c99da8..71517576b 100644
          database = database,
          playbackController = playbackController,
          listenTogetherManager = listenTogetherManager,
-@@ -596,7 +626,7 @@ private fun WebApp() {
+@@ -597,7 +627,7 @@ private fun WebApp() {
          },
          rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
          touchExplorationEnabled = false,
@@ -458,7 +480,7 @@ index e27c99da8..71517576b 100644
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
          systemLanguage = languageTag.substringBefore('-'),
          contentLanguageChoices = languageChoices,
-@@ -612,20 +642,8 @@ private fun WebApp() {
+@@ -613,20 +643,8 @@ private fun WebApp() {
              }.getOrDefault(emptyList())
              downloadSongs(database, songs)
          },
@@ -479,7 +501,7 @@ index e27c99da8..71517576b 100644
          topBarActions = { onOpenDownloads ->
              WebDownloadIndicator(onOpenDownloads)
          },
-@@ -658,10 +676,6 @@ private fun WebApp() {
+@@ -659,10 +677,6 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -490,7 +512,7 @@ index e27c99da8..71517576b 100644
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage(database)
                  else -> {}
              }
-@@ -681,3 +695,11 @@ private fun WebApp() {
+@@ -682,3 +696,11 @@ private fun WebApp() {
      )
      }
  }

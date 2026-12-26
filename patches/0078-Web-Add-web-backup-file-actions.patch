@@ -1,7 +1,7 @@
-From 43a9147b9457fc7899011eb0be161d233f98cfb2 Mon Sep 17 00:00:00 2001
+From 033df41ff4109f0dfab8885b9d1f8d958ad17680 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH] [Web] Add web backup file actions
+Subject: [PATCH 078/123] [Web] Add web backup file actions
 
 The web backup page was a reimplementation that kept only
 create and restore. Android's screen also shares the
@@ -53,9 +53,9 @@ Assisted-By: Meta
  .../com/metrolist/shared/web/WebFileJs.kt     | 295 +++++++++++++++++-
  .../metrolist/shared/web/WebPlaylistImport.kt | 125 ++++++++
  .../kotlin/com/metrolist/web/Main.kt          |   1 +
- .../com/metrolist/web/WebSettingsPages.kt     | 144 ++++++++-
+ .../com/metrolist/web/WebSettingsPages.kt     | 223 +++++++++----
  .../src/wasmJsMain/resources/sqlite-worker.js |  88 ++----
- 7 files changed, 731 insertions(+), 74 deletions(-)
+ 7 files changed, 756 insertions(+), 128 deletions(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
@@ -710,10 +710,10 @@ index 000000000..a502ee726
 +        Result.failure(ImportException(ImportErrorKey.Generic))
 +    }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 9315e3e12..6a70e20a6 100644
+index 8bd60700c..54ea42a4a 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -572,6 +572,7 @@ private fun WebApp() {
+@@ -573,6 +573,7 @@ private fun WebApp() {
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(onDownloads)
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage()
@@ -722,7 +722,7 @@ index 9315e3e12..6a70e20a6 100644
              }
          },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 3bd7328ff..f6cb9aded 100644
+index 11b51bcc4..63ae00f19 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
@@ -757,15 +757,18 @@ index 3bd7328ff..f6cb9aded 100644
  import com.metrolist.shared.generated.resources.settings_storage_summary
  import com.metrolist.shared.generated.resources.storage
  import com.metrolist.shared.generated.resources.web_storage_database
-@@ -52,6 +56,7 @@ import com.metrolist.shared.generated.resources.web_storage_imported_font
+@@ -52,9 +56,7 @@ import com.metrolist.shared.generated.resources.web_storage_imported_font
  import com.metrolist.shared.generated.resources.web_storage_playlist_covers
  import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.canEdit
+-import com.metrolist.shared.playlist.removeStoredPlaylistCover
+-import com.metrolist.shared.playlist.setStoredPlaylistCover
+-import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 +import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
- import com.metrolist.shared.playlist.removeStoredPlaylistCover
- import com.metrolist.shared.playlist.setStoredPlaylistCover
- import com.metrolist.shared.playlist.uploadStoredPlaylistCover
-@@ -63,7 +68,14 @@ import com.metrolist.shared.ui.components.PopupVisibility
+ import com.metrolist.shared.settings.PortableSettings
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+@@ -63,24 +65,36 @@ import com.metrolist.shared.ui.components.PopupVisibility
  import com.metrolist.shared.ui.settings.BackupRestorePage
  import com.metrolist.shared.ui.settings.BackupRestoreStatus
  import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
@@ -780,7 +783,7 @@ index 3bd7328ff..f6cb9aded 100644
  import com.metrolist.shared.web.WebFileTooLargeException
  import com.metrolist.shared.web.WebStorageUsage
  import com.metrolist.shared.web.clearWebDownloads
-@@ -71,16 +83,24 @@ import com.metrolist.shared.web.deleteWebOpfsFile
+-import com.metrolist.shared.web.deleteWebOpfsFile
  import com.metrolist.shared.web.discardPendingWebRestore
  import com.metrolist.shared.web.downloadWebFile
  import com.metrolist.shared.web.exportWebBackup
@@ -790,10 +793,10 @@ index 3bd7328ff..f6cb9aded 100644
  import com.metrolist.shared.web.pickWebBackup
  import com.metrolist.shared.web.pickWebFile
  import com.metrolist.shared.web.reloadWebPage
+-import com.metrolist.shared.web.webLocationOrigin
 +import com.metrolist.shared.web.shareWebBackup
- import com.metrolist.shared.web.webLocationOrigin
  import com.metrolist.shared.web.webStorageUsage
- import com.metrolist.shared.web.writeWebOpfsFile
+-import com.metrolist.shared.web.writeWebOpfsFile
  import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.CoroutineScope
 +import kotlinx.coroutines.Dispatchers
@@ -805,15 +808,102 @@ index 3bd7328ff..f6cb9aded 100644
  import org.jetbrains.compose.resources.getString
  import org.jetbrains.compose.resources.stringResource
  import org.jetbrains.skia.Bitmap
-@@ -94,6 +114,7 @@ import kotlin.uuid.Uuid
+@@ -89,15 +103,31 @@ import org.jetbrains.skia.EncodedImageFormat
+ import org.jetbrains.skia.Image
+ import org.jetbrains.skia.Rect
+ import org.jetbrains.skia.impl.use
+-import kotlin.uuid.Uuid
+ 
  
  private const val MAX_PLAYLIST_COVER_BYTES = 16L * 1024L * 1024L
  private const val MAX_METRO_EQ_PROFILE_BYTES = 1_000_000L
+-private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
 +private const val MAX_PLAYLIST_IMPORT_BYTES = 16L * 1024L * 1024L
- private const val PLAYLIST_COVER_PREFIX = "/playlist-covers/"
  
  private val backupJson = Json { ignoreUnknownKeys = true }
-@@ -330,12 +351,35 @@ private fun StorageUsageRow(
+ 
++fun exportPlaylistWeb(
++    title: String,
++    format: com.metrolist.shared.utils.CollectionExportFormat,
++    songs: List<com.metrolist.shared.model.SongItem>,
++): Boolean =
++    runCatching {
++        val stem =
++            title
++                .map { if (it.isISOControl() || it in "\\/:*?\"<>|") '_' else it }
++                .joinToString("")
++                .trim()
++                .trim('.')
++                .ifEmpty { "playlist" }
++        downloadWebFile("$stem.${format.extension}", format.mimeType, format.render(songs).encodeToByteArray())
++        true
++    }.getOrDefault(false)
++
+ fun exportStatisticsImage(image: ImageBitmap): Boolean =
+     runCatching {
+         val bytes =
+@@ -144,52 +174,14 @@ suspend fun savePlaylistCover(
+     bytes: ByteArray?,
+     uploadToYouTube: Boolean,
+ ): Result<Unit> =
+-    try {
+-        val repository = GlobalYouTubeRepository.instance
+-        val previousCover =
+-            database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl ?: playlist.customThumbnail
+-        if (uploadToYouTube) {
+-            check(!playlist.isLocal && playlist.canEdit && repository.canManagePlaylists())
+-            if (bytes == null) {
+-                val _ =
+-                    removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = true)
+-                        .getOrThrow()
+-            } else {
+-                val _ = uploadStoredPlaylistCover(database, repository, playlist.id, bytes, playlist).getOrThrow()
+-            }
+-            if (database.dao().findPlaylistEntity(playlist.id)?.customThumbnailUrl != previousCover) {
+-                deleteLocalCover(previousCover)
+-            }
+-        } else if (bytes == null) {
+-            val _ =
+-                removeStoredPlaylistCover(database, repository, playlist.id, playlist, removeFromYouTube = false)
+-                    .getOrThrow()
+-            deleteLocalCover(previousCover)
+-        } else {
+-            val fileName = "${Uuid.random()}.jpg"
+-            check(writeWebOpfsFile("playlist_covers/$fileName", bytes)) { "Could not store playlist cover" }
+-            try {
+-                val coverUrl = webLocationOrigin() + PLAYLIST_COVER_PREFIX + fileName
+-                setStoredPlaylistCover(database, playlist.id, coverUrl, playlist)
+-                    .getOrThrow()
+-            } catch (error: Throwable) {
+-                val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
+-                throw error
+-            }
+-            if (previousCover?.substringAfter(PLAYLIST_COVER_PREFIX) != fileName) deleteLocalCover(previousCover)
+-        }
+-        Result.success(Unit)
+-    } catch (error: CancellationException) {
+-        throw error
+-    } catch (error: Exception) {
+-        Result.failure(error)
+-    }
+-
+-private suspend fun deleteLocalCover(coverUrl: String?) {
+-    val fileName = coverUrl?.substringAfter(PLAYLIST_COVER_PREFIX, "")?.takeIf { it.isNotEmpty() } ?: return
+-    if (fileName.isBlank() || '/' in fileName || ".." in fileName) return
+-    val _ = runCatching { deleteWebOpfsFile("playlist_covers/$fileName") }
+-}
++    com.metrolist.shared.playlist.savePlaylistCover(
++        database,
++        GlobalYouTubeRepository.instance,
++        java.io.File(""),
++        playlist,
++        bytes,
++        uploadToYouTube,
++    )
+ 
+ @Composable
+ fun rememberWebMetroEqProfilePicker(onPicked: (fileName: String, content: String) -> Unit): () -> Unit {
+@@ -329,12 +321,35 @@ private fun StorageUsageRow(
      }
  }
  
@@ -850,7 +940,7 @@ index 3bd7328ff..f6cb9aded 100644
  
      fun exportBackup() {
          if (busy) return
-@@ -344,17 +388,7 @@ fun WebBackupRestoreSettingsPage() {
+@@ -343,17 +358,7 @@ fun WebBackupRestoreSettingsPage() {
          status = BackupRestoreStatus.BUSY
          scope.launch {
              try {
@@ -869,7 +959,7 @@ index 3bd7328ff..f6cb9aded 100644
                  status =
                      if (exportWebBackup(fileName, manifest, settingsBytes)) {
                          BackupRestoreStatus.BACKUP_CREATED
-@@ -372,6 +406,60 @@ fun WebBackupRestoreSettingsPage() {
+@@ -371,6 +376,60 @@ fun WebBackupRestoreSettingsPage() {
          }
      }
  
@@ -930,7 +1020,7 @@ index 3bd7328ff..f6cb9aded 100644
      fun importBackup() {
          if (busy) return
          busy = true
-@@ -447,12 +535,44 @@ fun WebBackupRestoreSettingsPage() {
+@@ -446,12 +505,44 @@ fun WebBackupRestoreSettingsPage() {
              .verticalScroll(rememberScrollState())
              .padding(bottom = LocalSettingsPageBottomPadding.current),
      ) {
@@ -944,7 +1034,7 @@ index 3bd7328ff..f6cb9aded 100644
              failure = failure,
              showAutoBackup = false,
 +            foreignImportStatus = foreignImportStatus,
-         )
++        )
 +        Text(
 +            stringResource(Res.string.playlist_imports_title),
 +            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
@@ -953,7 +1043,7 @@ index 3bd7328ff..f6cb9aded 100644
 +        )
 +        PlaylistImportProviderRows(enabled = !busy && activeImport?.isRunning != true) { selected -> importerProvider = selected }
 +
-     }
++    }
 +    importerProvider?.let { provider ->
 +        WebPlaylistImportSettings(
 +            database = database,
@@ -971,8 +1061,8 @@ index 3bd7328ff..f6cb9aded 100644
 +                if (isProviderPlaylistLink(input)) parseProviderPlaylistViaProxy(input, fallbackTitles)
 +                else manager.prepareFromInput(input, fallbackTitles, onProgress)
 +            },
-+        )
-+    }
+         )
+     }
 +
  }
 diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js

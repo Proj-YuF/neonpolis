@@ -1,7 +1,7 @@
-From 87f7c7df3f355a82702648b56308c7d351acdd67 Mon Sep 17 00:00:00 2001
+From 44c999a40e1eaa99f80bba7030d4ad3cf48eaadd Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH] [Web] Add wasmJs target and proxy contract
+Subject: [PATCH 008/123] [Web] Add wasmJs target and proxy contract
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -58,10 +58,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 2405d2edc..ab73e80f4 100644
+index 3b959ef8f..2c8061a93 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
-@@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+@@ -145,6 +145,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
  sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
  sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.8.0-rc01" }
  ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
@@ -70,7 +70,7 @@ index 2405d2edc..ab73e80f4 100644
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 1102bc22d..581b86205 100644
+index 6803695fa..05b5e9d25 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -352,6 +352,10 @@ kotlin {
@@ -84,8 +84,8 @@ index 1102bc22d..581b86205 100644
      listOf(
          iosArm64(),
          iosSimulatorArm64(),
-@@ -500,10 +504,9 @@ kotlin {
-                 implementation(libs.media3.okhttp)
+@@ -510,10 +514,9 @@ kotlin {
+                 implementation(project(":opusDecoder"))
              }
          }
 -        // Desktop and iOS both render through Skia.
@@ -96,7 +96,7 @@ index 1102bc22d..581b86205 100644
              }
          getByName("desktopMain") {
              dependsOn(jvmSharedMain)
-@@ -533,6 +536,7 @@ kotlin {
+@@ -543,6 +546,7 @@ kotlin {
          }
          getByName("iosMain") {
              dependsOn(skikoMain)
@@ -104,7 +104,7 @@ index 1102bc22d..581b86205 100644
              dependencies {
                  implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
                      exclude(group = "org.jetbrains.skiko", module = "skiko")
-@@ -542,6 +546,16 @@ kotlin {
+@@ -552,6 +556,16 @@ kotlin {
                  implementation("no.synth:kmp-zip:3.0.0")
              }
          }
@@ -121,7 +121,7 @@ index 1102bc22d..581b86205 100644
      }
  
      targets.all {
-@@ -868,11 +882,6 @@ val generateBuildConfig =
+@@ -878,11 +892,6 @@ val generateBuildConfig =
                  """
                  package com.metrolist.shared
  
@@ -133,7 +133,7 @@ index 1102bc22d..581b86205 100644
                  object BuildConfig {
                      const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                      const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
-@@ -901,6 +910,7 @@ dependencies {
+@@ -911,6 +920,7 @@ dependencies {
      add("kspDesktop", libs.room.compiler)
      add("kspIosArm64", libs.room.compiler)
      add("kspIosSimulatorArm64", libs.room.compiler)

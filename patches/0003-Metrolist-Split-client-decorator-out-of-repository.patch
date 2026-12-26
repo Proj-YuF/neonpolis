@@ -1,7 +1,7 @@
-From 7240cec9bfc2a3098d51d4974523753d35d9c8ed Mon Sep 17 00:00:00 2001
+From d9c8c782867e5ea76580a70fa668862a35415b8f Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:22:09 +0000
-Subject: [PATCH] [Metrolist] Split client decorator out of repository
+Subject: [PATCH 003/123] [Metrolist] Split client decorator out of repository
 
 The repository mixes remote calls with offline database
 fallback, blocked-content filtering, and settings reads. A
@@ -56,10 +56,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/jvmSharedMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-index 033612009..a8197334f 100644
+index 4d699a17c..af3111e9d 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-@@ -2577,7 +2577,7 @@ object PlayerState {
+@@ -2629,7 +2629,7 @@ object PlayerState {
              sessionReady.await()
              PlaybackNetworkStateStore.state.first { it.connected }
              // Audio that starts without a PO token would only load the token browser to take memory.
@@ -381,18 +381,18 @@ index 000000000..ba660fd86
 +/** Creates a bare direct service for a candidate session. */
 +internal expect fun createCandidateMusicService(innerTube: InnerTube): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index 7f0616328..a6cb34030 100644
+index ce9498fac..ab618a2d2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -24,6 +24,7 @@ import com.metrolist.shared.model.SearchSuggestions
- import com.metrolist.shared.model.SearchSummaryPage
+@@ -26,6 +26,7 @@ import com.metrolist.shared.model.SearchSummaryPage
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.utils.PlaylistInvite
 +import com.metrolist.shared.youtube.playback.AudioQuality
  import io.ktor.utils.io.ByteReadChannel
  import kotlinx.coroutines.flow.Flow
  
-@@ -103,6 +104,7 @@ interface MusicService {
+@@ -107,6 +108,7 @@ interface MusicService {
      suspend fun getPlaylistPageData(
          playlistId: String,
          applyContentFilters: Boolean = true,
@@ -400,7 +400,7 @@ index 7f0616328..a6cb34030 100644
          removeUnavailablePlaylistOnNotFound: Boolean = true,
      ): PlaylistPage
  
-@@ -231,6 +233,8 @@ interface MusicService {
+@@ -235,6 +237,8 @@ interface MusicService {
  
      fun sessionState(): SessionState
  
@@ -646,7 +646,7 @@ index 17dc6fda1..a514db08c 100644
      private val lock = SynchronizedObject()
      private val entries = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Entry>()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 66bd2dc6b..50233f3e2 100644
+index 4064cf45e..d0294633a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -50,10 +50,7 @@ import com.metrolist.shared.db.entities.toSongItem
@@ -660,7 +660,7 @@ index 66bd2dc6b..50233f3e2 100644
  import com.metrolist.shared.db.storeAlbumPage
  import com.metrolist.shared.db.syncYouTubeHistory
  import com.metrolist.shared.generated.resources.Res
-@@ -102,12 +99,15 @@ import com.metrolist.shared.playlist.playlistAddMutex
+@@ -103,13 +100,16 @@ import com.metrolist.shared.playlist.playlistAddMutex
  import com.metrolist.shared.playlist.playlistMutation
  import com.metrolist.shared.playlist.reconcilePlaylistAttempts
  import com.metrolist.shared.settings.BlockedContent
@@ -668,6 +668,7 @@ index 66bd2dc6b..50233f3e2 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
+ import com.metrolist.shared.utils.PlaylistInvite
  import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
  import com.metrolist.shared.youtube.logging.YtLogger
 +import com.metrolist.shared.youtube.playback.AudioQuality
@@ -677,7 +678,7 @@ index 66bd2dc6b..50233f3e2 100644
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-@@ -152,146 +152,9 @@ import kotlinx.serialization.json.jsonObject
+@@ -153,146 +153,9 @@ import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
  
@@ -1019,7 +1020,7 @@ index 66bd2dc6b..50233f3e2 100644
          } catch (e: CancellationException) {
              throw e
          } catch (e: Exception) {
-@@ -2972,14 +2761,14 @@ class YouTubeRepository(
+@@ -2982,14 +2771,14 @@ class YouTubeRepository(
      }
  
      override suspend fun startRadio(videoId: String): List<SongItem> =
@@ -1036,7 +1037,7 @@ index 66bd2dc6b..50233f3e2 100644
              return startRadioQueue(videoId, playlistId = mixPlaylistId)
          }
  
-@@ -3009,7 +2798,7 @@ class YouTubeRepository(
+@@ -3019,7 +2808,7 @@ class YouTubeRepository(
                  firstPage
              }
          requireCurrentSession(session)
@@ -1045,7 +1046,7 @@ index 66bd2dc6b..50233f3e2 100644
      }
  
      override suspend fun startRadioQueue(
-@@ -3018,19 +2807,12 @@ class YouTubeRepository(
+@@ -3028,19 +2817,12 @@ class YouTubeRepository(
          params: String?,
      ): RadioQueuePage {
          val page = parseRadioQueueResponse(nextResponse(videoId, playlistId, params))
@@ -1067,7 +1068,7 @@ index 66bd2dc6b..50233f3e2 100644
      }
  
      override suspend fun getMusicVideoCounterpart(
-@@ -3066,7 +2848,7 @@ class YouTubeRepository(
+@@ -3076,7 +2858,7 @@ class YouTubeRepository(
                      params = endpoint["params"]?.jsonPrimitive?.contentOrNull,
                  )
              requireCurrentSession(session)
@@ -1076,7 +1077,7 @@ index 66bd2dc6b..50233f3e2 100644
          } catch (e: CancellationException) {
              throw e
          } catch (_: Exception) {
-@@ -3335,23 +3117,6 @@ class YouTubeRepository(
+@@ -3345,23 +3127,6 @@ class YouTubeRepository(
          }
  }
  
@@ -1100,7 +1101,7 @@ index 66bd2dc6b..50233f3e2 100644
  internal fun PlaylistItem.isUserPlaylist(): Boolean =
      !id.equals("LM", ignoreCase = true) &&
          !id.equals("VLLM", ignoreCase = true) &&
-@@ -3360,20 +3125,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3370,20 +3135,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  
@@ -1145,7 +1146,7 @@ index b40fdcc8d..d3ee51fa7 100644
      // account_menu rejects raw system locale extensions with HTTP 400; use the resolved content locale.
      internal fun candidateInnerTube(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index 81ac40416..f5ed3fa03 100644
+index 6888903bd..3f37d32bf 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -7,9 +7,8 @@ import com.metrolist.innertubex.models.YouTubeLocale
@@ -1183,8 +1184,8 @@ index 81ac40416..f5ed3fa03 100644
 -        YouTubeRepository(
 +        createDirectMusicService(
              innerTube,
-             ::currentStreamResolver,
              databaseProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() },
+             offlineSongAvailabilityProvider = { KoinPlatform.getKoinOrNull()?.getOrNull<OfflineSongAvailability>() },
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/api/DirectMusicService.kt
 new file mode 100644
 index 000000000..68bdafda8

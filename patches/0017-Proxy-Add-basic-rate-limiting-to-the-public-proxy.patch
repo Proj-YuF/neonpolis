@@ -1,7 +1,7 @@
-From 4379cd15883ada2047b859798d3778b028fdd207 Mon Sep 17 00:00:00 2001
+From 43381e49517341fa63c2f492df40108e3e929cf1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:12:19 +0000
-Subject: [PATCH] [Proxy] Add basic rate limiting to the public proxy
+Subject: [PATCH 017/123] [Proxy] Add basic rate limiting to the public proxy
 
 The site is public with no access gateway, so basic
 rate limiting in the proxy is the whole access story.
@@ -903,10 +903,10 @@ index 000000000..b43661bd5
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index a73f279fa..e5ecb1375 100644
+index 80615cc58..90eb903a0 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -108,6 +108,7 @@ import kotlinx.coroutines.sync.withLock
+@@ -110,6 +110,7 @@ import kotlinx.coroutines.sync.withLock
  import kotlinx.serialization.json.Json
  import kotlinx.serialization.serializer
  import kotlin.time.Clock
@@ -914,7 +914,7 @@ index a73f279fa..e5ecb1375 100644
  
  class ProxyMusicService(
      initialLocale: MusicLocale =
-@@ -120,6 +121,12 @@ class ProxyMusicService(
+@@ -122,6 +123,12 @@ class ProxyMusicService(
      private val persistCookie: Boolean = true,
  ) : MusicService {
      private var inMemoryCookie: String? = initialCookie?.takeIf(String::isNotBlank)
@@ -927,7 +927,7 @@ index a73f279fa..e5ecb1375 100644
      private val json =
          Json {
              classDiscriminator = "kind"
-@@ -229,6 +236,7 @@ class ProxyMusicService(
+@@ -231,6 +238,7 @@ class ProxyMusicService(
          val response =
              client.post(path) {
                  contentType(ContentType.Application.Json)
@@ -935,7 +935,7 @@ index a73f279fa..e5ecb1375 100644
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
              }
-@@ -1013,6 +1021,8 @@ class ProxyMusicService(
+@@ -1027,6 +1035,8 @@ class ProxyMusicService(
      companion object {
          const val COOKIE_STORAGE_KEY = "metrolist.cookies"
          const val COOKIE_HEADER = "X-Metrolist-Cookie"

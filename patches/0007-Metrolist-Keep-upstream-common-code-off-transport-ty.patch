@@ -1,7 +1,7 @@
-From 3dd1a7e4507f4e7f7c997fe2d5ff4761a371777c Mon Sep 17 00:00:00 2001
+From 9016a575a7707de542a3bf6af9152caadeac2f91 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH] [Metrolist] Keep upstream common code off transport
+Subject: [PATCH 007/123] [Metrolist] Keep upstream common code off transport
  types
 
 Upstream common code reached for the direct repository,
@@ -39,7 +39,7 @@ index 688e79f9d..eb42de4a8 100644
  ) {
      private val importManager = PlaylistImportManager(database, repository)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
-index b5af426d1..fb616d059 100644
+index ab5295dad..ec55c6fed 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 @@ -16,7 +16,6 @@ import coil3.request.ImageResult
@@ -50,7 +50,7 @@ index b5af426d1..fb616d059 100644
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
  import kotlinx.coroutines.CancellationException
-@@ -136,7 +135,7 @@ class ArtworkSizingInterceptor(
+@@ -114,7 +113,7 @@ class ArtworkSizingInterceptor(
          if (result is ErrorResult && connected && request.networkCachePolicy.readEnabled) {
              val status = (result.throwable as? HttpException)?.response?.code
              if (status == 403 || status == 404 || status == 410) {

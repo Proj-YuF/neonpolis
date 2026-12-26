@@ -1,7 +1,7 @@
-From 1e1a417c72478923e9fc77fdd0da4c6312f0fb73 Mon Sep 17 00:00:00 2001
+From cb37dedcddd00c05ac980f0deec7e15b62f864e4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:32:52 +0000
-Subject: [PATCH] [Web] Show web download status in the top app bar
+Subject: [PATCH 049/123] [Web] Show web download status in the top app bar
 
 Web downloads were queue-and-pray: the OPFS range loop
 reported nothing, failures only reached the console, and
@@ -44,10 +44,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 1b82aa905..b631aaadf 100644
+index 836e71c01..2ca3393d6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -382,6 +382,11 @@ fun MobileApp(
+@@ -391,6 +391,11 @@ fun MobileApp(
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
      initialSettingsPage: SettingsPageId? = null,
@@ -59,7 +59,7 @@ index 1b82aa905..b631aaadf 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -987,6 +992,7 @@ fun MobileApp(
+@@ -1001,6 +1006,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -68,7 +68,7 @@ index 1b82aa905..b631aaadf 100644
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 05330b38f..10bce04bb 100644
+index b8372f5f0..afd0996d3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -51,6 +51,13 @@ import com.metrolist.shared.state.SongMetadataState
@@ -85,7 +85,7 @@ index 05330b38f..10bce04bb 100644
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
  import com.metrolist.shared.youtube.extraction.models.toContentHints
-@@ -358,6 +365,13 @@ private fun WebApp() {
+@@ -359,6 +366,13 @@ private fun WebApp() {
          onRemovePlaylistDownloads = { _, ids -> removeDownloads(database, ids) },
          oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
          onRouteFragmentChanged = { fragment ->

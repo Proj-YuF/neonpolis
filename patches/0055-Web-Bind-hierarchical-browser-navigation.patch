@@ -1,7 +1,7 @@
-From 44b02344aa0b0598ee9a6e7d80a8e24fe5689462 Mon Sep 17 00:00:00 2001
+From 4e9d60fc37a5bbc035f1eeb94abf4678a0743dca Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:20:50 +0000
-Subject: [PATCH] [Web] Bind hierarchical browser navigation
+Subject: [PATCH 055/123] [Web] Bind hierarchical browser navigation
 
 Browser Back pops the app hierarchy and Forward does
 not resurrect routes: navigation3-browser hierarchical
@@ -28,10 +28,10 @@ Assisted-By: Meta
  3 files changed, 25 insertions(+)
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index f1d7d8954..3af9b72c5 100644
+index 24f23eaed..6ee2ef386 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
-@@ -80,6 +80,7 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
+@@ -83,6 +83,7 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
  androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationEvent" }
  androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTest" }
  androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
@@ -52,7 +52,7 @@ index f8eeb3f06..51fb703ff 100644
                  implementation(libs.kotlinx.datetime)
                  implementation(libs.kotlinx.serialization.json)
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 026c958cd..0eff151b2 100644
+index 7bbcf2e81..47c36e516 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue

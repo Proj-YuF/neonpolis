@@ -1,7 +1,7 @@
-From ab1b23e9959f2bf4d4b39b0c6813a34fb03701f0 Mon Sep 17 00:00:00 2001
+From 4d38b501e798d81b923b1a6d209ee3c104b76070 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:49:58 +0000
-Subject: [PATCH] [Web] Keep the root history entry on the tab fragment
+Subject: [PATCH 059/123] [Web] Keep the root history entry on the tab fragment
 
 Opening an artist or album notified its fragment before
 the hierarchical navigation binding pushed its current
@@ -23,10 +23,10 @@ Assisted-By: Meta
  2 files changed, 9 insertions(+), 4 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 9e7e3c333..ffbfbfd95 100644
+index 5b17fa8b5..b46c7e288 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -387,7 +387,7 @@ fun MobileApp(
+@@ -396,7 +396,7 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -35,7 +35,7 @@ index 9e7e3c333..ffbfbfd95 100644
      initialSettingsPage: SettingsPageId? = null,
      initialTab: String? = null,
      // Host-supplied top app bar actions, before the
-@@ -567,6 +567,7 @@ fun MobileApp(
+@@ -576,6 +576,7 @@ fun MobileApp(
              } else {
                  (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
              },
@@ -44,7 +44,7 @@ index 9e7e3c333..ffbfbfd95 100644
      }
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ce10b2c47..6b1404764 100644
+index fa8e4d7cc..ebf6359f4 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -144,14 +144,18 @@ private external fun applyServiceWorkerUpdate()
@@ -68,7 +68,7 @@ index ce10b2c47..6b1404764 100644
  
  // Manual URL edits arrive as hashchange without a popstate;
  // Back/Forward produce popstate first, and the navigation
-@@ -458,7 +462,7 @@ private fun WebApp() {
+@@ -459,7 +463,7 @@ private fun WebApp() {
          initialTab = initialTab,
          onRouteFragmentChanged = { fragment, isRoot ->
              routeFragment.value = fragment

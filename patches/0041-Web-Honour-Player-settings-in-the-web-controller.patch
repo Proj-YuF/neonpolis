@@ -1,7 +1,7 @@
-From 37ce9b4dc35aabc75ed1a040c1da9b932fc12237 Mon Sep 17 00:00:00 2001
+From 9581c3b0dbf64a11d24396ef1c6b4c8c29f20441 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:40:20 +0000
-Subject: [PATCH] [Web] Honour Player settings in the web controller
+Subject: [PATCH 041/123] [Web] Honour Player settings in the web controller
 
 The web playback controller read no settings at all, so
 most of the Player page persisted choices nothing acted
@@ -35,7 +35,7 @@ Assisted-By: Meta
  2 files changed, 434 insertions(+), 20 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 951a0d063..65a02cd4b 100644
+index 866da525d..3a45aefa9 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -45,6 +45,7 @@ import com.metrolist.shared.network.createHttpClient

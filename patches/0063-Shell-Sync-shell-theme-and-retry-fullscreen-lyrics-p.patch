@@ -1,7 +1,7 @@
-From 66c6bf0f3628a6e42ebf897f0f1a21060d48b28a Mon Sep 17 00:00:00 2001
+From 684ec439cda8ba412d0daf3969939e27d0a42899 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:02:51 +0000
-Subject: [PATCH] [Shell] Sync shell theme and retry fullscreen lyrics
+Subject: [PATCH 063/123] [Shell] Sync shell theme and retry fullscreen lyrics
  plainly
 
 The web shell (loading skeleton, browser chrome) followed
@@ -44,7 +44,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-index d1e9152ce..3d0e41240 100644
+index 07f26b40f..3ab5cc6f7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 @@ -115,6 +115,8 @@ fun MetrolistTheme(
@@ -56,7 +56,7 @@ index d1e9152ce..3d0e41240 100644
      CompositionLocalProvider(LocalPlayerDarkThemeColorScheme provides darkPlayerColorScheme) {
          IosAppearanceProvider {
              MaterialExpressiveTheme(
-@@ -352,3 +354,9 @@ fun rememberArtworkSeedColor(url: String?): Color? {
+@@ -337,3 +339,9 @@ fun rememberArtworkSeedColor(url: String?): Color? {
      }
      return color
  }

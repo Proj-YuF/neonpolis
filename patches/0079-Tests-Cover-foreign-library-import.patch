@@ -1,7 +1,7 @@
-From e6f7f7ac6c3e20fe939d936035fb6c099942730e Mon Sep 17 00:00:00 2001
+From dc04a9460e5ee98dbf84a44b421070d40096fc14 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH] [Tests] Cover foreign library import
+Subject: [PATCH 079/123] [Tests] Cover foreign library import
 
 Exercise foreign and Prism backup imports against the
 suspend reader, including invalid and partial input.
@@ -13,10 +13,10 @@ Assisted-By: Meta
  2 files changed, 50 insertions(+), 47 deletions(-)
 
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
-index eb8876f0b..c9eb9b7dc 100644
+index e9bab7954..233edb2d5 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/ForeignLibraryImportTest.kt
-@@ -603,7 +603,7 @@ class ForeignLibraryImportTest {
+@@ -621,7 +621,7 @@ class ForeignLibraryImportTest {
      fun rawDatabasesAreStagedAndUnknownFilesAreRejected() {
          val source = sourceDatabase("raw.db", listOf("CREATE TABLE unrelated (id INTEGER)"))
          val staged = source.inputStream().use { stageForeignDatabases(it, directory.resolve("raw").apply { mkdirs() }) }
@@ -25,7 +25,7 @@ index eb8876f0b..c9eb9b7dc 100644
  
          val zip = ByteArrayOutputStream()
          ZipOutputStream(zip).use {
-@@ -632,7 +632,8 @@ class ForeignLibraryImportTest {
+@@ -748,7 +748,8 @@ class ForeignLibraryImportTest {
          return file
      }
  
@@ -33,13 +33,13 @@ index eb8876f0b..c9eb9b7dc 100644
 +    private fun read(file: File): ForeignLibrary =
 +        runBlocking { JdbcSQLiteDriver().open(file.absolutePath).use { it.readForeignLibrary() } }
  
-     private suspend fun withDestination(block: suspend (MusicDatabase) -> Unit) {
-         val database = getDatabaseBuilder(directory.resolve("metrolist.db")).build()
+     private fun at(day: Int) = LocalDateTime(2025, 1, day, 12, 0)
+ 
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
-index a31e6cc58..5914c54e0 100644
+index e045e83af..65b03bf1f 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/backup/PrismBackupImportTest.kt
-@@ -148,55 +148,57 @@ class PrismBackupImportTest {
+@@ -150,55 +150,57 @@ class PrismBackupImportTest {
          }
  
      @Test

@@ -1,7 +1,7 @@
-From d2c173a79a45470af96210bcc202da50eeef7a0e Mon Sep 17 00:00:00 2001
+From 1aac7cb6222ca5556ec301ae6b61d33c70205877 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:17:54 +0000
-Subject: [PATCH] [Shell] Add service worker and OPFS downloads
+Subject: [PATCH 022/123] [Shell] Add service worker and OPFS downloads
 
 The service worker precaches the shell, manifest, and
 icons under a versioned cache, runtime-caches the
@@ -31,7 +31,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sw.js
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 0f6a729d4..2d328914f 100644
+index 402055b6f..97aeb102f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -2,6 +2,7 @@
@@ -156,7 +156,7 @@ index 0f6a729d4..2d328914f 100644
      MobileApp(
          database = database,
          playbackController = playbackController,
-@@ -231,12 +301,17 @@ private fun WebApp() {
+@@ -232,12 +302,17 @@ private fun WebApp() {
          contentLanguageChoices = languageChoices,
          contentCountryChoices = countryChoices,
          appLanguageChoices = languageChoices,
@@ -180,7 +180,7 @@ index 0f6a729d4..2d328914f 100644
          iosSettingsPageContent = { _, _ -> },
          formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
          loginContent = { _, onBack, _, _ ->
-@@ -251,4 +326,15 @@ private fun WebApp() {
+@@ -252,4 +327,15 @@ private fun WebApp() {
              }
          },
      )

@@ -1,7 +1,7 @@
-From 79330f7ee3dea34754813ff551d3bdaeaedee679 Mon Sep 17 00:00:00 2001
+From 6729f2602783f8b7cb87a0912dcc6fda95b48fa7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH] [Web] Add proxy client
+Subject: [PATCH 009/123] [Web] Add proxy client
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 972 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 982 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1031 insertions(+)
+ 4 files changed, 1041 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -89,10 +89,10 @@ index 000000000..18c53813c
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 000000000..be053b642
+index 000000000..3357047b5
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,972 @@
+@@ -0,0 +1,982 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.api
@@ -147,6 +147,8 @@ index 000000000..be053b642
 +import com.metrolist.shared.api.proxy.UnlikeVideoRequest
 +import com.metrolist.shared.api.proxy.ValueResponse
 +import com.metrolist.shared.model.AccountInfo
++import com.metrolist.shared.model.PlaylistSharing
++import com.metrolist.shared.utils.PlaylistInvite
 +import com.metrolist.shared.model.AccountListItem
 +import com.metrolist.shared.model.AlbumItem
 +import com.metrolist.shared.model.AlbumPage
@@ -826,8 +828,6 @@ index 000000000..be053b642
 +            ?.accountKey
 +            ?.takeIf(String::isNotBlank)
 +
-+    override suspend fun getHistory(): List<YouTubeHistoryEntry> = emptyList()
-+
 +    override suspend fun getHistoryResult(): YouTubeHistoryResult = YouTubeHistoryResult(emptyList(), complete = false)
 +
 +    override suspend fun removeHistoryItems(feedbackTokens: List<String>) {
@@ -994,6 +994,16 @@ index 000000000..be053b642
 +    ): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    override suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun playlistSharing(playlistId: String): Result<PlaylistSharing> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun makePlaylistUnlisted(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun createPlaylistInvite(playlistId: String): Result<String> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun stopPlaylistCollaboration(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
++    override suspend fun joinPlaylistCollaboration(invite: PlaylistInvite): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +

@@ -1,7 +1,7 @@
-From e2624bbdd70c245f2ead4e3e947c880706a075da Mon Sep 17 00:00:00 2001
+From 053c3a236ed345a8b5f8664cd0fe1b08ef078b09 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 15:01:22 +0000
-Subject: [PATCH] [Proxy] Fix proxy serialization and static hosting
+Subject: [PATCH 016/123] [Proxy] Fix proxy serialization and static hosting
 
 Live verification found two defects. Search and search
 summary failed with a serialization error: AlbumItem
@@ -109,10 +109,10 @@ index 000000000..aaf599edd
 +    head("{...}") { call.serveStatic(headOnly = true) }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index dd185b242..a73f279fa 100644
+index 15604d5f5..80615cc58 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -122,6 +122,7 @@ class ProxyMusicService(
+@@ -124,6 +124,7 @@ class ProxyMusicService(
      private var inMemoryCookie: String? = initialCookie?.takeIf(String::isNotBlank)
      private val json =
          Json {
