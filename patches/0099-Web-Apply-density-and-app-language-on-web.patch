@@ -1,4 +1,4 @@
-From e6553cbfaf26fa7779ec2cfd238f9a2c3dca7be1 Mon Sep 17 00:00:00 2001
+From c9d068c4e52237a7b640fdbbbb0857e1ec22f530 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:36:35 +0000
 Subject: [PATCH] [Web] Apply density and app language on web
@@ -33,10 +33,10 @@ Assisted-By: Meta
  4 files changed, 110 insertions(+), 26 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index e5d1de863..154979195 100644
+index 65f8a53f9..5041309c6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -326,10 +326,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
+@@ -325,10 +325,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
  import com.metrolist.shared.ui.settings.SharedSettingsHost
  import com.metrolist.shared.ui.settings.SharedSettingsScreen
  import com.metrolist.shared.ui.settings.applyIosAppLanguage

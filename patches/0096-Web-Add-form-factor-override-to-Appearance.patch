@@ -1,4 +1,4 @@
-From 12db76b3e54f4d7d36a4b528750b7057721afd92 Mon Sep 17 00:00:00 2001
+From 47a76b6e9dca48dc731cd9e9237a9e8b1871f78d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:45:13 +0000
 Subject: [PATCH] [Web] Add form factor override to Appearance
@@ -86,10 +86,10 @@ index 91c362ed9..bf6efff1e 100644
      var floatingNavBar by preference(FloatingNavBarKey, false)
      var floatingTopBar by preference(FloatingTopBarKey, false)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index b573afa18..e5d1de863 100644
+index 085fec7e6..65f8a53f9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -277,6 +277,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
+@@ -276,6 +276,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
  import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
  import com.metrolist.shared.ui.navigation.imeOverlaysContent
  import com.metrolist.shared.ui.navigation.rememberImeBottomInset
@@ -97,7 +97,7 @@ index b573afa18..e5d1de863 100644
  import com.metrolist.shared.ui.navigation.resolve
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
-@@ -928,7 +929,7 @@ fun MobileApp(
+@@ -927,7 +928,7 @@ fun MobileApp(
      val miniPlayerFocusRequester = remember { FocusRequester() }
      val adaptiveLayout =
          currentAdaptiveLayout(

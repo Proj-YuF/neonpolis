@@ -1,4 +1,4 @@
-From 87a17de02020fa4e28c0ccafb1d49143ddfd6ae8 Mon Sep 17 00:00:00 2001
+From 9d340d804401f3bea80cabc14a5d5d3a2470a129 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:33 +0000
 Subject: [PATCH] [Web] Consume browser safe-area insets inside the
@@ -110,10 +110,10 @@ index cd17a37d1..75cb94428 100644
                          state.isDragging = false
                          if (!completed) state.resumeAnimation()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index dabdacbab..c7d322b08 100644
+index 45f54dca4..fd45dcecb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -1217,6 +1217,16 @@ fun MobileApp(
+@@ -1219,6 +1219,16 @@ fun MobileApp(
                                          } else {
                                              Modifier
                                          },

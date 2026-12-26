@@ -1,4 +1,4 @@
-From 48e8ebf567b49056da18161778963b2767108f15 Mon Sep 17 00:00:00 2001
+From 07ccb11d233d0954dc334b629bbcd51ee861f383 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:36 +0000
 Subject: [PATCH] [Web] Add Downloads navigation
@@ -41,10 +41,10 @@ Assisted-By: Meta
  3 files changed, 66 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 15d685659..54b330f53 100644
+index b631aaadf..fa644736f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -380,6 +380,16 @@ fun MobileApp(
+@@ -387,6 +387,16 @@ fun MobileApp(
      // built-in ones. The web host puts its downloads
      // indicator here; other hosts leave it empty.
      topBarActions: @Composable () -> Unit = {},
@@ -61,7 +61,7 @@ index 15d685659..54b330f53 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -985,7 +995,7 @@ fun MobileApp(
+@@ -992,7 +1002,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -70,7 +70,7 @@ index 15d685659..54b330f53 100644
                                      if (Settings.shared.devtoolsUnlocked) {
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
-@@ -1442,6 +1452,10 @@ fun MobileApp(
+@@ -1449,6 +1459,10 @@ fun MobileApp(
                                  }
                              }
  
@@ -81,7 +81,7 @@ index 15d685659..54b330f53 100644
                              MobileRoute.History -> {
                                  MobileHistoryScreen(
                                      bottomContentPadding = playerContentPadding,
-@@ -1848,6 +1862,10 @@ fun MobileApp(
+@@ -1855,6 +1869,10 @@ fun MobileApp(
                              is MobileRoute.SongCollection -> {
                                  MobileSongCollectionScreen(
                                      bottomContentPadding = playerContentPadding,
@@ -92,7 +92,7 @@ index 15d685659..54b330f53 100644
                                      onDownload = downloadSongs,
                                      onRemoveDownloads = removeDownloads,
                                      onAddToPlaylist = playlistWorkflow::select,
-@@ -1929,6 +1947,10 @@ fun MobileApp(
+@@ -1936,6 +1954,10 @@ fun MobileApp(
                                  } else if (route.id.isLikedMusicPlaylistId()) {
                                      MobileSongCollectionScreen(
                                          bottomContentPadding = playerContentPadding,

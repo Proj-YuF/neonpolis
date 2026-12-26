@@ -1,4 +1,4 @@
-From 1210052a9e066d07b433804f44ebe441fd41bfee Mon Sep 17 00:00:00 2001
+From 06b6f266b0c706d41f9149432f57e929b1f78520 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:26:47 -0600
 Subject: [PATCH] [Metrolist] Soft ripple for segmented list items
@@ -17,14 +17,15 @@ Assisted-By: Meta
 
 ---
  .../shared/ui/components/SleepTimerDialog.kt  |   2 +-
- .../ui/components/softripple/SoftListItems.kt | 177 ++++++++++++++++++
- 2 files changed, 178 insertions(+), 1 deletion(-)
+ .../ui/components/softripple/SoftListItems.kt | 196 ++++++++++++++++++
+ 2 files changed, 197 insertions(+), 1 deletion(-)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
-index 50cb4e521..b8d55de05 100644
+index b0d1d933e..7fda3a8d5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SleepTimerDialog.kt
-@@ -43,7 +43,7 @@ import com.metrolist.shared.ui.components.softripple.OutlinedButton
+@@ -43,7 +43,7 @@ import androidx.compose.material3.OutlinedButton
  import androidx.compose.material3.ScrollField
  import androidx.compose.material3.ScrollFieldDefaults
  import androidx.compose.material3.ScrollFieldState
@@ -34,21 +35,31 @@ index 50cb4e521..b8d55de05 100644
  import androidx.compose.material3.Text
  import androidx.compose.material3.ToggleButtonShapes
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
-index 389f0c75b..50e6e5246 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
+new file mode 100644
+index 000000000..6d1188dc9
+--- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
-@@ -9,6 +9,7 @@ import androidx.compose.material3.ListItemDefaults
- import androidx.compose.material3.ListItemElevation
- import androidx.compose.material3.ListItemShapes
- import androidx.compose.material3.LocalRippleConfiguration
+@@ -0,0 +1,196 @@
++package com.metrolist.shared.ui.components.softripple
++
++import androidx.compose.foundation.indication
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.material3.ListItemColors
++import androidx.compose.material3.ListItemDefaults
++import androidx.compose.material3.ListItemElevation
++import androidx.compose.material3.ListItemShapes
++import androidx.compose.material3.LocalRippleConfiguration
 +import androidx.compose.material3.SegmentedListItem as M3SegmentedListItem
- import androidx.compose.runtime.Composable
- import androidx.compose.runtime.CompositionLocalProvider
- import androidx.compose.runtime.remember
-@@ -224,3 +225,179 @@ fun ListItem(
-         )
-     }
- }
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import com.metrolist.shared.ui.components.softRippleIndication
++
++
++/** Soft-ripple replacement for Material3 SegmentedListItem. */
 +
 +@Composable
 +fun SegmentedListItem(

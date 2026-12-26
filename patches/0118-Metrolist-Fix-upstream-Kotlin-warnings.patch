@@ -1,4 +1,4 @@
-From bdf829df34135b02db7bdf16286853551748bbe4 Mon Sep 17 00:00:00 2001
+From 6b981240a5f9914d69b52de1ed109b2902c27854 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:30:57 +0000
 Subject: [PATCH] [Metrolist] Fix upstream Kotlin warnings
@@ -78,7 +78,7 @@ index 5b3145a4c..544656ad3 100644
                      }
                  }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
-index 68bc28821..170a36c72 100644
+index 7bf4e957d..e78bd3064 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/Miniplayer.kt
 @@ -229,7 +229,7 @@ fun MiniplayerWindow() {
@@ -151,7 +151,7 @@ index 7aeea803f..3694013d8 100644
  internal suspend fun resolveSongByVideoIdOrFallback(
      videoId: String?,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
-index 305260cb9..946f0d53d 100644
+index 14ca21bee..49457333c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CastDeviceDialog.kt
 @@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
@@ -161,7 +161,7 @@ index 305260cb9..946f0d53d 100644
 +import androidx.compose.material3.rememberSliderState
  import androidx.compose.material3.Surface
  import androidx.compose.material3.Text
- import com.metrolist.shared.ui.components.softripple.TextButton
+ import androidx.compose.material3.TextButton
 @@ -126,10 +127,12 @@ fun CastDeviceDialog(
                      var volume by remember(state.device?.id) { mutableFloatStateOf(state.volume.coerceIn(0f, 1f)) }
                      var adjusting by remember(state.device?.id) { mutableStateOf(false) }
@@ -190,7 +190,7 @@ index fc2c0eae3..2e5bf21db 100755
                              try {
                                  drawContent()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
-index df47e15c0..cd706237e 100644
+index e768f6175..a52a3555e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/crash/CrashScreen.kt
 @@ -142,7 +142,7 @@ fun CrashScreen(
@@ -203,7 +203,7 @@ index df47e15c0..cd706237e 100644
      val onShareLog: (() -> Unit)? = log?.let { { onShare(uploaded?.url ?: it) } }
      val currentShareLabel = if (uploaded == null) shareLabel else stringResource(Res.string.crash_share_link)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
-index b1902d2c4..e0c939753 100644
+index 09fb32a69..760fde6f3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 @@ -1400,7 +1400,7 @@ internal fun LandscapePlayerContent(
@@ -229,7 +229,7 @@ index 4efbe6e85..253249236 100644
                              ImageRequest
                                  .Builder(context)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
-index 511ffec5c..b0a24c2bb 100644
+index 12ccd3ac7..71ef9fbcd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaylistImportSettings.kt
 @@ -77,6 +77,7 @@ import com.metrolist.shared.generated.resources.import_error_no_library_matches

@@ -1,4 +1,4 @@
-From a9bdcac152a9717f9dad3962f4a2e0f1a2693974 Mon Sep 17 00:00:00 2001
+From 4bca4b25d64708225523d2aa01da9efe751863f1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:32:08 +0000
 Subject: [PATCH] [Metrolist] Clone playback stream types into common
@@ -1826,7 +1826,7 @@ index 000000000..282eabd8a
 +
 +actual fun isDevtoolsPlaybackOverride(id: String): Boolean = PlaybackClientCatalog.findDevtoolsOverride(id) != null
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-index 95761f780..4e75c962d 100644
+index 8c299258f..fefbfdb4d 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 @@ -1,15 +1,9 @@
@@ -1853,7 +1853,7 @@ index 95761f780..4e75c962d 100644
  
  /** Whether automatic playback may start with the tokenless visionOS client on this platform. */
  internal expect val playbackStartsTokenless: Boolean
-@@ -376,7 +371,7 @@ class DefaultStreamResolver(
+@@ -377,7 +372,7 @@ class DefaultStreamResolver(
                      PlaybackFailureCategory.PLAYABILITY, PlaybackFailureCategory.UNAVAILABLE -> ClientFailureKind.PLAYABILITY
                      else -> ClientFailureKind.MEDIA_FAILURE
                  },
@@ -1862,7 +1862,7 @@ index 95761f780..4e75c962d 100644
              )
          }
      }
-@@ -389,7 +384,7 @@ class DefaultStreamResolver(
+@@ -390,7 +385,7 @@ class DefaultStreamResolver(
          PlaybackClientCatalog.manifestIdFromProfileId(profileId)?.let { manifestId ->
              clientHealthTracker.recordSuccess(
                  manifestId,
@@ -1871,7 +1871,7 @@ index 95761f780..4e75c962d 100644
              )
          }
      }
-@@ -816,7 +811,8 @@ class DefaultStreamResolver(
+@@ -817,7 +812,8 @@ class DefaultStreamResolver(
  
          val coolingClients =
              if (extractHints.playbackClientOverrideId == null) {
@@ -1881,7 +1881,7 @@ index 95761f780..4e75c962d 100644
              } else {
                  emptySet()
              }
-@@ -842,9 +838,10 @@ class DefaultStreamResolver(
+@@ -843,9 +839,10 @@ class DefaultStreamResolver(
          ): ExtractedStream? =
              try {
                  extractor
@@ -1895,7 +1895,7 @@ index 95761f780..4e75c962d 100644
                  PlaybackClientStats.recordAttempts(error.diagnostics)
                  if (error.reason == StreamResolveException.Reason.NETWORK) throw error
                  lastSelectionFailure = error
-@@ -1304,8 +1301,8 @@ class DefaultStreamResolver(
+@@ -1305,8 +1302,8 @@ class DefaultStreamResolver(
              requireBoundedRange = requireBoundedRange,
              useRangeChunks = useRangeChunks,
              rangeChunkSizeBytes = rangeChunkSizeBytes,

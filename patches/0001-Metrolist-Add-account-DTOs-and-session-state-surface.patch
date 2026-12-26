@@ -1,4 +1,4 @@
-From 0c642301330ad4f3645f68ac9975028c20e82217 Mon Sep 17 00:00:00 2001
+From 6d5a4f80257f21e6fa6818a1713a30c0263475de Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:35:52 +0000
 Subject: [PATCH] [Metrolist] Add account DTOs and session-state
@@ -39,14 +39,14 @@ Assisted-By: Meta
  .../metrolist/shared/state/GlobalYouTube.kt   |  26 +++--
  .../metrolist/shared/ui/TokenLoginScreen.kt   |   2 +-
  .../shared/ui/components/AccountPicker.kt     |  10 +-
- .../metrolist/shared/ui/mobile/MobileApp.kt   |   6 +-
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  13 ++-
  .../shared/viewmodels/HomeViewModel.kt        | 103 ++++++------------
  .../shared/viewmodels/LibraryViewModel.kt     |   7 +-
  .../shared/viewmodels/SearchViewModel.kt      |  25 ++---
  .../shared/ui/TokenLoginParsingTest.kt        |   2 +-
  .../settings/LinuxCredentialRecoveryTest.kt   |  30 ++---
  .../shared/ui/mobile/IosLoginScreen.kt        |  12 +-
- 20 files changed, 267 insertions(+), 175 deletions(-)
+ 20 files changed, 274 insertions(+), 175 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt
@@ -732,10 +732,31 @@ index fe813db70..7be16a870 100644
      onClick: () -> Unit,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index f48553d29..0d5947bab 100644
+index f48553d29..647669575 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -316,6 +316,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -105,6 +105,12 @@ import androidx.compose.ui.platform.LocalFocusManager
+ import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+ import androidx.compose.ui.text.style.TextAlign
++=======
++import androidx.compose.ui.semantics.stateDescription
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.LayoutDirection
++>>>>>>> d026f1de2 (fixup! [Metrolist] Add account DTOs and session-state surface)
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.zIndex
+ import androidx.lifecycle.Lifecycle
+@@ -246,6 +252,7 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
+ import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
+ import com.metrolist.shared.ui.menu.settingsPage
+ import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
++<<<<<<< HEAD
+ import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
+ import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+ import com.metrolist.shared.ui.navigation.LocalContentObscured
+@@ -316,6 +323,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -744,7 +765,7 @@ index f48553d29..0d5947bab 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -334,8 +336,6 @@ import org.jetbrains.compose.resources.painterResource
+@@ -334,8 +343,6 @@ import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.rememberResourceEnvironment
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -753,7 +774,7 @@ index f48553d29..0d5947bab 100644
  
  private data class MobileMenuSelection(
      val item: YTItem,
-@@ -524,7 +524,7 @@ fun MobileApp(
+@@ -524,7 +531,7 @@ fun MobileApp(
      }
      val containers = remember { NavigationContainerState() }
      val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab

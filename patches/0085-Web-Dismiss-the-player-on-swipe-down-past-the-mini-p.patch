@@ -1,4 +1,4 @@
-From 1f081fe684be0d59ef8902516101bae9417c12c2 Mon Sep 17 00:00:00 2001
+From a8fd245e870a700c264621dc6b1265fc4c46a293 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:14:22 +0000
 Subject: [PATCH] [Web] Dismiss the player on swipe down past the mini
@@ -36,12 +36,12 @@ player swipes still skip tracks.
 
 Assisted-By: Meta
 ---
- .../metrolist/shared/ui/mobile/MobileApp.kt   | 37 ++++++++++++++++---
+ .../metrolist/shared/ui/mobile/MobileApp.kt   | 40 +++++++++++++++----
  .../metrolist/web/WebPlaybackController.kt    | 20 +++++++++-
- 2 files changed, 51 insertions(+), 6 deletions(-)
+ 2 files changed, 51 insertions(+), 9 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 0a76a0511..87e6251f1 100644
+index bf9ab9f14..88c2e79ba 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -105,6 +105,9 @@ import androidx.compose.ui.platform.LocalDensity
@@ -52,9 +52,19 @@ index 0a76a0511..87e6251f1 100644
 +import androidx.compose.ui.semantics.customActions
 +import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextAlign
- import androidx.compose.ui.semantics.CustomAccessibilityAction
- import androidx.compose.ui.semantics.customActions
-@@ -164,6 +167,7 @@ import com.metrolist.shared.generated.resources.liked_songs
+ =======
+ import androidx.compose.ui.semantics.stateDescription
+@@ -112,9 +115,6 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.LayoutDirection
+ >>>>>>> d026f1de2 (fixup! [Metrolist] Add account DTOs and session-state surface)
+-import androidx.compose.ui.semantics.CustomAccessibilityAction
+-import androidx.compose.ui.semantics.customActions
+-import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.zIndex
+ import androidx.lifecycle.Lifecycle
+@@ -165,6 +165,7 @@ import com.metrolist.shared.generated.resources.liked_songs
  import com.metrolist.shared.generated.resources.listen_together
  import com.metrolist.shared.generated.resources.loading
  import com.metrolist.shared.generated.resources.logo
@@ -62,7 +72,7 @@ index 0a76a0511..87e6251f1 100644
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab
  import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
  import com.metrolist.shared.generated.resources.offline_mode
-@@ -2432,7 +2436,10 @@ fun MobileApp(
+@@ -2434,7 +2435,10 @@ fun MobileApp(
                                  },
                              collapsedHeaderHeight = miniPlayerHeight,
                              prepareDismissal = {
@@ -74,7 +84,7 @@ index 0a76a0511..87e6251f1 100644
                                      {
                                          // A track change during the swipe makes the stop stale; bring the new track's mini player back.
                                          if (stopDismissedPlayback()) {
-@@ -2441,6 +2448,7 @@ fun MobileApp(
+@@ -2443,6 +2447,7 @@ fun MobileApp(
                                              sheetState.collapseSoft()
                                          }
                                      }
@@ -82,7 +92,7 @@ index 0a76a0511..87e6251f1 100644
                                  }
                              },
                              isCollapsedContentClickable = false,
-@@ -2458,11 +2466,30 @@ fun MobileApp(
+@@ -2460,11 +2465,30 @@ fun MobileApp(
                                  val isArtistSubscribed = rememberArtistSubscription(database, artistId)
                                  val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
                                  val subscriptionError = stringResource(Res.string.error_occurred)

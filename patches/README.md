@@ -23,7 +23,7 @@ Every subject carries exactly one category header:
 - `[Brand]` product identity and labelling
 - `[Tests]` test-only changes
 
-133 patches:
+121 patches:
 
 - `0001-Metrolist-Add-account-DTOs-and-session-state-surface.patch` [Metrolist] Add account DTOs and session-state surface
 - `0002-Metrolist-Extract-MusicService-interface-from-reposi.patch` [Metrolist] Extract MusicService interface from repository
@@ -134,27 +134,15 @@ Every subject carries exactly one category header:
 - `0107-Metrolist-Add-Material-Web-soft-ripple.patch` [Metrolist] Add Material Web soft ripple
 - `0108-Metrolist-Add-Material-Web-focus-ring.patch` [Metrolist] Add Material Web focus ring
 - `0109-Metrolist-Apply-soft-ripple-at-call-sites.patch` [Metrolist] Apply soft ripple at call sites
-- `0110-Metrolist-Add-soft-ripple-overlay-helper.patch` [Metrolist] Add soft ripple overlay helper
-- `0111-Metrolist-Soft-ripple-for-buttons-and-FABs.patch` [Metrolist] Soft ripple for buttons and FABs
-- `0112-Metrolist-Soft-ripple-for-icon-buttons.patch` [Metrolist] Soft ripple for icon buttons
-- `0113-Metrolist-Soft-ripple-for-menus.patch` [Metrolist] Soft ripple for menus
-- `0114-Metrolist-Soft-ripple-for-toggle-buttons-and-chips.patch` [Metrolist] Soft ripple for toggle buttons and chips
-- `0115-Metrolist-Soft-ripple-for-selection-controls.patch` [Metrolist] Soft ripple for selection controls
-- `0116-Metrolist-Soft-ripple-for-cards.patch` [Metrolist] Soft ripple for cards
-- `0117-Metrolist-Soft-ripple-for-list-items-and-rows.patch` [Metrolist] Soft ripple for list items and rows
-- `0118-Metrolist-Soft-ripple-for-navigation.patch` [Metrolist] Soft ripple for navigation
-- `0119-Metrolist-Soft-ripple-for-small-FAB.patch` [Metrolist] Soft ripple for small FAB
-- `0120-Metrolist-Soft-ripple-for-selectable-menu-items.patch` [Metrolist] Soft ripple for selectable menu items
-- `0121-Metrolist-Soft-ripple-for-segmented-list-items.patch` [Metrolist] Soft ripple for segmented list items
-- `0122-Metrolist-Soft-ripple-for-sheets-and-snackbar.patch` [Metrolist] Soft ripple for sheets and snackbar
-- `0123-Metrolist-Outward-focus-ring-for-buttons.patch` [Metrolist] Outward focus ring for buttons
-- `0124-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their exception
-- `0125-Web-Fix-contributor-avatars-and-URL-safe-base64-deco.patch` [Web] Fix contributor avatars and URL-safe base64 decode
-- `0126-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its flow emits
-- `0127-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on web
-- `0128-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
-- `0129-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
-- `0130-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
-- `0131-Metrolist-Fix-upstream-Kotlin-warnings.patch` [Metrolist] Fix upstream Kotlin warnings
-- `0132-Shell-Overlay-keyboard-and-lock-root-touch-acti.patch` [Shell] Overlay keyboard and lock root touch-action
-- `0133-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
+- `0110-Metrolist-Soft-ripple-for-segmented-list-items.patch` [Metrolist] Soft ripple for segmented list items
+- `0111-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their exception
+- `0112-Web-Fix-contributor-avatars-and-URL-safe-base64-deco.patch` [Web] Fix contributor avatars and URL-safe base64 decode
+- `0113-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its flow emits
+- `0114-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on web
+- `0115-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
+- `0116-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
+- `0117-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
+- `0118-Metrolist-Fix-upstream-Kotlin-warnings.patch` [Metrolist] Fix upstream Kotlin warnings
+- `0119-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
+- `0120-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
+- `0121-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation

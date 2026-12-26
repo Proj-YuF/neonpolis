@@ -1,4 +1,4 @@
-From c9c0f92b89ca38e62b1a7e36cacabaf159b54f52 Mon Sep 17 00:00:00 2001
+From 472dbecc2e2ab110665a3768309a7282453f2a1d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
 Subject: [PATCH] [Proxy] Accept supplied PO tokens
@@ -32,18 +32,18 @@ SABR and no InnerTube WASM: collection stays server-side.
 
 Assisted-By: Meta
 ---
- .../com/metrolist/proxy/AttestedPlayback.kt   | 38 ++++++--
+ .../com/metrolist/proxy/AttestedPlayback.kt   | 50 +++++++++--
  .../main/kotlin/com/metrolist/proxy/Main.kt   | 42 ++++++++-
  .../com/metrolist/proxy/PlaybackIdentity.kt   | 16 ++--
  .../kotlin/com/metrolist/proxy/Sessions.kt    | 56 ++++++++++++
  .../proxy/SuppliedPoTokenProvider.kt          | 55 ++++++++++++
  .../proxy/SuppliedPoTokenProviderTest.kt      | 86 +++++++++++++++++++
- 6 files changed, 276 insertions(+), 17 deletions(-)
+ 6 files changed, 288 insertions(+), 17 deletions(-)
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
-index cbbdbd2c9..ede6c7021 100644
+index cbbdbd2c9..bc056f709 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 @@ -1,5 +1,6 @@
@@ -53,7 +53,7 @@ index cbbdbd2c9..ede6c7021 100644
  import com.metrolist.shared.youtube.playback.PlaybackResource
  import io.ktor.http.HttpStatusCode
  import kotlinx.coroutines.CancellationException
-@@ -21,26 +22,43 @@ private sealed interface AttemptOutcome {
+@@ -21,26 +22,55 @@ private sealed interface AttemptOutcome {
  }
  
  /**
@@ -92,7 +92,19 @@ index cbbdbd2c9..ede6c7021 100644
 -        val outcome = attempt(session.playbackIdentity, cookie, media, resolve)
 +        val outcome =
 +            try {
-+                attempt(identity, cookie, media, resolve)
++                // Tokenless first. If that does not resolve to an
++                // attested SABR stream, fall back to the supplied
++                // client-minted PO token path on the same identity.
++                val first = attempt(identity, cookie, media, resolve)
++                if (first is AttemptOutcome.Rejected) {
++                    System.err.println(
++                        "[proxy] tokenless rejected, falling back to supplied PO tokens video=$videoId",
++                    )
++                    identity.streamResolver.allowTokenlessStart = false
++                    attempt(identity, cookie, media, resolve)
++                } else {
++                    first
++                }
 +            } finally {
 +                session.retireSuppliedIdentity(identity)
 +            }
@@ -104,7 +116,7 @@ index cbbdbd2c9..ede6c7021 100644
                          "elapsedMs=${System.currentTimeMillis() - startedMs}",
                  )
                  outcome.stream
-@@ -48,14 +66,16 @@ suspend fun resolveAttested(
+@@ -48,14 +78,16 @@ suspend fun resolveAttested(
  
              is AttemptOutcome.Rejected -> {
                  System.err.println(

@@ -1,4 +1,4 @@
-From d432a15a691e02fe40a67ee178ac75ea46ad6980 Mon Sep 17 00:00:00 2001
+From 02a04d67c63fd241d7025dd9d5df8a728d8395ce Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:31:27 +0000
 Subject: [PATCH] [Web] Seed the initial tab from the URL fragment on
@@ -31,10 +31,10 @@ Assisted-By: Meta
  2 files changed, 24 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 2b9d39e74..96d092059 100644
+index ffbfbfd95..cf4a8c221 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -519,10 +519,16 @@ fun MobileApp(
+@@ -526,10 +526,16 @@ fun MobileApp(
              if (isEmpty()) add(MobileRoute.EasterEgg)
          }
      val defaultTab =
@@ -55,7 +55,7 @@ index 2b9d39e74..96d092059 100644
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
      val selectedTabState = remember { mutableStateOf(defaultTab) }
      var selectedTab by selectedTabState
-@@ -532,7 +538,9 @@ fun MobileApp(
+@@ -539,7 +545,9 @@ fun MobileApp(
              mutableStateListOf<MobileRouteEntry>().apply {
                  if (initialSettingsPage != null) {
                      add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))

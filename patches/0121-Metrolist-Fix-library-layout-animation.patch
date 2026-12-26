@@ -1,0 +1,64 @@
+From ad2ec59cde660827b426f189acd1901565e0bece Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 05:00:52 +0000
+Subject: [PATCH] [Metrolist] Fix library layout animation
+
+The perf change in 41df6733 only registers shared
+elements while a layout transition is running. The
+outgoing layout was composed without them, so the
+incoming layout has no matching shared element and
+covers jump instead of animating between list and
+grid.
+
+Register shared artwork unconditionally again, as
+before that change.
+
+Assisted-By: Meta
+---
+ .../shared/ui/screens/LibraryContent.kt          | 16 ++++++----------
+ 1 file changed, 6 insertions(+), 10 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+index 791f38892..c0875c717 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
+@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.BoundsTransform
+ import androidx.compose.animation.ExperimentalSharedTransitionApi
+ import androidx.compose.animation.SharedTransitionLayout
+-import androidx.compose.animation.core.updateTransition
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+ import androidx.compose.animation.togetherWith
+@@ -528,22 +527,19 @@ fun LibraryContent(
+         val retainedScrollState = scrollState
+         val motionScheme = MaterialTheme.motionScheme
+         val artworkBounds = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec<Rect>() } }
+-        val layoutTransition = updateTransition(currentLayout, label = "libraryLayout")
+-        val isLayoutTransitioning = layoutTransition.currentState != layoutTransition.targetState
+         // The pinch sits outside the transition so a gesture survives the grid it started on being replaced.
+         SharedTransitionLayout(Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize)) {
+-            layoutTransition.AnimatedContent(
++            AnimatedContent(
++                targetState = currentLayout,
+                 transitionSpec = { fadeIn(motionScheme.defaultEffectsSpec()) togetherWith fadeOut(motionScheme.fastEffectsSpec()) },
++                label = "libraryLayout",
+             ) { layout ->
+                 val isGridView = layout.isGrid
+                 // Covers move to their new cell on the spatial spring while the rest of each item crossfades.
+-                // Skip shared-element registration during normal scrolling so LazyVerticalGrid avoids per-item lookahead overhead.
++                // Shared elements must stay registered in the outgoing layout too,
++                // or the incoming layout has nothing to animate from.
+                 val sharedArtwork: @Composable (String) -> Modifier = { key ->
+-                    if (isLayoutTransitioning) {
+-                        Modifier.sharedElement(rememberSharedContentState(key), this@AnimatedContent, boundsTransform = artworkBounds)
+-                    } else {
+-                        Modifier
+-                    }
++                    Modifier.sharedElement(rememberSharedContentState(key), this@AnimatedContent, boundsTransform = artworkBounds)
+                 }
+                 val scrollState =
+                     if (layout == currentLayout) {
+-- 
+2.43.0
+

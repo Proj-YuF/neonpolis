@@ -1,4 +1,4 @@
-From 7271959bea471c4962b1026ba1af1a18f4f15680 Mon Sep 17 00:00:00 2001
+From 1b5d605fcd5c2e5d6e4941bdb54ca5dce1547a32 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 04:38:34 +0000
 Subject: [PATCH] [Metrolist] Move direct implementation to nonWebMain
@@ -70,7 +70,7 @@ Assisted-By: Meta
  .../shared/youtube/di/SharedModule.kt         |  0
  .../youtube/lyrics/InnerTubeLyricsApi.kt      |  0
  .../playback/CachedPlaybackMetadata.kt        |  0
- .../youtube/playback/DefaultStreamResolver.kt |  0
+ .../youtube/playback/DefaultStreamResolver.kt |  3 +-
  .../youtube/playback/ExtractionCooldown.kt    | 12 -----
  .../youtube/playback/LocalAudioSource.kt      |  0
  .../PageBoundPoTokenJavaScriptRuntime.kt      |  0
@@ -85,7 +85,7 @@ Assisted-By: Meta
  .../shared/api/YouTubeAccountParserTest.kt    |  0
  .../shared/api/YouTubeItemParserTest.kt       |  0
  .../shared/api/YouTubeMetadataParsingTest.kt  |  0
- 48 files changed, 113 insertions(+), 38 deletions(-)
+ 48 files changed, 115 insertions(+), 39 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/RetryAfter.kt
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/BrowseContinuationPager.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/api/SongVotes.kt (100%)
@@ -117,7 +117,7 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/lyrics/InnerTubeLyricsApi.kt (100%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/CachedPlaybackMetadata.kt (100%)
- rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt (100%)
+ rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt (99%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt (93%)
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/playback/LocalAudioSource.kt (100%)
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PageBoundPoTokenJavaScriptRuntime.kt
@@ -538,9 +538,29 @@ similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/CachedPlaybackMetadata.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/CachedPlaybackMetadata.kt
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
-similarity index 100%
+similarity index 99%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
+index 95761f780..8c299258f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/DefaultStreamResolver.kt
+@@ -108,6 +108,7 @@ class DefaultStreamResolver(
+     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
+     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
+     private val localAudioSource: LocalAudioSource? = null,
++    @Volatile var allowTokenlessStart: Boolean = true,
+     private val elapsedMs: () -> Long = ::playbackElapsedMs,
+     private val liveHttpClientFactory: () -> HttpClient = ::createHttpClient,
+     resolveDispatcher: CoroutineDispatcher = Dispatchers.Default,
+@@ -824,7 +825,7 @@ class DefaultStreamResolver(
+             if (extractHints.playbackClientOverrideId == null ||
+                 extractHints.playbackClientOverrideId == PlaybackClientCatalog.SABR_FIRST_ID
+             ) {
+-                if (innerTube.startsWithTokenlessAudio(audioQuality)) {
++                if (allowTokenlessStart && innerTube.startsWithTokenlessAudio(audioQuality)) {
+                     CUTOFF_PROFILES
+                 } else {
+                     CUTOFF_PROFILES +
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt
 similarity index 93%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt

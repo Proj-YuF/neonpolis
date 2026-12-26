@@ -1,4 +1,4 @@
-From c740149512645fd5e1f19dc585b2baaf817767c8 Mon Sep 17 00:00:00 2001
+From 6e71c06ca0d2b0bebdb8aa480b640d8768d041b7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:45:41 +0000
 Subject: [PATCH] [Web] Integrate web actuals with seam expects
@@ -1420,10 +1420,10 @@ index a48f64d0a..6c2937b70 100644
  internal fun MusicDatabase.isArtistSubscribedFlow(artistId: String) = dao().isArtistBookmarked(artistId).distinctUntilChanged()
  
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index e7c163d1f..5190ce27b 100644
+index 77d5812d5..1b82aa905 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -306,6 +306,7 @@ import com.metrolist.shared.ui.wrapped.WrappedHomeCard
+@@ -313,6 +313,7 @@ import com.metrolist.shared.ui.wrapped.WrappedHomeCard
  import com.metrolist.shared.ui.wrapped.WrappedScreen
  import com.metrolist.shared.utils.BlockScreenshots
  import com.metrolist.shared.utils.YouTubeUrlParser
@@ -1431,7 +1431,7 @@ index e7c163d1f..5190ce27b 100644
  import com.metrolist.shared.utils.openUrl
  import com.metrolist.shared.utils.parseYouTubeUrl
  import com.metrolist.shared.utils.tryOpenUrl
-@@ -316,8 +317,6 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -323,8 +324,6 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -1440,7 +1440,7 @@ index e7c163d1f..5190ce27b 100644
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.distinctUntilChanged
-@@ -1638,7 +1637,7 @@ fun MobileApp(
+@@ -1645,7 +1644,7 @@ fun MobileApp(
                                                                  onCopy = {
                                                                      scope.launch {
                                                                          clipboard.setText(
