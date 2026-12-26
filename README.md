@@ -152,7 +152,7 @@ package names, and other internal identifiers.
 
 These are recorded, not vendored. Clone them separately.
 
-- Metrolist: 41df673395e294f00d1aa0880617cde73ece25b6
+- Metrolist: 446f238827b996b88b984d92fb397efce3dfc9f3
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex
@@ -178,8 +178,9 @@ These are recorded, not vendored. Clone them separately.
   deploy script. See deploy/cloudflare-pages/README.md.
 - docs/. Tracked post-MVP gaps that are known, not bugs,
   the patch series re-review plan
-  (docs/patch-series-rereview.md), and the patch-code
-  reduction audit (docs/patch-reduction-audit.md).
+  (docs/patch-series-rereview.md), the patch-code
+  reduction audit (docs/patch-reduction-audit.md), and
+  the fixed rebase procedure (REBASE.md).
 - tests/behavior/. End-to-end behavior regression gate:
   boot, navigation, search, playback, lyrics, downloads,
   form factor, updates, headers. See its README.md.
