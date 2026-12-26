@@ -1,7 +1,7 @@
-From c6055a3b178d86917c4806ee362c42f50c677b84 Mon Sep 17 00:00:00 2001
+From 49d2353940e939d85dde0a9318f8beed2664942d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 074/131] [Web] Add web settings and backup pages
+Subject: [PATCH] [Web] Add web settings and backup pages
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -72,7 +72,7 @@ Assisted-By: Meta
  5 files changed, 114 insertions(+), 50 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
-index 92e84413..6d43d218 100644
+index 92e844138..6d43d2181 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/BackupFormat.kt
 @@ -17,7 +17,7 @@ data class BackupManifest(
@@ -85,10 +85,10 @@ index 92e84413..6d43d218 100644
  const val BACKUP_MANIFEST_ENTRY = "backup.json"
  const val BACKUP_DATABASE_ENTRY = "song.db"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 91f5de32..91dde2b6 100644
+index c7d322b08..9bfd9b95e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -387,6 +387,7 @@ fun MobileApp(
+@@ -388,6 +388,7 @@ fun MobileApp(
      onDownloadPlaylist: suspend (String) -> Int,
      onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
      iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
@@ -96,7 +96,7 @@ index 91f5de32..91dde2b6 100644
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
-@@ -1764,6 +1765,7 @@ fun MobileApp(
+@@ -1769,6 +1770,7 @@ fun MobileApp(
                                                      description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                  ),
                                              ),
@@ -105,7 +105,7 @@ index 91f5de32..91dde2b6 100644
                                              when (page) {
                                                  SettingsPageId.DEVTOOLS -> {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
-index dbf6a3a4..f69d6523 100644
+index dbf6a3a4f..f69d65238 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/BackupRestorePage.kt
 @@ -87,6 +87,7 @@ fun BackupRestorePage(
@@ -212,7 +212,7 @@ index dbf6a3a4..f69d6523 100644
              }
          }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
-index 69c6e3f2..6916c138 100644
+index 69c6e3f28..6916c138b 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 @@ -1,9 +1,20 @@
@@ -311,7 +311,7 @@ index 69c6e3f2..6916c138 100644
  @Suppress("UNUSED_PARAMETER")
  actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 22c5b244..3bd7328f 100644
+index 22c5b244a..3bd7328ff 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -66,6 +66,7 @@ import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding

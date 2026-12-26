@@ -1,7 +1,7 @@
-From 6be7c208634571fff11d808bba6264eed0639998 Mon Sep 17 00:00:00 2001
+From 3e7a40d9ee83a42659ea3c5bf8963dd6afb7075e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH 101/131] [Shell] Check for updates via version.txt build hash
+Subject: [PATCH] [Shell] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,7 +22,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e27c99da..85395a30 100644
+index e27c99da8..85395a30f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -220,6 +220,9 @@ private external fun installPromptState(): Int
@@ -36,7 +36,7 @@ index e27c99da..85395a30 100644
  )
  private external fun promptInstall()
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index eb9e71a2..1d8dd6b1 100644
+index eb9e71a2d..1d8dd6b1c 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -346,6 +346,8 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
@@ -91,7 +91,7 @@ index eb9e71a2..1d8dd6b1 100644
        });
      }).catch(function(){});
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 75d02f36..a462f697 100644
+index 75d02f366..a462f697c 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -205,14 +205,6 @@ self.addEventListener("fetch", (event) => {
@@ -111,7 +111,7 @@ index 75d02f36..a462f697 100644
    }
 diff --git a/webApp/src/wasmJsMain/resources/version.txt b/webApp/src/wasmJsMain/resources/version.txt
 new file mode 100644
-index 00000000..38f8e886
+index 000000000..38f8e886e
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/version.txt
 @@ -0,0 +1 @@

@@ -1,7 +1,7 @@
-From f049422cc290b28ae8c92f4b59c02883c038fde9 Mon Sep 17 00:00:00 2001
+From f6d44e95255a3a44feb142cb1577fda6d57d1238 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 01:48:18 +0000
-Subject: [PATCH 123/131] [Metrolist] Outward focus ring for buttons
+Subject: [PATCH] [Metrolist] Outward focus ring for buttons
 
 Material3 buttons take the outward focus ring with a 2dp
 offset, not the inward ring plain clickables use. Pass
@@ -21,7 +21,7 @@ Assisted-By: Meta
  3 files changed, 34 insertions(+), 20 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
-index d373179f..df5c7ea3 100644
+index d373179ff..df5c7ea38 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftButtons.kt
 @@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
@@ -149,7 +149,7 @@ index d373179f..df5c7ea3 100644
          M3SmallFloatingActionButton(
              onClick = onClick,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftIconButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftIconButtons.kt
-index 40bfc8b7..72232ccc 100644
+index 40bfc8b7c..72232ccc9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftIconButtons.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftIconButtons.kt
 @@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
@@ -305,7 +305,7 @@ index 40bfc8b7..72232ccc 100644
          M3OutlinedIconToggleButton(
              checked = checked,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
-index c250fb02..3d40f17c 100644
+index c250fb029..3d40f17c4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftToggleButtons.kt
 @@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable

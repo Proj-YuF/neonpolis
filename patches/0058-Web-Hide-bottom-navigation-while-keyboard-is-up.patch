@@ -1,7 +1,7 @@
-From f9737af334137b38e7fcb271a94e00bbbb9326ce Mon Sep 17 00:00:00 2001
+From c65cc7265af61cce36573a58c0f81af6002b1f92 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:07:45 +0000
-Subject: [PATCH 058/131] [Web] Hide bottom navigation while keyboard is up
+Subject: [PATCH] [Web] Hide bottom navigation while keyboard is up
 
 Android runs edge-to-edge with adjustResize: text screens pad by the IME inset and the mini player hides at compact height while the keyboard is up. The web shell now matches. A common rememberImeBottomInset reads WindowInsets.ime off-web; on web the VirtualKeyboard API overlays content and geometrychange reports its height, with a visualViewport fallback for Safari and Firefox. MobileApp hides the bottom navigation bar while the keyboard is up, collapses the mini player slot at compact height, and pads content by the inset where the keyboard overlays it.
 
@@ -19,10 +19,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index ff75ed34..dc1d7557 100644
+index d6034d774..f9c353c58 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -244,6 +244,12 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
+@@ -245,6 +245,12 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
  import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
  import com.metrolist.shared.ui.menu.settingsPage
  import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -35,7 +35,7 @@ index ff75ed34..dc1d7557 100644
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
  import com.metrolist.shared.ui.navigation.LocalContentObscured
-@@ -935,7 +941,11 @@ fun MobileApp(
+@@ -940,7 +946,11 @@ fun MobileApp(
              val deviceState by manager.state.collectAsState()
              DeviceConnectPairingHost(deviceState, manager::approvePairing, manager::rejectPairing)
          }
@@ -47,7 +47,7 @@ index ff75ed34..dc1d7557 100644
              LocalNavigationContainerState provides containers,
              LocalPlaybackController provides playbackController,
              LocalContentObscured provides
-@@ -953,11 +963,12 @@ fun MobileApp(
+@@ -958,11 +968,12 @@ fun MobileApp(
                  items = navigationItems,
                  selectedKey = selectedTab,
                  onSelect = ::selectTab,
@@ -61,7 +61,7 @@ index ff75ed34..dc1d7557 100644
                  navigationItemVerticalArrangement = Arrangement.Center,
                  containerColor = MaterialTheme.colorScheme.surface,
              ) {
-@@ -1098,7 +1109,9 @@ fun MobileApp(
+@@ -1103,7 +1114,9 @@ fun MobileApp(
                      },
                      bottomBar = {
                          // The floating bar's height sits under the mini player slot; lists scroll behind both.
@@ -74,7 +74,7 @@ index ff75ed34..dc1d7557 100644
                              val isFloatingMiniPlayer =
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.kt
 new file mode 100644
-index 00000000..bf47bfd1
+index 000000000..bf47bfd14
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.kt
 @@ -0,0 +1,13 @@
@@ -93,7 +93,7 @@ index 00000000..bf47bfd1
 +expect val imeOverlaysContent: Boolean
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.nonWeb.kt
 new file mode 100644
-index 00000000..9458ab91
+index 000000000..9458ab910
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.nonWeb.kt
 @@ -0,0 +1,12 @@
@@ -111,7 +111,7 @@ index 00000000..9458ab91
 +actual val imeOverlaysContent: Boolean = false
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
 new file mode 100644
-index 00000000..661e0ded
+index 000000000..661e0deda
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/navigation/ImeInsets.web.kt
 @@ -0,0 +1,26 @@
@@ -142,7 +142,7 @@ index 00000000..661e0ded
 +
 +actual val imeOverlaysContent: Boolean = true
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index a773c0b9..5882308f 100644
+index a773c0b9d..5882308f7 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -153,3 +153,53 @@ internal object WebLocalStorage {

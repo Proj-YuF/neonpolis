@@ -27,7 +27,7 @@ package names, and other internal identifiers.
   production distribution on push to main; its build
   is proven and its Cloudflare upload is blocked on
   token scope. See deploy/cloudflare-pages/README.md.
-- The series runs to patch 0131 (131 patch files,
+- The series runs to patch 0133 (133 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix and splitting lump
   patches; the next free number is 0132), on the
@@ -152,7 +152,7 @@ package names, and other internal identifiers.
 
 These are recorded, not vendored. Clone them separately.
 
-- Metrolist: 2aee50ccd2d797bf6d29ed9959a780c45cabfd47
+- Metrolist: 41df673395e294f00d1aa0880617cde73ece25b6
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex

@@ -1,7 +1,7 @@
-From 957d8a6e54f4ef3eb67d9bcd0d4fdcb963368360 Mon Sep 17 00:00:00 2001
+From 7747803007fe439075105277f264ebb1002bb8c3 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:08:52 +0000
-Subject: [PATCH 087/131] [Web] Checkpoint qualified history while a song plays
+Subject: [PATCH] [Web] Checkpoint qualified history while a song plays
  on web
 
 Local listen history was recorded only when playback
@@ -28,7 +28,7 @@ Assisted-By: Meta
  2 files changed, 71 insertions(+), 38 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
-index 8c2a62fc..e170d7ef 100644
+index 8c2a62fca..e170d7ef7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
 @@ -174,6 +174,12 @@ interface HistoryDao {
@@ -45,7 +45,7 @@ index 8c2a62fc..e170d7ef 100644
      suspend fun insert(snapshot: HistorySnapshot)
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 28456d25..19120513 100644
+index 28456d252..19120513e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -228,6 +228,8 @@ private data class WebQueueCheckpoint(

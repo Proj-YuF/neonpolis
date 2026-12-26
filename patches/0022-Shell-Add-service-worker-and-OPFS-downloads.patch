@@ -1,7 +1,7 @@
-From 9438dc9a5835ac7f0e27623f594b4227b43d536d Mon Sep 17 00:00:00 2001
+From 9761be46bf6fbea534ae0ca955f6e5613c6455c0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:17:54 +0000
-Subject: [PATCH 022/131] [Shell] Add service worker and OPFS downloads
+Subject: [PATCH] [Shell] Add service worker and OPFS downloads
 
 The service worker precaches the shell, manifest, and
 icons under a versioned cache, runtime-caches the
@@ -31,7 +31,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/sw.js
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 0f6a729d..2d328914 100644
+index 0f6a729d4..2d328914f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -2,6 +2,7 @@
@@ -198,7 +198,7 @@ index 0f6a729d..2d328914 100644
  }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 new file mode 100644
-index 00000000..17a8c1a0
+index 000000000..17a8c1a03
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -0,0 +1,165 @@
@@ -368,7 +368,7 @@ index 00000000..17a8c1a0
 +    return quota to (quota - usage).coerceAtLeast(0)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 8228238a..479cd7a4 100644
+index 8228238a6..479cd7a4b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -236,7 +236,8 @@ class WebPlaybackController : PlaybackController {
@@ -382,7 +382,7 @@ index 8228238a..479cd7a4 100644
              if (url.isNullOrBlank()) {
                  mutableState.value = mutableState.value.copy(
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 9fe3a613..3895440e 100644
+index 9fe3a6138..3895440ec 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -54,6 +54,251 @@
@@ -639,7 +639,7 @@ index 9fe3a613..3895440e 100644
  </html>
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
 new file mode 100644
-index 00000000..9fc6fc4f
+index 000000000..9fc6fc4f8
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -0,0 +1,280 @@

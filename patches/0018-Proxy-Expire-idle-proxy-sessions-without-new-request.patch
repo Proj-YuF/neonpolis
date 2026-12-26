@@ -1,7 +1,7 @@
-From 9a0ceef18cdc7f10b25580686e506aeff9b3c6f5 Mon Sep 17 00:00:00 2001
+From 4b15f811a733e39058c1c723a899f9232c90fd14 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:30:06 +0000
-Subject: [PATCH 018/131] [Proxy] Expire idle proxy sessions without new
+Subject: [PATCH] [Proxy] Expire idle proxy sessions without new
  requests
 
 Session eviction only ran when a new request created or
@@ -38,7 +38,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 446974fd..5672ba76 100644
+index 446974fd3..5672ba767 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -107,6 +107,8 @@ private val proxyJson =
@@ -157,7 +157,7 @@ index 446974fd..5672ba76 100644
  
      suspend fun <T> withCookie(block: suspend () -> T): T = session.withCookie(ctx.cookie, block)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
-index b01d0b8a..08c72496 100644
+index b01d0b8a9..08c72496e 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -69,6 +69,9 @@ private const val MAX_MEDIA_TOKEN_CHARS: Int = 512
@@ -428,7 +428,7 @@ index b01d0b8a..08c72496 100644
                  HttpStatusCode.Gone,
                  "media_token_expired",
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 74080e01..6d7fcfc4 100644
+index 74080e01e..6d7fcfc43 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -34,6 +34,8 @@ import io.ktor.serialization.kotlinx.json.json
@@ -599,7 +599,7 @@ index 74080e01..6d7fcfc4 100644
          handle: String,
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
 new file mode 100644
-index 00000000..fa4ba6f6
+index 000000000..fa4ba6f6d
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/MediaStoreTest.kt
 @@ -0,0 +1,77 @@
@@ -682,7 +682,7 @@ index 00000000..fa4ba6f6
 +}
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 new file mode 100644
-index 00000000..ecf8ed8f
+index 000000000..ecf8ed8fd
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/SessionRegistryTest.kt
 @@ -0,0 +1,72 @@

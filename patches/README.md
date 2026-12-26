@@ -5,7 +5,7 @@ Upstream Metrolist is pinned, not vendored: the patches apply
 on top of the pinned commit recorded in the top-level
 README.md, currently:
 
-- Metrolist: 2aee50ccd2d797bf6d29ed9959a780c45cabfd47
+- Metrolist: 41df673395e294f00d1aa0880617cde73ece25b6
   https://github.com/MetrolistGroup/Metrolist
 
 Patches apply in filename order. Each patch is one logical
@@ -23,7 +23,7 @@ Every subject carries exactly one category header:
 - `[Brand]` product identity and labelling
 - `[Tests]` test-only changes
 
-131 patches:
+133 patches:
 
 - `0001-Metrolist-Add-account-DTOs-and-session-state-surface.patch` [Metrolist] Add account DTOs and session-state surface
 - `0002-Metrolist-Extract-MusicService-interface-from-reposi.patch` [Metrolist] Extract MusicService interface from repository
@@ -111,7 +111,7 @@ Every subject carries exactly one category header:
 - `0084-Web-Add-fullscreen-lyrics-view-on-web.patch` [Web] Add fullscreen lyrics view on web
 - `0085-Web-Dismiss-the-player-on-swipe-down-past-the-mini-p.patch` [Web] Dismiss the player on swipe down past the mini player
 - `0086-Web-Crossfade-and-skip-silence-on-web.patch` [Web] Crossfade and skip silence on web
-- `0087-Web-Checkpoint-qualified-history-while-a-song-plays-.patch` [Web] Checkpoint qualified history while a song plays on
+- `0087-Web-Checkpoint-qualified-history-while-a-song-plays-.patch` [Web] Checkpoint qualified history while a song plays on web
 - `0088-Web-Gate-Discord-presence-on-web.patch` [Web] Gate Discord presence on web
 - `0089-Web-Handle-Media-Session-seekto-on-web.patch` [Web] Handle Media Session seekto on web
 - `0090-Web-Make-the-TV-form-factor-work-on-web.patch` [Web] Make the TV form factor work on web
@@ -156,3 +156,5 @@ Every subject carries exactly one category header:
 - `0129-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
 - `0130-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
 - `0131-Metrolist-Fix-upstream-Kotlin-warnings.patch` [Metrolist] Fix upstream Kotlin warnings
+- `0132-Shell-Overlay-keyboard-and-lock-root-touch-acti.patch` [Shell] Overlay keyboard and lock root touch-action
+- `0133-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape

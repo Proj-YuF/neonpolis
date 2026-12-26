@@ -1,7 +1,7 @@
-From 0998f17a9a04927797ffce3bcad051920d78d948 Mon Sep 17 00:00:00 2001
+From 0f93a01a1bebc95b4af99016f774182891fe2970 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:24:59 -0600
-Subject: [PATCH 117/131] [Metrolist] Soft ripple for list items and rows
+Subject: [PATCH] [Metrolist] Soft ripple for list items and rows
 
 The Material3 ListItem clickable overloads draw the stock
 Compose ripple internally and ignore LocalIndication. Add
@@ -37,7 +37,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/component/Material3SettingsGroup.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/component/Material3SettingsGroup.kt
-index ac2a8814..bfeb1daa 100644
+index ac2a8814a..bfeb1daab 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/component/Material3SettingsGroup.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/component/Material3SettingsGroup.kt
 @@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
@@ -67,7 +67,7 @@ index ac2a8814..bfeb1daa 100644
                              onClickLabel = item.onClickLabel,
                              onClick = {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistComponents.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistComponents.kt
-index 152e4ed8..fd0b713b 100644
+index 152e4ed87..fd0b713bb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistComponents.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistComponents.kt
 @@ -257,7 +257,7 @@ private fun ExpandablePlaylistTitle(
@@ -81,7 +81,7 @@ index 152e4ed8..fd0b713b 100644
                              isExpanded = !isExpanded
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 new file mode 100644
-index 00000000..389f0c75
+index 000000000..389f0c75b
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftListItems.kt
 @@ -0,0 +1,226 @@
@@ -312,7 +312,7 @@ index 00000000..389f0c75
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
-index fabe0070..7404814e 100644
+index fabe00709..7404814e7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
 @@ -40,7 +40,7 @@ import androidx.compose.material3.HorizontalDivider
@@ -325,7 +325,7 @@ index fabe0070..7404814e 100644
  import androidx.compose.material3.MaterialTheme
  import androidx.compose.material3.OutlinedTextField
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
-index 816f1025..d80cd80b 100644
+index 22263cb5a..d1d9620c8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/QueueScreen.kt
 @@ -162,6 +162,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -336,7 +336,7 @@ index 816f1025..d80cd80b 100644
  import com.metrolist.shared.ui.components.animateCurrentSongColors
  import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
  import com.metrolist.shared.ui.components.currentSongSemantics
-@@ -1452,7 +1453,7 @@ private fun TrackItem(
+@@ -1455,7 +1456,7 @@ private fun TrackItem(
                  .tvRowActions()
                  .combinedClickable(
                      interactionSource = interactionSource,
@@ -346,7 +346,7 @@ index 816f1025..d80cd80b 100644
                      onLongClickLabel = stringResource(Res.string.more_options),
                      onLongClick = { onEvent(QueueEvent.OpenTrackMenu(track.entryKey, contextMenu.offset)) },
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
-index bd973e54..b38aee7d 100644
+index b96969926..50efe79e8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchContent.kt
 @@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme

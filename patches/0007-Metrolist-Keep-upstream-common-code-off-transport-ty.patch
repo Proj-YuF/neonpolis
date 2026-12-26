@@ -1,7 +1,7 @@
-From 9b44745f68986a890958c1cf3b9b69a04f535b27 Mon Sep 17 00:00:00 2001
+From 231ad539202a59610609c3159581ec579473315d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 007/131] [Metrolist] Keep upstream common code off transport
+Subject: [PATCH] [Metrolist] Keep upstream common code off transport
  types
 
 Upstream common code reached for the direct repository,
@@ -17,7 +17,7 @@ Assisted-By: Meta
  3 files changed, 8 insertions(+), 4 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
-index 8457c462..b432da86 100644
+index 688e79f9d..eb42de4a8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
 @@ -5,7 +5,7 @@
@@ -29,7 +29,7 @@ index 8457c462..b432da86 100644
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.db.entities.PlaylistEntity
  import com.metrolist.shared.db.entities.toSongItem
-@@ -120,7 +120,7 @@ sealed interface ApiCallResult {
+@@ -131,7 +131,7 @@ sealed interface ApiCallResult {
   */
  class RemoteApi(
      private val database: MusicDatabase,
@@ -39,7 +39,7 @@ index 8457c462..b432da86 100644
  ) {
      private val importManager = PlaylistImportManager(database, repository)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
-index b5af426d..fb616d05 100644
+index b5af426d1..fb616d059 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 @@ -16,7 +16,6 @@ import coil3.request.ImageResult
@@ -60,7 +60,7 @@ index b5af426d..fb616d05 100644
                      val failure = result
                      return sizedRequest.refreshArtwork { sizedRequest.refreshPlaylistCover(playlistId, failure) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
-index 80a0d76b..ce655730 100644
+index 80a0d76b7..ce6557302 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkUrl.kt
 @@ -235,3 +235,8 @@ internal fun videoArtworkFallbackUrl(url: String): String? {

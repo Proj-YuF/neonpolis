@@ -1,7 +1,7 @@
-From 58e26f208aa6a301bb9eef486a0a57848ffc630a Mon Sep 17 00:00:00 2001
+From 331743bb7cbe1dbb10c254cf5230226223c34353 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
-Subject: [PATCH 066/131] [Web] Add Updates page
+Subject: [PATCH] [Web] Add Updates page
 
 A deploy left the running build able to fetch lazy
 composeResources and font files from the next build at
@@ -36,7 +36,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 507e9d84..a5bf2e92 100644
+index 507e9d84d..a5bf2e929 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,7 +4,6 @@ package com.metrolist.web
@@ -213,7 +213,7 @@ index 507e9d84..a5bf2e92 100644
  }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 new file mode 100644
-index 00000000..500e80b9
+index 000000000..500e80b9e
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 @@ -0,0 +1,351 @@

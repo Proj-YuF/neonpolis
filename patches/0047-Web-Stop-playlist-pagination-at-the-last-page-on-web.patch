@@ -1,7 +1,7 @@
-From b782799d1224959eef15ec140446b053d8737bb4 Mon Sep 17 00:00:00 2001
+From 8ba128ec79310ce63e1f54d1435c699cc77a9f93 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:35:06 +0000
-Subject: [PATCH 047/131] [Web] Stop playlist pagination at the last page on
+Subject: [PATCH] [Web] Stop playlist pagination at the last page on
  web
 
 Every playlist page on web reported more pages to
@@ -41,7 +41,7 @@ Assisted-By: Meta
  2 files changed, 19 insertions(+), 4 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 9a8fb17b..0132b75b 100644
+index 9a8fb17b6..0132b75b1 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -379,7 +379,12 @@ fun PlaylistPage.toDto(
@@ -73,7 +73,7 @@ index 9a8fb17b..0132b75b 100644
  
  private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 84289979..531d744f 100644
+index 94b3e6fe1..4f99698f3 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -325,7 +325,12 @@ class ProxyMusicService(
@@ -90,7 +90,7 @@ index 84289979..531d744f 100644
              seen = emptySet(),
              sessionState = sessionFlow.value,
              isOffline = isOffline,
-@@ -583,7 +588,7 @@ class ProxyMusicService(
+@@ -585,7 +590,7 @@ class ProxyMusicService(
          ).value?.let { dto ->
              PlaylistSuggestions(
                  songs = dto.songs,

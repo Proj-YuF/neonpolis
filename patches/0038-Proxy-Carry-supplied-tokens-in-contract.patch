@@ -1,7 +1,7 @@
-From ca26a58d245aa03e8749df9fdb11883206382463 Mon Sep 17 00:00:00 2001
+From 77a498fda7570ca943a1efc2e74d7fcadc03cac7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 038/131] [Proxy] Carry supplied tokens in contract
+Subject: [PATCH] [Proxy] Carry supplied tokens in contract
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -29,7 +29,7 @@ Assisted-By: Meta
  1 file changed, 25 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index 31f5d382..4f64234c 100644
+index 31f5d382f..4f64234c1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -104,16 +104,36 @@ data class HomeSectionsContinuationResponse(

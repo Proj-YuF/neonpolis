@@ -1,7 +1,7 @@
-From 7b44165d97a7bede3a0b0e0edcb1bc2ca1e8202c Mon Sep 17 00:00:00 2001
+From e85144fb29da185afefdbbc2402493242e154d8c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 012/131] [Proxy] Extend proxy contract
+Subject: [PATCH] [Proxy] Extend proxy contract
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -58,7 +58,7 @@ Assisted-By: Meta
  7 files changed, 137 insertions(+), 87 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index 9de4768c..720263a4 100644
+index 9de4768c3..720263a4d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -16,17 +16,20 @@ class PlaylistRemovalFailedException : Exception()
@@ -112,7 +112,7 @@ index 9de4768c..720263a4 100644
      val items: List<YTItem>,
      val complete: Boolean,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index d2ad07bb..684321cf 100644
+index d2ad07bb8..684321cfc 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -2,32 +2,29 @@ package com.metrolist.shared.api.proxy
@@ -404,7 +404,7 @@ index d2ad07bb..684321cf 100644
 +typealias GetLyricsResponse = ValueResponse<LyricsWithProvider>
 +typealias GetLyricsResultsResponse = List<LyricsWithProvider>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
-index fb02dd07..3ba8acc2 100644
+index fb02dd073..3ba8acc21 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Lyrics.kt
 @@ -107,6 +107,7 @@ data class MlxSongPart(
@@ -439,7 +439,7 @@ index fb02dd07..3ba8acc2 100644
      val provider: LyricsProvider,
      val providerName: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index f8d9a62b..49f988de 100644
+index f8d9a62b5..49f988dea 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 @@ -571,6 +571,7 @@ val YTItem.isPodcast: Boolean
@@ -451,7 +451,7 @@ index f8d9a62b..49f988de 100644
      AUTO,
      USER,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index 41239919..a201c772 100644
+index 41239919a..a201c7726 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -36,8 +36,7 @@ private fun isContentLanguage(tag: String): Boolean {
@@ -465,7 +465,7 @@ index 41239919..a201c772 100644
      return listOf(parts.joinToString("-"), parts.take(2).joinToString("-"), parts.first())
          .firstOrNull { it in youTubeLanguageTags }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
-index c54f0fc6..31f1767a 100644
+index c54f0fc6b..31f1767a6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResource.kt
 @@ -6,20 +6,20 @@ import kotlinx.serialization.Serializable
@@ -520,7 +520,7 @@ index c54f0fc6..31f1767a 100644
      override fun toString(): String =
          "WebVideoResource(mediaUrl=<redacted>, width=$width, height=$height, mimeType=$mimeType, " +
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
-index 883a9772..c1da3862 100644
+index 883a97723..c1da3862a 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/WebPlaybackResourceMapping.kt
 @@ -4,7 +4,7 @@ fun PlaybackResource.toWebPlaybackResource(): WebPlaybackResource =

@@ -1,7 +1,7 @@
-From b3faecd64e0945b3c00a165dfef2abfd5cf65e66 Mon Sep 17 00:00:00 2001
+From e98d314a37e6f0086042bcee1a2208019067889c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 01:54:03 +0000
-Subject: [PATCH 046/131] [Web] Complete playlist pages in getPlaylist
+Subject: [PATCH] [Web] Complete playlist pages in getPlaylist
 
 ProxyMusicService.getPlaylist returned the first playlist
 page alone, which holds at most 100 songs, so downloading
@@ -25,10 +25,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
-index f328160e..6ccdfbb9 100644
+index e536dd566..a0b0f360a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaylistPage.kt
-@@ -76,6 +76,20 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
+@@ -78,6 +78,20 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
      )
  }
  
@@ -51,7 +51,7 @@ index f328160e..6ccdfbb9 100644
      loadedSongCount: Int,
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
 new file mode 100644
-index 00000000..4ce7f502
+index 000000000..4ce7f502d
 --- /dev/null
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/api/PlaylistDownloadPaginationTest.kt
 @@ -0,0 +1,62 @@
@@ -118,10 +118,10 @@ index 00000000..4ce7f502
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 92703ca6..84289979 100644
+index 7c14a2c62..94b3e6fe1 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -559,13 +559,18 @@ class ProxyMusicService(
+@@ -561,13 +561,18 @@ class ProxyMusicService(
          playlistId: String,
          applyContentFilters: Boolean,
          allowOfflineFallback: Boolean,

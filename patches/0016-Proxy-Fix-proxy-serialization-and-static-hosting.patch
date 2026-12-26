@@ -1,7 +1,7 @@
-From 4e1855a81910a712123a9da1d89fc9ac4172a6e1 Mon Sep 17 00:00:00 2001
+From 07d35c968b96496acfee1ba6798ca4704c1b3f10 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 15:01:22 +0000
-Subject: [PATCH 016/131] [Proxy] Fix proxy serialization and static hosting
+Subject: [PATCH] [Proxy] Fix proxy serialization and static hosting
 
 Live verification found two defects. Search and search
 summary failed with a serialization error: AlbumItem
@@ -26,7 +26,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 4f727108..a179940b 100644
+index 4f727108b..a179940b9 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -108,6 +108,9 @@ fun main() {
@@ -41,7 +41,7 @@ index 4f727108..a179940b 100644
                      encodeDefaults = true
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 new file mode 100644
-index 00000000..aaf599ed
+index 000000000..aaf599edd
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/StaticWeb.kt
 @@ -0,0 +1,63 @@
@@ -109,7 +109,7 @@ index 00000000..aaf599ed
 +    head("{...}") { call.serveStatic(headOnly = true) }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 055c1ac2..690aeca1 100644
+index dd185b242..a73f279fa 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -122,6 +122,7 @@ class ProxyMusicService(

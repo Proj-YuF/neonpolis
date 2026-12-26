@@ -1,7 +1,7 @@
-From 7d3154d1e9165139ec78591a6a04316be281086b Mon Sep 17 00:00:00 2001
+From 1200c7b99e8a64edba8697e2cfb1b31b6e3816e2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 020/131] [Proxy] Carry upstream music API additions over the
+Subject: [PATCH] [Proxy] Carry upstream music API additions over the
  proxy
 
 Upstream added hideAiLabeled browse filtering, episode
@@ -24,7 +24,7 @@ Assisted-By: Meta
  5 files changed, 113 insertions(+), 12 deletions(-)
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 5672ba76..4e50d11f 100644
+index 5672ba767..4e50d11f8 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -9,6 +9,7 @@ import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
@@ -86,7 +86,7 @@ index 5672ba76..4e50d11f 100644
              val request = receiveOrBad<GetPlaylistPageDataRequest>(call)
              requireField(request.playlistId, "playlistId")
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
-index 0a544964..1aa04451 100644
+index 0a5449643..1aa044512 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SongVote.kt
 @@ -3,4 +3,4 @@ package com.metrolist.shared.api
@@ -96,7 +96,7 @@ index 0a544964..1aa04451 100644
 -internal enum class SongVote { LIKE, DISLIKE, INDIFFERENT }
 +enum class SongVote { LIKE, DISLIKE, INDIFFERENT }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index afe20673..6ae0a735 100644
+index afe206733..6ae0a7353 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -136,6 +136,7 @@ data class GetBrowsePageDataRequest(
@@ -134,10 +134,10 @@ index afe20673..6ae0a735 100644
  data class GetPlaylistPageDataRequest(
      val playlistId: String,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index a6ce4a92..d9f004ac 100644
+index c1bdde730..14df0cf4c 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -96,6 +96,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
+@@ -98,6 +98,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
  import com.metrolist.shared.playlist.playlistMutation
  import com.metrolist.shared.playlist.reconcilePlaylistAttempts
  import com.metrolist.shared.settings.BlockedContent
@@ -145,7 +145,7 @@ index a6ce4a92..d9f004ac 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
-@@ -1344,7 +1345,7 @@ class YouTubeRepository(
+@@ -1393,7 +1394,7 @@ class YouTubeRepository(
  
      override suspend fun markEpisodePlayed(
          feedbackToken: String,
@@ -155,7 +155,7 @@ index a6ce4a92..d9f004ac 100644
          try {
              val token =
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 03cf2cdf..8e490f82 100644
+index 3319fd88a..dc169b113 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -9,6 +9,7 @@ import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
@@ -224,7 +224,7 @@ index 03cf2cdf..8e490f82 100644
      override suspend fun fetchArtistThumbnail(browseId: String): String? =
          post<ValueResponse<String?>, FetchArtistThumbnailRequest>(
              "fetchArtistThumbnail",
-@@ -772,6 +797,31 @@ class ProxyMusicService(
+@@ -774,6 +799,31 @@ class ProxyMusicService(
              ).value
          }
  
@@ -256,7 +256,7 @@ index 03cf2cdf..8e490f82 100644
      override suspend fun likeVideo(videoId: String): Boolean =
          post<ValueResponse<Boolean>, LikeVideoRequest>(
              "likeVideo",
-@@ -780,19 +830,28 @@ class ProxyMusicService(
+@@ -782,19 +832,28 @@ class ProxyMusicService(
  
      override suspend fun likeVideos(
          videoIds: List<String>,
@@ -291,7 +291,7 @@ index 03cf2cdf..8e490f82 100644
      }
  
      override suspend fun dislikeVideo(videoId: String): Boolean =
-@@ -927,6 +986,11 @@ class ProxyMusicService(
+@@ -929,6 +988,11 @@ class ProxyMusicService(
  
      override suspend fun saveEpisode(episodeId: String): Boolean = false
  
@@ -303,7 +303,7 @@ index 03cf2cdf..8e490f82 100644
      override suspend fun setEpisodeSaved(
          episodeId: String,
          saved: Boolean,
-@@ -1029,7 +1093,7 @@ class ProxyMusicService(
+@@ -1031,7 +1095,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -312,7 +312,7 @@ index 03cf2cdf..8e490f82 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -1037,7 +1101,7 @@ class ProxyMusicService(
+@@ -1039,7 +1103,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,

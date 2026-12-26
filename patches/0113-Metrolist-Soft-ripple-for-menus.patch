@@ -1,7 +1,7 @@
-From 35c84ba6cbb4a19989c7cadb942e63097e972cce Mon Sep 17 00:00:00 2001
+From cf5d7690639027fc0de2ca729ccec28896955e08 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:24:09 -0600
-Subject: [PATCH 113/131] [Metrolist] Soft ripple for menus
+Subject: [PATCH] [Metrolist] Soft ripple for menus
 
 Material3 DropdownMenuItem draws the stock Compose ripple
 internally and ignores LocalIndication. Add a same-name
@@ -56,7 +56,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
-index 964661c4..a6557053 100644
+index ae37af478..82893ff2b 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
 @@ -37,7 +37,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -69,7 +69,7 @@ index 964661c4..a6557053 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.MaterialTheme
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
-index 99ac4caf..0756998a 100644
+index 99ac4caf4..0756998a9 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/PodcastLibraryScreen.kt
 @@ -30,7 +30,7 @@ import androidx.compose.material3.ButtonDefaults
@@ -82,7 +82,7 @@ index 99ac4caf..0756998a 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
-index c47b6168..9e1dd07a 100644
+index c47b6168e..9e1dd07a7 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/ItemContextMenu.kt
 @@ -32,7 +32,7 @@ import androidx.compose.foundation.verticalScroll
@@ -95,7 +95,7 @@ index c47b6168..9e1dd07a 100644
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
-index 02bc0b46..53cb6025 100644
+index c088b9ea1..9482d3886 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
 @@ -59,7 +59,7 @@ import androidx.compose.material3.Card
@@ -108,7 +108,7 @@ index 02bc0b46..53cb6025 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
-index c9c2423d..03db3f0e 100644
+index e3031957e..4d498ceb6 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/VideoFullscreenOverlay.kt
 @@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.widthIn
@@ -121,7 +121,7 @@ index c9c2423d..03db3f0e 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.Icon
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
-index c05f624c..0c7a4bcb 100644
+index c05f624c6..0c7a4bcb0 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LibraryScreen.kt
 @@ -26,7 +26,7 @@ import com.metrolist.shared.ui.components.softripple.Button
@@ -134,7 +134,7 @@ index c05f624c..0c7a4bcb 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
-index 90abc1ae..181ec5ef 100644
+index 90abc1ae6..181ec5ef0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ConnectedDevicesContent.kt
 @@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
@@ -147,7 +147,7 @@ index 90abc1ae..181ec5ef 100644
  import androidx.compose.material3.Icon
  import com.metrolist.shared.ui.components.softripple.IconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
-index 252d8e37..456572a8 100644
+index 252d8e37d..456572a86 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/HistoryEntryRow.kt
 @@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
@@ -160,7 +160,7 @@ index 252d8e37..456572a8 100644
  import androidx.compose.material3.Icon
  import com.metrolist.shared.ui.components.softripple.IconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
-index e7ae0069..b4efce80 100644
+index e7ae0069b..b4efce80c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Material3MenuGroup.kt
 @@ -7,6 +7,7 @@ package com.metrolist.shared.ui.components
@@ -189,7 +189,7 @@ index e7ae0069..b4efce80 100644
                      onClick = {
                          haptics.perform(HapticEvent.PRESS)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
-index 52b75715..72617958 100644
+index 52b757150..72617958e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
 @@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.widthIn
@@ -202,7 +202,7 @@ index 52b75715..72617958 100644
  import androidx.compose.material3.Icon
  import androidx.compose.material3.IconButtonDefaults
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
-index 0fc04e71..69618b7e 100644
+index 454c6961c..686dc1e91 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
 @@ -33,7 +33,7 @@ import androidx.compose.material3.ButtonGroup
@@ -215,7 +215,7 @@ index 0fc04e71..69618b7e 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
-index f861f4eb..23473f1a 100644
+index f861f4eb1..23473f1a5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistHeaderActions.kt
 @@ -17,7 +17,7 @@ import com.metrolist.shared.ui.components.softripple.Button
@@ -228,7 +228,7 @@ index f861f4eb..23473f1a 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
-index f87930c2..9c03ec8f 100644
+index f87930c2c..9c03ec8f3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ReorderMenu.kt
 @@ -5,7 +5,7 @@ package com.metrolist.shared.ui.components
@@ -241,7 +241,7 @@ index f87930c2..9c03ec8f 100644
  import androidx.compose.material3.Icon
  import com.metrolist.shared.ui.components.softripple.IconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
-index 7d23b67e..35098f37 100644
+index 7d23b67e1..35098f37a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsEditorScreen.kt
 @@ -16,7 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldState
@@ -255,7 +255,7 @@ index 7d23b67e..35098f37 100644
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
 new file mode 100644
-index 00000000..4fb93414
+index 000000000..4fb93414f
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/softripple/SoftMenus.kt
 @@ -0,0 +1,195 @@
@@ -455,7 +455,7 @@ index 00000000..4fb93414
 +    }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
-index d8649e65..71fbbfec 100644
+index d8649e654..71fbbfec1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/EqualizerDialog.kt
 @@ -25,7 +25,7 @@ import androidx.compose.foundation.selection.selectableGroup
@@ -468,7 +468,7 @@ index d8649e65..71fbbfec 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
-index da609666..fabe0070 100644
+index da6096669..fabe00709 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/equalizer/MetroEqScreen.kt
 @@ -32,7 +32,7 @@ import androidx.compose.foundation.text.input.TextFieldState
@@ -481,7 +481,7 @@ index da609666..fabe0070 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-index a0bae1fa..9dede928 100644
+index a0bae1fad..9dede9281 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 @@ -56,7 +56,7 @@ import androidx.compose.material3.ButtonColors
@@ -494,7 +494,7 @@ index a0bae1fa..9dede928 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
-index 9cf78218..5bbfdbe0 100644
+index 9cf78218a..5bbfdbe03 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/BuiltinPlaylistMenu.kt
 @@ -5,7 +5,7 @@ package com.metrolist.shared.ui.menu
@@ -507,7 +507,7 @@ index 9cf78218..5bbfdbe0 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
-index 48a5b800..0289762b 100644
+index 48a5b8004..0289762b1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ContextMediaMenu.kt
 @@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.widthIn
@@ -520,7 +520,7 @@ index 48a5b800..0289762b 100644
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
-index f558a1d3..dd188abf 100644
+index f558a1d39..dd188abfe 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/ExpressiveSelectionMenu.kt
 @@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
@@ -533,7 +533,7 @@ index f558a1d3..dd188abf 100644
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MenuDefaults
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
-index abd4eb96..bd5bd72a 100644
+index abd4eb962..bd5bd72a5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/LyricsSearchDialog.kt
 @@ -20,7 +20,7 @@ import com.metrolist.shared.ui.components.softripple.Button
@@ -546,7 +546,7 @@ index abd4eb96..bd5bd72a 100644
  import androidx.compose.material3.Icon
  import com.metrolist.shared.ui.components.softripple.IconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
-index 6da91f45..57399fb6 100644
+index 6da91f454..57399fb6c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
 @@ -24,7 +24,7 @@ import com.metrolist.shared.ui.components.softripple.Button
@@ -559,7 +559,7 @@ index 6da91f45..57399fb6 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
-index 5e26346b..e752063c 100644
+index cc7c65757..9358cb75f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt
 @@ -53,7 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
@@ -572,7 +572,7 @@ index 5e26346b..e752063c 100644
  import com.metrolist.shared.ui.components.softripple.FilledIconButton
  import androidx.compose.material3.FilledTonalToggleButtonDefaults
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index deecb2b3..817aacf5 100644
+index 3b1431416..5db0afe40 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 @@ -79,7 +79,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
@@ -585,7 +585,7 @@ index deecb2b3..817aacf5 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.FilledIconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
-index 0b01a209..f0ad5344 100644
+index 9f92918ed..cc431d364 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/ArtistScreen.kt
 @@ -41,7 +41,7 @@ import com.metrolist.shared.ui.components.softripple.Button
@@ -598,10 +598,10 @@ index 0b01a209..f0ad5344 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalButton
  import com.metrolist.shared.ui.components.softripple.FilledTonalIconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
-index 3e87954b..4a709013 100644
+index bcd2329ec..aaea28bd2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt
-@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+@@ -34,7 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material3.ButtonDefaults
  import androidx.compose.material3.ButtonGroup
  import androidx.compose.material3.ButtonGroupDefaults
@@ -611,7 +611,7 @@ index 3e87954b..4a709013 100644
  import com.metrolist.shared.ui.components.softripple.FilledTonalIconButton
  import androidx.compose.material3.Icon
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
-index 7b8f13b9..1f11e103 100644
+index 7b8f13b90..1f11e103f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PodcastContent.kt
 @@ -33,7 +33,7 @@ import androidx.compose.material3.ButtonDefaults
@@ -624,7 +624,7 @@ index 7b8f13b9..1f11e103 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.FilledIconButton
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
-index 8e4a12ba..02d72704 100644
+index 7353f3e6e..54310b258 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/StatisticsScreen.kt
 @@ -42,7 +42,7 @@ import androidx.compose.material3.ButtonGroup
@@ -637,7 +637,7 @@ index 8e4a12ba..02d72704 100644
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import com.metrolist.shared.ui.components.softripple.ExtendedFloatingActionButton
 diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
-index 09ac6ef6..8bc57594 100644
+index 09ac6ef6f..8bc57594f 100644
 --- a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
 +++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
 @@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.widthIn

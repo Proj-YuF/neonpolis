@@ -1,7 +1,7 @@
-From 4436ed1e7a217dfb989345f1ab10fc84d3bc1115 Mon Sep 17 00:00:00 2001
+From 4083881138dfdc91f954bba4d5e6f5f6a0c62871 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:41:57 +0000
-Subject: [PATCH 086/131] [Web] Crossfade and skip silence on web
+Subject: [PATCH] [Web] Crossfade and skip silence on web
 
 Crossfade (with duration and gapless-album exemption)
 and skip-silence persisted on web but nothing acted on
@@ -31,7 +31,7 @@ Assisted-By: Meta
  1 file changed, 197 insertions(+), 1 deletion(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 7dcfb528..28456d25 100644
+index 7dcfb528e..28456d252 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -26,7 +26,10 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED

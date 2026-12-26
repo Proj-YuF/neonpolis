@@ -1,7 +1,7 @@
-From 6f628cb057bacfe09a1a367b3be5cd6bf820e0c3 Mon Sep 17 00:00:00 2001
+From 2ff711e1a5ff411c9162aca4430102cb60aaef27 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:43:05 +0000
-Subject: [PATCH 108/131] [Metrolist] Add Material Web focus ring
+Subject: [PATCH] [Metrolist] Add Material Web focus ring
 
 Press feedback was the stock Compose ripple, hover and
 focus feedback varied by component, and the focus outline
@@ -49,7 +49,7 @@ Assisted-By: Meta
  3 files changed, 106 insertions(+), 102 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
-index 33d7193e..871781df 100644
+index 33d7193e8..871781dfa 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/FocusOutline.kt
 @@ -1,10 +1,9 @@
@@ -384,7 +384,7 @@ index 33d7193e..871781df 100644
 +
 +private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
-index fa65c2d6..efbb2d30 100644
+index fa65c2d6f..efbb2d308 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SoftRipple.kt
 @@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.isSpecified
@@ -420,7 +420,7 @@ index fa65c2d6..efbb2d30 100644
          ripple: SoftPressRipple,
          color: Color,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
-index 5a12acd0..4d2fb563 100644
+index 5a12acd05..4d2fb5637 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/tv/TvFocus.kt
 @@ -73,7 +73,7 @@ fun Modifier.tvFocusHighlight(

@@ -1,7 +1,7 @@
-From c8fffe9689d987d196d392ccd96ea279e41f876b Mon Sep 17 00:00:00 2001
+From 7b096d84309055de6669eb4d4cb4ad976329fa9d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:55:04 -0500
-Subject: [PATCH 031/131] [Shell] Externalize the web shell scripts
+Subject: [PATCH] [Shell] Externalize the web shell scripts
 
 The shell carried five inline scripts, so script-src
 needed 'unsafe-inline' and any injected markup could
@@ -54,7 +54,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/shell.css
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 8ee87601..d78ce66d 100644
+index 8ee876013..d78ce66de 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -7,6 +7,7 @@
@@ -87,7 +87,7 @@ index 8ee87601..d78ce66d 100644
       metrolist.js URL is a stable name that edge and HTTP
       caches have served stale (immutable) across builds,
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 33924c82..75efaa9b 100644
+index 33924c827..75efaa9be 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
 @@ -1,3 +1,13 @@
@@ -106,7 +106,7 @@ index 33924c82..75efaa9b 100644
  // Capture the install prompt before the bundle boots:
 diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
 new file mode 100644
-index 00000000..8bb35170
+index 000000000..8bb351703
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/shell.css
 @@ -0,0 +1,102 @@
@@ -213,7 +213,7 @@ index 00000000..8bb35170
 +  #shell .carousel .row{gap:12px}
 +}
 diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
-index 8112e4e5..b7f18fca 100644
+index 8112e4e5e..b7f18fca6 100644
 --- a/webApp/src/wasmJsMain/resources/shell.js
 +++ b/webApp/src/wasmJsMain/resources/shell.js
 @@ -1,3 +1,14 @@
@@ -232,7 +232,7 @@ index 8112e4e5..b7f18fca 100644
    var CHIPS=[72,96,64,88,76,104,68];
    function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index e397378f..c3d0f63a 100644
+index e397378f8..c3d0f63a2 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -7,6 +7,9 @@

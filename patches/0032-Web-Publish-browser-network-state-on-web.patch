@@ -1,7 +1,7 @@
-From 90eeafc9d82acf7e998aaed23d358310bba9540a Mon Sep 17 00:00:00 2001
+From 0e0bde12faaf4e8b5638485b01fa8ee49b968665 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:57:37 +0000
-Subject: [PATCH 032/131] [Web] Publish browser network state on web
+Subject: [PATCH] [Web] Publish browser network state on web
 
 The shared offline paths key off
 PlaybackNetworkStateStore, and only the iOS and JVM
@@ -27,7 +27,7 @@ Assisted-By: Meta
  1 file changed, 26 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 77d23736..951a0d06 100644
+index 77d237364..951a0d063 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -54,6 +54,8 @@ import com.metrolist.shared.viewmodels.PlayerArtworkColors

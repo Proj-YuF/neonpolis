@@ -1,7 +1,7 @@
-From 586bc6b3b409c6567254d698f3c8314f2be9c074 Mon Sep 17 00:00:00 2001
+From 6332ada40ded8577813becd52a31fa780c86b5ab Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 009/131] [Web] Add proxy client
+Subject: [PATCH] [Web] Add proxy client
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 968 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 970 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1027 insertions(+)
+ 4 files changed, 1029 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -57,7 +57,7 @@ Assisted-By: Meta
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 new file mode 100644
-index 00000000..18c53813
+index 000000000..18c53813c
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
 @@ -0,0 +1,26 @@
@@ -89,10 +89,10 @@ index 00000000..18c53813
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 00000000..f7eeebbe
+index 000000000..32afaa7b1
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,968 @@
+@@ -0,0 +1,970 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.api
@@ -534,6 +534,8 @@ index 00000000..f7eeebbe
 +    override suspend fun getPlaylistPageData(
 +        playlistId: String,
 +        applyContentFilters: Boolean,
++        useLocalCache: Boolean,
++        removeUnavailablePlaylistOnNotFound: Boolean,
 +    ): PlaylistPage =
 +        post<PlaylistPageDto, GetPlaylistPageDataRequest>(
 +            "getPlaylistPageData",
@@ -1063,7 +1065,7 @@ index 00000000..f7eeebbe
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
 new file mode 100644
-index 00000000..4a92ffe4
+index 000000000..4a92ffe4a
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
 @@ -0,0 +1,5 @@
@@ -1074,7 +1076,7 @@ index 00000000..4a92ffe4
 +internal actual fun removeLegacyJapaneseDictionary() = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
 new file mode 100644
-index 00000000..bf51029e
+index 000000000..bf51029ee
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/LyricsRomanizer.web.kt
 @@ -0,0 +1,28 @@

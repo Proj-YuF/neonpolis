@@ -1,7 +1,7 @@
-From df3ace9907addfb869856e70a216540cb78ab5d4 Mon Sep 17 00:00:00 2001
+From 76e82ac7e0160323bd7c4a2f37a2e2f6ff7475c7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:02:51 +0000
-Subject: [PATCH 063/131] [Shell] Sync shell theme and retry fullscreen lyrics
+Subject: [PATCH] [Shell] Sync shell theme and retry fullscreen lyrics
  plainly
 
 The web shell (loading skeleton, browser chrome) followed
@@ -44,7 +44,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
-index d1e9152c..3d0e4124 100644
+index d1e9152ce..3d0e41240 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt
 @@ -115,6 +115,8 @@ fun MetrolistTheme(
@@ -68,7 +68,7 @@ index d1e9152c..3d0e4124 100644
 +)
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 new file mode 100644
-index 00000000..e08666d4
+index 000000000..e08666d4e
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/theme/ShellTheme.nonWeb.kt
 @@ -0,0 +1,11 @@
@@ -84,7 +84,7 @@ index 00000000..e08666d4
 +) {
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
-index 16884a0f..85cd3260 100644
+index 16884a0fd..85cd32602 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/theme/WebTheme.kt
 @@ -2,14 +2,27 @@
@@ -172,7 +172,7 @@ index 16884a0f..85cd3260 100644
 +        "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
 +        "}"
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 5882308f..effd11b8 100644
+index 5882308f7..effd11b82 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -203,3 +203,160 @@ internal external fun jsObserveImeHeight(cb: (Double) -> Unit): JsAny
@@ -337,7 +337,7 @@ index 5882308f..effd11b8 100644
 +@JsFun("(unsubscribe) => unsubscribe()")
 +internal external fun jsStopLyricsFullscreenSync(unsubscribe: JsAny)
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index f41453d1..de90b26b 100644
+index f41453d13..de90b26bf 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -15,6 +15,7 @@
@@ -349,7 +349,7 @@ index f41453d1..de90b26b 100644
  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
  <script>window.__BUILD_HASH__="dev";</script>
 diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
-index 8bb35170..1a10e0a4 100644
+index 8bb351703..1a10e0a48 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
 @@ -28,16 +28,30 @@

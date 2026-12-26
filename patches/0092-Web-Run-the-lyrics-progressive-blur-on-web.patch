@@ -1,7 +1,7 @@
-From ecf385b6932c6bac3611d11198484c9521541fca Mon Sep 17 00:00:00 2001
+From b73646573bc61dc13f5d1ffb8a04d51836d59e76 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:04:00 +0000
-Subject: [PATCH 092/131] [Web] Run the lyrics progressive blur on web
+Subject: [PATCH] [Web] Run the lyrics progressive blur on web
 
 Progressive blur was identity on web: the actual
 returned the modifier unchanged and the lyrics view
@@ -42,7 +42,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
 
 diff --git a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
-index c8b140d4..d2eb6493 100644
+index c8b140d41..d2eb64937 100644
 --- a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
 +++ b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
 @@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
@@ -55,7 +55,7 @@ index c8b140d4..d2eb6493 100644
  actual fun Modifier.queueVerticalBlur(
      blurHeight: Dp,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
-index 55df84b7..198edb4f 100755
+index 55df84b75..198edb4fd 100755
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/lyrics/LyricsView.kt
 @@ -135,7 +135,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -77,7 +77,7 @@ index 55df84b7..198edb4f 100755
                  lyrics.isNotEmpty() &&
                  Settings.shared.lyricsProgressiveBlur &&
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
-index 6f79fdae..52c8acdb 100644
+index ec20aa8c4..ed1df223a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
 @@ -8,11 +8,24 @@ import androidx.compose.ui.graphics.TileMode
@@ -107,7 +107,7 @@ index 6f79fdae..52c8acdb 100644
      offscreen: Boolean = false,
 diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
 new file mode 100644
-index 00000000..52d00e49
+index 000000000..52d00e493
 --- /dev/null
 +++ b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
 @@ -0,0 +1,45 @@
@@ -157,10 +157,10 @@ index 00000000..52d00e49
 +    }
 +}
 diff --git a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
-index 5e4680a8..4db44af0 100644
+index 5ebcd3992..d4fa6a19a 100644
 --- a/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
 +++ b/shared/src/desktopMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.desktop.kt
-@@ -13,6 +13,8 @@ import org.jetbrains.skia.RuntimeShaderBuilder
+@@ -17,6 +17,8 @@ import org.jetbrains.skia.impl.use
  
  internal actual val renderEffectBlurSupported: Boolean = true
  
@@ -170,7 +170,7 @@ index 5e4680a8..4db44af0 100644
      runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_H_SKSL) }.getOrNull()
  }
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
-index df72e865..86a08bb6 100644
+index df72e8657..86a08bb6b 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.ios.kt
 @@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
@@ -183,7 +183,7 @@ index df72e865..86a08bb6 100644
  actual fun Modifier.queueVerticalBlur(
      blurHeight: Dp,
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
-index 8048d363..c1765353 100644
+index 8048d3634..c17653531 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.web.kt
 @@ -1,17 +1,22 @@

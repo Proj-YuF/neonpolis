@@ -1,7 +1,7 @@
-From 21eddc65a03afb4b5bd16f4e9384957ed0096f6b Mon Sep 17 00:00:00 2001
+From 0c642301330ad4f3645f68ac9975028c20e82217 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:35:52 +0000
-Subject: [PATCH 001/131] [Metrolist] Add account DTOs and session-state
+Subject: [PATCH] [Metrolist] Add account DTOs and session-state
  surface
 
 Account types in repository and UI signatures come from the
@@ -52,7 +52,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
-index 328eef8c..249986d5 100644
+index 328eef8c0..249986d58 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LoginScreen.kt
 @@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
@@ -99,7 +99,7 @@ index 328eef8c..249986d5 100644
      val webViewUnavailable = stringResource(Res.string.login_webview_unavailable)
  
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
-index 54e5e4e2..072fab53 100644
+index 54e5e4e27..072fab53d 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/auth/AuthState.kt
 @@ -12,10 +12,10 @@ import com.metrolist.desktop.state.app.UiState
@@ -115,7 +115,7 @@ index 54e5e4e2..072fab53 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.GlobalYouTube
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
-index d2691a9a..13865040 100644
+index d2691a9a0..138650409 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/screens/LoginDialog.kt
 @@ -51,7 +51,6 @@ import com.metrolist.desktop.web.DesktopWebViewAvailability
@@ -195,7 +195,7 @@ index d2691a9a..13865040 100644
  ): Boolean {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 new file mode 100644
-index 00000000..55d8e6f7
+index 000000000..55d8e6f7d
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/SessionState.kt
 @@ -0,0 +1,44 @@
@@ -244,7 +244,7 @@ index 00000000..55d8e6f7
 +        (hasDataSyncId == previous.hasDataSyncId || dataSyncIdBackfilled)
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
-index 120e7b0d..f111f37c 100644
+index 34a3d5691..4db3e12f7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeAccountParser.kt
 @@ -1,7 +1,7 @@
@@ -266,7 +266,7 @@ index 120e7b0d..f111f37c 100644
      val root = accountResponseJson.parseToJsonElement(rawBody).jsonObject
      return root.parseAccountsListFallback().distinctBy { account ->
          account.pageId?.takeIf(String::isNotBlank)
-@@ -53,15 +53,15 @@ private fun JsonElement.findObject(key: String): JsonObject? =
+@@ -123,15 +123,15 @@ private fun JsonElement.findObject(key: String): JsonObject? =
          }
      }
  
@@ -285,7 +285,7 @@ index 120e7b0d..f111f37c 100644
  ) {
      when (element) {
          is JsonObject -> {
-@@ -78,10 +78,10 @@ private fun collectAccountItems(
+@@ -148,10 +148,10 @@ private fun collectAccountItems(
      }
  }
  
@@ -299,7 +299,7 @@ index 120e7b0d..f111f37c 100644
          byline = textFromRuns("accountByline"),
          channelHandle = textFromRuns("channelHandle"),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 4731f676..308c38a9 100644
+index 4a4d15861..d18613c1c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -5,10 +5,8 @@ import com.metrolist.innertubex.InnerTubeHttpException
@@ -313,7 +313,7 @@ index 4731f676..308c38a9 100644
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
  import com.metrolist.innertubex.models.response.PlayerResponse
-@@ -63,6 +61,8 @@ import com.metrolist.shared.generated.resources.albums
+@@ -65,6 +63,8 @@ import com.metrolist.shared.generated.resources.albums
  import com.metrolist.shared.generated.resources.artists
  import com.metrolist.shared.generated.resources.playlists
  import com.metrolist.shared.generated.resources.songs
@@ -322,7 +322,7 @@ index 4731f676..308c38a9 100644
  import com.metrolist.shared.model.AlbumItem
  import com.metrolist.shared.model.AlbumPage
  import com.metrolist.shared.model.AlbumTiny
-@@ -118,6 +118,8 @@ import io.ktor.client.statement.bodyAsChannel
+@@ -120,6 +120,8 @@ import io.ktor.client.statement.bodyAsChannel
  import io.ktor.http.isSuccess
  import io.ktor.utils.io.ByteReadChannel
  import io.ktor.utils.io.cancel
@@ -331,7 +331,7 @@ index 4731f676..308c38a9 100644
  import kotlinx.atomicfu.locks.SynchronizedObject
  import kotlinx.atomicfu.locks.synchronized
  import kotlinx.coroutines.CancellationException
-@@ -134,6 +136,7 @@ import kotlinx.coroutines.flow.Flow
+@@ -136,6 +138,7 @@ import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.emitAll
  import kotlinx.coroutines.flow.firstOrNull
  import kotlinx.coroutines.flow.flow
@@ -339,7 +339,7 @@ index 4731f676..308c38a9 100644
  import kotlinx.coroutines.sync.withLock
  import kotlinx.coroutines.withContext
  import kotlinx.serialization.decodeFromString
-@@ -147,8 +150,6 @@ import kotlinx.serialization.json.jsonArray
+@@ -149,8 +152,6 @@ import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
@@ -348,7 +348,7 @@ index 4731f676..308c38a9 100644
  
  internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
  internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
-@@ -423,7 +424,7 @@ class YouTubeRepository(
+@@ -427,7 +428,7 @@ class YouTubeRepository(
          }
      }
  
@@ -357,7 +357,7 @@ index 4731f676..308c38a9 100644
          var status: Int? = null
          val requestSession = innerTube.sessionSnapshot()
          return try {
-@@ -1875,22 +1876,32 @@ class YouTubeRepository(
+@@ -1920,22 +1921,32 @@ class YouTubeRepository(
  
      suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
  
@@ -400,7 +400,7 @@ index 4731f676..308c38a9 100644
          session: InnerTube.SessionSnapshot,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
 new file mode 100644
-index 00000000..0f923032
+index 000000000..0f9230328
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeSessionState.kt
 @@ -0,0 +1,36 @@
@@ -441,7 +441,7 @@ index 00000000..0f923032
 +private fun identityKey(parts: List<String?>): String =
 +    Base64.encode(DeviceCrypto.sha256(Json.encodeToString(parts).encodeToByteArray()))
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AccountSelection.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AccountSelection.kt
-index cd6868d7..fdd6fb85 100644
+index cd6868d7d..fdd6fb850 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AccountSelection.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AccountSelection.kt
 @@ -1,9 +1,9 @@
@@ -490,7 +490,7 @@ index cd6868d7..fdd6fb85 100644
      val identity = sanitizeDataSyncId(dataSyncId).takeIf(String::isNotBlank) ?: return null
      val account = accounts.firstOrNull { it.selectionDataSyncId("") == identity } ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index 464c29ed..b40fdcc8 100644
+index 464c29ed8..b40fdcc8d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -1,13 +1,13 @@
@@ -567,7 +567,7 @@ index 464c29ed..b40fdcc8 100644
          val authUser = Settings.shared.innerTubeAuthUser
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt
 new file mode 100644
-index 00000000..95011a51
+index 000000000..95011a512
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/AccountInfo.kt
 @@ -0,0 +1,26 @@
@@ -598,7 +598,7 @@ index 00000000..95011a51
 +        get() = name.takeIf { it.isNotBlank() } ?: channelHandle ?: byline ?: "Account"
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
-index e3025e7d..8312b674 100644
+index e3025e7d3..8312b6747 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/GlobalYouTube.kt
 @@ -5,7 +5,10 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -680,7 +680,7 @@ index e3025e7d..8312b674 100644
  
      const val SYSTEM = "SYSTEM"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
-index 4cd8d226..e5eee783 100644
+index 4cd8d2262..e5eee783b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
 @@ -66,7 +66,6 @@ import androidx.compose.ui.text.font.FontFamily
@@ -700,7 +700,7 @@ index 4cd8d226..e5eee783 100644
  import com.metrolist.shared.state.GlobalInnerTube
  import com.metrolist.shared.state.SongLikeState
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
-index fe813db7..7be16a87 100644
+index fe813db70..7be16a870 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/AccountPicker.kt
 @@ -22,14 +22,14 @@ import androidx.compose.ui.Modifier
@@ -732,10 +732,10 @@ index fe813db7..7be16a87 100644
      onClick: () -> Unit,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 857a44ce..afbe0ba4 100644
+index f48553d29..0d5947bab 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -315,6 +315,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -316,6 +316,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -744,7 +744,7 @@ index 857a44ce..afbe0ba4 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -333,8 +335,6 @@ import org.jetbrains.compose.resources.painterResource
+@@ -334,8 +336,6 @@ import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.rememberResourceEnvironment
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -753,7 +753,7 @@ index 857a44ce..afbe0ba4 100644
  
  private data class MobileMenuSelection(
      val item: YTItem,
-@@ -519,7 +519,7 @@ fun MobileApp(
+@@ -524,7 +524,7 @@ fun MobileApp(
      }
      val containers = remember { NavigationContainerState() }
      val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab
@@ -763,7 +763,7 @@ index 857a44ce..afbe0ba4 100644
      DisposableEffect(detailStates) { onDispose { detailStates.close() } }
      LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 8e567866..24be42a2 100644
+index 8e5678661..24be42a2f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,7 +1,6 @@
@@ -1087,7 +1087,7 @@ index 8e567866..24be42a2 100644
      copy(
          data = data?.let(filter::filterSections),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index 4c8d0cdb..512d1db8 100644
+index 3bc56698a..e63098472 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 @@ -46,6 +46,11 @@ import com.metrolist.shared.state.SongLikeState
@@ -1102,7 +1102,7 @@ index 4c8d0cdb..512d1db8 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -392,7 +397,7 @@ class LibraryViewModel(
+@@ -396,7 +401,7 @@ class LibraryViewModel(
          }
          scope.launch {
              var initialSession = true
@@ -1112,7 +1112,7 @@ index 4c8d0cdb..512d1db8 100644
                  .distinctUntilChanged()
                  .collect { pageId ->
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index f46b89c2..bf418f5b 100644
+index f46b89c27..bf418f5bf 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 @@ -5,6 +5,7 @@ import com.metrolist.shared.api.YouTubeRepository
@@ -1212,7 +1212,7 @@ index f46b89c2..bf418f5b 100644
              items.mapValues { (query, feedbackToken) ->
                  feedbackToken to searchHistoryRevisions.getOrPut(query) { ++nextSearchHistoryRevision }
 diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/ui/TokenLoginParsingTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/TokenLoginParsingTest.kt
-index 6f9a8fa4..b7cf2529 100644
+index 6f9a8fa4c..b7cf2529f 100644
 --- a/shared/src/commonTest/kotlin/com/metrolist/shared/ui/TokenLoginParsingTest.kt
 +++ b/shared/src/commonTest/kotlin/com/metrolist/shared/ui/TokenLoginParsingTest.kt
 @@ -1,8 +1,8 @@
@@ -1226,7 +1226,7 @@ index 6f9a8fa4..b7cf2529 100644
  import kotlin.test.assertEquals
  import kotlin.test.assertFalse
 diff --git a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
-index ee84f960..e79a3dd0 100644
+index ee84f960a..e79a3dd0e 100644
 --- a/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/metrolist/shared/settings/LinuxCredentialRecoveryTest.kt
 @@ -1,8 +1,6 @@
@@ -1322,7 +1322,7 @@ index ee84f960..e79a3dd0 100644
              val root = createTempDirectory("metrolist-migration-recovery").toFile()
              try {
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
-index 16b80337..cfa5ba96 100644
+index 16b803377..cfa5ba969 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/ui/mobile/IosLoginScreen.kt
 @@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier

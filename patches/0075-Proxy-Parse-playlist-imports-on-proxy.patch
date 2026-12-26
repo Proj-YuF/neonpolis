@@ -1,7 +1,7 @@
-From 334e752ff6d942b722b7348b181c3f18ef21c755 Mon Sep 17 00:00:00 2001
+From de553c25a50869a74c3c259202486801dd04022a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 075/131] [Proxy] Parse playlist imports on proxy
+Subject: [PATCH] [Proxy] Parse playlist imports on proxy
 
 Provider playlist pages cannot be read directly by a browser.
 Add a bounded, rate-limited parser endpoint and its typed
@@ -19,7 +19,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 9bff5527..b86a60f8 100644
+index 9bff5527b..b86a60f80 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -45,6 +45,7 @@ import com.metrolist.shared.api.proxy.LyricsRequest
@@ -124,7 +124,7 @@ index 9bff5527..b86a60f8 100644
          episodes = request.seenEpisodeIds.map { EpisodeItem(id = it, title = "", thumbnail = null) },
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
 new file mode 100644
-index 00000000..4a4d17dc
+index 000000000..4a4d17dc8
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaylistImportProxy.kt
 @@ -0,0 +1,84 @@
@@ -214,7 +214,7 @@ index 00000000..4a4d17dc
 +}
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
 new file mode 100644
-index 00000000..ac014d0c
+index 000000000..ac014d0c4
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/PlaylistImportProxyTest.kt
 @@ -0,0 +1,55 @@
@@ -274,7 +274,7 @@ index 00000000..ac014d0c
 +        }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
-index 4f64234c..d0285c8b 100644
+index 4f64234c1..d0285c8b0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -503,3 +503,37 @@ typealias SaveEpisodeResponse = ValueResponse<Boolean>

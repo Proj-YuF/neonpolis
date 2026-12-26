@@ -1,7 +1,7 @@
-From 6259e553b5b535ecd32dde22547e642b0f64ec1f Mon Sep 17 00:00:00 2001
+From c92ff950a03b1894b452e9863457dc404dfedffe Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:49:58 +0000
-Subject: [PATCH 059/131] [Web] Keep the root history entry on the tab fragment
+Subject: [PATCH] [Web] Keep the root history entry on the tab fragment
 
 Opening an artist or album notified its fragment before
 the hierarchical navigation binding pushed its current
@@ -23,10 +23,10 @@ Assisted-By: Meta
  2 files changed, 9 insertions(+), 4 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index dc1d7557..289ccb5e 100644
+index f9c353c58..2b9d39e74 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -379,7 +379,7 @@ fun MobileApp(
+@@ -380,7 +380,7 @@ fun MobileApp(
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -35,7 +35,7 @@ index dc1d7557..289ccb5e 100644
      initialSettingsPage: SettingsPageId? = null,
      initialTab: String? = null,
      // Host-supplied top app bar actions, before the
-@@ -555,6 +555,7 @@ fun MobileApp(
+@@ -560,6 +560,7 @@ fun MobileApp(
              } else {
                  (routeStack.lastOrNull()?.route ?: selectedTabState.value).urlFragment()
              },
@@ -44,7 +44,7 @@ index dc1d7557..289ccb5e 100644
      }
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ce10b2c4..6b140476 100644
+index ce10b2c47..6b1404764 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -144,14 +144,18 @@ private external fun applyServiceWorkerUpdate()

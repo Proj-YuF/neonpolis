@@ -1,7 +1,7 @@
-From 644c37926438016adf3344bcf5d38fd119d3220a Mon Sep 17 00:00:00 2001
+From f8bc689ee2919c015898abe7114f6679f0e892eb Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
-Subject: [PATCH 067/131] [Shell] Track pending update in shell
+Subject: [PATCH] [Shell] Track pending update in shell
 
 A deploy left the running build able to fetch lazy
 composeResources and font files from the next build at
@@ -35,7 +35,7 @@ Assisted-By: Meta
  2 files changed, 73 insertions(+), 39 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 2e270005..8743d594 100644
+index 2e270005d..8743d5944 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
 @@ -1,13 +1,3 @@
@@ -164,7 +164,7 @@ index 2e270005..8743d594 100644
    setInterval(check,15*60*1000);
    document.addEventListener('visibilitychange',function(){
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 9ecbc3ca..f4f19e6a 100644
+index 9ecbc3ca6..f4f19e6a3 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -214,11 +214,19 @@ function typeMatches(url, response) {

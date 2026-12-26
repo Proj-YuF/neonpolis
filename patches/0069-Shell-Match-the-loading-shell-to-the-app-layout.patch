@@ -1,7 +1,7 @@
-From 5dfef0429125db615948884d177fded7e0709174 Mon Sep 17 00:00:00 2001
+From c3d634e9e076d92e543a4b5d00d8250012c2e4f4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:17 +0000
-Subject: [PATCH 069/131] [Shell] Match the loading shell to the app layout
+Subject: [PATCH] [Shell] Match the loading shell to the app layout
 
 The HTML shell was a generic mobile skeleton at every
 size: five list rows, a four-pill bottom nav (the app
@@ -33,7 +33,7 @@ Assisted-By: Meta
  1 file changed, 118 insertions(+), 35 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index de90b26b..cf09dcda 100644
+index de90b26bf..cf09dcdab 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -2,7 +2,8 @@

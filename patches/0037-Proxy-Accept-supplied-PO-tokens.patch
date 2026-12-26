@@ -1,7 +1,7 @@
-From d735a5493bb5f2f3df68b66c728e67a6f9c5d1c1 Mon Sep 17 00:00:00 2001
+From c9c0f92b89ca38e62b1a7e36cacabaf159b54f52 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 037/131] [Proxy] Accept supplied PO tokens
+Subject: [PATCH] [Proxy] Accept supplied PO tokens
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -43,7 +43,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
 
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
-index cbbdbd2c..ede6c702 100644
+index cbbdbd2c9..ede6c7021 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
 @@ -1,5 +1,6 @@
@@ -124,7 +124,7 @@ index cbbdbd2c..ede6c702 100644
              }
  
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
-index 4ff659f9..2033513c 100644
+index 4ff659f9c..2033513c9 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -273,6 +273,19 @@ fun main() {
@@ -192,7 +192,7 @@ index 4ff659f9..2033513c 100644
          ContentHints(
              sabrFirst = true,
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
-index c1e6be08..fe6dcd30 100644
+index c1e6be084..fe6dcd301 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 @@ -4,6 +4,7 @@ import com.metrolist.innertubex.InnerTube
@@ -233,7 +233,7 @@ index c1e6be08..fe6dcd30 100644
      private val playerConfigStore =
          RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger)
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index b5371eb5..9a8fb17b 100644
+index b5371eb52..9a8fb17b6 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -1,6 +1,7 @@
@@ -322,7 +322,7 @@ index b5371eb5..9a8fb17b 100644
  class SessionRegistry(
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt b/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
 new file mode 100644
-index 00000000..1dd49575
+index 000000000..1dd49575f
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/SuppliedPoTokenProvider.kt
 @@ -0,0 +1,55 @@
@@ -383,7 +383,7 @@ index 00000000..1dd49575
 +}
 diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
 new file mode 100644
-index 00000000..0cd003bf
+index 000000000..0cd003bf9
 --- /dev/null
 +++ b/proxy/src/test/kotlin/com/metrolist/proxy/SuppliedPoTokenProviderTest.kt
 @@ -0,0 +1,86 @@

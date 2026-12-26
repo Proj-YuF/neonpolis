@@ -1,7 +1,7 @@
-From b59947e61c325ebb7b1539fa5b7a6d78bb01142d Mon Sep 17 00:00:00 2001
+From 5a577c9386c0c498d2d60cfcaf17518687e4dae1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 015/131] [Web] Add webApp host module
+Subject: [PATCH] [Web] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -62,7 +62,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/screenshots/wide-player.webp
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 4c390023..ddd2ba30 100644
+index 4c3900234..ddd2ba30d 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -3,6 +3,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
@@ -83,7 +83,7 @@ index 4c390023..ddd2ba30 100644
  }
  
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index c3d22e1f..ca24dd04 100644
+index c3d22e1f7..ca24dd045 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -54,6 +54,7 @@ if (useLocalInnerTubeX) {
@@ -95,7 +95,7 @@ index c3d22e1f..ca24dd04 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 4735490f..055c1ac2 100644
+index d6bfa485f..dd185b242 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -33,6 +33,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
@@ -114,7 +114,7 @@ index 4735490f..055c1ac2 100644
  import com.metrolist.shared.model.ItemsPage
  import com.metrolist.shared.model.PlaylistItem
  import com.metrolist.shared.model.PodcastItem
-@@ -684,6 +686,15 @@ class ProxyMusicService(
+@@ -686,6 +688,15 @@ class ProxyMusicService(
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
  
@@ -132,7 +132,7 @@ index 4735490f..055c1ac2 100644
              post<ValueResponse<SongPlayerInformation?>, GetSongPlayerInformationRequest>(
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
 new file mode 100644
-index 00000000..e077e833
+index 000000000..e077e8336
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
 @@ -0,0 +1,62 @@
@@ -200,7 +200,7 @@ index 00000000..e077e833
 +}
 diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
 new file mode 100644
-index 00000000..9a593afb
+index 000000000..9a593afb4
 --- /dev/null
 +++ b/webApp/build.gradle.kts
 @@ -0,0 +1,40 @@
@@ -246,7 +246,7 @@ index 00000000..9a593afb
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 new file mode 100644
-index 00000000..0f6a729d
+index 000000000..0f6a729d4
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -0,0 +1,254 @@
@@ -506,7 +506,7 @@ index 00000000..0f6a729d
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
 new file mode 100644
-index 00000000..e976c8ef
+index 000000000..e976c8ef8
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebListenTogetherPlayback.kt
 @@ -0,0 +1,53 @@
@@ -565,7 +565,7 @@ index 00000000..e976c8ef
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 new file mode 100644
-index 00000000..8228238a
+index 000000000..8228238a6
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -0,0 +1,370 @@
@@ -1298,7 +1298,7 @@ HcmV?d00001
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
 new file mode 100644
-index 00000000..9fe3a613
+index 000000000..9fe3a6138
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -0,0 +1,59 @@
@@ -1363,7 +1363,7 @@ index 00000000..9fe3a613
 +</html>
 diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
 new file mode 100644
-index 00000000..d0d06d8e
+index 000000000..d0d06d8ea
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
 @@ -0,0 +1,125 @@

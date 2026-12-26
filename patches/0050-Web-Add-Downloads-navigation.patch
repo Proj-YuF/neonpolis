@@ -1,7 +1,7 @@
-From d9182664ec4321fca9237114f97e42f2303aeb81 Mon Sep 17 00:00:00 2001
+From 48e8ebf567b49056da18161778963b2767108f15 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:36 +0000
-Subject: [PATCH 050/131] [Web] Add Downloads navigation
+Subject: [PATCH] [Web] Add Downloads navigation
 
 Downloads on web were a custom popup hanging off the top
 app bar indicator: counts, rows, retry, dismiss, and
@@ -41,10 +41,10 @@ Assisted-By: Meta
  3 files changed, 66 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 07279062..f24f06af 100644
+index 15d685659..54b330f53 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -379,6 +379,16 @@ fun MobileApp(
+@@ -380,6 +380,16 @@ fun MobileApp(
      // built-in ones. The web host puts its downloads
      // indicator here; other hosts leave it empty.
      topBarActions: @Composable () -> Unit = {},
@@ -61,7 +61,7 @@ index 07279062..f24f06af 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -980,7 +990,7 @@ fun MobileApp(
+@@ -985,7 +995,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -70,7 +70,7 @@ index 07279062..f24f06af 100644
                                      if (Settings.shared.devtoolsUnlocked) {
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
-@@ -1437,6 +1447,10 @@ fun MobileApp(
+@@ -1442,6 +1452,10 @@ fun MobileApp(
                                  }
                              }
  
@@ -81,7 +81,7 @@ index 07279062..f24f06af 100644
                              MobileRoute.History -> {
                                  MobileHistoryScreen(
                                      bottomContentPadding = playerContentPadding,
-@@ -1843,6 +1857,10 @@ fun MobileApp(
+@@ -1848,6 +1862,10 @@ fun MobileApp(
                              is MobileRoute.SongCollection -> {
                                  MobileSongCollectionScreen(
                                      bottomContentPadding = playerContentPadding,
@@ -92,7 +92,7 @@ index 07279062..f24f06af 100644
                                      onDownload = downloadSongs,
                                      onRemoveDownloads = removeDownloads,
                                      onAddToPlaylist = playlistWorkflow::select,
-@@ -1924,6 +1942,10 @@ fun MobileApp(
+@@ -1929,6 +1947,10 @@ fun MobileApp(
                                  } else if (route.id.isLikedMusicPlaylistId()) {
                                      MobileSongCollectionScreen(
                                          bottomContentPadding = playerContentPadding,
@@ -104,7 +104,7 @@ index 07279062..f24f06af 100644
                                          onRemoveDownloads = removeDownloads,
                                          onAddToPlaylist = playlistWorkflow::select,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
-index dfbfe87c..18cadfb3 100644
+index dfbfe87cb..18cadfb3d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
 @@ -423,6 +423,7 @@ internal fun MobileSongCollectionScreen(
@@ -132,7 +132,7 @@ index dfbfe87c..18cadfb3 100644
                          null
                      },
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
-index c911bc28..efefbc39 100644
+index c911bc289..efefbc397 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileRoutes.kt
 @@ -31,6 +31,8 @@ internal sealed interface MobileRoute {

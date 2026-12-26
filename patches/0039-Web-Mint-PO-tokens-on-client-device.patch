@@ -1,7 +1,7 @@
-From 806afaa71506dbdc8f83db8f11c6fc660c1f6378 Mon Sep 17 00:00:00 2001
+From 4c052123152a8f26954b40de0d5306bc4e57a8ec Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 039/131] [Web] Mint PO tokens on client device
+Subject: [PATCH] [Web] Mint PO tokens on client device
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -34,7 +34,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 1031e6ea..2b533cb9 100644
+index 0f65322cd..c65a7de06 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -66,6 +66,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
@@ -55,7 +55,7 @@ index 1031e6ea..2b533cb9 100644
  import com.metrolist.shared.web.WebLocalStorage
  import com.metrolist.shared.web.jsNavigatorLanguage
  import com.metrolist.shared.youtube.playback.WebPlaybackResource
-@@ -754,26 +758,67 @@ class ProxyMusicService(
+@@ -756,26 +760,67 @@ class ProxyMusicService(
       * browser can decode (Opus where supported, AAC for
       * Safari), per the download/stream format ruling.
       */
@@ -137,7 +137,7 @@ index 1031e6ea..2b533cb9 100644
      }
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
-@@ -1224,6 +1269,7 @@ class ProxyMusicService(
+@@ -1226,6 +1271,7 @@ class ProxyMusicService(
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
          const val RESOLVE_RETRY_DELAY_MS = 1_000L
@@ -147,7 +147,7 @@ index 1031e6ea..2b533cb9 100644
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 new file mode 100644
-index 00000000..03ad69a9
+index 000000000..03ad69a9b
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 @@ -0,0 +1,178 @@

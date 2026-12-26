@@ -1,7 +1,7 @@
-From be187f59f63946fbaaaff2e6290d130934a79369 Mon Sep 17 00:00:00 2001
+From 1c0df3c0126cb629279edc6d73eaf4902f68a1df Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 011/131] [Proxy] Add proxy server module
+Subject: [PATCH] [Proxy] Add proxy server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -63,7 +63,7 @@ Assisted-By: Meta
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 5f844cdd..4c390023 100644
+index 5f844cdd3..4c3900234 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -4,6 +4,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
@@ -75,7 +75,7 @@ index 5f844cdd..4c390023 100644
      alias(libs.plugins.kotlin.serialization) apply false
      alias(libs.plugins.android.application) apply false
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index ab73e80f..655ba2d1 100644
+index ab73e80f4..655ba2d1c 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -152,6 +152,8 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
@@ -97,7 +97,7 @@ index ab73e80f..655ba2d1 100644
  compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 diff --git a/proxy/build.gradle.kts b/proxy/build.gradle.kts
 new file mode 100644
-index 00000000..83ac2dfd
+index 000000000..83ac2dfd4
 --- /dev/null
 +++ b/proxy/build.gradle.kts
 @@ -0,0 +1,61 @@
@@ -164,7 +164,7 @@ index 00000000..83ac2dfd
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 new file mode 100644
-index 00000000..4cbef755
+index 000000000..4cbef755b
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Errors.kt
 @@ -0,0 +1,200 @@
@@ -370,7 +370,7 @@ index 00000000..4cbef755
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 new file mode 100644
-index 00000000..d665c597
+index 000000000..d665c597a
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
 @@ -0,0 +1,769 @@
@@ -1145,7 +1145,7 @@ index 00000000..d665c597
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 new file mode 100644
-index 00000000..9503ccfa
+index 000000000..9503ccfa7
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
 @@ -0,0 +1,578 @@
@@ -1729,7 +1729,7 @@ index 00000000..9503ccfa
 +}
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 new file mode 100644
-index 00000000..74080e01
+index 000000000..74080e01e
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -0,0 +1,319 @@
@@ -2053,7 +2053,7 @@ index 00000000..74080e01
 +
 +private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index f4549ae4..c3d22e1f 100644
+index f4549ae41..c3d22e1f7 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {

@@ -1,7 +1,7 @@
-From 7d3b265057f35c1c007eeb73123826b0d733c63a Mon Sep 17 00:00:00 2001
+From 7c220843d1c2df75ec50ce8e46999091a6d03b6b Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH 125/131] [Web] Fix contributor avatars and URL-safe base64
+Subject: [PATCH] [Web] Fix contributor avatars and URL-safe base64
  decode
 
 Contributor avatars load from github.com/<handle>.png, whose
@@ -29,7 +29,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
-index 2eaa17d5..3a82377b 100644
+index 2eaa17d52..3a82377b7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
 @@ -5,6 +5,7 @@
@@ -58,7 +58,7 @@ index 2eaa17d5..3a82377b 100644
  
      private fun generateKeyword(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
-index f60c5f31..3187f6fe 100644
+index f60c5f315..3187f6fe8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LyprioLyricsProvider.kt
 @@ -11,6 +11,7 @@ import com.metrolist.shared.model.LyricsWithProvider
@@ -87,7 +87,7 @@ index f60c5f31..3187f6fe 100644
              ?.takeIf { it.size == 32 }
              ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
-index d45b0984..33950911 100644
+index d45b09848..339509116 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutContent.kt
 @@ -126,7 +126,7 @@ data class AboutContributor(
@@ -101,7 +101,7 @@ index d45b0984..33950911 100644
  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 new file mode 100644
-index 00000000..7553f1f8
+index 000000000..7553f1f84
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 @@ -0,0 +1,21 @@
@@ -127,7 +127,7 @@ index 00000000..7553f1f8
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 2f002a60..42030318 100644
+index 2f002a604..420303186 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -59,6 +59,12 @@ import com.metrolist.shared.ui.navigation.resolve
@@ -180,7 +180,7 @@ index 2f002a60..42030318 100644
  }
  
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index a462f697..23e18eea 100644
+index a462f697c..23e18eea5 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -1,47 +1,3 @@

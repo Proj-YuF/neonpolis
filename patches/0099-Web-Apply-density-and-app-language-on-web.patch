@@ -1,7 +1,7 @@
-From 7413517da982dcb76527cb691db3990d3b3ce8a0 Mon Sep 17 00:00:00 2001
+From e6553cbfaf26fa7779ec2cfd238f9a2c3dca7be1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:36:35 +0000
-Subject: [PATCH 099/131] [Web] Apply density and app language on web
+Subject: [PATCH] [Web] Apply density and app language on web
 
 The Appearance display-density choice and the Content app
 language choice persisted (the language did not: the web
@@ -33,10 +33,10 @@ Assisted-By: Meta
  4 files changed, 110 insertions(+), 26 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 10ac3aaf..4f0e8ba2 100644
+index e5d1de863..154979195 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -325,10 +325,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
+@@ -326,10 +326,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
  import com.metrolist.shared.ui.settings.SharedSettingsHost
  import com.metrolist.shared.ui.settings.SharedSettingsScreen
  import com.metrolist.shared.ui.settings.applyIosAppLanguage
@@ -49,7 +49,7 @@ index 10ac3aaf..4f0e8ba2 100644
  import com.metrolist.shared.ui.theme.MetrolistTheme
  import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 7e378191..fef4db46 100644
+index 7e3781913..fef4db468 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -914,8 +914,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
@@ -72,7 +72,7 @@ index 7e378191..fef4db46 100644
                  }
                  choice(
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
-index b13b9f73..7d1c4976 100644
+index b13b9f73a..7d1c49761 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/settings/IosSettingsHost.web.kt
 @@ -1,12 +1,26 @@
@@ -230,7 +230,7 @@ index b13b9f73..7d1c4976 100644
 +    Settings.shared.appLanguage = language
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 085addb2..effd11b8 100644
+index 085addb2c..effd11b82 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 @@ -337,15 +337,6 @@ internal external fun jsSetScreenWakeLock(want: Boolean)

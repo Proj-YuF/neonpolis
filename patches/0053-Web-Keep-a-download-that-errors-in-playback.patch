@@ -1,7 +1,7 @@
-From ba079bdd3653b544ce717e30fecec8c35f5f53e9 Mon Sep 17 00:00:00 2001
+From 07d2ee524c6a7e2a594084cdcf1495358b761ead Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:02:39 +0000
-Subject: [PATCH 053/131] [Web] Keep a download that errors in playback
+Subject: [PATCH] [Web] Keep a download that errors in playback
 
 A downloaded song played from the Downloaded folder
 could disappear from it. The audio error path treated
@@ -43,7 +43,7 @@ Assisted-By: Meta
  2 files changed, 374 insertions(+), 13 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
-index 96da9b87..2bbb0047 100644
+index 96da9b870..2bbb0047d 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 @@ -205,6 +205,187 @@ private external fun setDownloadControlJs(
@@ -235,7 +235,7 @@ index 96da9b87..2bbb0047 100644
  class DownloadedFile(
      val fileName: String,
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 0fd93309..cba3d9c6 100644
+index 0fd933090..cba3d9c66 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 @@ -198,6 +198,24 @@ class WebPlaybackController(

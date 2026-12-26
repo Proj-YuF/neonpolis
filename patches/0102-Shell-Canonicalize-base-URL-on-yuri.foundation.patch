@@ -1,7 +1,7 @@
-From 351d4214e0e966ffb1e859dc7b613e4205c43e62 Mon Sep 17 00:00:00 2001
+From 9164677a70c1fddc7e93ee4432b61cd22b3f1d1e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:46:54 +0000
-Subject: [PATCH 102/131] [Shell] Canonicalize base URL on yuri.foundation
+Subject: [PATCH] [Shell] Canonicalize base URL on yuri.foundation
 
 Manifest id, start_url, and scope and the shell canonical
 and Open Graph URLs name https://metrolist-web.yuri.foundation/
@@ -14,7 +14,7 @@ Assisted-By: Meta
  1 file changed, 5 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 1d8dd6b1..d58354ff 100644
+index 1d8dd6b1c..d58354ff8 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -6,6 +6,11 @@

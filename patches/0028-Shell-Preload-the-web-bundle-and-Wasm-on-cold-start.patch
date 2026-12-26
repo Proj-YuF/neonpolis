@@ -1,7 +1,7 @@
-From 9aa224be0604e815ffd299382a68e5262da8d877 Mon Sep 17 00:00:00 2001
+From 51019119f3e0863d511be21aaa42666641476e40 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:22:47 +0000
-Subject: [PATCH 028/131] [Shell] Preload the web bundle and Wasm on cold start
+Subject: [PATCH] [Shell] Preload the web bundle and Wasm on cold start
 
 The shell preloaded only the regular font. The bundle
 script sat at the end of the body, and the two Wasm
@@ -24,7 +24,7 @@ Assisted-By: Meta
  1 file changed, 3 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index f39ad966..11e595b5 100644
+index f39ad966e..11e595b5e 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -6,6 +6,9 @@

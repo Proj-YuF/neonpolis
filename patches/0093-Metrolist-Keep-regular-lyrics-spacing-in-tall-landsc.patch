@@ -1,7 +1,7 @@
-From c025135be5f7f3316a6a5f3041e3033e1b37abb7 Mon Sep 17 00:00:00 2001
+From c6cae7983f464198ae146d9018f0c5820166623e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 11:04:07 +0000
-Subject: [PATCH 093/131] [Metrolist] Keep regular lyrics spacing in tall
+Subject: [PATCH] [Metrolist] Keep regular lyrics spacing in tall
  landscape windows
 
 Compact lyrics applied to every window large enough
@@ -24,10 +24,10 @@ Assisted-By: Meta
  1 file changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 82fb628b..a3546480 100644
+index b9ed0b2f7..083646d9c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1358,8 +1358,10 @@ fun PlayerScreen(
+@@ -1510,8 +1510,10 @@ fun PlayerScreen(
      val compactLyrics =
          useTwoPanesOnLargePortrait && uiState.isLyricsVisible &&
              with(LocalDensity.current) {

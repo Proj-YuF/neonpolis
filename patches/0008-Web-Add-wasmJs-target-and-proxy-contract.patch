@@ -1,7 +1,7 @@
-From acd901034287aa95248d3bef14b9ffcb8263b1ce Mon Sep 17 00:00:00 2001
+From 449873ff90d7bd31632d4dff28fc27b3be20fd67 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 008/131] [Web] Add wasmJs target and proxy contract
+Subject: [PATCH] [Web] Add wasmJs target and proxy contract
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -58,7 +58,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 
 diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
-index 2405d2ed..ab73e80f 100644
+index 2405d2edc..ab73e80f4 100644
 --- a/gradle/libs.versions.toml
 +++ b/gradle/libs.versions.toml
 @@ -142,6 +142,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
@@ -70,7 +70,7 @@ index 2405d2ed..ab73e80f 100644
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index e27beecb..1b9866cc 100644
+index 1102bc22d..581b86205 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -352,6 +352,10 @@ kotlin {
@@ -142,7 +142,7 @@ index e27beecb..1b9866cc 100644
  
  class RoomSchemaArgProvider(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
-index a9292466..9de4768c 100644
+index a92924660..9de4768c3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicServiceModels.kt
 @@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
@@ -171,7 +171,7 @@ index a9292466..9de4768c 100644
      val subscriberCount: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
 new file mode 100644
-index 00000000..a78e7e7f
+index 000000000..a78e7e7fd
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/UnsupportedFeatureException.kt
 @@ -0,0 +1,13 @@
@@ -189,7 +189,7 @@ index 00000000..a78e7e7f
 +    message: String,
 +) : Exception(message)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
-index 9cf2585e..d3aba27f 100644
+index 9cf2585e5..d3aba27f1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/musicvideo/MusicVideoCounterpart.kt
 @@ -48,6 +48,7 @@ data class CounterpartPositionMap(
@@ -202,7 +202,7 @@ index 9cf2585e..d3aba27f 100644
      val targetVideoId: String,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 new file mode 100644
-index 00000000..d2ad07bb
+index 000000000..d2ad07bb8
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/proxy/ProxyContract.kt
 @@ -0,0 +1,355 @@
@@ -562,7 +562,7 @@ index 00000000..d2ad07bb
 +    val albumId: String,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
-index 1ba01a83..3307a88c 100644
+index 1ba01a83c..3307a88ce 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
 @@ -1,6 +1,9 @@
@@ -576,7 +576,7 @@ index 1ba01a83..3307a88c 100644
      val items: List<T>,
      val continuation: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index 0e75ff99..f8d9a62b 100644
+index 0e75ff99a..f8d9a62b5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 @@ -346,6 +346,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
@@ -588,7 +588,7 @@ index 0e75ff99..f8d9a62b 100644
      val sections: Map<String, List<YTItem>>,
      val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
-index 83e39f91..648d65f3 100644
+index 83e39f918..648d65f36 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
 @@ -1,13 +1,16 @@

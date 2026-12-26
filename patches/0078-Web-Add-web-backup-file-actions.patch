@@ -1,7 +1,7 @@
-From 04e6ab3a4d778a95b5c5bc764f1ed844a09a9467 Mon Sep 17 00:00:00 2001
+From 67cad36bac530d9ec5744ed266e46274ab89da67 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 078/131] [Web] Add web backup file actions
+Subject: [PATCH] [Web] Add web backup file actions
 
 The web backup page was a reimplementation that kept only
 create and restore. Android's screen also shares the
@@ -59,7 +59,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
-index 32fa34bc..5d9da911 100644
+index 32fa34bc6..5d9da9114 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/db/MusicDatabase.web.kt
 @@ -19,6 +19,8 @@ import org.w3c.dom.Worker
@@ -72,7 +72,7 @@ index 32fa34bc..5d9da911 100644
   * Room over the sqlite-web worker driver, persisting to
   * OPFS (spike 04). The worker script and sqlite-wasm assets
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
-index a23ef846..48aec51b 100644
+index a23ef8468..48aec51bb 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebBackupFiles.kt
 @@ -2,10 +2,23 @@
@@ -248,7 +248,7 @@ index a23ef846..48aec51b 100644
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
-index dde31a53..00dc16e9 100644
+index dde31a536..00dc16e9e 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebFileJs.kt
 @@ -263,7 +263,7 @@ internal external fun jsClearDownloadsCallback(callback: (JsString) -> Unit)
@@ -580,7 +580,7 @@ index dde31a53..00dc16e9 100644
 +    jsCallbackResult { jsDeleteWebDatabaseCallback(fileName, it) }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 new file mode 100644
-index 00000000..a502ee72
+index 000000000..a502ee726
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebPlaylistImport.kt
 @@ -0,0 +1,125 @@
@@ -710,7 +710,7 @@ index 00000000..a502ee72
 +        Result.failure(ImportException(ImportErrorKey.Generic))
 +    }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 9315e3e1..6a70e20a 100644
+index 9315e3e12..6a70e20a6 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -572,6 +572,7 @@ private fun WebApp() {
@@ -722,7 +722,7 @@ index 9315e3e1..6a70e20a 100644
              }
          },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
-index 3bd7328f..f6cb9ade 100644
+index 3bd7328ff..f6cb9aded 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebSettingsPages.kt
 @@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
@@ -976,7 +976,7 @@ index 3bd7328f..f6cb9ade 100644
 +
  }
 diff --git a/webApp/src/wasmJsMain/resources/sqlite-worker.js b/webApp/src/wasmJsMain/resources/sqlite-worker.js
-index ad12a257..f1240881 100644
+index ad12a257c..f12408812 100644
 --- a/webApp/src/wasmJsMain/resources/sqlite-worker.js
 +++ b/webApp/src/wasmJsMain/resources/sqlite-worker.js
 @@ -1,63 +1,3 @@

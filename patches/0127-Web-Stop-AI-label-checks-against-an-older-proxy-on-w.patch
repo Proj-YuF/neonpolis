@@ -1,7 +1,7 @@
-From b620cab6118ef3c7ef1af8281556474c3dc2659c Mon Sep 17 00:00:00 2001
+From b4d6a3f0fdd2a99701d43bfe08aeb436335eabb4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:59 +0000
-Subject: [PATCH 127/131] [Web] Stop AI-label checks against an older proxy on
+Subject: [PATCH] [Web] Stop AI-label checks against an older proxy on
  web
 
 The live proxy predates the fetchAiLabel operation and
@@ -27,10 +27,10 @@ Assisted-By: Meta
  1 file changed, 18 insertions(+), 28 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 531d744f..91e35820 100644
+index 4f99698f3..ec80648ee 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -728,11 +728,24 @@ class ProxyMusicService(
+@@ -730,11 +730,24 @@ class ProxyMusicService(
              GetSongMetadataRequest(videoId),
          ).value
  
@@ -60,7 +60,7 @@ index 531d744f..91e35820 100644
  
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
          post<List<SongItem>, GetSongsMetadataRequest>(
-@@ -756,29 +769,6 @@ class ProxyMusicService(
+@@ -758,29 +771,6 @@ class ProxyMusicService(
              ).value
          }
  
