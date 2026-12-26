@@ -1,4 +1,4 @@
-From cf3b9555daf3de285eae05c10896d541ebfc12b5 Mon Sep 17 00:00:00 2001
+From 4c2cd5bbfc74439432d915c32b71919ef08b8dd2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:42 +0000
 Subject: [PATCH 097/123] [Web] Cross-link desktop UI into webApp
@@ -84,20 +84,20 @@ Assisted-By: Meta
  .../desktop/backup/DesktopBackupShim.kt       |  83 +++
  .../desktop/crash/DesktopCrashRecoveryShim.kt |  26 +
  .../deviceconnect/DesktopDeviceConnectShim.kt |  12 +
- .../desktop/history/HistoryRepositoryShim.kt  | 151 +++++
+ .../desktop/history/HistoryRepositoryShim.kt  | 151 ++++
  .../metrolist/desktop/history/HistoryTypes.kt |  27 +
  .../spotifyimport/ProviderImportStubs.kt      |  53 ++
  .../desktop/state/DesktopLocaleShim.kt        |  40 ++
  .../desktop/state/app/AppStateShim.kt         |  71 ++
  .../desktop/state/app/UiStateShim.kt          | 128 ++++
  .../state/playback/ListenTogetherStateShim.kt |  93 +++
- .../desktop/state/playback/PlayerStateShim.kt | 628 ++++++++++++++++++
- .../desktop/storage/DesktopStorageShim.kt     | 274 ++++++++
+ .../desktop/state/playback/PlayerStateShim.kt | 645 ++++++++++++++++++
+ .../desktop/storage/DesktopStorageShim.kt     | 301 ++++++++
  .../desktop/ui/components/ExcludedStubs.kt    |  16 +
  .../desktop/ui/screens/ExcludedStubs.kt       |  10 +
  .../update/DesktopUpdateManagerShim.kt        |  11 +
  .../desktop/update/GitHubDesktopRelease.kt    |  21 +
- .../desktop/utils/DesktopUtilsShim.kt         | 337 ++++++++++
+ .../desktop/utils/DesktopUtilsShim.kt         | 337 +++++++++
  .../desktop/window/DesktopWindowShim.kt       |  16 +
  .../jna/structure/WindowsVersionShim.kt       |   3 +
  .../com/metrolist/innertubex/InnerTubeShim.kt |  23 +
@@ -110,7 +110,7 @@ Assisted-By: Meta
  .../DesktopAnimatedArtworkCacheShim.kt        |  15 +
  .../ui/settings/ClientCapabilityChipsShim.kt  |  27 +
  .../metrolist/web/WebPlaybackController.kt    | 197 +-----
- 94 files changed, 2943 insertions(+), 567 deletions(-)
+ 94 files changed, 2987 insertions(+), 567 deletions(-)
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/CollectionCoverStore.kt
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopFileRef.kt
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
@@ -4076,10 +4076,10 @@ index 000000000..891b4fdfb
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/state/playback/PlayerStateShim.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/state/playback/PlayerStateShim.kt
 new file mode 100644
-index 000000000..d6e74383e
+index 000000000..f725ce118
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/state/playback/PlayerStateShim.kt
-@@ -0,0 +1,628 @@
+@@ -0,0 +1,645 @@
 +package com.metrolist.desktop.state.playback
 +
 +import androidx.compose.runtime.getValue
@@ -4184,6 +4184,8 @@ index 000000000..d6e74383e
 +        val timer = state.sleepTimerState
 +        sleepTimerEnabled = timer.isActive
 +        sleepTimerTimeLeftMs.value = timer.remainingMs ?: 0L
++        castManager.publish(state)
++        player.publish(state)
 +    }
 +
 +    val explicitPlaybackGeneration: Long
@@ -4202,10 +4204,15 @@ index 000000000..d6e74383e
 +    val player = WebPlayerFacade()
 +
 +    class WebCastManager {
-+        val state: StateFlow<CastState>
-+            get() = MutableStateFlow(PlayerState.uiState.castState).asStateFlow()
-+        val devices: StateFlow<List<CastDevice>>
-+            get() = MutableStateFlow(PlayerState.uiState.castDevices).asStateFlow()
++        private val _state = MutableStateFlow(CastState())
++        val state: StateFlow<CastState> = _state.asStateFlow()
++        private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
++        val devices: StateFlow<List<CastDevice>> = _devices.asStateFlow()
++
++        internal fun publish(state: PlaybackUiState) {
++            _state.value = state.castState
++            _devices.value = state.castDevices
++        }
 +
 +        fun startDiscovery() {
 +            PlayerState.controller?.startCastDiscovery()
@@ -4213,14 +4220,24 @@ index 000000000..d6e74383e
 +    }
 +
 +    class WebPlayerFacade {
-+        val playbackSpeed: StateFlow<Float>
-+            get() = MutableStateFlow(PlayerState.uiState.playbackSpeed).asStateFlow()
-+        val playbackPitch: StateFlow<Float>
-+            get() = MutableStateFlow(PlayerState.uiState.playbackPitch).asStateFlow()
-+        val currentPlaybackResource: StateFlow<com.metrolist.shared.youtube.playback.PlaybackResource?>
-+            get() = MutableStateFlow(PlayerState.uiState.currentPlaybackResource).asStateFlow()
-+        val currentSong: StateFlow<SongItem?>
-+            get() = MutableStateFlow(PlayerState.uiState.currentSong).asStateFlow()
++        private val _playbackSpeed = MutableStateFlow(1f)
++        val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
++        private val _playbackPitch = MutableStateFlow(1f)
++        val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
++        private val _currentPlaybackResource =
++            MutableStateFlow<com.metrolist.shared.youtube.playback.PlaybackResource?>(null)
++        val currentPlaybackResource:
++            StateFlow<com.metrolist.shared.youtube.playback.PlaybackResource?> =
++            _currentPlaybackResource.asStateFlow()
++        private val _currentSong = MutableStateFlow<SongItem?>(null)
++        val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
++
++        internal fun publish(state: PlaybackUiState) {
++            _playbackSpeed.value = state.playbackSpeed
++            _playbackPitch.value = state.playbackPitch
++            _currentPlaybackResource.value = state.currentPlaybackResource
++            _currentSong.value = state.currentSong
++        }
 +        val duration: StateFlow<Long>
 +            get() = PlayerState.playbackDuration.asStateFlow()
 +        val currentPosition: Long
@@ -4710,10 +4727,10 @@ index 000000000..d6e74383e
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/storage/DesktopStorageShim.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/storage/DesktopStorageShim.kt
 new file mode 100644
-index 000000000..02b8b74cb
+index 000000000..17c9a670a
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/storage/DesktopStorageShim.kt
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,301 @@
 +package com.metrolist.desktop.storage
 +
 +import com.metrolist.desktop.utils.DesktopFileRef
@@ -4733,6 +4750,7 @@ index 000000000..02b8b74cb
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.asStateFlow
++import androidx.compose.runtime.snapshotFlow
 +import kotlinx.coroutines.launch
 +import org.koin.core.context.GlobalContext
 +
@@ -4859,6 +4877,14 @@ index 000000000..02b8b74cb
 +    private val _downloadTitles = MutableStateFlow<Map<String, String>>(emptyMap())
 +    val downloadTitles: StateFlow<Map<String, String>> = _downloadTitles.asStateFlow()
 +
++    init {
++        // Tracker state is Compose snapshot state; mirror
++        // every change into the desktop flows.
++        scope.launch {
++            snapshotFlow { WebDownloadTracker.statuses }.collect { publish() }
++        }
++    }
++
 +    private fun publish() {
 +        val statuses = WebDownloadTracker.statuses
 +        _downloadStates.value =
@@ -4875,6 +4901,24 @@ index 000000000..02b8b74cb
 +            statuses.mapNotNull { status -> status.progress?.let { status.song.id to it } }.toMap()
 +        _downloadTitles.value = statuses.associate { it.song.id to it.song.title }
 +        _sessionCompletedCount.value = statuses.count { it.state == WebDownloadState.COMPLETED }
++        _downloadedFiles.value =
++            statuses
++                .filter { it.state == WebDownloadState.COMPLETED }
++                .map { status ->
++                    DownloadedFile(
++                        songId = status.song.id,
++                        title = status.song.title,
++                        artist = status.song.artists.joinToString(", ") { it.name },
++                        thumbnailUrl = status.song.thumbnail,
++                        audioFilePath =
++                            downloadedFileName(status.song.id)?.let { "downloads/$it" } ?: "",
++                        thumbnailFilePath = null,
++                        duration = status.song.duration,
++                        downloadDate = 0L,
++                        album = status.song.album?.name,
++                        year = status.song.year,
++                    )
++                }
 +    }
 +
 +    fun download(song: SongItem) = downloadAll(listOf(song))
