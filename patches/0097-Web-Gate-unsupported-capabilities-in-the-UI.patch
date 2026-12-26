@@ -1,4 +1,4 @@
-From 5a976486a60bd551563b55f6035d86b0c8f944ce Mon Sep 17 00:00:00 2001
+From 6ec231345aaba69545b21d91606ab3c77b0870a1 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:47:21 +0000
 Subject: [PATCH] [Web] Gate unsupported capabilities in the UI
@@ -58,7 +58,7 @@ Assisted-By: Meta
  .../ui/listentogether/ListenTogetherScreen.kt | 36 +++++++++-
  .../com/metrolist/shared/ui/menu/SongAlbum.kt |  2 +-
  .../shared/ui/menu/SongDetailsContent.kt      |  6 +-
- .../metrolist/shared/ui/mobile/MobileApp.kt   | 12 ----
+ .../metrolist/shared/ui/mobile/MobileApp.kt   | 17 +----
  .../shared/ui/mobile/MobilePlayerPlatform.kt  |  3 +-
  .../AppearanceSettingsRegistration.kt         | 65 ++++++++++++++-----
  .../ui/settings/DeviceConnectSettings.kt      | 29 +++++++--
@@ -70,7 +70,7 @@ Assisted-By: Meta
  .../shared/ui/wrapped/WrappedSoundtrack.kt    |  3 +-
  .../platform/PlatformCapabilities.web.kt      |  9 ++-
  .../metrolist/web/WebPlaybackController.kt    | 21 +++++-
- 17 files changed, 201 insertions(+), 63 deletions(-)
+ 17 files changed, 204 insertions(+), 65 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
 index db16303c0..3831a7226 100644
@@ -267,7 +267,7 @@ index ab1e0d559..579e2f881 100644
                      watchInformationLoading = false
                  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 65f8a53f9..b1b569bdc 100644
+index 65f8a53f9..bff6fd4cf 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -120,12 +120,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -312,6 +312,25 @@ index 65f8a53f9..b1b569bdc 100644
                                      }
                                      Box {
                                          val updatePending = stringResource(Res.string.update_pending)
+@@ -1334,7 +1322,7 @@ fun MobileApp(
+                             )
+                         }
+                     },
+-                ) { padding ->
++                    content = { padding ->
+                     val playerContentPadding =
+                         if (Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && playbackState.currentSong != null) {
+                             minOf(miniPlayerHeight + floatingContentInset, padding.calculateBottomPadding())
+@@ -2753,7 +2741,8 @@ fun MobileApp(
+                             DynamicNotificationPill(snackbarData)
+                         }
+                     }
+-                }
++                    },
++                )
+             }
+         }
+     }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
 index c88eb64f1..94ca654e0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt
