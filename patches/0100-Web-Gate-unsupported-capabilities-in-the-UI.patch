@@ -1,7 +1,7 @@
-From f4c7987b670c3c7879d040a0a80d5b32479af301 Mon Sep 17 00:00:00 2001
+From c76d4552a029ad54c2e5524c04318438a95d0bc7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:47:21 +0000
-Subject: [PATCH] [Web] Gate unsupported capabilities in the UI
+Subject: [PATCH 100/123] [Web] Gate unsupported capabilities in the UI
 
 PlatformCapabilities only covered account, client SABR,
 playback tracking, and devtools, so post-MVP surfaces
@@ -58,19 +58,19 @@ Assisted-By: Meta
  .../ui/listentogether/ListenTogetherScreen.kt | 36 +++++++++-
  .../com/metrolist/shared/ui/menu/SongAlbum.kt |  2 +-
  .../shared/ui/menu/SongDetailsContent.kt      |  6 +-
- .../metrolist/shared/ui/mobile/MobileApp.kt   | 13 ----
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |  9 ---
  .../shared/ui/mobile/MobilePlayerPlatform.kt  |  3 +-
  .../AppearanceSettingsRegistration.kt         | 65 ++++++++++++++-----
  .../ui/settings/DeviceConnectSettings.kt      | 29 +++++++--
  .../ui/settings/LyricsSettingsRegistration.kt | 17 ++++-
  .../settings/PlaybackSettingsRegistration.kt  | 13 +++-
  .../settings/PrivacySettingsRegistration.kt   | 18 +++--
- .../ui/settings/SharedIntegrationsScreen.kt   | 17 +++--
+ .../ui/settings/SharedIntegrationsScreen.kt   | 16 +++--
  .../ui/statistics/StatisticsShareDialog.kt    |  2 +-
  .../shared/ui/wrapped/WrappedSoundtrack.kt    |  3 +-
  .../platform/PlatformCapabilities.web.kt      |  9 ++-
- .../metrolist/web/WebPlaybackController.kt    | 21 +++++-
- 17 files changed, 201 insertions(+), 64 deletions(-)
+ .../metrolist/web/WebPlaybackController.kt    | 24 ++++++-
+ 17 files changed, 203 insertions(+), 60 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/ReturnYouTubeDislike.kt
 index db16303c0..3831a7226 100644
@@ -267,37 +267,10 @@ index ab1e0d559..579e2f881 100644
                      watchInformationLoading = false
                  }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index d42c6333b..4c7ebd3d2 100644
+index cf0fb1bd3..4c7ebd3d2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -120,12 +120,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
- import androidx.compose.ui.semantics.customActions
- import androidx.compose.ui.semantics.semantics
- import androidx.compose.ui.text.style.TextAlign
--=======
- import androidx.compose.ui.semantics.stateDescription
- import androidx.compose.ui.text.font.FontWeight
- import androidx.compose.ui.text.style.TextOverflow
- import androidx.compose.ui.unit.LayoutDirection
-->>>>>>> d026f1de2 (fixup! [Metrolist] Add account DTOs and session-state surface)
- import androidx.compose.ui.unit.dp
- import androidx.compose.ui.zIndex
- import androidx.lifecycle.Lifecycle
-@@ -270,13 +268,11 @@ import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
- import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
- import com.metrolist.shared.ui.menu.settingsPage
- import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
--<<<<<<< HEAD
- import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
- import com.metrolist.shared.ui.navigation.LocalImeBottomInset
- import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
- import com.metrolist.shared.ui.navigation.imeOverlaysContent
- import com.metrolist.shared.ui.navigation.rememberImeBottomInset
--import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
- import com.metrolist.shared.ui.navigation.resolve
- import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
- import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
-@@ -1178,15 +1174,6 @@ fun MobileApp(
+@@ -1174,15 +1174,6 @@ fun MobileApp(
                                              )
                                          }
                                      }
@@ -638,18 +611,10 @@ index ee55ceea1..0962a6b80 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index 264b0159e..300168974 100644
+index 03a4e28a8..9ecc2ab0a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-@@ -74,6 +74,7 @@ import com.metrolist.shared.generated.resources.*
- import com.metrolist.shared.listentogether.ListenTogetherManager
- import com.metrolist.shared.model.SongItem
- import com.metrolist.shared.remoteapi.remoteApiSupported
-+import com.metrolist.shared.platform.PlatformCapabilities
- import com.metrolist.shared.scrobble.ScrobbleProvider
- import com.metrolist.shared.scrobble.ScrobbleSessions
- import com.metrolist.shared.settings.Settings
-@@ -202,7 +203,7 @@ fun SharedIntegrationsScreen(
+@@ -203,7 +203,7 @@ fun SharedIntegrationsScreen(
      }
  
      var showListenTogether by remember { mutableStateOf(host.initialPage == SettingsPageId.LISTEN_TOGETHER) }
@@ -658,7 +623,7 @@ index 264b0159e..300168974 100644
          NavigationBackHandler(onBack = { showListenTogether = false })
          MobileListenTogetherScreen(
              manager = host.listenTogetherManager,
-@@ -802,13 +803,21 @@ private fun buildIntegrationsRegistry(
+@@ -803,13 +803,21 @@ private fun buildIntegrationsRegistry(
      if (remoteApiSupported) {
          builder.remoteApiPage(host.onCopyText, host.onCopySensitiveText, host.onRequestLocalNetworkAccess, host.onMessage)
      }
@@ -682,7 +647,7 @@ index 264b0159e..300168974 100644
              ),
              MetrolistIcons.Outlined.Headphones,
              SettingsTone.BLUE,
-@@ -853,7 +862,7 @@ private fun buildIntegrationsRegistry(
+@@ -854,7 +862,7 @@ private fun buildIntegrationsRegistry(
              SettingsPageId.SCROBBLING,
              SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
              SettingsPageId.REMOTE_API.takeIf { remoteApiSupported },
@@ -745,10 +710,10 @@ index bf68df575..1166a6f45 100644
      actual val account: Boolean = false
      actual val clientSabr: Boolean = false
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 12f107a4c..3c788a14a 100644
+index 82caeb8fc..179d2ddf5 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -5,6 +5,8 @@ package com.metrolist.web
+@@ -5,13 +5,19 @@ package com.metrolist.web
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.db.entities.toSongItem
  import com.metrolist.shared.model.RepeatMode
@@ -757,15 +722,18 @@ index 12f107a4c..3c788a14a 100644
  import com.metrolist.shared.model.SongItem
  import androidx.compose.runtime.snapshotFlow
  import com.metrolist.shared.api.ProxyMusicService
-@@ -45,6 +47,7 @@ import kotlinx.coroutines.Job
- import kotlinx.coroutines.SupervisorJob
- import kotlinx.coroutines.delay
- import kotlinx.coroutines.flow.MutableStateFlow
-+import kotlinx.coroutines.flow.Flow
- import kotlinx.coroutines.flow.StateFlow
- import kotlinx.coroutines.flow.distinctUntilChanged
- import kotlinx.coroutines.flow.map
-@@ -327,6 +330,7 @@ class WebPlaybackController(
++import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.db.entities.Event
++import com.metrolist.shared.db.entities.toSongItem
+ import com.metrolist.shared.db.localUtcOffsetMinutes
+ import com.metrolist.shared.db.upsertHistorySong
+ import com.metrolist.shared.db.withDatabaseTransaction
++import com.metrolist.shared.model.RepeatMode
++import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.buildRadioQueueRecommendations
+ import com.metrolist.shared.model.isPodcast
+ import com.metrolist.shared.model.selectRadioQueueChip
+@@ -321,6 +327,7 @@ class WebPlaybackController(
      private var lastCheckpointSignature: String? = null
      private var lastCheckpointAtMs = 0L
      private var restoredCheckpoint = false
@@ -773,7 +741,7 @@ index 12f107a4c..3c788a14a 100644
      private val sleepTimerProgress = MutableStateFlow(0L to 0L)
      private val sleepTimer =
          SleepTimerController(
-@@ -367,6 +371,7 @@ class WebPlaybackController(
+@@ -361,6 +368,7 @@ class WebPlaybackController(
                  override fun setSleepTimerGain(gain: Float) {
                      sleepTimerGain = gain
                      applyVolume()
@@ -781,7 +749,7 @@ index 12f107a4c..3c788a14a 100644
                  }
              },
          )
-@@ -429,6 +434,16 @@ class WebPlaybackController(
+@@ -423,6 +431,16 @@ class WebPlaybackController(
          )
      }
  
@@ -798,7 +766,7 @@ index 12f107a4c..3c788a14a 100644
      private fun poll() {
          when (takeMediaAction().toString()) {
              "play" -> audioPlay(audio)
-@@ -1297,6 +1312,10 @@ class WebPlaybackController(
+@@ -1106,6 +1124,10 @@ class WebPlaybackController(
      }
  
      private fun onEnded() {
@@ -809,7 +777,7 @@ index 12f107a4c..3c788a14a 100644
          val current = mutableState.value
          when {
              current.repeatMode == RepeatMode.ONE -> {
-@@ -1605,7 +1624,7 @@ class WebPlaybackController(
+@@ -1410,7 +1432,7 @@ class WebPlaybackController(
      }
  
      override fun setPlaybackVolume(volume: Float) {

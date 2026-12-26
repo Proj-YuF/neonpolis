@@ -1,7 +1,7 @@
-From 0623f640b1f7cf31d862bb12f7e49436869da38b Mon Sep 17 00:00:00 2001
+From ef2c95fdf6101fd785758946a7d7e6c66e9beb9a Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH] [Shell] Check for updates via version.txt build hash
+Subject: [PATCH 104/123] [Shell] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,10 +22,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index e27c99da8..85395a30f 100644
+index 4dcdfca63..1cbf71fca 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -220,6 +220,9 @@ private external fun installPromptState(): Int
+@@ -226,6 +226,9 @@ private external fun installPromptState(): Int
          if (!prompt) return;
          window.__metrolistInstallPrompt = null;
          prompt.prompt();
@@ -36,10 +36,10 @@ index e27c99da8..85395a30f 100644
  )
  private external fun promptInstall()
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index eb9e71a2d..1d8dd6b1c 100644
+index 5ef6540ca..d7801a825 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
-@@ -346,6 +346,8 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -348,6 +348,8 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
        }else reloadOnce();
      });
    };
@@ -48,7 +48,7 @@ index eb9e71a2d..1d8dd6b1c 100644
    if(!current||current==='dev')return;
    function flag(worker){
      window.__metrolistSwUpdate=true;
-@@ -355,6 +357,9 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -357,6 +359,9 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
        postMessage:function(){window.__metrolistApplyUpdate();}
      };
      window.__metrolistSwWaiting=worker||window.__metrolistSwReloadStub;
@@ -58,7 +58,7 @@ index eb9e71a2d..1d8dd6b1c 100644
    }
    function watch(reg){
      if(reg.waiting&&navigator.serviceWorker.controller)flag(reg.waiting);
-@@ -434,6 +439,10 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -436,6 +441,10 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
    }
    function check(){
      var initial=firstCheck;firstCheck=false;
@@ -69,7 +69,7 @@ index eb9e71a2d..1d8dd6b1c 100644
      fetch('/version.txt',{cache:'no-store'}).then(function(r){
        return r.ok?r.text():null;
      }).then(function(t){
-@@ -441,6 +450,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -443,6 +452,7 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
        var target=t.trim();
        navigator.serviceWorker.getRegistration().then(function(reg){
          if(initial&&heal(reg,target))return;
@@ -77,7 +77,7 @@ index eb9e71a2d..1d8dd6b1c 100644
          if(!reg){flag(null);return;}
          watch(reg);
          reg.update().then(function(){
-@@ -456,6 +466,12 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+@@ -458,6 +468,12 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
            // foreground what install is fetching in the
            // background.
            else if(!reg.installing)flag(null);

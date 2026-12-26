@@ -1,0 +1,85 @@
+From 42d305955484197353d0f40f74d996139020ee6b Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 09:05:46 +0000
+Subject: [PATCH 099/123] [Shell] Add Window Controls Overlay title bar
+
+Opt in via display_override, drag strip with
+app-region only, no-drag holes for Compose
+title-bar controls, geometry bridge into caption
+insets.
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/resources/index.html    |  2 ++
+ .../wasmJsMain/resources/manifest.webmanifest |  1 +
+ webApp/src/wasmJsMain/resources/shell.css     |  4 ++++
+ webApp/src/wasmJsMain/resources/shell.js      | 19 +++++++++++++++++++
+ 4 files changed, 26 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
+index eb9e71a2d..5ef6540ca 100644
+--- a/webApp/src/wasmJsMain/resources/index.html
++++ b/webApp/src/wasmJsMain/resources/index.html
+@@ -140,6 +140,8 @@ html,body{margin:0;width:100dvw;height:100dvh;background:var(--md-sys-color-surf
+ </head>
+ <body>
+ <div id="root"></div>
++<div id="titlebar-drag" aria-hidden="true"></div>
++<div id="titlebar-no-drag"></div>
+ <!-- Shell icons: Material Symbols Rounded SVGs from fonts.google.com (Apache-2.0), vendored inline. -->
+ <div id="shell" aria-hidden="true">
+   <div class="rail">
+diff --git a/webApp/src/wasmJsMain/resources/manifest.webmanifest b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+index d0d06d8ea..4134a7d8e 100644
+--- a/webApp/src/wasmJsMain/resources/manifest.webmanifest
++++ b/webApp/src/wasmJsMain/resources/manifest.webmanifest
+@@ -7,6 +7,7 @@
+   "scope": "/",
+   "display": "standalone",
+   "display_override": [
++    "window-controls-overlay",
+     "standalone",
+     "minimal-ui"
+   ],
+diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
+index 123cb60aa..e173c5d0b 100644
+--- a/webApp/src/wasmJsMain/resources/shell.css
++++ b/webApp/src/wasmJsMain/resources/shell.css
+@@ -120,3 +120,7 @@ html.load-card-off #load-card{display:none}
+   #shell .stitle{height:60px}
+   #shell .carousel .row{gap:12px}
+ }
++
++#titlebar-drag{position:fixed;left:env(titlebar-area-x,0);top:env(titlebar-area-y,0);width:env(titlebar-area-width,0);height:env(titlebar-area-height,0);app-region:drag;z-index:3;pointer-events:none}
++#titlebar-no-drag{position:fixed;inset:0;z-index:4;pointer-events:none}
++#titlebar-no-drag .hole{position:fixed;app-region:no-drag;pointer-events:none}
+diff --git a/webApp/src/wasmJsMain/resources/shell.js b/webApp/src/wasmJsMain/resources/shell.js
+index 1eea6f893..80e0a3fc9 100644
+--- a/webApp/src/wasmJsMain/resources/shell.js
++++ b/webApp/src/wasmJsMain/resources/shell.js
+@@ -96,3 +96,22 @@
+     c.classList.add('fade');setTimeout(function(){c.remove();},350);
+   };
+ })();
++
++(function(){
++  var wco=navigator.windowControlsOverlay;
++  function publish(){
++    var r=wco&&wco.visible?wco.getTitlebarAreaRect():{x:0,y:0,width:0,height:0};
++    window.__titlebarArea={x:r.x,y:r.y,width:r.width,height:r.height,visible:!!(wco&&wco.visible)};
++    document.documentElement.style.setProperty('--titlebar-area-width',r.width+'px');
++    document.documentElement.style.setProperty('--titlebar-area-height',r.height+'px');
++    window.dispatchEvent(new CustomEvent('titlebarareachange',{detail:window.__titlebarArea}));
++  }
++  if(wco)wco.addEventListener('geometrychange',publish);
++  publish();
++  // Compose reports interactive title-bar rects (account/search/settings); shell punches no-drag holes.
++  window.__setTitlebarNoDragRects=function(rects){
++    var host=document.getElementById('titlebar-no-drag');if(!host)return;host.textContent='';
++    (rects||[]).forEach(function(r){var d=document.createElement('div');d.className='hole';
++      d.style.left=r.x+'px';d.style.top=r.y+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';host.appendChild(d);});
++  };
++})();
+-- 
+2.43.0
+

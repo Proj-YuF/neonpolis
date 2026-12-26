@@ -1,7 +1,7 @@
-From c999a3526be1b79efad338127670208cb78a24c7 Mon Sep 17 00:00:00 2001
+From f034bd52dffebf25903b4fd0bbc946d6541c3d70 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
-Subject: [PATCH] [Web] Fix contributor avatars and URL-safe base64
+Subject: [PATCH 115/123] [Web] Fix contributor avatars and URL-safe base64
  decode
 
 Contributor avatars load from github.com/<handle>.png, whose
@@ -23,9 +23,9 @@ Assisted-By: Meta
  .../shared/api/lyrics/LyprioLyricsProvider.kt |  4 +-
  .../shared/ui/screens/AboutContent.kt         |  2 +-
  .../metrolist/shared/utils/Base64Tolerant.kt  | 21 ++++++
- .../kotlin/com/metrolist/web/Main.kt          | 35 ++++++++--
+ .../kotlin/com/metrolist/web/Main.kt          | 30 +++++++--
  webApp/src/wasmJsMain/resources/sw.js         | 66 ++-----------------
- 6 files changed, 63 insertions(+), 69 deletions(-)
+ 6 files changed, 58 insertions(+), 69 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/Base64Tolerant.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/KuGouLyricsProvider.kt
@@ -127,23 +127,18 @@ index 000000000..7553f1f84
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 85395a30f..eda6bb9a6 100644
+index 1cbf71fca..4efc181a3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -59,6 +59,12 @@ import com.metrolist.shared.ui.navigation.resolve
- import com.metrolist.shared.ui.settings.SettingsChoice
+@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.settings.SettingsChoice
+ import com.metrolist.shared.ui.settings.SettingsPageId
  import com.metrolist.shared.ui.theme.ThemeColorExtractor
  import com.metrolist.shared.ui.theme.getGradientColors
-+import com.metrolist.shared.ui.settings.SettingsPageId
-+import com.metrolist.shared.web.applyPendingWebRestore
-+import com.metrolist.shared.web.discardWebRestoreRollback
-+import com.metrolist.shared.ui.theme.ThemeColorExtractor
-+import com.metrolist.shared.ui.theme.getGradientColors
 +import com.metrolist.shared.utils.ArtworkSizingInterceptor
+ import com.metrolist.shared.web.applyPendingWebRestore
+ import com.metrolist.shared.web.discardWebRestoreRollback
  import com.metrolist.shared.utils.artworkColors
- import com.metrolist.shared.viewmodels.PlayerArtworkColors
- import com.metrolist.shared.viewmodels.PlayerPlatformServices
-@@ -347,11 +353,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+@@ -353,11 +354,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
  @OptIn(ExperimentalCoilApi::class)
  private fun configureImageLoader() {
      SingletonImageLoader.setSafe { context: PlatformContext ->

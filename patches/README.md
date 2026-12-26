@@ -23,7 +23,7 @@ Every subject carries exactly one category header:
 - `[Brand]` product identity and labelling
 - `[Tests]` test-only changes
 
-120 patches:
+123 patches:
 
 - `0001-Metrolist-Add-account-DTOs-and-session-state-surface.patch` [Metrolist] Add account DTOs and session-state surface
 - `0002-Metrolist-Extract-MusicService-interface-from-reposi.patch` [Metrolist] Extract MusicService interface from repository
@@ -121,27 +121,30 @@ Every subject carries exactly one category header:
 - `0094-Web-Extract-artwork-seed-colours-on-web.patch` [Web] Extract artwork seed colours on web
 - `0095-Metrolist-Key-settings-root-groups-by-page-not-title.patch` [Metrolist] Key settings root groups by page, not title
 - `0096-Web-Add-form-factor-override-to-Appearance.patch` [Web] Add form factor override to Appearance
-- `0097-Web-Gate-unsupported-capabilities-in-the-UI.patch` [Web] Gate unsupported capabilities in the UI
-- `0098-Web-Add-web-diagnostics-log.patch` [Web] Add web diagnostics log
-- `0099-Web-Apply-density-and-app-language-on-web.patch` [Web] Apply density and app language on web
-- `0100-Web-Gate-crash-reporting-and-honour-diagnostic-loggi.patch` [Web] Gate crash reporting and honour diagnostic logging
-- `0101-Shell-Check-for-updates-via-version.txt-build-hash.patch` [Shell] Check for updates via version.txt build hash
-- `0102-Shell-Canonicalize-base-URL-on-yuri.foundation.patch` [Shell] Canonicalize base URL on yuri.foundation
-- `0103-Brand-Label-the-web-About-page-WEB-Release.patch` [Brand] Label the web About page WEB Release
-- `0104-Brand-Rebrand-locale-strings-to-neonpolis.patch` [Brand] Rebrand locale strings to neonpolis
-- `0105-Brand-Rebrand-shell-and-domains-to-neonpolis.patch` [Brand] Rebrand shell and domains to neonpolis
-- `0106-Web-Offer-the-source-code-by-email-on-the-web-About-.patch` [Web] Offer the source code by email on the web About page
-- `0107-Metrolist-Add-Material-Web-soft-ripple.patch` [Metrolist] Add Material Web soft ripple
-- `0108-Metrolist-Add-Material-Web-focus-ring.patch` [Metrolist] Add Material Web focus ring
-- `0109-Metrolist-Apply-soft-ripple-at-call-sites.patch` [Metrolist] Apply soft ripple at call sites
-- `0110-Metrolist-Soft-ripple-for-segmented-list-items.patch` [Metrolist] Soft ripple for segmented list items
-- `0111-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their exception
-- `0112-Web-Fix-contributor-avatars-and-URL-safe-base64-deco.patch` [Web] Fix contributor avatars and URL-safe base64 decode
-- `0113-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its flow emits
-- `0114-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on web
-- `0115-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
-- `0116-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
-- `0117-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
-- `0118-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
-- `0119-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
-- `0120-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation
+- `0097-Web-Cross-link-desktop-UI-into-webApp.patch` [Web] Cross-link desktop UI into webApp
+- `0098-Web-Route-desktop-form-factor-to-desktop-UI.patch` [Web] Route desktop form factor to desktop UI
+- `0099-Shell-Add-Window-Controls-Overlay-title-bar.patch` [Shell] Add Window Controls Overlay title bar
+- `0100-Web-Gate-unsupported-capabilities-in-the-UI.patch` [Web] Gate unsupported capabilities in the UI
+- `0101-Web-Add-web-diagnostics-log.patch` [Web] Add web diagnostics log
+- `0102-Web-Apply-density-and-app-language-on-web.patch` [Web] Apply density and app language on web
+- `0103-Web-Gate-crash-reporting-and-honour-diagnostic-loggi.patch` [Web] Gate crash reporting and honour diagnostic
+- `0104-Shell-Check-for-updates-via-version.txt-build-hash.patch` [Shell] Check for updates via version.txt build hash
+- `0105-Shell-Canonicalize-base-URL-on-yuri.foundation.patch` [Shell] Canonicalize base URL on yuri.foundation
+- `0106-Brand-Label-the-web-About-page-WEB-Release.patch` [Brand] Label the web About page WEB Release
+- `0107-Brand-Rebrand-locale-strings-to-neonpolis.patch` [Brand] Rebrand locale strings to neonpolis
+- `0108-Brand-Rebrand-shell-and-domains-to-neonpolis.patch` [Brand] Rebrand shell and domains to neonpolis
+- `0109-Web-Offer-the-source-code-by-email-on-the-web-About-.patch` [Web] Offer the source code by email on the web About
+- `0110-Metrolist-Add-Material-Web-soft-ripple.patch` [Metrolist] Add Material Web soft ripple
+- `0111-Metrolist-Add-Material-Web-focus-ring.patch` [Metrolist] Add Material Web focus ring
+- `0112-Metrolist-Apply-soft-ripple-at-call-sites.patch` [Metrolist] Apply soft ripple at call sites
+- `0113-Metrolist-Soft-ripple-for-segmented-list-items.patch` [Metrolist] Soft ripple for segmented list items
+- `0114-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their
+- `0115-Web-Fix-contributor-avatars-and-URL-safe-base64-deco.patch` [Web] Fix contributor avatars and URL-safe base64
+- `0116-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its
+- `0117-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on
+- `0118-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
+- `0119-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
+- `0120-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once
+- `0121-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
+- `0122-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
+- `0123-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation

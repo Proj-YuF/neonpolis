@@ -1,7 +1,7 @@
-From 71309476c050b6005b44b5fe23d2e8cb829d4170 Mon Sep 17 00:00:00 2001
+From e277448d174babbf2763739a0e45adc22a4cf96e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH] [Web] Add web diagnostics log
+Subject: [PATCH 101/123] [Web] Add web diagnostics log
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -65,9 +65,7 @@ Assisted-By: Meta
 
 ---
  .../com/metrolist/shared/utils/Logger.web.kt  | 21 +++++++++++++++----
- .../metrolist/shared/web/WebDiagnosticsLog.kt | 19 +++++++++++++++++
- 2 files changed, 36 insertions(+), 4 deletions(-)
- create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
+ 1 file changed, 17 insertions(+), 4 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/utils/Logger.web.kt
 index 4568763db..e76a45bb5 100644
@@ -122,31 +120,6 @@ index 4568763db..e76a45bb5 100644
  
      private fun Throwable?.suffix(): String = this?.let { "\n${it.stackTraceToString()}" }.orEmpty()
  }
-diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
-new file mode 100644
-index 000000000..896fdfde9
---- /dev/null
-+++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
-@@ -0,0 +1,19 @@
-+package com.metrolist.shared.web
-+
-+/**
-+ * In-memory tail of web log lines for the diagnostics export.
-+ * The console remains the live sink; this only keeps enough
-+ * history to attach to a bug report.
-+ */
-+object WebDiagnosticsLog {
-+    private const val MAX_LINES = 2_000
-+    private const val MAX_LINE_CHARS = 4_000
-+    private val lines = ArrayDeque<String>()
-+
-+    fun append(line: String) {
-+        lines.addLast(line.take(MAX_LINE_CHARS))
-+        while (lines.size > MAX_LINES) lines.removeFirst()
-+    }
-+
-+    fun exportText(): String = lines.joinToString("\n")
-+}
 -- 
 2.43.0
 

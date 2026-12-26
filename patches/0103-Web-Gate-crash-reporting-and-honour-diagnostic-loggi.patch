@@ -1,7 +1,7 @@
-From 4e15be9dde1cb2d5d84d758f7d141b57fc511f55 Mon Sep 17 00:00:00 2001
+From cec280bd60b5020c8ebe8874384f05b272b8926e Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:16 +0000
-Subject: [PATCH] [Web] Gate crash reporting and honour diagnostic
+Subject: [PATCH 103/123] [Web] Gate crash reporting and honour diagnostic
  logging
 
 The Privacy crash-reporting switch rendered live on web
@@ -30,8 +30,7 @@ Assisted-By: Meta
  .../ui/settings/PlaybackSettingsRegistration.kt      | 12 ++++++++++--
  .../ui/settings/PrivacySettingsRegistration.kt       | 12 ++++++++++--
  .../shared/platform/PlatformCapabilities.web.kt      |  8 --------
- .../com/metrolist/shared/web/WebDiagnosticsLog.kt    |  6 ++++--
- 4 files changed, 24 insertions(+), 14 deletions(-)
+ 3 files changed, 20 insertions(+), 12 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 index e224a2f0d..b6c7d291f 100644
@@ -97,34 +96,6 @@ index 1166a6f45..6a508c05d 100644
  actual object PlatformCapabilities {
      actual val account: Boolean = false
      actual val clientSabr: Boolean = false
-diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
-index 896fdfde9..6adaf2358 100644
---- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
-+++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebDiagnosticsLog.kt
-@@ -1,9 +1,10 @@
- package com.metrolist.shared.web
- 
-+import com.metrolist.shared.settings.Settings
-+
- /**
-  * In-memory tail of web log lines for the diagnostics export.
-  * The console remains the live sink; this only keeps enough
-- * history to attach to a bug report.
-  */
- object WebDiagnosticsLog {
-     private const val MAX_LINES = 2_000
-@@ -11,9 +12,10 @@ object WebDiagnosticsLog {
-     private val lines = ArrayDeque<String>()
- 
-     fun append(line: String) {
-+        if (!Settings.shared.enableLogging) return
-         lines.addLast(line.take(MAX_LINE_CHARS))
-         while (lines.size > MAX_LINES) lines.removeFirst()
-     }
- 
--    fun exportText(): String = lines.joinToString("\n")
-+    fun exportText(): String = if (Settings.shared.enableLogging) lines.joinToString("\n") else ""
- }
 -- 
 2.43.0
 

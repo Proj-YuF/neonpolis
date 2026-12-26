@@ -1,7 +1,7 @@
-From c9b575ba6f900b56479e1200288adc711736cd08 Mon Sep 17 00:00:00 2001
+From 0081f5810c3f0817d5b33fba766b6f051c684c12 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:59 +0000
-Subject: [PATCH] [Web] Stop AI-label checks against an older proxy on
+Subject: [PATCH 117/123] [Web] Stop AI-label checks against an older proxy on
  web
 
 The live proxy predates the fetchAiLabel operation and
@@ -23,14 +23,14 @@ fixed client is not deployed yet.
 
 Assisted-By: Meta
 ---
- .../metrolist/shared/api/ProxyMusicService.kt | 46 ++++++++-----------
- 1 file changed, 18 insertions(+), 28 deletions(-)
+ .../metrolist/shared/api/ProxyMusicService.kt | 30 +++++++++++--------
+ 1 file changed, 18 insertions(+), 12 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 4f99698f3..ec80648ee 100644
+index 3f2c8680b..fb99c3483 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -730,11 +730,24 @@ class ProxyMusicService(
+@@ -732,11 +732,24 @@ class ProxyMusicService(
              GetSongMetadataRequest(videoId),
          ).value
  
@@ -60,7 +60,7 @@ index 4f99698f3..ec80648ee 100644
  
      override suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> =
          post<List<SongItem>, GetSongsMetadataRequest>(
-@@ -758,29 +771,6 @@ class ProxyMusicService(
+@@ -760,13 +773,6 @@ class ProxyMusicService(
              ).value
          }
  
@@ -71,25 +71,9 @@ index 4f99698f3..ec80648ee 100644
 -     * browser can decode (Opus where supported, AAC for
 -     * Safari), per the download/stream format ruling.
 -     */
--    suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource =
--        postPath(
--            "/api/player",
--            PlayerRequest(
--                videoId,
--                formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
--                quality = Settings.shared.audioQuality.lowercase(),
--            ),
--        )
--    /**
--     * Resolves playback through the proxy media endpoint. The
--     * persisted audio-quality setting rides per request, as
--     * lyrics preferences do; the container follows what this
--     * browser can decode (Opus where supported, AAC for
--     * Safari), per the download/stream format ruling.
--     */
-     private var mintVisitorData: String? = null
-     private var mintVisitorAtMs: Long = 0L
- 
+     /**
+      * Resolves playback through the proxy media endpoint. The
+      * persisted audio-quality setting rides per request, as
 -- 
 2.43.0
 

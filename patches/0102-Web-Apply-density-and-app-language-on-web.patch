@@ -1,7 +1,7 @@
-From 8459acbace211b60cc21666c65fb2f796a0f04aa Mon Sep 17 00:00:00 2001
+From 1f67ee1de55a50a326272f5332ba88be710dc375 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:36:35 +0000
-Subject: [PATCH] [Web] Apply density and app language on web
+Subject: [PATCH 102/123] [Web] Apply density and app language on web
 
 The Appearance display-density choice and the Content app
 language choice persisted (the language did not: the web
@@ -33,7 +33,7 @@ Assisted-By: Meta
  4 files changed, 110 insertions(+), 26 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index bff6fd4cf..cbd2d5c15 100644
+index 4c7ebd3d2..638a8e456 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -321,10 +321,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen

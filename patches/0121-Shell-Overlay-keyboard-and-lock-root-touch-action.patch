@@ -1,7 +1,7 @@
-From 33bce9a8d769dda10c459b709b5ea84a63d0eee5 Mon Sep 17 00:00:00 2001
+From e9178ff615b5b09cb3a3dc7ffff639e5988de2d8 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 20:07:37 -0600
-Subject: [PATCH] [Shell] Overlay keyboard and lock root touch-action
+Subject: [PATCH 121/123] [Shell] Overlay keyboard and lock root touch-action
 
 interactive-widget=overlays-content so the keyboard overlays instead of resizing the canvas; keyboard inset consumed in-app. touch-action:none on html/body/#root so the browser never claims gestures Compose handles.
 
@@ -12,7 +12,7 @@ Assisted-By: OpenAI
  2 files changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/index.html b/webApp/src/wasmJsMain/resources/index.html
-index 96087db27..7427f7b91 100644
+index 2ec0e040c..38a6113d3 100644
 --- a/webApp/src/wasmJsMain/resources/index.html
 +++ b/webApp/src/wasmJsMain/resources/index.html
 @@ -3,7 +3,7 @@
@@ -25,7 +25,7 @@ index 96087db27..7427f7b91 100644
  <meta name="description" content="neonpolis web player">
  <link rel="canonical" href="https://neonpolis.yuri.foundation/">
 diff --git a/webApp/src/wasmJsMain/resources/shell.css b/webApp/src/wasmJsMain/resources/shell.css
-index 123cb60aa..b24ee110f 100644
+index e173c5d0b..81b0cae27 100644
 --- a/webApp/src/wasmJsMain/resources/shell.css
 +++ b/webApp/src/wasmJsMain/resources/shell.css
 @@ -32,7 +32,7 @@
