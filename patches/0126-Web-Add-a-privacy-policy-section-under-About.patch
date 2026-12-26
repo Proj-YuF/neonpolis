@@ -1,0 +1,173 @@
+From 114b7e861d4ee5362ebaadf358e1dd589850bf63 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:39:10 +0000
+Subject: [PATCH 126/127] [Web] Add a privacy policy section under About
+
+The services store and handle data that was previously
+undisclosed. Add a privacy policy section under About
+rendering the operator-supplied policy text on web.
+The section stays hidden where no text is supplied,
+so other targets show nothing.
+
+Assisted-By: Meta
+---
+ .../composeResources/values/strings.xml       |  1 +
+ .../shared/ui/screens/AboutScreen.kt          | 19 ++++++
+ .../shared/ui/screens/PrivacyPolicy.kt        |  9 +++
+ .../shared/ui/screens/PrivacyPolicy.nonWeb.kt |  3 +
+ .../shared/ui/screens/PrivacyPolicy.web.kt    | 68 +++++++++++++++++++
+ 5 files changed, 100 insertions(+)
+ create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.kt
+ create mode 100644 shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.nonWeb.kt
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.web.kt
+
+diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
+index 898acb674..7b7fd65b0 100644
+--- a/shared/src/commonMain/composeResources/values/strings.xml
++++ b/shared/src/commonMain/composeResources/values/strings.xml
+@@ -1361,6 +1361,7 @@
+     <!-- Privacy Settings -->
+     <!-- Translators: Heading for privacy settings in the Privacy settings. -->
+     <string name="privacy_settings_title">Privacy</string>
++    <string name="privacy_policy_title">Privacy policy</string>
+     <!-- Translators: Option or section label for diagnostics in the Privacy settings. -->
+     <string name="privacy_diagnostics">Diagnostics</string>
+     <!-- Translators: Switch label for sending crash and performance reports to Sentry in the Privacy settings. -->
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+index 5b5460968..2f423263c 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt
+@@ -89,6 +89,7 @@ import com.metrolist.shared.generated.resources.devtools_enabled
+ import com.metrolist.shared.generated.resources.metro_easter_egg_disabled
+ import com.metrolist.shared.generated.resources.metro_easter_egg_enabled
+ import com.metrolist.shared.generated.resources.play
++import com.metrolist.shared.generated.resources.privacy_policy_title
+ import com.metrolist.shared.generated.resources.stands_with_palestine
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.settings.SliderStyle
+@@ -297,6 +298,24 @@ fun AboutScreen(
+                 color = colorScheme.onSurfaceVariant,
+             )
+ 
++            if (privacyPolicyText.isNotBlank()) {
++                Column(
++                    modifier = Modifier.fillMaxWidth().padding(16.dp),
++                    verticalArrangement = Arrangement.spacedBy(8.dp),
++                ) {
++                    Text(
++                        text = stringResource(Res.string.privacy_policy_title),
++                        style = MaterialTheme.typography.titleMedium,
++                        color = colorScheme.onSurface,
++                    )
++                    Text(
++                        text = privacyPolicyText,
++                        style = MaterialTheme.typography.bodyMedium,
++                        color = colorScheme.onSurfaceVariant,
++                    )
++                }
++            }
++
+             if (showSourceCodeEmailOffer) {
+                 Text(
+                     text = "You can receive a copy of the source code by submitting an email to hackerexposesaromanticfirefly@muse.ai.",
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.kt
+new file mode 100644
+index 000000000..40471b678
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.kt
+@@ -0,0 +1,9 @@
++package com.metrolist.shared.ui.screens
++
++/**
++ * Privacy policy text shown under About. Empty means no
++ * section is shown. The web text is operator-supplied;
++ * it is filled in from the operator's own wording, never
++ * generated prose shipped as policy.
++ */
++expect val privacyPolicyText: String
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.nonWeb.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.nonWeb.kt
+new file mode 100644
+index 000000000..7c8ab4044
+--- /dev/null
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.nonWeb.kt
+@@ -0,0 +1,3 @@
++package com.metrolist.shared.ui.screens
++
++actual val privacyPolicyText: String = ""
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.web.kt
+new file mode 100644
+index 000000000..a38db9c89
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/screens/PrivacyPolicy.web.kt
+@@ -0,0 +1,68 @@
++package com.metrolist.shared.ui.screens
++
++// Operator-supplied policy text. Shown under About.
++actual val privacyPolicyText: String =
++    """
++    NEONPOLIS PRIVACY POLICY
++
++    This Privacy Policy describes how your personal information is collected, used, and shared when you visit or use neonpolis.yuri.foundation, referred to herein as the Site. The Site is an independent, unofficial project operated out of the United States. neonpolis is not affiliated with, endorsed by, sponsored by, or connected with Metrolist, YouTube, Google, Last.fm, Cloudflare, or any other third-party entity or service. All trademarks remain the property of their respective owners.
++
++    PERSONAL INFORMATION WE COLLECT
++
++    When you visit the Site, certain technical information is processed automatically to deliver the Site, including your IP address, standard request metadata, and a randomly generated browser identifier, collectively referred to as Device Information. We do not use analytics, advertising, or tracking scripts.
++
++    We handle information using the following technologies:
++
++    - Browser Storage stores local app data, preferences, cached media, and any optional user-supplied credentials on your own device. Clearing your browser data removes it.
++    - Cookies are data files placed on your device. neonpolis does not set tracking or advertising cookies. Third-party infrastructure providers, such as Cloudflare, may set their own cookies or security checks under their own policies.
++    - Log files may record minimal diagnostic and error data, such as hashed identifiers, request methods, media identifiers, and error traces, for operational troubleshooting.
++
++    We do not offer accounts, sign-ups, or payment processing. When you use features of the Site, we may transiently process the following:
++
++    - Service Requests: Queries and playback requests routed through our proxy to third-party providers, including YouTube, Last.fm, and lyrics providers. Certain resources, such as direct images, external links, or browser-side token requests, may contact third parties directly.
++    - Optional Token Login: If you choose to supply third-party session cookies, such as YouTube or Google cookies, they are stored in your browser and transmitted to the proxy with requests solely to act on your behalf. Use of token login is entirely at your own risk. We do not control or warrant the security of user-supplied credentials in transit or in memory, and you assume all risk associated with providing them.
++
++    When we talk about Personal Information in this Privacy Policy, we are talking both about Device Information and the transiently processed request data described above.
++
++    HOW DO WE USE YOUR PERSONAL INFORMATION?
++
++    We use Personal Information solely to operate, maintain, secure, and rate-limit the Site, route your requests to third-party providers, and diagnose technical errors. We do not use Personal Information for marketing, profiling, or advertising.
++
++    SHARING YOUR PERSONAL INFORMATION
++
++    We do not sell Personal Information or share it with advertising partners. To operate the Site, requests and metadata may be transmitted to third-party infrastructure and content providers, including Cloudflare, YouTube, Google, Last.fm, and lyrics providers. Those services operate independently and are governed by their own terms and privacy policies.
++
++    Finally, we may also share your Personal Information to comply with applicable laws and regulations, to respond to a subpoena, search warrant or other lawful request for information we receive, or to otherwise protect our rights.
++
++    BEHAVIOURAL ADVERTISING
++
++    We do not use your Personal Information for targeted or behavioural advertising.
++
++    DO NOT TRACK
++
++    Please note that we do not alter our Site's data collection and use practices when we see a Do Not Track signal from your browser.
++
++    YOUR RIGHTS
++
++    You may stop using the Site, decline to use token login, remove any stored token in the app, or clear your browser site data at any time.
++
++    If you are a European resident, you have the right to access personal information we hold about you and to ask that your personal information be corrected, updated, or deleted. If you would like to exercise this right, please contact us through the contact information below. Because server-side data is transient and short-lived, we may have no Personal Information available to access, correct, or delete. Note that information is processed in and transferred to the United States.
++
++    DATA RETENTION
++
++    Server-side state is temporary and kept in memory only for as long as operationally needed, generally minutes to hours, and is cleared upon restart. Diagnostic logs are governed by hosting platform retention. Nothing is intentionally retained server-side longer than thirty days, subject to operator configuration.
++
++    NO WARRANTIES AND LIMITATION OF LIABILITY
++
++    THE SITE IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, SECURITY, AVAILABILITY, ACCURACY, OR NON-INFRINGEMENT.
++
++    TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE OPERATOR SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF DATA, ACCOUNT COMPROMISE, OR UNAUTHORIZED ACCESS ARISING FROM USER-SUPPLIED CREDENTIALS, THIRD-PARTY SERVICES, OR SYSTEM FAILURES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. YOU ASSUME ALL RESPONSIBILITY AND RISK FOR YOUR USE OF THE SITE AND ANY THIRD-PARTY SERVICES OR CREDENTIALS YOU CONNECT TO IT.
++
++    CHANGES
++
++    We may update this privacy policy from time to time in order to reflect, for example, changes to our practices or for other operational, legal or regulatory reasons. Changes will be posted in the app under About.
++
++    CONTACT US
++
++    For more information about our privacy practices, if you have questions or if you would like to make a complaint, please contact us by e-mail at hackerexposesaromanticfirefly@muse.ai.
++    """.trimIndent()
+-- 
+2.43.0
+

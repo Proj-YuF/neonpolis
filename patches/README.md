@@ -150,5 +150,5 @@ Every subject carries exactly one category header:
 - `0123-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation
 - `0124-Proxy-Read-Last.fm-through-the-proxy-on-web.patch` [Proxy] Read Last.fm through the proxy on web
 - `0125-Web-Guard-against-soft-lock-with-an-error-card.patch` [Web] Guard against soft-lock with an error card
-- `0126-Web-Wire-a-privacy-policy-section-under-About.patch` [Web] Wire a privacy policy section under About
+- `0126-Web-Add-a-privacy-policy-section-under-About.patch` [Web] Add a privacy policy section under About
 - `0127-Proxy-Cap-stored-state-retention.patch` [Proxy] Cap stored-state retention at a configurable max
