@@ -1,4 +1,4 @@
-From 6d0b7905597418c48f2585ae7c37aea0fe329421 Mon Sep 17 00:00:00 2001
+From 1200c7b99e8a64edba8697e2cfb1b31b6e3816e2 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
 Subject: [PATCH] [Proxy] Carry upstream music API additions over the
@@ -134,7 +134,7 @@ index afe206733..6ae0a7353 100644
  data class GetPlaylistPageDataRequest(
      val playlistId: String,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 8c26def6f..2043c4f8a 100644
+index c1bdde730..14df0cf4c 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -98,6 +98,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
@@ -145,7 +145,7 @@ index 8c26def6f..2043c4f8a 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
-@@ -1391,7 +1392,7 @@ class YouTubeRepository(
+@@ -1393,7 +1394,7 @@ class YouTubeRepository(
  
      override suspend fun markEpisodePlayed(
          feedbackToken: String,

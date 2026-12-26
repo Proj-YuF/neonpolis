@@ -1,4 +1,4 @@
-From 121e6b9aaffaecacc3fa22fbd0c76964b2aff7c8 Mon Sep 17 00:00:00 2001
+From a9bdcac152a9717f9dad3962f4a2e0f1a2693974 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:32:08 +0000
 Subject: [PATCH] [Metrolist] Clone playback stream types into common
@@ -289,7 +289,7 @@ index 4c060a445..cd5c3332f 100644
  
  internal suspend fun selectDesktopPlaybackResource(
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-index 033612009..f852eec3f 100644
+index a8197334f..5b3145a4c 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 @@ -18,8 +18,6 @@ import com.metrolist.desktop.storage.DownloadManager
@@ -1570,7 +1570,7 @@ index 97c6aa5cc..c3be7651f 100644
  data class PlaybackBenchmarkEnvironment(
      val httpClient: HttpClient,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 3815bc364..feaa9de3f 100644
+index 12a2b1498..c9e1f4b71 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,7 @@ package com.metrolist.shared.api

@@ -1,4 +1,4 @@
-From b60c153466949f40506da5f760bf04c60500e240 Mon Sep 17 00:00:00 2001
+From e6d926fe1a1c1bdd3269e69048ac05b05f0f1a26 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
 Subject: [PATCH] [Metrolist] Remove transport imports from common code
@@ -95,7 +95,7 @@ Assisted-By: Meta
  .../shared/api/DirectMusicService.kt          |  27 ---
  .../shared/api/DirectMusicService.kt          |  45 +++++
  .../metrolist/shared/api/ResponseDecoding.kt  |  16 ++
- .../metrolist/shared/api/YouTubeRepository.kt |  22 ++-
+ .../metrolist/shared/api/YouTubeRepository.kt |  24 ++-
  .../shared/api/YouTubeSessionState.kt         |   7 +-
  .../api/lyrics/romanizer/LyricsRomanizer.kt   | 180 ++++++++++++++++++
  .../com/metrolist/shared/auth/LiveSession.kt  |  92 +++++++++
@@ -105,7 +105,7 @@ Assisted-By: Meta
  .../ui/settings/ClientCapabilityChips.kt      |   0
  .../logging/MetrolistInnerTubeLogger.kt       |   0
  .../youtube/lyrics/InnerTubeLyricsApi.kt      |  19 +-
- 63 files changed, 913 insertions(+), 583 deletions(-)
+ 63 files changed, 912 insertions(+), 586 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt
@@ -455,10 +455,10 @@ index ba660fd86..0d2463a9c 100644
 +    authUser: String,
 +): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index 33b3a98f6..42d0ac61b 100644
+index a6cb34030..b452719b8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -306,6 +306,8 @@ interface MusicService {
+@@ -309,6 +309,8 @@ interface MusicService {
  
      suspend fun removeHistoryItems(feedbackTokens: List<String>)
  
@@ -2460,7 +2460,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index feaa9de3f..8c26def6f 100644
+index c9e1f4b71..c1bdde730 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2471,15 +2471,20 @@ index feaa9de3f..8c26def6f 100644
  import com.metrolist.innertubex.models.YouTubeClient
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
-@@ -104,6 +103,7 @@ import com.metrolist.shared.state.youTubeLanguage
+@@ -104,12 +103,9 @@ import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
  import com.metrolist.shared.youtube.logging.YtLogger
-+import com.metrolist.shared.youtube.playback.ContentHints
+-<<<<<<< HEAD:shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
+ import com.metrolist.shared.youtube.playback.AudioQuality
+ import com.metrolist.shared.youtube.playback.ContentHints
+ import com.metrolist.shared.youtube.playback.startsWithTokenlessAudio
+-=======
+->>>>>>> 6857f56b5 ([Metrolist] Move direct implementation to nonWebMain):shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
  import com.metrolist.shared.youtube.playback.ExtractionCooldown
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
-@@ -116,8 +116,6 @@ import io.ktor.client.statement.bodyAsChannel
+@@ -122,8 +118,6 @@ import io.ktor.client.statement.bodyAsChannel
  import io.ktor.http.isSuccess
  import io.ktor.utils.io.ByteReadChannel
  import io.ktor.utils.io.cancel
@@ -2488,7 +2493,7 @@ index feaa9de3f..8c26def6f 100644
  import kotlinx.atomicfu.locks.SynchronizedObject
  import kotlinx.atomicfu.locks.synchronized
  import kotlinx.coroutines.CancellationException
-@@ -148,6 +146,8 @@ import kotlinx.serialization.json.jsonArray
+@@ -154,6 +148,8 @@ import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
@@ -2497,7 +2502,7 @@ index feaa9de3f..8c26def6f 100644
  
  private const val PLAYLIST_EDITABILITY_CONCURRENCY = 6
  private const val COUNTERPART_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
-@@ -433,8 +433,7 @@ class YouTubeRepository(
+@@ -439,8 +435,7 @@ class YouTubeRepository(
          params: String?,
          browseId: String,
          setLogin: Boolean?,
@@ -2507,7 +2512,7 @@ index feaa9de3f..8c26def6f 100644
  
      override fun browseUsesLogin(browseId: String?): Boolean =
          innerTube.useLoginForBrowse || browseId?.startsWith("FEmusic_library") == true ||
-@@ -1737,16 +1736,14 @@ class YouTubeRepository(
+@@ -1743,8 +1738,7 @@ class YouTubeRepository(
      override val sessionStateFlow
          get() = innerTube.sessionFlow.map { it.toSessionState(innerTube.hasSapCookieAuth(it)) }
  
@@ -2515,8 +2520,9 @@ index feaa9de3f..8c26def6f 100644
 -        innerTube.sessionSnapshot().toSessionState(innerTube.hasSapCookieAuth())
 +    override fun sessionState(): SessionState = innerTube.sessionSnapshot().toSessionState(innerTube.hasSapCookieAuth())
  
-     override suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? = getSearchHistory(sessionState())
- 
+     override fun startsWithTokenlessAudio(audioQuality: AudioQuality): Boolean =
+         innerTube.startsWithTokenlessAudio(audioQuality)
+@@ -1754,8 +1748,7 @@ class YouTubeRepository(
      override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry>? =
          withSearchHistorySession(resolveCurrentSession(session)) { it.getSearchHistory() }
  
@@ -2526,7 +2532,7 @@ index feaa9de3f..8c26def6f 100644
  
      override suspend fun removeSearchHistoryItems(
          feedbackTokens: List<String>,
-@@ -2166,6 +2163,12 @@ class YouTubeRepository(
+@@ -2175,6 +2168,12 @@ class YouTubeRepository(
  
      override suspend fun removeHistoryItems(feedbackTokens: List<String>) = historyOperations.removeHistoryItems(feedbackTokens)
  
@@ -2539,7 +2545,7 @@ index feaa9de3f..8c26def6f 100644
      private val playbackTracking = YouTubePlaybackTracking(innerTube)
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -3124,7 +3127,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3133,7 +3132,6 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  

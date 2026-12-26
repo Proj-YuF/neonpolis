@@ -1,4 +1,4 @@
-From 601a5d41a83c23148c746f61e047bdd61b1e5dc7 Mon Sep 17 00:00:00 2001
+From bdf829df34135b02db7bdf16286853551748bbe4 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:30:57 +0000
 Subject: [PATCH] [Metrolist] Fix upstream Kotlin warnings
@@ -53,7 +53,7 @@ index 357e61615..bc159d0f7 100644
                      }
                  }.onFailure { System.err.println(text) }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-index f852eec3f..93547f252 100644
+index 5b3145a4c..544656ad3 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 @@ -3,6 +3,8 @@
@@ -91,10 +91,10 @@ index 68bc28821..170a36c72 100644
                  val scaleY = scale / (awtTransform?.scaleY?.toFloat() ?: windowDensity)
                  val size =
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index 42d0ac61b..f4ec4c844 100644
+index b452719b8..8ab5584bd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -92,12 +92,14 @@ interface MusicService {
+@@ -93,12 +93,14 @@ interface MusicService {
          playlistId: String,
          applyContentFilters: Boolean = true,
          allowOfflineFallback: Boolean = true,
@@ -440,10 +440,10 @@ index d9df39f60..e329f0290 100644
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 2043c4f8a..92df85d64 100644
+index 14df0cf4c..47440fc57 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -1111,8 +1111,6 @@ class YouTubeRepository(
+@@ -1113,8 +1113,6 @@ class YouTubeRepository(
  
      override fun invalidatePlaylistMembership(playlistId: String) = playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
  
@@ -452,7 +452,7 @@ index 2043c4f8a..92df85d64 100644
      override fun checkPlaylistSession(session: PlaybackTrackingSession) {
          currentPageSession(session.session)
      }
-@@ -3117,7 +3115,6 @@ class YouTubeRepository(
+@@ -3122,7 +3120,6 @@ class YouTubeRepository(
          } catch (_: Exception) {
              null
          }
@@ -460,7 +460,7 @@ index 2043c4f8a..92df85d64 100644
  }
  
  internal fun PlaylistItem.isUserPlaylist(): Boolean =
-@@ -3127,21 +3124,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3132,21 +3129,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("VLRDPN", ignoreCase = true) &&
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
