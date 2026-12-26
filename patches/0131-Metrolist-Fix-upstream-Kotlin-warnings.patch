@@ -1,4 +1,4 @@
-From 2d502341f5877e3982eb9a324aef5f9aa4bae2da Mon Sep 17 00:00:00 2001
+From 1e9d90e092ac6f1bcf4c9516849b15ab606d7dc7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:30:57 +0000
 Subject: [PATCH] [Metrolist] Fix upstream Kotlin warnings
@@ -33,10 +33,10 @@ Assisted-By: Meta
  .../com/metrolist/shared/cast/DlnaSession.kt  |  2 +-
  .../shared/remoteapi/RemoteApiServer.jvm.kt   |  2 +-
  .../com/metrolist/shared/api/SongVotes.kt     | 21 +++++++++++
- .../metrolist/shared/api/YouTubeRepository.kt | 22 ++----------
+ .../metrolist/shared/api/YouTubeRepository.kt | 20 -----------
  .../playback/PlaybackDiagnosticDetails.kt     | 36 ++++++++++---------
  .../metrolist/shared/api/ProxyMusicService.kt |  4 ++-
- 24 files changed, 78 insertions(+), 82 deletions(-)
+ 24 files changed, 76 insertions(+), 82 deletions(-)
  rename shared/src/{nonWebMain => commonMain}/kotlin/com/metrolist/shared/youtube/playback/ExtractionCooldown.kt (91%)
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/crash/DesktopCrashRecovery.kt
@@ -440,7 +440,7 @@ index d9df39f60..e329f0290 100644
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 2043c4f8a..555e40bd4 100644
+index 2043c4f8a..92110df9b 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -1111,8 +1111,6 @@ class YouTubeRepository(
@@ -452,16 +452,7 @@ index 2043c4f8a..555e40bd4 100644
      override fun checkPlaylistSession(session: PlaybackTrackingSession) {
          currentPageSession(session.session)
      }
-@@ -3120,6 +3118,8 @@ class YouTubeRepository(
-     }
- }
- 
-+}
-+
- internal fun PlaylistItem.isUserPlaylist(): Boolean =
-     !id.equals("LM", ignoreCase = true) &&
-         !id.equals("VLLM", ignoreCase = true) &&
-@@ -3127,21 +3127,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3127,21 +3125,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("VLRDPN", ignoreCase = true) &&
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
