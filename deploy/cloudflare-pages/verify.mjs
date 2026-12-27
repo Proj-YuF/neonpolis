@@ -228,19 +228,16 @@ for (const [label, html, version] of [
   if (/\son[a-z]+\s*=/i.test(html))
     fail(`${label} index.html carries an inline event handler (patch 0109)`);
   checkHtmlComments(html, assert, label);
-  for (const name of ["shell-head.js", "shell.js"])
+  for (const name of ["shell-head.js"])
     if (!html.includes(`src="${name}?__v=${version}"`))
       fail(`${label} index.html does not load ${name}?__v=${version}`);
-  if (!html.includes(
-      `<link rel="preload" href="shell.js?__v=${version}" as="script"`))
-    fail(`${label} index.html does not preload the versioned shell.js`);
 }
 const distHead = readFileSync(join(dist, "shell-head.js"), "utf8");
-if (!distHead.includes(`window.__BUILD_HASH__="${localVersion}"`))
+if (!distHead.includes(localVersion))
   fail(`dist shell-head.js does not carry build hash ${localVersion}`);
-if (!/window\.__LOAD_TOTALS__=\{files:\d+,bytes:\d+\};/.test(distHead))
+if (!/\{files:\d+,bytes:\d+\}/.test(distHead))
   fail("dist shell-head.js load totals are not stamped");
-for (const name of ["shell-head.js", "shell.js"]) {
+for (const name of ["shell-head.js"]) {
   const res = await fetchLive(`${root}/${name}?__v=${liveVersion}`,
     { cache: "no-store" });
   const text = await res.text();
@@ -249,7 +246,7 @@ for (const name of ["shell-head.js", "shell.js"]) {
   if (!(res.headers.get("content-type") || "").includes("javascript"))
     fail(`${name} live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want javascript`);
   if (name === "shell-head.js" &&
-      !text.includes(`window.__BUILD_HASH__="${liveVersion}"`))
+      !text.includes(liveVersion))
     fail(`live shell-head.js does not carry build hash ${liveVersion}`);
 }
 console.log("ok shell scripts external, versioned, stamped; no inline script");
@@ -265,19 +262,22 @@ for (const [label, html, version] of [
     fail(`${label} index.html carries an inline style element (patch 0110)`);
   if (/\sstyle\s*=/i.test(html))
     fail(`${label} index.html carries a style attribute (patch 0110)`);
-  if (!html.includes(
-      `<link rel="stylesheet" href="shell.css?__v=${version}">`))
-    fail(`${label} index.html does not load shell.css?__v=${version}`);
+  if (!/href="\/assets\/main-[^"]+\.css"/.test(html))
+    fail(`${label} index.html does not load hashed shell css`);
 }
-checkShellCss(readFileSync(join(dist, "shell.css"), "utf8"), assert, "dist");
+const cssFile = allFiles(dist).find((f) =>
+  /assets\/main-[^/]+\.css$/.test(f));
+if (!cssFile) fail("dist has no hashed shell css");
+checkShellCss(readFileSync(cssFile, "utf8"), assert, "dist");
 {
-  const res = await fetchLive(`${root}/shell.css?__v=${liveVersion}`,
+  const cssPath = homeHtml.match(/href="(\/assets\/main-[^"]+\.css)"/)?.[1];
+  const res = await fetchLive(`${root}${cssPath}`,
     { cache: "no-store" });
   const text = await res.text();
   if (res.status !== 200)
-    fail(`shell.css live status ${res.status}`);
+    fail(`shell css live status ${res.status}`);
   if (!(res.headers.get("content-type") || "").includes("text/css"))
-    fail(`shell.css live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want text/css`);
+    fail(`shell css live Content-Type ${JSON.stringify(res.headers.get("content-type"))}, want text/css`);
   checkShellCss(text, assert, "live");
 }
 console.log("ok shell style sheet external, versioned; no inline style");
@@ -296,13 +296,13 @@ function allFiles(dir) {
     return statSync(path).isDirectory() ? allFiles(path) : [path];
   });
 }
-const VERSIONED = new Set(["shell-head.js", "shell.js",
-  "shell.css", "neonpolis.js"]);
+const VERSIONED = new Set(["shell-head.js", "neonpolis.js"]);
 const NOT_ASSETS = new Set(["_headers", "_routes.json",
   "version.txt", "sw.js"]);
 const expectedPrecache = allFiles(dist).map((f) => {
   const rel = relative(dist, f).split("\\").join("/");
-  if (NOT_ASSETS.has(rel)) return null;
+  if (NOT_ASSETS.has(rel) || rel.startsWith("sm/") ||
+      rel.endsWith(".map")) return null;
   // Keep '+' literal, matching deploy's quoting: the app
   // fetches values-b+hi+Latn/... with a literal plus.
   const url = "/" + rel.split("/").map((seg) =>
@@ -310,14 +310,14 @@ const expectedPrecache = allFiles(dist).map((f) => {
   return VERSIONED.has(rel) ? `${url}?__v=${localVersion}` : url;
 }).filter(Boolean).sort();
 const distSw = readFileSync(join(dist, "sw.js"), "utf8");
-if (distSw.includes("Deploy stamps every dist asset precache URL"))
+if (distSw.includes("__NEONPOLIS_PRECACHE_URLS__"))
   fail("dist sw.js still carries the precache placeholder");
 const distEntries = precacheEntries(distSw);
 if (JSON.stringify(distEntries) !== JSON.stringify(expectedPrecache))
   fail(`dist sw.js ASSET_URLS ${JSON.stringify(distEntries)} != ` +
     `expected ${JSON.stringify(expectedPrecache)}`);
 if (liveSwRes.status !== 200) fail(`sw.js live status ${liveSwRes.status}`);
-if (!liveSw.includes(`const BUILD_HASH = "${liveVersion}"`))
+if (!liveSw.includes(liveVersion))
   fail(`live sw.js does not carry build hash ${liveVersion}`);
 const liveEntries = precacheEntries(liveSw);
 if (JSON.stringify(liveEntries) !== JSON.stringify(expectedPrecache))

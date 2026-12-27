@@ -27,6 +27,15 @@ echo "Deploy lock acquired (pid $$)." >&2
 rm -rf dist && mkdir dist
 cp -r "$DIST_SRC"/. dist/
 cp static/_headers static/_routes.json static/404.html dist/
+# The shell is a separate Bun/Vite project. Remove any
+# shell files the Kotlin distribution still carries, then
+# build the shell straight into dist.
+rm -f dist/index.html dist/shell-head.js dist/shell.js \
+  dist/shell.css dist/sw.js dist/sqlite-worker.js \
+  dist/manifest.webmanifest
+rm -rf dist/icons dist/screenshots dist/fonts dist/assets dist/sm
+(cd ../../shell && bun install --frozen-lockfile && \
+  bun run build)
 # The bundle URL is branded neonpolis.js (outputFileName
 # in webApp/build.gradle.kts). A stale Gradle cache can
 # still emit the pre-rebrand metrolist.js name; rename
@@ -122,10 +131,25 @@ print('Locale .cvr files: %d, %d bytes (active locale '
 h=hashlib.sha256()
 for p in files:
     rel=p.relative_to(dist).as_posix()
-    if rel=='version.txt': continue
+    if rel=='version.txt' or rel.endswith('.map'): continue
     h.update(rel.encode());h.update(b'\0');h.update(p.read_bytes());h.update(b'\0')
 build=h.hexdigest()[:16]
 (dist/'version.txt').write_text(build+'\n')
+# Source maps are public under /sm/, named by build hash.
+# A missing shell map fails assembly, so a deploy never
+# ships without the map its version promises.
+import shutil
+sm=dist/'sm'; sm.mkdir(exist_ok=True)
+maps=[m for m in sorted(dist.rglob('*.map'))
+      if m.name!='neonpolis.js.map']
+main=[m for m in maps if m.parent.name=='assets'
+      and m.name.startswith('main-')]
+if not main:
+    sys.exit('dist has no shell source map to publish')
+for m in maps:
+    name=(build+'-shell.map' if m in main else
+          build+'-'+m.stem+'.map')
+    shutil.move(str(m),str(sm/name))
 idx=dist/'index.html';s=idx.read_text()
 if '<script>' in s:
     sys.exit('index.html carries an inline script; shell '
@@ -148,21 +172,15 @@ if '<style' in s or re.search(r'\sstyle\s*=', s):
 # Fail assembly if
 # a placeholder is gone: shipping a plain stable URL
 # reopens that trap silently.
-s,n=re.subn(r'(src|href)="(shell-head|shell|neonpolis)'
+s,n=re.subn(r'(src|href)="(shell-head|neonpolis)'
             r'\.js\?__v=[^"]*"',
             r'\1="\2.js?__v=%s"'%build,s)
-if n!=5:
+if n!=3:
     sys.exit('index.html does not carry exactly the shell '
              'and bundle scripts and their head preloads '
              '(patches 0090, 0109) to stamp; refusing to '
              'ship a plain stable URL or a preload that '
              'misses the script it warms')
-s,n=re.subn(r'href="shell\.css\?__v=[^"]*"',
-            'href="shell.css?__v=%s"'%build,s)
-if n!=1:
-    sys.exit('index.html does not carry exactly one shell '
-             'style sheet link (patch 0110) to stamp; '
-             'refusing to ship a plain stable URL')
 # Stamp one Wasm preload per hashed module in dist, largest
 # first (patch 0090): the modules are otherwise discovered
 # only once the bundle script runs, serialising the largest
@@ -214,21 +232,19 @@ if not head.is_file():
     sys.exit('dist has no shell-head.js to stamp '
              '(patch 0109)')
 s=head.read_text()
-s,n=re.subn(r'window\.__BUILD_HASH__="[^"]*"',
-            'window.__BUILD_HASH__="%s"'%build,s,count=1)
+if s.count('__NEONPOLIS_BUILD_HASH__')!=1:
+    sys.exit('shell-head.js has no build hash token')
+s=s.replace('__NEONPOLIS_BUILD_HASH__',build,1)
+import re as _re
+s,n=_re.subn(r'["`\']__NEONPOLIS_LOAD_TOTALS__["`\']',
+             '{files:%d,bytes:%d}'%(len(initial),total),s,count=1)
 if n!=1:
-    sys.exit('shell-head.js has no __BUILD_HASH__ to stamp')
-totals='window.__LOAD_TOTALS__={files:%d,bytes:%d};'%(len(initial),total)
-s,n=re.subn(r'window\.__LOAD_TOTALS__=(?:null|\{[^}]*\});',
-            totals,s,count=1)
-if n!=1:
-    sys.exit('shell-head.js has no __LOAD_TOTALS__ to stamp')
+    sys.exit('shell-head.js has no load totals token')
 head.write_text(s)
 sw=dist/'sw.js';s=sw.read_text()
-s,n=re.subn(r'const BUILD_HASH = "[^"]*"',
-         'const BUILD_HASH = "%s"'%build,s,count=1)
-if n!=1:
-    sys.exit('sw.js has no BUILD_HASH to stamp')
+if s.count('__NEONPOLIS_BUILD_HASH__')!=1:
+    sys.exit('sw.js has no build hash token')
+s=s.replace('__NEONPOLIS_BUILD_HASH__',build,1)
 # Stamp the precache list with every asset in dist: the
 # worker precaches all of them at install, so one online
 # visit is enough to boot offline and a waiting update
@@ -246,19 +262,18 @@ if n!=1:
 # without the placeholder or a boot-critical asset class:
 # shipping a partial list silently reopens the offline
 # stall.
-for script in ('shell-head.js','shell.js','shell.css',
-               'neonpolis.js','sqlite-worker.js',
-               'index.html','manifest.webmanifest'):
+for script in ('shell-head.js','neonpolis.js',
+               'sqlite-worker.js','index.html',
+               'manifest.webmanifest'):
     if not (dist/script).is_file():
         sys.exit('dist has no %s to precache'%script)
 from urllib.parse import quote
-versioned={'shell-head.js','shell.js','shell.css',
-           'neonpolis.js'}
+versioned={'shell-head.js','neonpolis.js'}
 excluded={'_headers','_routes.json','version.txt','sw.js'}
 assets=[]
 for p in files:
     rel=p.relative_to(dist).as_posix()
-    if rel in excluded: continue
+    if rel in excluded or rel.startswith('sm/') or rel.endswith('.map'): continue
     # Keep '+' literal: the app fetches
     # values-b+hi+Latn/... with a literal plus, and the
     # precache key must match that request exactly.
@@ -275,12 +290,12 @@ if not any(u.endswith('.wasm') for _,u in assets):
 # long tail of locale and licence files.
 assets.sort(key=lambda a:-a[0])
 entries=['"%s"'%u for _,u in assets]
-placeholder='  // Deploy stamps every dist asset precache URL here.'
+placeholder='__NEONPOLIS_PRECACHE_URLS__'
 if s.count(placeholder)!=1:
     sys.exit('sw.js has no asset precache placeholder; '
              'refusing to ship a partial offline cache')
-s=s.replace(placeholder,
-            ',\n'.join('  '+e for e in entries)+',',1)
+s=re.sub(r'["`\']__NEONPOLIS_PRECACHE_URLS__["`\']',
+         ','.join(entries),s,count=1)
 print('Asset precache: %d files, %d bytes'%(
     len(entries),sum(n for n,_ in assets)))
 sw.write_text(s)
