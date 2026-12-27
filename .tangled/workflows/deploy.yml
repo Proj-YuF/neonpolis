@@ -269,11 +269,11 @@ steps:
       : "${CLOUDFLARE_ACCOUNT_ID:?secret not set}"
       export npm_config_cache="$PWD/.npm-cache"
       # Production distribution path (see patch 0014):
-      # build/dist/wasmJs/productionExecutable. index.html
-      # sits three levels below dist, so a shallower find
-      # never matches.
+      # build/dist/wasmJs/productionExecutable. The shell
+      # project provides index.html during assembly, the
+      # Kotlin distribution carries only the bundle.
       dist="composed/webApp/build/dist/wasmJs/productionExecutable"
-      test -f "$dist/index.html"
+      test -f "$dist/neonpolis.js"
       echo "distribution: $dist"
       DIST_SRC="$PWD/$dist" \
         WASM_OPT="$(command -v wasm-opt)" \
