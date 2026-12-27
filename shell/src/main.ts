@@ -1,51 +1,37 @@
-import { LitElement, html } from "lit";
-import { customElement } from "lit/decorators.js";
 import "./shell.css";
 import "./skeleton";
 
-// Visible shell components. Each adopts the static markup
-// already in index.html as light DOM, so the pre-paint
-// skeleton and load card never depend on this bundle
-// having loaded, and existing shell CSS applies as-is.
-// Lit owns their lifecycle from upgrade onward.
-class ShellElement extends LitElement {
-  protected createRenderRoot() {
-    return this;
-  }
-  render() {
-    return html`
-      <slot></slot>
-    `;
-  }
-}
+// Visible shell elements, plain custom elements with no
+// framework. Each adopts the static markup already in
+// index.html as light DOM, so the pre-paint skeleton and
+// load card never depend on this bundle having loaded,
+// and existing shell CSS applies as-is.
+class ShellElement extends HTMLElement {}
 
-@customElement("neonpolis-skeleton")
-export class NeonpolisSkeleton extends ShellElement {}
-
-@customElement("neonpolis-load-card")
-export class NeonpolisLoadCard extends ShellElement {}
-
-@customElement("neonpolis-titlebar")
-export class NeonpolisTitlebar extends ShellElement {}
+customElements.define("neonpolis-skeleton", ShellElement);
+customElements.define("neonpolis-load-card", class extends ShellElement {});
+customElements.define("neonpolis-titlebar", class extends ShellElement {});
 
 // The error card is created by the head script's
-// no-soft-lock guard; this element is its Lit form for
+// no-soft-lock guard; this element is its form for
 // anything that wants to mount one directly.
-@customElement("neonpolis-error-card")
-export class NeonpolisErrorCard extends LitElement {
-  protected createRenderRoot() {
-    return this;
-  }
-  render() {
-    return html`
-      <div class="t">neonpolis stopped responding</div>
-      <div class="row">
-        Something failed and the app cannot continue.
-        Reloading usually fixes it.
-      </div>
-      <button type="button" @click=${() => location.reload()}>
-        Reload
-      </button>
-    `;
-  }
-}
+customElements.define(
+  "neonpolis-error-card",
+  class extends HTMLElement {
+    connectedCallback() {
+      if (this.childElementCount) return;
+      const title = document.createElement("div");
+      title.className = "t";
+      title.textContent = "neonpolis stopped responding";
+      const row = document.createElement("div");
+      row.className = "row";
+      row.textContent =
+        "Something failed and the app cannot continue. " + "Reloading usually fixes it.";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Reload";
+      button.addEventListener("click", () => location.reload());
+      this.append(title, row, button);
+    }
+  },
+);
