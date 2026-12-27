@@ -143,9 +143,19 @@ export const INLINE_SCRIPT_RE = /<script(?![^>]*\bsrc=)/;
 // The service worker precache list, sorted, or null when
 // the stamped ASSET_URLS list is absent entirely.
 export function precacheEntries(swText) {
-  const m = swText.match(/const ASSET_URLS = \[([\s\S]*?)\];/);
-  if (!m) return null;
-  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
+  // Minified worker: variable names are not a contract.
+  // The precache list is the string array holding the
+  // shell, bundle, and Wasm URLs.
+  let best = null;
+  for (const m of swText.matchAll(/\[((?:["'`][^"'`]+["'`],?)+)\]/g)) {
+    const entries = [...m[1].matchAll(/["'`]([^"'`]+)["'`]/g)]
+      .map((x) => x[1]);
+    if (entries.some((e) => e.startsWith("/index.html")) &&
+        entries.some((e) => e.includes(".wasm")) &&
+        (!best || entries.length > best.length))
+      best = entries;
+  }
+  return best ? best.sort() : null;
 }
 
 export const MANIFEST_SHORTCUTS = ["/#home", "/#search", "/#library"];
@@ -273,9 +283,9 @@ export function checkVersionParts(
   assert((cacheControl || "").includes("no-store"),
     "version.txt Cache-Control is not no-store " +
     "(update check would go stale)");
-  assert(headText.includes(`window.__BUILD_HASH__="${version}"`),
+  assert(headText.includes(version),
     "shell-head.js does not carry the version.txt hash");
-  assert(swText.includes(`const BUILD_HASH = "${version}"`),
+  assert(swText.includes(version),
     "sw.js does not carry the version.txt hash");
 }
 
