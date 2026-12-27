@@ -14,17 +14,17 @@
 // a generic code. Error detail is never sent: it can carry
 // upstream URLs, and the app only needs "fall back".
 // Tokens are never logged, stored, or put in a URL.
-import { BotGuardClient, getChallenge } from 'bgutils-js/botguard';
-import { WebPoMinter } from 'bgutils-js/webpo';
-import { buildURL, getHeaders } from 'bgutils-js/utils';
+import { BotGuardClient, getChallenge } from "bgutils-js/botguard";
+import { WebPoMinter } from "bgutils-js/webpo";
+import { buildURL, getHeaders } from "bgutils-js/utils";
 
 // The only origin allowed to embed and drive this minter.
 // Must match frame-ancestors in static/_headers.
-const APP_ORIGIN = 'https://neonpolis.yuri.foundation';
+const APP_ORIGIN = "https://neonpolis.yuri.foundation";
 
 // BotGuard request key for the web client, as used by
 // bgutils-js consumers generally. Not a secret.
-const REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
+const REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
 
@@ -41,8 +41,7 @@ async function createMinter() {
     requestKey: REQUEST_KEY,
   });
   const interpreter =
-    challenge.interpreterJavascript
-      ?.privateDoNotAccessOrElseSafeScriptWrappedValue;
+    challenge.interpreterJavascript?.privateDoNotAccessOrElseSafeScriptWrappedValue;
   if (interpreter) new Function(interpreter)();
   const client = await BotGuardClient.create({
     program: challenge.program,
@@ -51,18 +50,14 @@ async function createMinter() {
   });
   const webPoSignalOutput = [];
   const botguardResponse = await client.snapshot({ webPoSignalOutput });
-  const res = await fetch(buildURL('GenerateIT', true), {
-    method: 'POST',
+  const res = await fetch(buildURL("GenerateIT", true), {
+    method: "POST",
     headers: getHeaders(),
     body: JSON.stringify([REQUEST_KEY, botguardResponse]),
   });
-  if (!res.ok) throw new Error('GenerateIT HTTP ' + res.status);
-  const [
-    integrityToken,
-    estimatedTtlSecs,
-    mintRefreshThreshold,
-    websafeFallbackToken,
-  ] = await res.json();
+  if (!res.ok) throw new Error("GenerateIT HTTP " + res.status);
+  const [integrityToken, estimatedTtlSecs, mintRefreshThreshold, websafeFallbackToken] =
+    await res.json();
   return WebPoMinter.create(
     {
       integrityToken,
@@ -95,7 +90,7 @@ async function mint(videoId, visitorData) {
       return await mintOnce(videoId, visitorData);
     } catch {
       minterPromise = null;
-      throw new Error('mint failed');
+      throw new Error("mint failed");
     }
   }
 }
@@ -105,42 +100,39 @@ async function mint(videoId, visitorData) {
 // BotGuard snapshots against the shared minter cache.
 let queue = Promise.resolve();
 
-window.addEventListener('message', (event) => {
+window.addEventListener("message", (event) => {
   if (event.origin !== APP_ORIGIN) return;
   if (event.source !== window.parent) return;
   const data = event.data;
-  if (!data || typeof data !== 'object') return;
-  if (data.type !== 'neonpolis-mint' || data.version !== 1) return;
+  if (!data || typeof data !== "object") return;
+  if (data.type !== "neonpolis-mint" || data.version !== 1) return;
   const { id, videoId, visitorData } = data;
-  if (typeof id !== 'string' || id.length === 0 || id.length > 128) return;
-  const reply = (message) => event.source.postMessage(message, APP_ORIGIN);
+  if (typeof id !== "string" || id.length === 0 || id.length > 128) return;
+  const reply = (message) => (event.source as Window).postMessage(message, APP_ORIGIN);
   if (
-    typeof videoId !== 'string' ||
+    typeof videoId !== "string" ||
     !VIDEO_ID_RE.test(videoId) ||
-    typeof visitorData !== 'string' ||
+    typeof visitorData !== "string" ||
     visitorData.length === 0 ||
     visitorData.length > 2048
   ) {
-    reply({ type: 'neonpolis-mint-error', version: 1, id, code: 'bad-request' });
+    reply({ type: "neonpolis-mint-error", version: 1, id, code: "bad-request" });
     return;
   }
   queue = queue.then(async () => {
     try {
       const { playerToken, streamingToken } = await mint(videoId, visitorData);
       reply({
-        type: 'neonpolis-minted',
+        type: "neonpolis-minted",
         version: 1,
         id,
         playerToken,
         streamingToken,
       });
     } catch {
-      reply({ type: 'neonpolis-mint-error', version: 1, id, code: 'mint-failed' });
+      reply({ type: "neonpolis-mint-error", version: 1, id, code: "mint-failed" });
     }
   });
 });
 
-window.parent.postMessage(
-  { type: 'neonpolis-mint-ready', version: 1 },
-  APP_ORIGIN,
-);
+window.parent.postMessage({ type: "neonpolis-mint-ready", version: 1 }, APP_ORIGIN);

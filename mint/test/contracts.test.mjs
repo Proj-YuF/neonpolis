@@ -10,16 +10,16 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const repo = dirname(dirname(root));
+const repo = dirname(root);
 
-const mintHeaders = await readFile(join(root, 'static/_headers'), 'utf8');
-const mintEntry = await readFile(join(root, 'src/mint-entry.js'), 'utf8');
+const mintHeaders = await readFile(join(root, 'public/_headers'), 'utf8');
+const mintEntry = await readFile(join(root, 'src/mint.ts'), 'utf8');
 const appHeaders = await readFile(
   join(repo, 'deploy/cloudflare-pages/static/_headers'),
   'utf8',
 );
 
-const APP_ORIGIN = 'https://neonpolis.yuri.foundation';
+const APP_ORIGIN = "https://neonpolis.yuri.foundation";
 const MINT_ORIGIN = 'https://neonpolis-po.yuri.foundation';
 
 test('mint CSP relaxes script-src only for BotGuard', () => {
@@ -53,7 +53,7 @@ test('app CSP keeps strict script-src and frames only mint', () => {
 });
 
 test('minter drives only from the app origin', () => {
-  assert.ok(mintEntry.includes(`const APP_ORIGIN = '${APP_ORIGIN}';`));
+  assert.ok(mintEntry.includes(`const APP_ORIGIN = "${APP_ORIGIN}";`));
   assert.match(mintEntry, /event\.origin !== APP_ORIGIN/);
   assert.match(mintEntry, /event\.source !== window\.parent/);
   assert.ok(
