@@ -1,0 +1,32 @@
+{
+  "name": "neonpolis-shell",
+  "private": true,
+  "version": "1.0.0",
+  "license": "CC0-1.0",
+  "type": "module",
+  "devEngines": {
+    "runtime": {
+      "name": "bun",
+      "version": "1.4.4",
+      "onFail": "abort"
+    }
+  },
+  "scripts": {
+    "build": "vite build && ENTRY=shell-head vite build --config vite.classic.config.ts && ENTRY=sw vite build --config vite.classic.config.ts && ENTRY=sqlite-worker vite build --config vite.classic.config.ts",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "format": "oxfmt src index.html vite.config.ts vite.classic.config.ts",
+    "format:check": "oxfmt --check src index.html vite.config.ts vite.classic.config.ts",
+    "goldens:update": "node tests/update-goldens.mjs"
+  },
+  "dependencies": {
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "typescript": "7.1.2",
+    "oxlint": "1.39.0",
+    "oxfmt": "0.24.0"
+  }
+}
