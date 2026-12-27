@@ -4,7 +4,7 @@ The web shell around the Kotlin/Wasm bundle: loading
 skeleton, load card, error card, Window Controls Overlay
 title bar, service worker, and sqlite worker.
 
-Bun, Vite with Rolldown, TypeScript. Visible UI is plain custom elements, no framework,
+Bun, Vite, TypeScript. Visible UI is plain custom elements, no framework,
 adopting the static markup in `index.html` as light
 DOM.
 the head script, service worker, and sqlite worker are
