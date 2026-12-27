@@ -4,7 +4,7 @@
 # patches/README.md carry copies that export updates and
 # check-pins verifies. See REBASE.md for the procedure.
 
-metrolist_pin := "446f238827b996b88b984d92fb397efce3dfc9f3"
+metrolist_pin := "630437784cb6fa4c706c7c85df2238397f811091"
 metrolist_remote := "https://github.com/MetrolistGroup/Metrolist.git"
 
 # List the recipes.

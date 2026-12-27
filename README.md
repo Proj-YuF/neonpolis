@@ -155,7 +155,7 @@ The Metrolist pin's source of truth is the Justfile; the
 copy below is updated by `just export-patches` and verified
 by `just check-pins`. See REBASE.md.
 
-- Metrolist: 446f238827b996b88b984d92fb397efce3dfc9f3
+- Metrolist: 630437784cb6fa4c706c7c85df2238397f811091
   https://github.com/MetrolistGroup/Metrolist
 - InnerTubeX: 96a4731632ef132eee52c8bdfd028c2dd62e194a
   https://github.com/MetrolistGroup/innertubex
