@@ -1,7 +1,7 @@
-From d05ac29a3d8a323efd8eb76b80d6997531ee1e2e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:16 +0000
-Subject: [PATCH 021/123] [Proxy] Carry podcasts over the proxy
+Subject: [PATCH 021/127] [Proxy] Carry podcasts over the proxy
 
 Podcast pages never loaded on web. Search, home, and the
 library all surface podcasts, and the podcast route exists,
@@ -466,7 +466,7 @@ index 6ae0a7353..31f5d382f 100644
 +typealias SetEpisodeSavedResponse = ValueResponse<String>
 +typealias GetNewPodcastEpisodesResponse = List<SongItem>
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index a36f8f549..0ffcff44f 100644
+index 200dcca7f..22cea6b3f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest

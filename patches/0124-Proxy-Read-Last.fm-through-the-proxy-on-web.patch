@@ -1,4 +1,4 @@
-From 56bb69a05e22191b9255e7b133834a47b7088cfa Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 18:38:38 +0000
 Subject: [PATCH 124/127] [Proxy] Read Last.fm through the proxy on web
@@ -50,7 +50,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
-index 5bd51e11c..38e56bbd3 100644
+index 2b47d73b2..29771d361 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/ArtistState.kt
 @@ -15,6 +15,7 @@ import com.metrolist.desktop.state.playback.DiscordRpcState
@@ -61,15 +61,15 @@ index 5bd51e11c..38e56bbd3 100644
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.error_occurred
-@@ -25,7 +26,6 @@ import com.metrolist.shared.model.SongItem
- import com.metrolist.shared.model.YTItem
+@@ -26,7 +27,6 @@ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.playback.fromPlaylist
  import com.metrolist.shared.settings.BlockedContent
  import com.metrolist.shared.settings.Settings
 -import com.metrolist.shared.state.GlobalInnerTube
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.state.resolveArtistSubscribed
  import com.metrolist.shared.state.setArtistSubscribed
-@@ -50,11 +50,6 @@ import kotlinx.coroutines.flow.drop
+@@ -51,11 +51,6 @@ import kotlinx.coroutines.flow.drop
  import kotlinx.coroutines.isActive
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withContext
@@ -81,7 +81,7 @@ index 5bd51e11c..38e56bbd3 100644
  import org.jetbrains.compose.resources.getString
  import org.koin.core.context.GlobalContext
  
-@@ -363,15 +358,13 @@ object ArtistState {
+@@ -364,15 +359,13 @@ object ArtistState {
          artistMetadataLoadJob =
              AppState.scope.launch(ioDispatcher) {
                  try {
@@ -101,7 +101,7 @@ index 5bd51e11c..38e56bbd3 100644
                          lastFmImageUrl = imageUrl
  
                          if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
-@@ -553,32 +546,10 @@ object ArtistState {
+@@ -555,32 +548,10 @@ object ArtistState {
  
      internal suspend fun fetchLastFmIcon(name: String): String? =
          try {
@@ -627,10 +627,10 @@ index 5f16f9968..cf1bd4a72 100644
  
  class UnsupportedFeatureException(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index aadcd0b81..485709b0c 100644
+index ee10dcf53..fcf3bc302 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2433,7 +2433,8 @@ fun MobileApp(
+@@ -2454,7 +2454,8 @@ fun MobileApp(
              }
              PopupVisibility(
                  visible =
@@ -641,10 +641,10 @@ index aadcd0b81..485709b0c 100644
              ) {
                  AlertDialog(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index 226a124ec..93b08d7d4 100644
+index bd72cfb20..76d9b8f9e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-@@ -634,86 +634,92 @@ private fun buildIntegrationsRegistry(
+@@ -635,86 +635,92 @@ private fun buildIntegrationsRegistry(
      val activeScrobblers = ScrobbleProvider.entries.filter { it.scrobbleEnabled && scrobbleAccounts[it] != null }
      val scrobbleTimingEnabled = settings.scrobblingEnabled && activeScrobblers.isNotEmpty()
  
@@ -814,10 +814,10 @@ index 226a124ec..93b08d7d4 100644
  
      if (PlatformCapabilities.deviceConnect) host.deviceConnect?.let { builder.deviceConnectPage(it) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
-index 8243338b8..3b3aa847d 100644
+index 9d1d059f8..96b0388a9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
-@@ -117,7 +117,7 @@ import androidx.compose.ui.unit.dp
+@@ -118,7 +118,7 @@ import androidx.compose.ui.unit.dp
  import androidx.compose.ui.unit.em
  import androidx.compose.ui.unit.sp
  import com.metrolist.shared.api.isAlbumBrowseId
@@ -826,7 +826,7 @@ index 8243338b8..3b3aa847d 100644
  import com.metrolist.shared.api.lastfm.LastFmListen
  import com.metrolist.shared.db.HistoryAlbumStatistic
  import com.metrolist.shared.db.HistoryArtistStatistic
-@@ -173,7 +173,6 @@ import com.metrolist.shared.generated.resources.wrapped_top_song
+@@ -174,7 +174,6 @@ import com.metrolist.shared.generated.resources.wrapped_top_song
  import com.metrolist.shared.generated.resources.wrapped_year
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.settings.Settings
@@ -834,7 +834,7 @@ index 8243338b8..3b3aa847d 100644
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.ui.components.ContainedLoadingIndicator
  import com.metrolist.shared.ui.icons.MetrolistIcons
-@@ -360,7 +359,7 @@ fun WrappedScreen(
+@@ -362,7 +361,7 @@ fun WrappedScreen(
              val (since, until) = range.wrappedHistoryBounds()
              lastFm =
                  withTimeout(1_800_000) {

@@ -1,7 +1,7 @@
-From f4196095cf1950b956daf5665c9023149fbeb1c3 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:48:03 +0000
-Subject: [PATCH 064/123] [Shell] Show the load card only on cold start and
+Subject: [PATCH 064/127] [Shell] Show the load card only on cold start and
  update
 
 The initial-load card painted on every load, including
@@ -139,7 +139,7 @@ index b7f18fca6..1eea6f893 100644
    var totals=window.__LOAD_TOTALS__||null;
    var el=function(id){return document.getElementById(id);};
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index a02c59f4a..9ecbc3ca6 100644
+index 6838d081c..645c0942e 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -158,6 +158,12 @@ self.addEventListener("activate", (event) => {

@@ -1,7 +1,7 @@
-From 9016a575a7707de542a3bf6af9152caadeac2f91 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 007/123] [Metrolist] Keep upstream common code off transport
+Subject: [PATCH 007/127] [Metrolist] Keep upstream common code off transport
  types
 
 Upstream common code reached for the direct repository,
@@ -11,15 +11,19 @@ into common artwork code.
 
 Assisted-By: Meta
 ---
- .../kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt       | 4 ++--
- .../com/metrolist/shared/utils/ArtworkSizingInterceptor.kt   | 3 +--
- .../kotlin/com/metrolist/shared/utils/ArtworkUrl.kt          | 5 +++++
- 3 files changed, 8 insertions(+), 4 deletions(-)
+ .../kotlin/com/metrolist/shared/remoteapi/ApiJson.kt     | 4 ++--
+ .../com/metrolist/shared/remoteapi/DownloadOperations.kt | 4 ++--
+ .../com/metrolist/shared/remoteapi/LibraryOperations.kt  | 4 ++--
+ .../com/metrolist/shared/remoteapi/PlaybackOperations.kt | 4 ++--
+ .../kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt   | 9 +++++----
+ .../metrolist/shared/utils/ArtworkSizingInterceptor.kt   | 3 +--
+ .../kotlin/com/metrolist/shared/utils/ArtworkUrl.kt      | 5 +++++
+ 7 files changed, 19 insertions(+), 14 deletions(-)
 
-diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
-index 688e79f9d..eb42de4a8 100644
---- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
-+++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/ApiJson.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/ApiJson.kt
+index a1df24053..9ca70ede4 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/ApiJson.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/ApiJson.kt
 @@ -5,7 +5,7 @@
  
  package com.metrolist.shared.remoteapi
@@ -29,15 +33,117 @@ index 688e79f9d..eb42de4a8 100644
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.db.entities.PlaylistEntity
  import com.metrolist.shared.db.entities.toSongItem
-@@ -131,7 +131,7 @@ sealed interface ApiCallResult {
-  */
- class RemoteApi(
+@@ -137,7 +137,7 @@ internal fun JsonObjectBuilder.putIds(
+ 
+ /** The songs in the given order. Songs that are not stored are read from YouTube Music, and unknown ones are left out. */
+ internal suspend fun MusicDatabase.songsForVideoIds(
+-    repository: YouTubeRepository,
++    repository: MusicService,
+     videoIds: List<String>,
+ ): List<SongItem> {
+     val known = dao().getSongsByIds(videoIds).associate { it.id to it.toSongItem() }
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/DownloadOperations.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/DownloadOperations.kt
+index ad6520fa1..bb9794fd5 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/DownloadOperations.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/DownloadOperations.kt
+@@ -5,7 +5,7 @@
+ 
+ package com.metrolist.shared.remoteapi
+ 
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.MusicService
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.model.SongItem
+ import kotlinx.serialization.json.JsonElement
+@@ -44,7 +44,7 @@ interface ApiDownloads {
+ 
+ internal class DownloadOperations(
+     private val database: MusicDatabase,
+-    private val repository: YouTubeRepository,
++    private val repository: MusicService,
+     private val downloads: ApiDownloads,
+ ) {
+     val list =
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/LibraryOperations.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/LibraryOperations.kt
+index dc2b64393..1f0a26011 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/LibraryOperations.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/LibraryOperations.kt
+@@ -5,7 +5,7 @@
+ 
+ package com.metrolist.shared.remoteapi
+ 
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.MusicService
+ import com.metrolist.shared.api.lyrics.LyricsUtils
+ import com.metrolist.shared.db.HistoryStatGroup
+ import com.metrolist.shared.db.MusicDatabase
+@@ -47,7 +47,7 @@ import kotlin.time.Instant
+ /** Liked songs, saved albums, followed artists, listening history and lyrics. */
+ internal class LibraryOperations(
      private val database: MusicDatabase,
 -    private val repository: YouTubeRepository,
 +    private val repository: MusicService,
      private val playback: PlaybackController,
+     private val lyrics: LyricsRepository,
  ) {
-     private val importManager = PlaylistImportManager(database, repository)
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/PlaybackOperations.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/PlaybackOperations.kt
+index 5f699b2fa..bcbeb6a5d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/PlaybackOperations.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/PlaybackOperations.kt
+@@ -5,7 +5,7 @@
+ 
+ package com.metrolist.shared.remoteapi
+ 
+-import com.metrolist.shared.api.YouTubeRepository
++import com.metrolist.shared.api.MusicService
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.model.RepeatMode
+ import com.metrolist.shared.model.SongItem
+@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.minutes
+ /** Playback, its modes and the queue. */
+ internal class PlaybackOperations(
+     private val database: MusicDatabase,
+-    private val repository: YouTubeRepository,
++    private val repository: MusicService,
+     private val playback: PlaybackController,
+     private val playlistSongs: suspend (playlistId: String) -> List<SongItem>,
+ ) {
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
+index 753db070e..f86e2ae26 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/remoteapi/RemoteApi.kt
+@@ -5,9 +5,10 @@
+ 
+ package com.metrolist.shared.remoteapi
+ 
++import com.metrolist.shared.api.MusicService
++import com.metrolist.shared.api.PlaybackTrackingSession
+ import com.metrolist.shared.api.PlaylistNotFoundException
+ import com.metrolist.shared.api.PlaylistRemovalFailedException
+-import com.metrolist.shared.api.YouTubeRepository
+ import com.metrolist.shared.db.MusicDatabase
+ import com.metrolist.shared.db.entities.PlaylistEntity
+ import com.metrolist.shared.db.entities.toSongItem
+@@ -61,8 +62,8 @@ import org.jetbrains.compose.resources.getString
+  */
+ class RemoteApi(
+     private val database: MusicDatabase,
+-    private val repository: YouTubeRepository,
+-    playback: PlaybackController,
++    private val repository: MusicService,
++    private val playback: PlaybackController,
+     downloads: ApiDownloads,
+     lyrics: LyricsRepository,
+ ) {
+@@ -458,7 +459,7 @@ class RemoteApi(
+     /** Replaces the stored songs of a synced playlist with the ones that it has on YouTube Music now. */
+     private suspend fun reloadStoredSongs(
+         playlist: PlaylistEntity,
+-        session: YouTubeRepository.PlaybackTrackingSession,
++        session: PlaybackTrackingSession,
+     ): List<SongItem> {
+         // Loading with another account would find no playlist and remove the stored one.
+         repository.checkPlaylistSession(session)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt
 index ab5295dad..ec55c6fed 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ArtworkSizingInterceptor.kt

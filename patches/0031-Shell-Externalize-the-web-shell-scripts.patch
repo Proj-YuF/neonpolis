@@ -1,7 +1,7 @@
-From c71fdd6177d3b5281b4b98d2e120e26c3f37cc2c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:55:04 -0500
-Subject: [PATCH 031/123] [Shell] Externalize the web shell scripts
+Subject: [PATCH 031/127] [Shell] Externalize the web shell scripts
 
 The shell carried five inline scripts, so script-src
 needed 'unsafe-inline' and any injected markup could
@@ -232,7 +232,7 @@ index 8112e4e5e..b7f18fca6 100644
    var CHIPS=[72,96,64,88,76,104,68];
    function block(cls,w){var d=document.createElement('div');d.className='block '+cls;if(w)d.style.width=w+'px';return d;}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index e397378f8..c3d0f63a2 100644
+index a0dabeba8..dbed06efb 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -7,6 +7,9 @@
@@ -267,7 +267,7 @@ index e397378f8..c3d0f63a2 100644
  ];
  
  const CONTENT_TYPES = {
-@@ -263,6 +268,18 @@ async function cacheFirst(request) {
+@@ -254,6 +259,18 @@ async function cacheFirst(request) {
    return response;
  }
  

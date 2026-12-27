@@ -1,4 +1,4 @@
-From f42dc1d04eeac9cd404776ab170208774c901533 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:00:59 +0000
 Subject: [PATCH 117/127] [Web] Stop AI-label checks against an older proxy on
@@ -27,7 +27,7 @@ Assisted-By: Meta
  1 file changed, 18 insertions(+), 12 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 9f052b457..5341d0076 100644
+index 9dfe9db52..b49ad6d02 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -734,11 +734,24 @@ class ProxyMusicService(

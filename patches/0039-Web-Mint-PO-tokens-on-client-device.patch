@@ -1,7 +1,7 @@
-From 7d8215d63895d714546488d4beb5aa1da3cc7ed6 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 20:05:17 +0000
-Subject: [PATCH 039/123] [Web] Mint PO tokens on client device
+Subject: [PATCH 039/127] [Web] Mint PO tokens on client device
 
 PO tokens are minted on the client device only; the proxy
 never mints. The device-mint spike proved tokens minted
@@ -34,7 +34,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 0ffcff44f..7845269e2 100644
+index 22cea6b3f..1d24e472d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -66,6 +66,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
@@ -137,7 +137,7 @@ index 0ffcff44f..7845269e2 100644
      }
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
-@@ -1240,6 +1285,7 @@ class ProxyMusicService(
+@@ -1247,6 +1292,7 @@ class ProxyMusicService(
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
          const val RESOLVE_RETRY_DELAY_MS = 1_000L

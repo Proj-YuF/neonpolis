@@ -1,7 +1,7 @@
-From f23f8cea74b3b309f31a615ff33c46a59ac51b76 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 02:35:06 +0000
-Subject: [PATCH 047/123] [Web] Stop playlist pagination at the last page on
+Subject: [PATCH 047/127] [Web] Stop playlist pagination at the last page on
  web
 
 Every playlist page on web reported more pages to
@@ -73,7 +73,7 @@ index 9a8fb17b6..0132b75b1 100644
  
  private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 5ec87db4e..c0e4991a3 100644
+index a7800c224..278811db3 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -327,7 +327,12 @@ class ProxyMusicService(

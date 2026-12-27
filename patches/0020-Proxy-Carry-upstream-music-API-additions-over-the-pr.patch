@@ -1,7 +1,7 @@
-From 0e6aa64b18c7df6b345170b02da36a5820416bdd Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 12:28:34 -0500
-Subject: [PATCH 020/123] [Proxy] Carry upstream music API additions over the
+Subject: [PATCH 020/127] [Proxy] Carry upstream music API additions over the
  proxy
 
 Upstream added hideAiLabeled browse filtering, episode
@@ -134,10 +134,10 @@ index afe206733..6ae0a7353 100644
  data class GetPlaylistPageDataRequest(
      val playlistId: String,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 7f15dc7ca..591ddf4e6 100644
+index 6e096dfc8..5ca436690 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-@@ -99,6 +99,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
+@@ -101,6 +101,7 @@ import com.metrolist.shared.playlist.playlistAddMutex
  import com.metrolist.shared.playlist.playlistMutation
  import com.metrolist.shared.playlist.reconcilePlaylistAttempts
  import com.metrolist.shared.settings.BlockedContent
@@ -145,7 +145,7 @@ index 7f15dc7ca..591ddf4e6 100644
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.youTubeLanguage
  import com.metrolist.shared.utils.Logger
-@@ -1393,7 +1394,7 @@ class YouTubeRepository(
+@@ -1438,7 +1439,7 @@ class YouTubeRepository(
  
      override suspend fun markEpisodePlayed(
          feedbackToken: String,
@@ -155,7 +155,7 @@ index 7f15dc7ca..591ddf4e6 100644
          try {
              val token =
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 88cca680c..a36f8f549 100644
+index d1218c3a0..200dcca7f 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -9,6 +9,7 @@ import com.metrolist.shared.api.proxy.ContinueRadioQueueRequest
@@ -303,7 +303,7 @@ index 88cca680c..a36f8f549 100644
      override suspend fun setEpisodeSaved(
          episodeId: String,
          saved: Boolean,
-@@ -1045,7 +1109,7 @@ class ProxyMusicService(
+@@ -1051,7 +1115,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -312,7 +312,7 @@ index 88cca680c..a36f8f549 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -1053,7 +1117,7 @@ class ProxyMusicService(
+@@ -1059,7 +1123,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,

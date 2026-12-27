@@ -1,7 +1,7 @@
-From 805c6ae27a32f8231b5769a21975a95f50744601 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:37:22 +0000
-Subject: [PATCH 077/123] [Web] Restore backup import UI
+Subject: [PATCH 077/127] [Web] Restore backup import UI
 
 The web backup page was a reimplementation that kept only
 create and restore. Android's screen also shares the
@@ -1554,10 +1554,10 @@ index 000000000..71ef9fbcd
 +    }
 +}
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
-index d1b59a480..d429515df 100644
+index 98a0d88df..8ab2ac223 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt
-@@ -111,11 +111,12 @@ import com.metrolist.shared.ui.settings.BackupRestorePage
+@@ -112,11 +112,12 @@ import com.metrolist.shared.ui.settings.BackupRestorePage
  import com.metrolist.shared.ui.settings.BackupRestoreStatus
  import com.metrolist.shared.ui.settings.IosAppIconSyncEffect
  import com.metrolist.shared.ui.settings.IosAppearanceProvider
@@ -1571,7 +1571,7 @@ index d1b59a480..d429515df 100644
  import com.metrolist.shared.ui.settings.SettingsChoice
  import com.metrolist.shared.ui.settings.SettingsPageId
  import com.metrolist.shared.ui.theme.IosDensityProvider
-@@ -695,10 +696,11 @@ private fun MetrolistIOSContent() {
+@@ -699,10 +700,11 @@ private fun MetrolistIOSContent() {
                                          TextButton(onClick = { showPlaylistImporter = false }, shapes = ButtonDefaults.shapes()) {
                                              Text(stringResource(Res.string.back))
                                          }

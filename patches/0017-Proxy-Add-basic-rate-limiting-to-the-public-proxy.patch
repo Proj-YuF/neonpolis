@@ -1,7 +1,7 @@
-From 43381e49517341fa63c2f492df40108e3e929cf1 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 20:12:19 +0000
-Subject: [PATCH 017/123] [Proxy] Add basic rate limiting to the public proxy
+Subject: [PATCH 017/127] [Proxy] Add basic rate limiting to the public proxy
 
 The site is public with no access gateway, so basic
 rate limiting in the proxy is the whole access story.
@@ -903,7 +903,7 @@ index 000000000..b43661bd5
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 80615cc58..90eb903a0 100644
+index e29f993b5..f3baff1b1 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -110,6 +110,7 @@ import kotlinx.coroutines.sync.withLock
@@ -935,7 +935,7 @@ index 80615cc58..90eb903a0 100644
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
              }
-@@ -1027,6 +1035,8 @@ class ProxyMusicService(
+@@ -1034,6 +1042,8 @@ class ProxyMusicService(
      companion object {
          const val COOKIE_STORAGE_KEY = "metrolist.cookies"
          const val COOKIE_HEADER = "X-Metrolist-Cookie"

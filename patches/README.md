@@ -5,7 +5,7 @@ Upstream Metrolist is pinned, not vendored: the patches apply
 on top of the pinned commit recorded in the top-level
 README.md, currently:
 
-- Metrolist: 446f238827b996b88b984d92fb397efce3dfc9f3
+- Metrolist: 630437784cb6fa4c706c7c85df2238397f811091
   https://github.com/MetrolistGroup/Metrolist
 
 Patches apply in filename order. Each patch is one logical
@@ -127,24 +127,24 @@ Every subject carries exactly one category header:
 - `0100-Web-Gate-unsupported-capabilities-in-the-UI.patch` [Web] Gate unsupported capabilities in the UI
 - `0101-Web-Add-web-diagnostics-log.patch` [Web] Add web diagnostics log
 - `0102-Web-Apply-density-and-app-language-on-web.patch` [Web] Apply density and app language on web
-- `0103-Web-Gate-crash-reporting-and-honour-diagnostic-loggi.patch` [Web] Gate crash reporting and honour diagnostic
+- `0103-Web-Gate-crash-reporting-and-honour-diagnostic-loggi.patch` [Web] Gate crash reporting and honour diagnostic logging
 - `0104-Shell-Check-for-updates-via-version.txt-build-hash.patch` [Shell] Check for updates via version.txt build hash
 - `0105-Shell-Canonicalize-base-URL-on-yuri.foundation.patch` [Shell] Canonicalize base URL on yuri.foundation
 - `0106-Brand-Label-the-web-About-page-WEB-Release.patch` [Brand] Label the web About page WEB Release
 - `0107-Brand-Rebrand-locale-strings-to-neonpolis.patch` [Brand] Rebrand locale strings to neonpolis
 - `0108-Brand-Rebrand-shell-and-domains-to-neonpolis.patch` [Brand] Rebrand shell and domains to neonpolis
-- `0109-Web-Offer-the-source-code-by-email-on-the-web-About-.patch` [Web] Offer the source code by email on the web About
+- `0109-Web-Offer-the-source-code-by-email-on-the-web-About-.patch` [Web] Offer the source code by email on the web About page
 - `0110-Metrolist-Add-Material-Web-soft-ripple.patch` [Metrolist] Add Material Web soft ripple
 - `0111-Metrolist-Add-Material-Web-focus-ring.patch` [Metrolist] Add Material Web focus ring
 - `0112-Metrolist-Apply-soft-ripple-at-call-sites.patch` [Metrolist] Apply soft ripple at call sites
 - `0113-Metrolist-Soft-ripple-for-segmented-list-items.patch` [Metrolist] Soft ripple for segmented list items
-- `0114-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their
+- `0114-Metrolist-Log-home-load-failures-with-their-exceptio.patch` [Metrolist] Log home load failures with their exception
 - `0115-Web-Fix-contributor-avatars-and-URL-safe-base64-deco.patch` [Web] Fix contributor avatars and URL-safe base64
-- `0116-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its
-- `0117-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on
+- `0116-Metrolist-List-a-picker-created-playlist-before-its-.patch` [Metrolist] List a picker-created playlist before its flow emits
+- `0117-Web-Stop-AI-label-checks-against-an-older-proxy-on-w.patch` [Web] Stop AI-label checks against an older proxy on web
 - `0118-Web-Record-playlist-origin-in-web-history-events.patch` [Web] Record playlist origin in web history events
 - `0119-Web-Refresh-the-AI-artist-blocklist-at-web-startup.patch` [Web] Refresh the AI artist blocklist at web startup
-- `0120-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once
+- `0120-Metrolist-Show-playlist-search-no-results-once-pagin.patch` [Metrolist] Show playlist search no-results once paging ends
 - `0121-Shell-Overlay-keyboard-and-lock-root-touch-action.patch` [Shell] Overlay keyboard and lock root touch-action
 - `0122-Metrolist-Clip-soft-ripple-to-component-shape.patch` [Metrolist] Clip soft ripple to component shape
 - `0123-Metrolist-Fix-library-layout-animation.patch` [Metrolist] Fix library layout animation

@@ -1,7 +1,7 @@
-From cfe6578d05be6627233398b8abc9197cadb4905f Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:29:12 +0000
-Subject: [PATCH 027/123] [Shell] Load the web bundle under a build-versioned
+Subject: [PATCH 027/127] [Shell] Load the web bundle under a build-versioned
  URL
 
 The shell loaded metrolist.js at its plain stable URL.
@@ -47,7 +47,7 @@ index 3895440ec..f39ad966e 100644
  </body>
  </html>
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 9fc6fc4f8..3643fd45f 100644
+index a6c00dffb..0a51e5871 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -50,8 +50,27 @@ self.addEventListener("install", (event) => {

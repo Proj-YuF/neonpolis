@@ -1,7 +1,7 @@
-From c99f1e7dda0724993981dadd4a92e004364fd97a Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 03:08:52 +0000
-Subject: [PATCH 087/123] [Web] Checkpoint qualified history while a song plays
+Subject: [PATCH 087/127] [Web] Checkpoint qualified history while a song plays
  on web
 
 Local listen history was recorded only when playback
@@ -28,10 +28,10 @@ Assisted-By: Meta
  2 files changed, 71 insertions(+), 38 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
-index c831fb98b..57b5ae867 100644
+index 2234ed968..a7e01e4ab 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/db/daos/HistoryDao.kt
-@@ -168,6 +168,12 @@ interface HistoryDao {
+@@ -176,6 +176,12 @@ interface HistoryDao {
      @Insert(onConflict = OnConflictStrategy.IGNORE)
      suspend fun insert(event: Event): Long
  

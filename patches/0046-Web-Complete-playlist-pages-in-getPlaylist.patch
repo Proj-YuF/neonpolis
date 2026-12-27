@@ -1,7 +1,7 @@
-From 8cf1746c61036e65237d68bd27d0a4024b8eaad3 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 01:54:03 +0000
-Subject: [PATCH 046/123] [Web] Complete playlist pages in getPlaylist
+Subject: [PATCH 046/127] [Web] Complete playlist pages in getPlaylist
 
 ProxyMusicService.getPlaylist returned the first playlist
 page alone, which holds at most 100 songs, so downloading
@@ -118,7 +118,7 @@ index 000000000..4ce7f502d
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index d9ae3d59c..5ec87db4e 100644
+index 4d3aa115c..a7800c224 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -564,8 +564,7 @@ class ProxyMusicService(

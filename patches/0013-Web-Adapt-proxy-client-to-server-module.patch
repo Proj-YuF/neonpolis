@@ -1,7 +1,7 @@
-From 3f2314ffbe6996f4a9357f3aa1d2d4c5984843c5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:09:24 +0000
-Subject: [PATCH 013/123] [Web] Adapt proxy client to server module
+Subject: [PATCH 013/127] [Web] Adapt proxy client to server module
 
 A client that cannot run the direct implementation has no
 way to reach the catalogue, and the service interface has
@@ -52,7 +52,7 @@ Assisted-By: Meta
  1 file changed, 51 insertions(+), 33 deletions(-)
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 3357047b5..fb6fa78f6 100644
+index c94495f97..8d5054baf 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -19,6 +19,7 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest

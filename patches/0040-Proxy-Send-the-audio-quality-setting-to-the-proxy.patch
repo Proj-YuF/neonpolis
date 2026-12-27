@@ -1,7 +1,7 @@
-From 6602ae7a2438bad7bf90e41f2686074d3ccddfeb Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:37:52 +0000
-Subject: [PATCH 040/123] [Proxy] Send the audio-quality setting to the proxy
+Subject: [PATCH 040/127] [Proxy] Send the audio-quality setting to the proxy
 
 Player audio quality persisted on web but resolution
 hardcoded quality auto in an AAC container, so Low and
@@ -231,7 +231,7 @@ index 000000000..4246c4200
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 7845269e2..d9ae3d59c 100644
+index 1d24e472d..4d3aa115c 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -97,6 +97,7 @@ import com.metrolist.shared.platform.UnsupportedFeatureException

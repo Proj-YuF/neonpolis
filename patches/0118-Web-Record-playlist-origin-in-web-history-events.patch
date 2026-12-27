@@ -1,4 +1,4 @@
-From 5f3a4127cb3f7edb3509f4cbfe340020d19dfe23 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:12 +0000
 Subject: [PATCH 118/127] [Web] Record playlist origin in web history events
@@ -18,14 +18,22 @@ restored queue would otherwise lose it.
 
 Assisted-By: Meta
 ---
- .../metrolist/web/WebPlaybackController.kt    | 22 ++++++++++++-------
- 1 file changed, 14 insertions(+), 8 deletions(-)
+ .../metrolist/web/WebPlaybackController.kt    | 23 ++++++++++++-------
+ 1 file changed, 15 insertions(+), 8 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 34085a04b..9f7383c71 100644
+index 34085a04b..1ba2b23eb 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -229,6 +229,7 @@ private data class WebQueueCheckpoint(
+@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.toSongItem
+ import com.metrolist.shared.db.localUtcOffsetMinutes
+ import com.metrolist.shared.db.upsertHistorySong
+ import com.metrolist.shared.db.withDatabaseTransaction
++import com.metrolist.shared.model.QueuePlaylist
+ import com.metrolist.shared.model.RepeatMode
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.buildRadioQueueRecommendations
+@@ -229,6 +230,7 @@ private data class WebQueueCheckpoint(
      val isShuffled: Boolean,
      val wasPlaying: Boolean,
      val queueTitle: String? = null,
@@ -33,7 +41,7 @@ index 34085a04b..9f7383c71 100644
  )
  
  private val checkpointJson = Json { ignoreUnknownKeys = true }
-@@ -360,7 +361,6 @@ class WebPlaybackController(
+@@ -360,7 +362,6 @@ class WebPlaybackController(
                  override fun setSleepTimerGain(gain: Float) {
                      sleepTimerGain = gain
                      applyVolume()
@@ -41,17 +49,17 @@ index 34085a04b..9f7383c71 100644
                  }
              },
          )
-@@ -531,6 +531,9 @@ class WebPlaybackController(
+@@ -531,6 +532,9 @@ class WebPlaybackController(
                          isShuffled = current.isShuffled,
                          wasPlaying = current.isPlaying,
                          queueTitle = current.queueTitle,
 +                        playlistIds =
-+                            current.queue.map { it.queuePlaylistId }
++                            current.queue.map { it.queuePlaylist?.id }
 +                                .takeIf { ids -> ids.any { it != null } },
                      ),
                  )
          }
-@@ -553,12 +556,18 @@ class WebPlaybackController(
+@@ -553,12 +557,18 @@ class WebPlaybackController(
              return
          }
          val rememberModes = settings.rememberShuffleAndRepeat
@@ -60,7 +68,7 @@ index 34085a04b..9f7383c71 100644
 +        val restoredQueue =
 +            checkpoint.playlistIds?.let { ids ->
 +                checkpoint.queue.mapIndexed { index, queued ->
-+                    ids.getOrNull(index)?.let { queued.copy(queuePlaylistId = it) } ?: queued
++                    ids.getOrNull(index)?.let { queued.copy(queuePlaylist = QueuePlaylist(id = it, title = null)) } ?: queued
 +                }
 +            } ?: checkpoint.queue
 +        val song = restoredQueue[checkpoint.currentIndex]
@@ -73,15 +81,15 @@ index 34085a04b..9f7383c71 100644
              currentQueueIndex = checkpoint.currentIndex,
              positionMs = checkpoint.positionMs,
              durationMs = (song.duration ?: 0) * 1000,
-@@ -814,6 +823,7 @@ class WebPlaybackController(
+@@ -814,6 +824,7 @@ class WebPlaybackController(
                                  source = "LOCAL",
                                  utcOffsetMinutes =
                                      localUtcOffsetMinutes(playedAt.toEpochMilliseconds()),
-+                                playlistId = song.queuePlaylistId,
++                                playlistId = song.queuePlaylist?.id,
                              ),
                          )
                          if (inserted > 0) session.eventId = inserted
-@@ -1368,9 +1378,6 @@ class WebPlaybackController(
+@@ -1368,9 +1379,6 @@ class WebPlaybackController(
          sleepTimer.cancel()
          audioClear(audio)
          trackAudioBlobUrl(null)
@@ -91,7 +99,7 @@ index 34085a04b..9f7383c71 100644
          mediaSessionClear()
          mutablePosition.value = 0
          val current = mutableState.value
-@@ -1424,7 +1431,6 @@ class WebPlaybackController(
+@@ -1424,7 +1432,6 @@ class WebPlaybackController(
      }
  
      override fun setPlaybackVolume(volume: Float) {

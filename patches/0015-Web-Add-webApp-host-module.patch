@@ -1,7 +1,7 @@
-From 248386ea5c2ecec0b6c841fe7e2c8b7a283f61c1 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:16:58 +0000
-Subject: [PATCH 015/123] [Web] Add webApp host module
+Subject: [PATCH 015/127] [Web] Add webApp host module
 
 The web target needs a host module that owns browser()
 and the executable binary; the shared module stays a
@@ -62,7 +62,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/screenshots/wide-player.webp
 
 diff --git a/build.gradle.kts b/build.gradle.kts
-index 992ec95c2..487847662 100644
+index 84f5d4c9d..eb675117c 100644
 --- a/build.gradle.kts
 +++ b/build.gradle.kts
 @@ -5,6 +5,7 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
@@ -95,7 +95,7 @@ index c3d22e1f7..ca24dd045 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 70a9afe8c..15604d5f5 100644
+index ff4fcdbda..bfa0b43f2 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -33,6 +33,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest

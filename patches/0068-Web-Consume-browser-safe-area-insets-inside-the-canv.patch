@@ -1,7 +1,7 @@
-From 84eae5ea46ef22e50fdea0cf83a105190506d39e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 23:44:33 +0000
-Subject: [PATCH 068/123] [Web] Consume browser safe-area insets inside the
+Subject: [PATCH 068/127] [Web] Consume browser safe-area insets inside the
  canvas
 
 Compose Multiplatform 1.13 can feed the CSS safe-area
@@ -57,7 +57,7 @@ Assisted-By: Meta
  5 files changed, 48 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
-index cd17a37d1..75cb94428 100644
+index 7f574cff3..476505d4f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt
 @@ -81,6 +81,8 @@ import kotlinx.coroutines.launch
@@ -99,7 +99,7 @@ index cd17a37d1..75cb94428 100644
                                  change.consume()
 +                                if (!state.isCollapsed &&
 +                                    change.position.y > down.position.y &&
-+                                    change.position.y >= size.height - mandatoryGestureBottom
++                                    change.position.y >= size.height - mandatoryGestures.getBottom(density)
 +                                ) {
 +                                    throw SheetDragExitException()
 +                                }
@@ -110,10 +110,10 @@ index cd17a37d1..75cb94428 100644
                          state.isDragging = false
                          if (!completed) state.resumeAnimation()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index c6ae24637..ff766d5de 100644
+index cfb6f52bb..cf9f4e243 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -1232,6 +1232,16 @@ fun MobileApp(
+@@ -1235,6 +1235,16 @@ fun MobileApp(
                                          } else {
                                              Modifier
                                          },

@@ -1,7 +1,7 @@
-From 16a8cfe10a4f66666ccda660b9b37578b0816163 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:47:29 +0000
-Subject: [PATCH 030/123] [Shell] Precache every asset in the service worker
+Subject: [PATCH 030/127] [Shell] Precache every asset in the service worker
 
 The worker precached only the shell, bundle, Wasm,
 fonts, and icons. composeResources, the sqlite worker
@@ -343,7 +343,7 @@ index 000000000..8112e4e5e
 +  };
 +})();
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 48a31fde5..e397378f8 100644
+index 906215ac2..a0dabeba8 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -36,6 +36,12 @@ const VERSION = "v3";
@@ -504,7 +504,7 @@ index 48a31fde5..e397378f8 100644
          for (const name of await caches.keys()) {
            if (name.startsWith("metrolist-") && !keep.has(name)) {
              await caches.delete(name);
-@@ -226,13 +192,19 @@ self.addEventListener("fetch", (event) => {
+@@ -223,13 +189,19 @@ self.addEventListener("fetch", (event) => {
    // Cross-origin artwork only; everything else goes to network.
    if (event.request.destination === "image") {
      event.respondWith(artworkFirst(event.request));
@@ -525,7 +525,7 @@ index 48a31fde5..e397378f8 100644
    // Compose string resources are sliced by byte offset from the
    // Wasm; an HTML body cached under a .cvr URL garbles every
    // string it feeds.
-@@ -310,6 +282,21 @@ async function artworkFirst(request) {
+@@ -301,6 +273,21 @@ async function artworkFirst(request) {
  
  async function serveDownload(request, url) {
    const id = decodeURIComponent(url.pathname.slice("/downloads/".length));

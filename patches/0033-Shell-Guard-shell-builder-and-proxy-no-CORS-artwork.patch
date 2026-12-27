@@ -1,7 +1,7 @@
-From 4416c23cc15e7abc87a1125d41f8380918e05077 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:24:30 +0000
-Subject: [PATCH 033/123] [Shell] Guard shell builder and proxy no-CORS artwork
+Subject: [PATCH 033/127] [Shell] Guard shell builder and proxy no-CORS artwork
 
 The skeleton builder ran on resize after the first Compose
 frame removed the shell and threw on a null root. The load
@@ -21,10 +21,10 @@ Assisted-By: Meta
  1 file changed, 13 insertions(+), 8 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index c3d0f63a2..11343c8c6 100644
+index dbed06efb..321b6d2d1 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -194,8 +194,7 @@ self.addEventListener("fetch", (event) => {
+@@ -191,8 +191,7 @@ self.addEventListener("fetch", (event) => {
      event.respondWith(cacheFirst(event.request));
      return;
    }
@@ -34,7 +34,7 @@ index c3d0f63a2..11343c8c6 100644
      event.respondWith(artworkFirst(event.request));
      return;
    }
-@@ -238,9 +237,12 @@ async function cacheFirst(request) {
+@@ -229,9 +228,12 @@ async function cacheFirst(request) {
    const url = new URL(request.url);
    const precache = await caches.open(PRECACHE);
    const runtime = await caches.open(RUNTIME);
@@ -50,7 +50,7 @@ index c3d0f63a2..11343c8c6 100644
    if (cached && typeMatches(url, cached)) return cached;
    if (cached) {
      for (const name of await caches.keys()) {
-@@ -272,19 +274,22 @@ const ARTWORK_HOSTS = [
+@@ -263,19 +265,22 @@ const ARTWORK_HOSTS = [
    "i.ytimg.com",
    "github.com",
    "avatars.githubusercontent.com",

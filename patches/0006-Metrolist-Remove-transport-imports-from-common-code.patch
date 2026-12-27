@@ -1,7 +1,7 @@
-From 3ef13f1425a1bded0e9fbe16b9576d27de963b63 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 08:37:14 +0000
-Subject: [PATCH 006/123] [Metrolist] Remove transport imports from common code
+Subject: [PATCH 006/127] [Metrolist] Remove transport imports from common code
 
 Common code still imports the transport library for the
 global session hub, auth, lyrics, URL parsing, and the
@@ -67,7 +67,7 @@ Assisted-By: Meta
  .../api/lyrics/romanizer/LyricsRomanizer.kt   | 145 ++------------
  .../com/metrolist/shared/auth/AuthManager.kt  |  67 ++-----
  .../com/metrolist/shared/auth/LiveSession.kt  |  15 ++
- .../metrolist/shared/auth/YouTubeSession.kt   |  49 +----
+ .../metrolist/shared/auth/YouTubeSession.kt   |  51 +----
  .../cast/sendspin/SendspinPlayerSession.kt    |   4 +-
  .../cast/sendspin/SendspinSourceSession.kt    |   4 +-
  .../com/metrolist/shared/db/PlaylistSync.kt   |  14 +-
@@ -107,7 +107,7 @@ Assisted-By: Meta
  .../ui/settings/ClientCapabilityChips.kt      |   0
  .../logging/MetrolistInnerTubeLogger.kt       |   0
  .../youtube/lyrics/InnerTubeLyricsApi.kt      |  19 +-
- 65 files changed, 942 insertions(+), 613 deletions(-)
+ 65 files changed, 943 insertions(+), 614 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/auth/LiveSession.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/CookieStrings.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/utils/YouTubeUrlParser.kt
@@ -123,7 +123,7 @@ Assisted-By: Meta
  rename shared/src/{commonMain => nonWebMain}/kotlin/com/metrolist/shared/youtube/logging/MetrolistInnerTubeLogger.kt (100%)
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
-index 3ae0a11aa..434508873 100644
+index 0943c1a8e..6f680d0e9 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 @@ -244,7 +244,7 @@ import com.metrolist.android.utils.startActivitySafely
@@ -136,14 +136,15 @@ index 3ae0a11aa..434508873 100644
  import com.metrolist.shared.auth.YouTubeSessionState
  import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 694e90370..42dff005a 100644
+index 6be4d6564..1acc8ea69 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-@@ -86,7 +86,7 @@ import com.metrolist.android.ui.utils.withAlbumSongs
+@@ -86,8 +86,8 @@ import com.metrolist.android.ui.utils.withAlbumSongs
  import com.metrolist.android.utils.copyToClipboard
  import com.metrolist.android.utils.shareText
  import com.metrolist.android.viewmodels.SearchViewModel
 -import com.metrolist.innertubex.utils.YouTubeUrlParser
+ import com.metrolist.shared.api.podcastLoadErrorMessage
 +import com.metrolist.shared.utils.YouTubeUrlParser
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.album_link
@@ -252,10 +253,10 @@ index 41cddab83..b726414ab 100644
                  (current != session && !current.isDelegationInstallationOf(session) && !current.isVisitorPublicationOf(session))
              ) {
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
-index 7a3101631..2ae3a3de0 100644
+index 432797219..ac5831226 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/PodcastState.kt
-@@ -17,6 +17,7 @@ import com.metrolist.shared.model.PodcastPage
+@@ -18,6 +18,7 @@ import com.metrolist.shared.model.PodcastPage
  import com.metrolist.shared.model.toSongItem
  import com.metrolist.shared.model.withPlayedUpdate
  import com.metrolist.shared.model.withSavedUpdate
@@ -263,7 +264,7 @@ index 7a3101631..2ae3a3de0 100644
  import com.metrolist.shared.state.GlobalYouTube
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.state.PodcastLibrary
-@@ -53,7 +54,7 @@ object PodcastState {
+@@ -54,7 +55,7 @@ object PodcastState {
          BrowseState.clear()
          loadJob?.cancel()
          pager?.cancel()
@@ -272,15 +273,15 @@ index 7a3101631..2ae3a3de0 100644
          val loader = PodcastPager(AppState.scope, GlobalYouTubeRepository.instance.podcastPageLoader(podcastId)).also { pager = it }
          page = null
          isLoading = true
-@@ -111,7 +112,7 @@ object PodcastState {
-             val complete =
-                 loadPodcastForPlayback(current) { loaded ->
-                     withContext(Dispatchers.IO) {
--                        val initial = loaded.takeIf { loadedSession == GlobalYouTube.innerTube.sessionSnapshot() }
-+                        val initial = loaded.takeIf { loadedSession == GlobalInnerTube.instance.sessionSnapshot() }
-                         GlobalYouTubeRepository.instance.getPodcast(loaded.podcast.id, initial)
+@@ -119,7 +120,7 @@ object PodcastState {
+                 try {
+                     loadPodcastForPlayback(current) { loaded ->
+                         withContext(Dispatchers.IO) {
+-                            val initial = loaded.takeIf { loadedSession == GlobalYouTube.innerTube.sessionSnapshot() }
++                            val initial = loaded.takeIf { loadedSession == GlobalInnerTube.instance.sessionSnapshot() }
+                             GlobalYouTubeRepository.instance.getPodcast(loaded.podcast.id, initial)
+                         }
                      }
-                 }
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt
 index a4d79a15e..1b6070898 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/content/SearchState.kt
@@ -355,7 +356,7 @@ index b6be073e6..3b959ef8f 100644
  shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
  androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 2c811b7f9..6803695fa 100644
+index 30cf87d96..c357cfff5 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -382,7 +382,6 @@ kotlin {
@@ -412,10 +413,10 @@ index 2c811b7f9..6803695fa 100644
                  implementation(libs.browser)
                  api(libs.room.runtime)
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 06dc77964..a254935e9 100644
+index 5ec4c1de7..f284e2007 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -955,6 +955,7 @@
+@@ -962,6 +962,7 @@
      <string name="devtools_disable_title" translatable="false">Disable developer tools?</string>
      <string name="devtools_disable_message" translatable="false">This will turn off developer tools and reset the playback client override and benchmark selection.</string>
      <string name="devtools_switch_description" translatable="false">Turn off to hide Devtools and reset the playback client override</string>
@@ -458,7 +459,7 @@ index ba660fd86..0d2463a9c 100644
 +    authUser: String,
 +): MusicService
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-index ab618a2d2..e0b7ce6de 100644
+index a7d62f723..6d4b26d17 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 @@ -311,6 +311,8 @@ interface MusicService {
@@ -573,7 +574,7 @@ index c90c9e308..94b5a25f3 100644
                  )
              } catch (error: CancellationException) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
-index 895efa0f9..8721985cd 100644
+index 96d118f65..5bd87bb07 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/MlxParser.kt
 @@ -5,6 +5,7 @@
@@ -849,7 +850,7 @@ index 4dc892ac2..4631e0e18 100644
 -private fun WordTimestamp.toGlyphmind() = GlyphmindWord(text, startTime, endTime, hasTrailingSpace, isBackground, isLineTimed)
 +): Boolean = LyricsRomanizer.prepareDictionaries(fullText, enabledLanguages)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index d3ee51fa7..be0647f2e 100644
+index 31734376f..1adcb3ab6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -1,8 +1,5 @@
@@ -938,7 +939,7 @@ index d3ee51fa7..be0647f2e 100644
      return live.cookie == cookie && live.authUser == authUser && live.dataSyncId != dataSyncId
  }
  
-@@ -346,7 +334,7 @@ class AuthManager {
+@@ -347,7 +335,7 @@ class AuthManager {
      internal suspend fun clearAllCredentials(clearCookies: suspend () -> Unit): Result<Unit> {
          val persistenceResult =
              runCatching {
@@ -947,7 +948,7 @@ index d3ee51fa7..be0647f2e 100644
                  GlobalYouTubeRepository.instance.lastAccountInfo = null
              }
          val cookieClearResult =
-@@ -434,7 +422,7 @@ class AuthManager {
+@@ -435,7 +423,7 @@ class AuthManager {
                  ) {
                      return@withLock false
                  }
@@ -956,7 +957,7 @@ index d3ee51fa7..be0647f2e 100644
                  if (current.cookie == cookie &&
                      current.dataSyncId == dataSyncId &&
                      current.authUser == authUser &&
-@@ -487,7 +475,7 @@ class AuthManager {
+@@ -488,7 +476,7 @@ class AuthManager {
                  commitBatch()
              }
              // Installed under the same lock so isDelegatedSessionLookupPending never clears before the brand session is live.
@@ -965,7 +966,7 @@ index d3ee51fa7..be0647f2e 100644
              liveNeedsPublish =
                  current.cookie == cookie &&
                  current.authUser == authUser &&
-@@ -524,7 +512,7 @@ class AuthManager {
+@@ -525,7 +513,7 @@ class AuthManager {
          )
      }
  
@@ -974,7 +975,7 @@ index d3ee51fa7..be0647f2e 100644
  
      internal suspend fun restoreSession(fetchVisitorData: suspend () -> String?) {
          if (Settings.shared.credentialsPending) return
-@@ -584,24 +572,7 @@ class AuthManager {
+@@ -585,24 +573,7 @@ class AuthManager {
          visitorData: String,
          dataSyncId: String,
          authUser: String,
@@ -1000,7 +1001,7 @@ index d3ee51fa7..be0647f2e 100644
  
      private fun syncToInnerTube(
          cookie: String,
-@@ -619,3 +590,5 @@ class AuthManager {
+@@ -620,3 +591,5 @@ class AuthManager {
          )
      }
  }
@@ -1028,26 +1029,28 @@ index 000000000..d5ea231f8
 +
 +internal expect fun clearLiveSession()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
-index 40ebe80a8..6a68b52ba 100644
+index c175932b2..61d4a5132 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/YouTubeSession.kt
-@@ -1,7 +1,5 @@
+@@ -1,8 +1,6 @@
  package com.metrolist.shared.auth
  
 -import com.metrolist.innertubex.InnerTube
+-import com.metrolist.innertubex.utils.parseCookieString
 -import com.metrolist.shared.api.MusicMembership
++import com.metrolist.shared.utils.parseCookieString
  import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
  import com.metrolist.shared.constants.DelegatedSessionIdKey
  import com.metrolist.shared.constants.MusicMembershipKey
-@@ -10,7 +8,6 @@ import com.metrolist.shared.playlist.LibraryDeletionTracker
- import com.metrolist.shared.settings.Settings
+@@ -12,7 +10,6 @@ import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.viewmodels.forgetRemoteLibraryAccount
  import com.metrolist.shared.youtube.logging.YtLogger
 -import com.metrolist.shared.youtube.playback.playbackSessionIdentityFingerprint
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.asStateFlow
-@@ -37,54 +34,14 @@ internal fun isExpiredYouTubeSessionResponse(
+@@ -46,54 +43,14 @@ internal fun isExpiredYouTubeSessionResponse(
      hasAuthenticatedSession &&
          (statusCode == 401 || (forbiddenExpiresSession && statusCode == 403))
  
@@ -1651,7 +1654,7 @@ index 211831d2a..2cc71e47d 100644
                          requireCurrentSession()
                          setInLibrary(song, saved, snapshot)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
-index d20f6227e..85723db25 100644
+index af341d24e..dd245f7b9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/state/SongLikeState.kt
 @@ -9,9 +9,9 @@ import androidx.compose.runtime.getValue
@@ -1699,7 +1702,7 @@ index d20f6227e..85723db25 100644
          val account: String,
          val completedAt: Long,
      )
-@@ -721,7 +721,7 @@ object SongLikeState {
+@@ -724,7 +724,7 @@ object SongLikeState {
              }
          },
      ): Boolean {
@@ -1708,7 +1711,7 @@ index d20f6227e..85723db25 100644
          val requestAccount = remoteSyncGate.withLock { currentOrderAccount() }
          while (true) {
              currentCoroutineContext().ensureActive()
-@@ -735,7 +735,7 @@ object SongLikeState {
+@@ -738,7 +738,7 @@ object SongLikeState {
                      ) {
                          return false
                      }
@@ -1717,7 +1720,7 @@ index d20f6227e..85723db25 100644
                      val fresh =
                          successfulRefresh?.let {
                              !force && it.session == requestSession && it.account == account &&
-@@ -781,7 +781,7 @@ object SongLikeState {
+@@ -784,7 +784,7 @@ object SongLikeState {
                                          remoteSyncGate.withLock {
                                              activateOrderAccount()
                                              if (remoteSyncGeneration.isCurrent(refresh.generation) &&
@@ -1726,7 +1729,7 @@ index d20f6227e..85723db25 100644
                                                  refresh.localSnapshot.isEmpty()
                                              ) {
                                                  val pending = pendingVotes()
-@@ -802,7 +802,7 @@ object SongLikeState {
+@@ -805,7 +805,7 @@ object SongLikeState {
                              remoteSyncGate.withLock {
                                  currentCoroutineContext().ensureActive()
                                  val applied =
@@ -1735,7 +1738,7 @@ index d20f6227e..85723db25 100644
                                          applyRemoteRefresh(
                                              refresh.generation,
                                              remoteSongs.filterNot { it.id in refresh.removedIds },
-@@ -849,7 +849,7 @@ object SongLikeState {
+@@ -852,7 +852,7 @@ object SongLikeState {
          return remoteSyncGate.withLock {
              likedSongs.value.takeIf {
                  remoteSyncGeneration.isCurrent(refresh.generation) && currentOrderAccount() == refresh.account &&
@@ -1744,7 +1747,7 @@ index d20f6227e..85723db25 100644
              }
          }
      }
-@@ -1082,11 +1082,11 @@ object SongLikeState {
+@@ -1085,11 +1085,11 @@ object SongLikeState {
  
      private fun notifySyncFailure(
          operation: String,
@@ -1760,10 +1763,10 @@ index d20f6227e..85723db25 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
-index f1daa1a74..bb373aa66 100644
+index 9bfa5ad55..aa7840f7f 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/PageLoadErrorMessage.kt
-@@ -1,13 +1,13 @@
+@@ -1,7 +1,6 @@
  package com.metrolist.shared.ui
  
  import androidx.compose.runtime.Composable
@@ -1771,14 +1774,15 @@ index f1daa1a74..bb373aa66 100644
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.error_unknown
  import com.metrolist.shared.generated.resources.page_load_failed_with_error
- import com.metrolist.shared.generated.resources.youtube_request_failed
+@@ -9,6 +8,7 @@ import com.metrolist.shared.generated.resources.youtube_request_failed
  import com.metrolist.shared.generated.resources.youtube_request_failed_http
+ import com.metrolist.shared.generated.resources.youtube_request_refused_http
  import com.metrolist.shared.model.YouTubeRequestError
 +import com.metrolist.shared.playback.transportHttpStatusOrNull
  import io.ktor.client.plugins.HttpRequestTimeoutException
  import kotlinx.io.IOException
  import org.jetbrains.compose.resources.ResourceEnvironment
-@@ -18,15 +18,16 @@ import org.jetbrains.compose.resources.stringResource
+@@ -19,15 +19,16 @@ import org.jetbrains.compose.resources.stringResource
  suspend fun Throwable.localizedPageLoadError(): String =
      getString(
          Res.string.page_load_failed_with_error,
@@ -1797,8 +1801,8 @@ index f1daa1a74..bb373aa66 100644
      }
 +}
  
- /** Pass the composition's [environment], because the system one ignores the app language chosen on iOS. */
- suspend fun YouTubeRequestError.requestErrorMessage(
+ // Google blocks a network address with 403 or 429, but a 403 can also have other causes, so the message only suggests a block.
+ private val YouTubeRequestError.Http.messageResource: StringResource
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
 index e5eee783b..4454d168a 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/TokenLoginScreen.kt
@@ -1994,7 +1998,7 @@ index 467a591ce..77f76357d 100644
  @Composable
  fun SongSwipeActions(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 4fa36b42e..d4d06ee22 100644
+index 65a85a9b9..a5f74acff 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -117,7 +117,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -2005,7 +2009,7 @@ index 4fa36b42e..d4d06ee22 100644
  import com.metrolist.shared.api.artwork.AnimatedArtworkService
  import com.metrolist.shared.auth.YouTubeSessionState
  import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
-@@ -319,6 +318,7 @@ import com.metrolist.shared.ui.wrapped.WrappedHomeCard
+@@ -321,6 +320,7 @@ import com.metrolist.shared.ui.wrapped.WrappedHomeCard
  import com.metrolist.shared.ui.wrapped.WrappedScreen
  import com.metrolist.shared.utils.BlockScreenshots
  import com.metrolist.shared.utils.CollectionExportFormat
@@ -2013,7 +2017,7 @@ index 4fa36b42e..d4d06ee22 100644
  import com.metrolist.shared.utils.openUrl
  import com.metrolist.shared.utils.parseYouTubeUrl
  import com.metrolist.shared.utils.runCatchingCancellable
-@@ -330,8 +330,6 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -332,8 +332,6 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -2022,7 +2026,7 @@ index 4fa36b42e..d4d06ee22 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -351,6 +349,8 @@ import org.jetbrains.compose.resources.painterResource
+@@ -353,6 +351,8 @@ import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.rememberResourceEnvironment
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -2294,10 +2298,10 @@ index 85fb95613..24eb11005 100644
      ) = withContext(dispatcher) {
          refreshLock.withLock {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index e4faf388d..ac9d07873 100644
+index 8a23164e9..b1bb15e57 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-@@ -46,11 +46,6 @@ import com.metrolist.shared.state.SongLikeState
+@@ -48,11 +48,6 @@ import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.utils.normalizeForSearch
  import com.metrolist.shared.youtube.logging.YtLogger
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -2309,9 +2313,9 @@ index e4faf388d..ac9d07873 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -1408,7 +1403,7 @@ internal fun currentLibraryAccountKey(): String =
-         Settings.shared.innerTubeAuthUser,
-     )
+@@ -1476,7 +1471,7 @@ internal fun forgetRemoteLibraryAccount() {
+     Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]"
+ }
  
 -private fun currentLibraryPageId(): String? = GlobalYouTube.innerTube.sessionSnapshot().delegatedSessionId
 +private fun currentLibraryPageId(): String? = GlobalYouTube.sessionState().delegatedSessionId
@@ -2549,7 +2553,7 @@ index 000000000..afb655a03
 +    }
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index e0b83b750..7f15dc7ca 100644
+index 2df8f8420..6e096dfc8 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,6 @@ package com.metrolist.shared.api
@@ -2560,7 +2564,7 @@ index e0b83b750..7f15dc7ca 100644
  import com.metrolist.innertubex.models.YouTubeClient
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
-@@ -121,8 +120,6 @@ import io.ktor.client.statement.bodyAsChannel
+@@ -126,8 +125,6 @@ import io.ktor.http.contentType
  import io.ktor.http.isSuccess
  import io.ktor.utils.io.ByteReadChannel
  import io.ktor.utils.io.cancel
@@ -2569,7 +2573,7 @@ index e0b83b750..7f15dc7ca 100644
  import kotlinx.atomicfu.locks.SynchronizedObject
  import kotlinx.atomicfu.locks.synchronized
  import kotlinx.coroutines.CancellationException
-@@ -153,6 +150,8 @@ import kotlinx.serialization.json.jsonArray
+@@ -158,6 +155,8 @@ import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
@@ -2578,7 +2582,7 @@ index e0b83b750..7f15dc7ca 100644
  
  private const val PLAYLIST_EDITABILITY_CONCURRENCY = 6
  private const val COUNTERPART_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
-@@ -438,8 +437,7 @@ class YouTubeRepository(
+@@ -468,8 +467,7 @@ class YouTubeRepository(
          params: String?,
          browseId: String,
          setLogin: Boolean?,
@@ -2588,7 +2592,7 @@ index e0b83b750..7f15dc7ca 100644
  
      override fun browseUsesLogin(browseId: String?): Boolean =
          innerTube.useLoginForBrowse || browseId?.startsWith("FEmusic_library") == true ||
-@@ -1740,8 +1738,7 @@ class YouTubeRepository(
+@@ -1785,8 +1783,7 @@ class YouTubeRepository(
      override val sessionStateFlow
          get() = innerTube.sessionFlow.map { it.toSessionState(innerTube.hasSapCookieAuth(it)) }
  
@@ -2598,7 +2602,7 @@ index e0b83b750..7f15dc7ca 100644
  
      override fun startsWithTokenlessAudio(audioQuality: AudioQuality): Boolean =
          innerTube.startsWithTokenlessAudio(audioQuality)
-@@ -1751,8 +1748,7 @@ class YouTubeRepository(
+@@ -1796,8 +1793,7 @@ class YouTubeRepository(
      override suspend fun getSearchHistory(session: SessionState): List<YouTubeSearchHistoryEntry>? =
          withSearchHistorySession(resolveCurrentSession(session)) { it.getSearchHistory() }
  
@@ -2608,7 +2612,7 @@ index e0b83b750..7f15dc7ca 100644
  
      override suspend fun removeSearchHistoryItems(
          feedbackTokens: List<String>,
-@@ -2170,6 +2166,12 @@ class YouTubeRepository(
+@@ -2215,6 +2211,12 @@ class YouTubeRepository(
  
      override suspend fun removeHistoryItems(feedbackTokens: List<String>) = historyOperations.removeHistoryItems(feedbackTokens)
  
@@ -2621,7 +2625,7 @@ index e0b83b750..7f15dc7ca 100644
      private val playbackTracking = YouTubePlaybackTracking(innerTube)
  
      override suspend fun getPlaybackTrackingUrl(
-@@ -3137,4 +3139,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
+@@ -3204,4 +3206,3 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
          !id.equals("SE", ignoreCase = true) &&
          !id.equals("VLSE", ignoreCase = true)
  

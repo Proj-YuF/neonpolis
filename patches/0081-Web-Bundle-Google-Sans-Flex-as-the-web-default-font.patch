@@ -1,7 +1,7 @@
-From 9da2e9efd85ff20efe4b78d191be489ba4822ae4 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:32:48 +0000
-Subject: [PATCH 081/123] [Web] Bundle Google Sans Flex as the web default font
+Subject: [PATCH 081/127] [Web] Bundle Google Sans Flex as the web default font
 
 The web host rendered typography in the platform default
 family, and the Fonts settings page only offered custom
@@ -64,10 +64,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/fonts/OFL.txt
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index 25f30aabc..aadea6e91 100644
+index 3b200bf16..34ef1ac5d 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -1156,6 +1156,12 @@
+@@ -1163,6 +1163,12 @@
      <!-- Translators: Option or section label for google sans in the font settings. -->
      <string name="app_font_google_sans" translatable="false">Google Sans</string>
      <!-- Translators: Font family name shown in the font settings. -->
@@ -81,10 +81,10 @@ index 25f30aabc..aadea6e91 100644
      <!-- Translators: Font family name shown in the font settings. -->
      <string name="app_font_maple_mono" translatable="false">Maple Mono</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-index 9f8e654e2..dd9f7c0e4 100644
+index c2910dc63..d4f5a876c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/constants/PreferenceKeys.kt
-@@ -67,6 +67,8 @@ val DensityScaleKey = "density_scale_factor"
+@@ -69,6 +69,8 @@ val DensityScaleKey = "density_scale_factor"
  val EnableLandscapeScalingKey = "enableLandscapeScaling"
  val MultilineSongTitlesKey = "multilineSongTitles"
  val ForceBottomNavBarKey = "forceBottomNavBar"
@@ -118,10 +118,10 @@ index a38f36583..7893c9421 100644
      NOTHING,
      CONTINUE,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index c4160416c..21a84db8c 100644
+index 9d81b4e5e..9a49675fc 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -269,6 +269,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
+@@ -273,6 +273,7 @@ import com.metrolist.shared.constants.UseLegacyShuffleKey
  import com.metrolist.shared.constants.VarispeedKey
  import com.metrolist.shared.constants.VideoViewerVisibleKey
  import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -129,7 +129,7 @@ index c4160416c..21a84db8c 100644
  import com.metrolist.shared.constants.WrappedCardDismissedYearKey
  import com.metrolist.shared.constants.WrappedCardV141ResetKey
  import com.metrolist.shared.constants.YouTubeCanvasQualityKey
-@@ -425,6 +426,7 @@ class Settings(
+@@ -429,6 +430,7 @@ class Settings(
      var matugenTheme by preference(MatugenThemeKey, false)
  
      var appFont by preference(FontOption.SYSTEM)
@@ -4437,7 +4437,7 @@ index cf09dcdab..de20e6bad 100644
  @media(min-width:600px){
    #shell .rail{display:flex}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 0a31b251d..75d02f366 100644
+index 2aa0c3ac7..a20dfd593 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -2,7 +2,8 @@

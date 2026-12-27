@@ -1,7 +1,7 @@
-From 6729f2602783f8b7cb87a0912dcc6fda95b48fa7 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 009/123] [Web] Add proxy client
+Subject: [PATCH 009/127] [Web] Add proxy client
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 982 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 989 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1041 insertions(+)
+ 4 files changed, 1048 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -89,10 +89,10 @@ index 000000000..18c53813c
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 000000000..3357047b5
+index 000000000..c94495f97
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,982 @@
+@@ -0,0 +1,989 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.api
@@ -981,11 +981,13 @@ index 000000000..3357047b5
 +    override suspend fun renamePlaylist(
 +        playlistId: String,
 +        title: String,
++        session: PlaybackTrackingSession?,
 +    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    override suspend fun setPlaylistDescription(
 +        playlistId: String,
 +        description: String,
++        session: PlaybackTrackingSession?,
 +    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    override suspend fun setPlaylistThumbnail(
@@ -1005,7 +1007,11 @@ index 000000000..3357047b5
 +
 +    override suspend fun joinPlaylistCollaboration(invite: PlaylistInvite): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
-+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++    override suspend fun deletePlaylist(
++        playlistId: String,
++        ownedOnly: Boolean,
++        session: PlaybackTrackingSession?,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    override suspend fun addPlaylistToPlaylist(
 +        playlistId: String,
@@ -1066,6 +1072,7 @@ index 000000000..3357047b5
 +    override suspend fun removePlaylistSongs(
 +        playlistId: String,
 +        songs: List<Pair<String, String>>,
++        session: PlaybackTrackingSession?,
 +    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
 +
 +    companion object {

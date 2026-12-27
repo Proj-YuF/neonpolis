@@ -1,4 +1,4 @@
-From 08955556c0e60506ba4e9e07a73ed7c83b2db2e1 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:46 +0000
 Subject: [PATCH 098/127] [Web] Route desktop form factor to desktop UI
@@ -12,14 +12,14 @@ Assisted-By: Meta
 ---
  .../desktop/storage/SongCacheManager.kt       |   4 +-
  .../com/metrolist/desktop/ui/DesktopRoot.kt   | 250 ++++++++++++++++++
- .../kotlin/com/metrolist/web/Main.kt          | 122 +++++----
+ .../kotlin/com/metrolist/web/Main.kt          | 121 +++++----
  .../metrolist/web/WindowControlsOverlay.kt    |  62 +++++
- 4 files changed, 386 insertions(+), 52 deletions(-)
+ 4 files changed, 385 insertions(+), 52 deletions(-)
  create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
-index d49626cbb..affd06a94 100644
+index b3f4e3090..6ea1f987c 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
 @@ -27,7 +27,7 @@ import com.metrolist.shared.playback.ffmpeg.CapturedPlaybackStream
@@ -31,7 +31,7 @@ index d49626cbb..affd06a94 100644
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.storage.audioCacheBudget
  import com.metrolist.shared.utils.PortableMode
-@@ -516,7 +516,7 @@ object SongCacheManager {
+@@ -515,7 +515,7 @@ object SongCacheManager {
      internal fun mixCapture(songId: String) =
          getSessionPreCachedResource(
              songId,
@@ -297,7 +297,7 @@ index 000000000..c864af369
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 2df6c543f..1a08e5cad 100644
+index 4d15a3b7f..777ae9c54 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -308,12 +308,7 @@ index 2df6c543f..1a08e5cad 100644
  import coil3.BitmapImage
  import coil3.ImageLoader
  import coil3.PlatformContext
-@@ -49,16 +48,24 @@ import com.metrolist.shared.network.createHttpClient
- import com.metrolist.shared.repository.LyricsRepository
- import com.metrolist.shared.state.GlobalYouTube
- import com.metrolist.shared.state.GlobalYouTubeRepository
-+import com.metrolist.shared.settings.BlockedContent
- import com.metrolist.shared.settings.Settings
+@@ -58,12 +57,19 @@ import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.state.SongMetadataState
  import com.metrolist.shared.state.contentCountryCodes
@@ -333,7 +328,7 @@ index 2df6c543f..1a08e5cad 100644
  import com.metrolist.shared.utils.artworkColors
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
-@@ -344,11 +351,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+@@ -352,11 +358,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
  @OptIn(ExperimentalCoilApi::class)
  private fun configureImageLoader() {
      SingletonImageLoader.setSafe { context: PlatformContext ->
@@ -369,7 +364,7 @@ index 2df6c543f..1a08e5cad 100644
      }
  }
  
-@@ -406,15 +432,11 @@ fun main() {
+@@ -414,15 +439,11 @@ fun main() {
      startBrowserNetworkMonitor()
      configureImageLoader()
      startWebKoin()
@@ -385,7 +380,7 @@ index 2df6c543f..1a08e5cad 100644
              WebApp()
          }
      }
-@@ -445,26 +467,6 @@ private fun WebApp() {
+@@ -453,26 +474,6 @@ private fun WebApp() {
              }
          }
      }
@@ -412,7 +407,7 @@ index 2df6c543f..1a08e5cad 100644
      var updateState by remember { mutableStateOf(readWebUpdateState()) }
      var installState by remember { mutableStateOf(0) }
      var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-@@ -480,6 +482,9 @@ private fun WebApp() {
+@@ -488,6 +489,9 @@ private fun WebApp() {
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
      val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
      val playbackController = remember { WebPlaybackController(database) }
@@ -422,7 +417,7 @@ index 2df6c543f..1a08e5cad 100644
      LaunchedEffect(database) {
          SongLikeState.recoverDatabaseLikes(database)
          launch {
-@@ -490,12 +495,21 @@ private fun WebApp() {
+@@ -498,12 +502,21 @@ private fun WebApp() {
              }
          }
          SongMetadataState.bind(database, scope)
@@ -446,7 +441,7 @@ index 2df6c543f..1a08e5cad 100644
      }
      val listenTogetherManager = remember(playbackController) {
          val monotonicOrigin = TimeSource.Monotonic.markNow()
-@@ -581,7 +595,23 @@ private fun WebApp() {
+@@ -589,7 +602,23 @@ private fun WebApp() {
              applyHash(initialHash)
          }
      }
@@ -471,7 +466,7 @@ index 2df6c543f..1a08e5cad 100644
          database = database,
          playbackController = playbackController,
          listenTogetherManager = listenTogetherManager,
-@@ -597,7 +627,7 @@ private fun WebApp() {
+@@ -612,7 +641,7 @@ private fun WebApp() {
          },
          rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
          touchExplorationEnabled = false,
@@ -480,7 +475,7 @@ index 2df6c543f..1a08e5cad 100644
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
          systemLanguage = languageTag.substringBefore('-'),
          contentLanguageChoices = languageChoices,
-@@ -613,20 +643,8 @@ private fun WebApp() {
+@@ -628,20 +657,8 @@ private fun WebApp() {
              }.getOrDefault(emptyList())
              downloadSongs(database, songs)
          },
@@ -501,7 +496,7 @@ index 2df6c543f..1a08e5cad 100644
          topBarActions = { onOpenDownloads ->
              WebDownloadIndicator(onOpenDownloads)
          },
-@@ -659,10 +677,6 @@ private fun WebApp() {
+@@ -674,10 +691,6 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -512,7 +507,7 @@ index 2df6c543f..1a08e5cad 100644
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage(database)
                  else -> {}
              }
-@@ -682,3 +696,11 @@ private fun WebApp() {
+@@ -697,3 +710,11 @@ private fun WebApp() {
      )
      }
  }

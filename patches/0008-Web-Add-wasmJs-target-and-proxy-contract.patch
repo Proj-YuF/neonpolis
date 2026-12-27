@@ -1,7 +1,7 @@
-From 44c999a40e1eaa99f80bba7030d4ad3cf48eaadd Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 07:51:47 +0000
-Subject: [PATCH 008/123] [Web] Add wasmJs target and proxy contract
+Subject: [PATCH 008/127] [Web] Add wasmJs target and proxy contract
 
 Shared code has no web target, so the browser client has
 nowhere to put platform actuals or a proxy-backed service.
@@ -70,7 +70,7 @@ index 3b959ef8f..2c8061a93 100644
  ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
  ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 diff --git a/shared/build.gradle.kts b/shared/build.gradle.kts
-index 6803695fa..05b5e9d25 100644
+index c357cfff5..1eedfd3ab 100644
 --- a/shared/build.gradle.kts
 +++ b/shared/build.gradle.kts
 @@ -352,6 +352,10 @@ kotlin {
@@ -121,7 +121,7 @@ index 6803695fa..05b5e9d25 100644
      }
  
      targets.all {
-@@ -878,11 +892,6 @@ val generateBuildConfig =
+@@ -884,11 +898,6 @@ val generateBuildConfig =
                  """
                  package com.metrolist.shared
  
@@ -133,7 +133,7 @@ index 6803695fa..05b5e9d25 100644
                  object BuildConfig {
                      const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                      const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
-@@ -911,6 +920,7 @@ dependencies {
+@@ -918,6 +927,7 @@ dependencies {
      add("kspDesktop", libs.room.compiler)
      add("kspIosArm64", libs.room.compiler)
      add("kspIosSimulatorArm64", libs.room.compiler)
@@ -576,10 +576,10 @@ index 1ba01a83c..3307a88ce 100644
      val items: List<T>,
      val continuation: String? = null,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-index 0e75ff99a..f8d9a62b5 100644
+index fa15d14b1..8e23ad480 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/Models.kt
-@@ -346,6 +346,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+@@ -353,6 +353,7 @@ fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
                  (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
          }
  
@@ -588,12 +588,13 @@ index 0e75ff99a..f8d9a62b5 100644
      val sections: Map<String, List<YTItem>>,
      val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
-index 83e39f918..648d65f36 100644
+index 97cc2266f..e7d1be214 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/model/RadioQueuePage.kt
-@@ -1,13 +1,16 @@
+@@ -1,14 +1,17 @@
  package com.metrolist.shared.model
  
+ import com.metrolist.shared.playback.spreadShuffled
 +import kotlinx.serialization.Serializable
  import kotlin.random.Random
  

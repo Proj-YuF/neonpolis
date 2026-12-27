@@ -1,4 +1,4 @@
-From 322de7a9b4f6342beef283808cf965ea4816ca25 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 09:05:46 +0000
 Subject: [PATCH 099/127] [Shell] Add Window Controls Overlay title bar
@@ -20,7 +20,7 @@ Assisted-By: Meta
  7 files changed, 66 insertions(+), 3 deletions(-)
 
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
-index 915a0e077..1313a8096 100644
+index 71b087d64..e1f023c31 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
 @@ -43,6 +43,9 @@ import androidx.compose.foundation.layout.padding
@@ -49,7 +49,7 @@ index 915a0e077..1313a8096 100644
  import com.metrolist.desktop.window.DesktopWindowScope
  import com.metrolist.desktop.window.asComposeWindowScope
  import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
-@@ -719,6 +724,23 @@ private fun TitleBarLayout(
+@@ -720,6 +725,23 @@ private fun TitleBarLayout(
      startSpacing: Dp = 0.dp,
  ) {
      val captionInsets = LocalCaptionBarInsets.current
@@ -73,7 +73,7 @@ index 915a0e077..1313a8096 100644
      val trafficLightInset =
          if (OsUtil.isMac && !Settings.shared.enableSystemWindowFrame && !UiState.isNativeFullscreen) 78.dp else 0.dp
      // The title bar draws its own background, so provide the content color a Material surface would.
-@@ -728,16 +750,16 @@ private fun TitleBarLayout(
+@@ -729,16 +751,16 @@ private fun TitleBarLayout(
                  listOf(
                      {
                          Row(

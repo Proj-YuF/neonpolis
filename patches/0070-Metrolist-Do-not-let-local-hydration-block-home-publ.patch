@@ -1,7 +1,7 @@
-From 6828565971e3b20ad7d6effed6ccc9a8c100c92c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:25:11 +0000
-Subject: [PATCH 070/123] [Metrolist] Do not let local hydration block home
+Subject: [PATCH 070/127] [Metrolist] Do not let local hydration block home
  publish
 
 Between decoding the home response and publishing it,
@@ -24,10 +24,10 @@ Assisted-By: Meta
  1 file changed, 18 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 75015ec4e..50abff542 100644
+index 9676ab87c..0e56674c4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-@@ -1655,7 +1655,15 @@ class HomeViewModel(
+@@ -1656,7 +1656,15 @@ class HomeViewModel(
                  .map(SongItem::id)
                  .filter(String::isNotBlank)
                  .distinct()
@@ -44,7 +44,7 @@ index 75015ec4e..50abff542 100644
          Logger.d(
              HOME_LOG_TAG,
              "metadata lookup sectionSongs=${sectionSongIds.size} stored=${storedSongs.size} " +
-@@ -1702,7 +1710,15 @@ class HomeViewModel(
+@@ -1703,7 +1711,15 @@ class HomeViewModel(
  
      private suspend fun readUserPlaylists(): List<UserPlaylist> {
          val playlists = mutableListOf<UserPlaylist>()

@@ -1,4 +1,4 @@
-From 444881e6a1793f30e87656cfcd8ea529a8fa9e19 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 18:39:01 +0000
 Subject: [PATCH 125/127] [Web] Guard against soft-lock with an error card
@@ -27,10 +27,10 @@ Assisted-By: Meta
  3 files changed, 101 insertions(+), 1 deletion(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 1b276c2b2..b08a086c6 100644
+index 5fb055072..bd9d5e1fc 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -73,6 +73,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
+@@ -77,6 +77,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
  import com.metrolist.shared.youtube.playback.ContentHints
  import com.metrolist.shared.youtube.playback.PlaybackNetworkState
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -38,7 +38,7 @@ index 1b276c2b2..b08a086c6 100644
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.channels.Channel
  import kotlinx.coroutines.flow.receiveAsFlow
-@@ -94,6 +95,15 @@ import kotlin.time.TimeSource
+@@ -98,6 +99,15 @@ import kotlin.time.TimeSource
  @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
  private external fun removeShell()
  
@@ -54,7 +54,7 @@ index 1b276c2b2..b08a086c6 100644
  @JsFun(
      """() => {
          const root = document.getElementById('root');
-@@ -448,6 +458,12 @@ private fun WebApp() {
+@@ -455,6 +465,12 @@ private fun WebApp() {
          removeShell()
          registerServiceWorker()
      }
@@ -67,7 +67,7 @@ index 1b276c2b2..b08a086c6 100644
      val resolvedFormFactor = Settings.shared.formFactorOverride.resolve()
      val usesDirectionalNavigation =
          resolvedFormFactor == AdaptiveFormFactor.TELEVISION ||
-@@ -479,7 +495,19 @@ private fun WebApp() {
+@@ -486,7 +502,19 @@ private fun WebApp() {
              installState = installPromptState()
          }
      }
@@ -89,10 +89,10 @@ index 1b276c2b2..b08a086c6 100644
      val playbackController = remember { WebPlaybackController(database) }
      LaunchedEffect(playbackController, database) {
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 8743d5944..940611961 100644
+index b5c86ed49..b9fe8acf2 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
-@@ -256,3 +256,70 @@ window.addEventListener('appinstalled',function(){
+@@ -258,3 +258,70 @@ window.addEventListener('appinstalled',function(){
      if(saved)apply(JSON.parse(saved),false);
    }catch(e){}
  })();

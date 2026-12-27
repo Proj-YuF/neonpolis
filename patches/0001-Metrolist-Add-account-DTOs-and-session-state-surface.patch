@@ -1,7 +1,7 @@
-From 19840dfa25025094f92b26e4868b2f96649c3c80 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 03:35:52 +0000
-Subject: [PATCH 001/123] [Metrolist] Add account DTOs and session-state
+Subject: [PATCH 001/127] [Metrolist] Add account DTOs and session-state
  surface
 
 Account types in repository and UI signatures come from the
@@ -299,7 +299,7 @@ index 34a3d5691..4db3e12f7 100644
          byline = textFromRuns("accountByline"),
          channelHandle = textFromRuns("channelHandle"),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 4e51793db..d097d1245 100644
+index df56a06d3..27a3483a9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -4,10 +4,8 @@ import com.metrolist.innertubex.InnerTube
@@ -313,7 +313,7 @@ index 4e51793db..d097d1245 100644
  import com.metrolist.innertubex.models.response.BrowseResponse
  import com.metrolist.innertubex.models.response.GetQueueResponse
  import com.metrolist.innertubex.models.response.PlayerResponse
-@@ -64,6 +62,8 @@ import com.metrolist.shared.generated.resources.albums
+@@ -65,6 +63,8 @@ import com.metrolist.shared.generated.resources.albums
  import com.metrolist.shared.generated.resources.artists
  import com.metrolist.shared.generated.resources.playlists
  import com.metrolist.shared.generated.resources.songs
@@ -322,7 +322,7 @@ index 4e51793db..d097d1245 100644
  import com.metrolist.shared.model.AlbumItem
  import com.metrolist.shared.model.AlbumPage
  import com.metrolist.shared.model.AlbumTiny
-@@ -120,6 +120,8 @@ import io.ktor.client.statement.bodyAsChannel
+@@ -124,6 +124,8 @@ import io.ktor.http.contentType
  import io.ktor.http.isSuccess
  import io.ktor.utils.io.ByteReadChannel
  import io.ktor.utils.io.cancel
@@ -331,7 +331,7 @@ index 4e51793db..d097d1245 100644
  import kotlinx.atomicfu.locks.SynchronizedObject
  import kotlinx.atomicfu.locks.synchronized
  import kotlinx.coroutines.CancellationException
-@@ -136,6 +138,7 @@ import kotlinx.coroutines.flow.Flow
+@@ -140,6 +142,7 @@ import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.emitAll
  import kotlinx.coroutines.flow.firstOrNull
  import kotlinx.coroutines.flow.flow
@@ -339,7 +339,7 @@ index 4e51793db..d097d1245 100644
  import kotlinx.coroutines.sync.withLock
  import kotlinx.coroutines.withContext
  import kotlinx.serialization.decodeFromString
-@@ -149,8 +152,6 @@ import kotlinx.serialization.json.jsonArray
+@@ -153,8 +156,6 @@ import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
  import kotlinx.serialization.json.jsonPrimitive
  import org.jetbrains.compose.resources.getString
@@ -348,8 +348,8 @@ index 4e51793db..d097d1245 100644
  
  internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
  internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
-@@ -426,7 +427,7 @@ class YouTubeRepository(
-         }
+@@ -437,7 +438,7 @@ class YouTubeRepository(
+         return AccountMenu(body, rejection = "signed-out response".takeIf { signedOut })
      }
  
 -    suspend fun getAccountsList(publishExpiredSessionNotice: Boolean = true): List<AccountsListResponse.Account> {
@@ -357,7 +357,7 @@ index 4e51793db..d097d1245 100644
          var status: Int? = null
          val requestSession = innerTube.sessionSnapshot()
          return try {
-@@ -1914,22 +1915,32 @@ class YouTubeRepository(
+@@ -1938,22 +1939,32 @@ class YouTubeRepository(
  
      suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
  
@@ -490,7 +490,7 @@ index cd6868d7d..fdd6fb850 100644
      val identity = sanitizeDataSyncId(dataSyncId).takeIf(String::isNotBlank) ?: return null
      val account = accounts.firstOrNull { it.selectionDataSyncId("") == identity } ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
-index 464c29ed8..b40fdcc8d 100644
+index 11e52cfcb..a35a7a15c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/auth/AuthManager.kt
 @@ -1,13 +1,13 @@
@@ -538,7 +538,7 @@ index 464c29ed8..b40fdcc8d 100644
  ): Boolean =
      try {
          AuthManager().resolveDelegatedSession(fetchAccounts)
-@@ -279,7 +279,7 @@ class AuthManager {
+@@ -280,7 +280,7 @@ class AuthManager {
          visitorData: String,
          dataSyncId: String,
          authUser: String,
@@ -547,7 +547,7 @@ index 464c29ed8..b40fdcc8d 100644
          val accounts =
              candidateRepository(cookie, visitorData, dataSyncId, authUser)
                  .getAccountsList(publishExpiredSessionNotice = false)
-@@ -311,7 +311,7 @@ class AuthManager {
+@@ -312,7 +312,7 @@ class AuthManager {
          dataSyncId: String,
          authUser: String,
          fetchAccountInfo: suspend () -> AccountInfo?,
@@ -556,7 +556,7 @@ index 464c29ed8..b40fdcc8d 100644
          accountLookupTimeoutMs: Long = 2_500L,
      ): Boolean {
          currentCoroutineContext().ensureActive()
-@@ -408,7 +408,7 @@ class AuthManager {
+@@ -409,7 +409,7 @@ class AuthManager {
          }
  
      // The stored dataSyncId alone cannot tell a brand page from a personal account, so the account list decides once per identity.
@@ -732,7 +732,7 @@ index fe813db70..7be16a870 100644
      onClick: () -> Unit,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 782231286..4fa36b42e 100644
+index 2d3073409..65a85a9b9 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -105,6 +105,10 @@ import androidx.compose.ui.platform.LocalFocusManager
@@ -746,7 +746,7 @@ index 782231286..4fa36b42e 100644
  import androidx.compose.ui.unit.dp
  import androidx.compose.ui.zIndex
  import androidx.lifecycle.Lifecycle
-@@ -326,6 +330,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
+@@ -328,6 +332,8 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
  import com.metrolist.shared.viewmodels.SearchViewModel
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -755,7 +755,7 @@ index 782231286..4fa36b42e 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.IO
  import kotlinx.coroutines.delay
-@@ -345,8 +351,6 @@ import org.jetbrains.compose.resources.painterResource
+@@ -347,8 +353,6 @@ import org.jetbrains.compose.resources.painterResource
  import org.jetbrains.compose.resources.rememberResourceEnvironment
  import org.jetbrains.compose.resources.stringResource
  import org.koin.mp.KoinPlatform
@@ -764,7 +764,7 @@ index 782231286..4fa36b42e 100644
  
  private data class MobileMenuSelection(
      val item: YTItem,
-@@ -537,7 +541,7 @@ fun MobileApp(
+@@ -540,7 +544,7 @@ fun MobileApp(
      }
      val containers = remember { NavigationContainerState() }
      val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab
@@ -774,7 +774,7 @@ index 782231286..4fa36b42e 100644
      DisposableEffect(detailStates) { onDispose { detailStates.close() } }
      LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 8e5678661..24be42a2f 100644
+index 05dea9db4..43ff9225d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,7 +1,6 @@
@@ -793,7 +793,7 @@ index 8e5678661..24be42a2f 100644
  import com.metrolist.shared.generated.resources.Res
  import com.metrolist.shared.generated.resources.albums
  import com.metrolist.shared.generated.resources.filter_featured_playlists
-@@ -63,6 +61,9 @@ import com.metrolist.shared.utils.Logger
+@@ -64,6 +62,9 @@ import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.utils.getCurrentTimeMillis
  import com.metrolist.shared.utils.withArtworkCacheRevision
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -803,7 +803,7 @@ index 8e5678661..24be42a2f 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CompletableDeferred
  import kotlinx.coroutines.CoroutineScope
-@@ -91,7 +92,6 @@ import kotlinx.serialization.Transient
+@@ -92,7 +93,6 @@ import kotlinx.serialization.Transient
  import kotlinx.serialization.json.Json
  import org.jetbrains.compose.resources.getString
  import kotlin.concurrent.Volatile
@@ -811,7 +811,7 @@ index 8e5678661..24be42a2f 100644
  import kotlin.random.Random
  import kotlin.time.Duration.Companion.seconds
  import kotlin.time.TimeSource
-@@ -293,7 +293,7 @@ class HomeViewModel(
+@@ -294,7 +294,7 @@ class HomeViewModel(
      private var chipUpdatedAt: Map<HomeChipKey, Long> = emptyMap()
  
      @Volatile private var lastKnownLocaleSignature: String =
@@ -820,7 +820,7 @@ index 8e5678661..24be42a2f 100644
  
      @Volatile private var speedDialRecommendationItems: List<YTItem> = emptyList()
  
-@@ -369,7 +369,7 @@ class HomeViewModel(
+@@ -370,7 +370,7 @@ class HomeViewModel(
              val cacheStart = TimeSource.Monotonic.markNow()
              val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
              if (restoredState != null && restoreGeneration == contentLoadGeneration &&
@@ -829,7 +829,7 @@ index 8e5678661..24be42a2f 100644
              ) {
                  val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                  speedDialRecommendationItems =
-@@ -397,7 +397,7 @@ class HomeViewModel(
+@@ -398,7 +398,7 @@ class HomeViewModel(
                  if (restoredState.selectedChip != null) {
                      cachedSelectedChipContent = restored
                  } else if (!restoredState.isAllContentPending) {
@@ -838,7 +838,7 @@ index 8e5678661..24be42a2f 100644
                      lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                      cachedAllContent = restored
                  }
-@@ -621,9 +621,9 @@ class HomeViewModel(
+@@ -622,9 +622,9 @@ class HomeViewModel(
              }
  
              scope.launch {
@@ -851,7 +851,7 @@ index 8e5678661..24be42a2f 100644
                      .distinctUntilChanged()
                      .collect { session ->
                          if (previousSession != null) {
-@@ -679,7 +679,7 @@ class HomeViewModel(
+@@ -680,7 +680,7 @@ class HomeViewModel(
                                      )
                                  publishedPrimaryAllContent.value = null
                                  if (cachedAllContent != null) {
@@ -860,7 +860,7 @@ index 8e5678661..24be42a2f 100644
                                      lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                                  }
                              }
-@@ -743,7 +743,7 @@ class HomeViewModel(
+@@ -744,7 +744,7 @@ class HomeViewModel(
          if (!isFiltered) allContentReloadRequired = true
          val loadStartedAt = TimeSource.Monotonic.markNow()
          val generation = ++contentLoadGeneration
@@ -869,7 +869,7 @@ index 8e5678661..24be42a2f 100644
          cancelPagination()
          val isRetry = retryAttempt > 0
  
-@@ -831,13 +831,13 @@ class HomeViewModel(
+@@ -832,13 +832,13 @@ class HomeViewModel(
                          primaryContinuation = homePageData.continuation
                          val rawHomeSections = homePageData.sections.withoutRegionalCharts(signedIn)
                          if (generation != contentLoadGeneration ||
@@ -885,7 +885,7 @@ index 8e5678661..24be42a2f 100644
                          ) {
                              return@supervisorScope
                          }
-@@ -851,7 +851,7 @@ class HomeViewModel(
+@@ -852,7 +852,7 @@ class HomeViewModel(
                          val chartSections = findSectionsByBrowseId(hydratedPrimarySections, "FEmusic_charts")
                          withContext(Dispatchers.Main.immediate) {
                              if (generation != contentLoadGeneration ||
@@ -894,7 +894,7 @@ index 8e5678661..24be42a2f 100644
                              ) {
                                  return@withContext
                              }
-@@ -934,7 +934,7 @@ class HomeViewModel(
+@@ -935,7 +935,7 @@ class HomeViewModel(
                                  fallbackSongs = localQuickPicks + localForgottenFavorites + localKeepListening,
                              )
                          if (generation != contentLoadGeneration ||
@@ -903,7 +903,7 @@ index 8e5678661..24be42a2f 100644
                          ) {
                              return@supervisorScope
                          }
-@@ -1021,7 +1021,7 @@ class HomeViewModel(
+@@ -1022,7 +1022,7 @@ class HomeViewModel(
                                  )
                              }
                          if (generation != contentLoadGeneration ||
@@ -912,7 +912,7 @@ index 8e5678661..24be42a2f 100644
                          ) {
                              return@supervisorScope
                          }
-@@ -1093,7 +1093,7 @@ class HomeViewModel(
+@@ -1094,7 +1094,7 @@ class HomeViewModel(
                          try {
                              quickPicksRebuildMutex.withLock {
                                  if (generation != contentLoadGeneration ||
@@ -921,7 +921,7 @@ index 8e5678661..24be42a2f 100644
                                  ) {
                                      return@supervisorScope
                                  }
-@@ -1145,7 +1145,7 @@ class HomeViewModel(
+@@ -1146,7 +1146,7 @@ class HomeViewModel(
                          val errorMessage = e.toYouTubeRequestError()
                          quickPicksRebuildMutex.withLock {
                              if (generation != contentLoadGeneration ||
@@ -930,7 +930,7 @@ index 8e5678661..24be42a2f 100644
                              ) {
                                  return@supervisorScope
                              }
-@@ -1213,7 +1213,7 @@ class HomeViewModel(
+@@ -1214,7 +1214,7 @@ class HomeViewModel(
                                          primaryContentPublished,
                                      )
                                  if (primaryContentPublished) {
@@ -939,7 +939,7 @@ index 8e5678661..24be42a2f 100644
                                      lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                                  }
                              } else if (primaryContentPublished) {
-@@ -1453,7 +1453,7 @@ class HomeViewModel(
+@@ -1454,7 +1454,7 @@ class HomeViewModel(
          if (generation != contentLoadGeneration || isFilteredHome(chip?.params, chip?.browseId ?: "FEmusic_home")) return
          val state = cachedAllContent ?: _uiState.value
          val sections = state.data.orEmpty()
@@ -948,7 +948,7 @@ index 8e5678661..24be42a2f 100644
          val completed =
              sections.appendMissingHomeMoods(
                  signedIn = AuthManager().isLoggedIn,
-@@ -1463,13 +1463,13 @@ class HomeViewModel(
+@@ -1464,13 +1464,13 @@ class HomeViewModel(
              )
          val moods = completed.drop(sections.size)
          if (moods.isEmpty() || generation != contentLoadGeneration ||
@@ -964,7 +964,7 @@ index 8e5678661..24be42a2f 100644
              ) {
                  return
              }
-@@ -1635,7 +1635,7 @@ class HomeViewModel(
+@@ -1636,7 +1636,7 @@ class HomeViewModel(
                  state,
                  allContentReloadRequired,
              ) ?: return
@@ -973,7 +973,7 @@ index 8e5678661..24be42a2f 100644
          lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
          cachedAllContent = cacheSnapshot
      }
-@@ -1769,7 +1769,7 @@ class HomeViewModel(
+@@ -1770,7 +1770,7 @@ class HomeViewModel(
      }
  
      fun invalidateCacheForLocaleChange() {
@@ -982,7 +982,7 @@ index 8e5678661..24be42a2f 100644
          lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
          cachedAllContent = null
          cachedSelectedChipContent = null
-@@ -1789,7 +1789,7 @@ class HomeViewModel(
+@@ -1790,7 +1790,7 @@ class HomeViewModel(
          cancelPagination()
          loadJob?.cancel()
          cachedAllContent = cachedAllContent?.withoutChipFeeds()
@@ -991,7 +991,7 @@ index 8e5678661..24be42a2f 100644
          val currentSignature = "${locale.hl}:${locale.gl}"
          val cached = cachedAllContent?.takeIf { lastKnownLocaleSignature == currentSignature }
          val reloadIncompleteFeed = shouldReloadIncompleteAllContent(allContentReloadRequired, _uiState.value)
-@@ -1923,7 +1923,7 @@ class HomeViewModel(
+@@ -1924,7 +1924,7 @@ class HomeViewModel(
      private fun chipCacheKey(chip: Chip): HomeChipKey =
          HomeChipKey(
              currentContentLocaleSignature(),
@@ -1000,7 +1000,7 @@ index 8e5678661..24be42a2f 100644
              chip.browseId,
              chip.params,
          )
-@@ -2001,7 +2001,7 @@ class HomeViewModel(
+@@ -2002,7 +2002,7 @@ class HomeViewModel(
                      cachedHomeStateForSession(
                          it,
                          currentContentLocaleSignature(),
@@ -1009,7 +1009,7 @@ index 8e5678661..24be42a2f 100644
                      )
                  }?.startupSnapshot()
                  ?.normalizeCachedSections()
-@@ -2046,7 +2046,7 @@ class HomeViewModel(
+@@ -2047,7 +2047,7 @@ class HomeViewModel(
      }
  
      private fun saveLastHomePage(state: HomeUiState) {
@@ -1018,7 +1018,7 @@ index 8e5678661..24be42a2f 100644
          try {
              Settings.shared.lastHomePageJson =
                  homeCacheJson.encodeToString(
-@@ -2069,7 +2069,7 @@ class HomeViewModel(
+@@ -2070,7 +2070,7 @@ class HomeViewModel(
          browseId: String,
      ): List<HomeSection> {
          val repository = GlobalYouTubeRepository.instance
@@ -1027,7 +1027,7 @@ index 8e5678661..24be42a2f 100644
          return repository
              .getHomePageData(
                  params = params,
-@@ -2319,7 +2319,7 @@ class HomeViewModel(
+@@ -2320,7 +2320,7 @@ class HomeViewModel(
      )
  }
  
@@ -1036,7 +1036,7 @@ index 8e5678661..24be42a2f 100644
  
  internal fun cachedHomeStateForSession(
      state: HomeViewModel.HomeUiState,
-@@ -2646,27 +2646,6 @@ internal fun HomeViewModel.HomeUiState.withUpdatedSongMetadata(updated: SongItem
+@@ -2647,27 +2647,6 @@ internal fun HomeViewModel.HomeUiState.withUpdatedSongMetadata(updated: SongItem
          chipFeeds = chipFeeds.map { it.copy(sections = it.sections.withUpdatedSongSections(updated)) },
      )
  
@@ -1064,7 +1064,7 @@ index 8e5678661..24be42a2f 100644
  internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
  
  internal fun homeChipsForSelection(
-@@ -2789,31 +2768,11 @@ internal fun isFreshHomeChip(
+@@ -2790,31 +2769,11 @@ internal fun isFreshHomeChip(
  
  private data class HomeChipKey(
      val locale: String,
@@ -1098,10 +1098,10 @@ index 8e5678661..24be42a2f 100644
      copy(
          data = data?.let(filter::filterSections),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index 3bc56698a..e63098472 100644
+index 20f317a1f..a50840649 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-@@ -46,6 +46,11 @@ import com.metrolist.shared.state.SongLikeState
+@@ -48,6 +48,11 @@ import com.metrolist.shared.state.SongLikeState
  import com.metrolist.shared.utils.normalizeForSearch
  import com.metrolist.shared.youtube.logging.YtLogger
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -1113,7 +1113,7 @@ index 3bc56698a..e63098472 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -396,7 +401,7 @@ class LibraryViewModel(
+@@ -405,7 +410,7 @@ class LibraryViewModel(
          }
          scope.launch {
              var initialSession = true

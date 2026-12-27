@@ -1,7 +1,7 @@
-From f31033f4dae06bb71ae68d525799564f5ab00668 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 23:45:01 +0000
-Subject: [PATCH 048/123] [Web] Download complete files over proxy media ranges
+Subject: [PATCH 048/127] [Web] Download complete files over proxy media ranges
 
 The proxy media endpoint answers every request with a
 bounded 206 range, including a request with no Range
@@ -1227,10 +1227,10 @@ index 000000000..22c5b244a
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 11343c8c6..a02c59f4a 100644
+index 321b6d2d1..6838d081c 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -339,7 +339,7 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -330,7 +330,7 @@ async function serveOpfsFile(request, url, prefix, directory) {
    const baseHeaders = {
      "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
      "Accept-Ranges": "bytes",
@@ -1239,7 +1239,7 @@ index 11343c8c6..a02c59f4a 100644
    };
    const rangeHeader = request.headers.get("Range");
    if (!rangeHeader) {
-@@ -349,6 +349,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -340,6 +340,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
      });
    }
    const range = parseRange(rangeHeader, size);
@@ -1252,7 +1252,7 @@ index 11343c8c6..a02c59f4a 100644
    if (range === null) {
      return new Response(null, {
        status: 416,
-@@ -366,13 +372,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
+@@ -357,13 +363,12 @@ async function serveOpfsFile(request, url, prefix, directory) {
    });
  }
  

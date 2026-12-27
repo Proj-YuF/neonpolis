@@ -1,4 +1,4 @@
-From 4c0f7f8f8763671102c87408ec896442f2f450b3 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 16:15:17 +0000
 Subject: [PATCH 114/127] [Metrolist] Log home load failures with their
@@ -21,10 +21,10 @@ Assisted-By: Meta
  1 file changed, 2 insertions(+)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 733493f0d..09724a2ff 100644
+index f8765df05..f5277d670 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-@@ -240,6 +240,7 @@ internal suspend fun <T> homeRequestResult(
+@@ -241,6 +241,7 @@ internal suspend fun <T> homeRequestResult(
          } catch (error: CancellationException) {
              throw error
          } catch (error: Exception) {
@@ -32,7 +32,7 @@ index 733493f0d..09724a2ff 100644
              Result.failure(error)
          } finally {
              Logger.d(HOME_LOG_TAG, "$requestName completed elapsedMs=${startedAt.elapsedNow().inWholeMilliseconds}")
-@@ -1140,6 +1141,7 @@ class HomeViewModel(
+@@ -1141,6 +1142,7 @@ class HomeViewModel(
                              )
                          }
                      } catch (e: Exception) {

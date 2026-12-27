@@ -1,7 +1,7 @@
-From f856977cb1d76cf241ba44ab30a37f81f145aaa5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 00:59:57 +0000
-Subject: [PATCH 071/123] [Metrolist] Publish local library and home before
+Subject: [PATCH 071/127] [Metrolist] Publish local library and home before
  refresh
 
 Library local content only loaded while the library
@@ -39,10 +39,10 @@ Assisted-By: Meta
  2 files changed, 38 insertions(+), 8 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 50abff542..733493f0d 100644
+index 0e56674c4..f8765df05 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-@@ -366,7 +366,8 @@ class HomeViewModel(
+@@ -367,7 +367,8 @@ class HomeViewModel(
              val cacheStart = TimeSource.Monotonic.markNow()
              val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
              if (restoredState != null && restoreGeneration == contentLoadGeneration &&
@@ -52,7 +52,7 @@ index 50abff542..733493f0d 100644
              ) {
                  val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                  speedDialRecommendationItems =
-@@ -623,7 +624,7 @@ class HomeViewModel(
+@@ -624,7 +625,7 @@ class HomeViewModel(
                      .map { it.sessionKey }
                      .distinctUntilChanged()
                      .collect { session ->
@@ -61,7 +61,7 @@ index 50abff542..733493f0d 100644
                              chipContentCache = emptyMap()
                              chipUpdatedAt = emptyMap()
                              cachedAllContent = null
-@@ -2338,7 +2339,11 @@ internal fun cachedHomeStateForSession(
+@@ -2339,7 +2340,11 @@ internal fun cachedHomeStateForSession(
      state: HomeViewModel.HomeUiState,
      contentLocaleSignature: String,
      sessionKey: String,
@@ -75,10 +75,10 @@ index 50abff542..733493f0d 100644
  internal fun homeContentForCurrentSelection(
      currentState: HomeViewModel.HomeUiState,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index ac9d07873..92d8a0abd 100644
+index b1bb15e57..f47a8af7e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-@@ -69,6 +69,8 @@ import kotlinx.coroutines.flow.map
+@@ -71,6 +71,8 @@ import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.receiveAsFlow
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.launch
@@ -87,7 +87,7 @@ index ac9d07873..92d8a0abd 100644
  import kotlinx.coroutines.withContext
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.datetime.LocalDateTime
-@@ -389,6 +391,13 @@ class LibraryViewModel(
+@@ -398,6 +400,13 @@ class LibraryViewModel(
  
      init {
          startInvalidationObservers()
@@ -101,7 +101,7 @@ index ac9d07873..92d8a0abd 100644
          scope.launch {
              localActive.collectLatest { active ->
                  if (active) observeLocal()
-@@ -467,7 +476,11 @@ class LibraryViewModel(
+@@ -476,7 +485,11 @@ class LibraryViewModel(
              launch {
                  localReloads.receiveAsFlow().debounce(100.milliseconds).collect {
                      localReloadNeeded = false
@@ -114,7 +114,7 @@ index ac9d07873..92d8a0abd 100644
                  }
              }
              launch {
-@@ -565,8 +578,15 @@ class LibraryViewModel(
+@@ -575,8 +588,15 @@ class LibraryViewModel(
          val deletionVersion = playlistDeletionVersion
          val scanStartedAt = Clock.System.now().toEpochMilliseconds()
          val bookmarkSnapshot = LibraryBookmarkMutations.capture()
@@ -131,7 +131,7 @@ index ac9d07873..92d8a0abd 100644
              try {
                  val canReconcile = repository.canManagePlaylists()
                  val musicResult = repository.getCompleteLibraryItemsResult(force = force)
-@@ -760,9 +780,9 @@ class LibraryViewModel(
+@@ -770,9 +790,9 @@ class LibraryViewModel(
          val offline = networkFailure || !PlaybackNetworkStateStore.current.connected
          _uiState.update {
              it.copy(
@@ -143,8 +143,8 @@ index ac9d07873..92d8a0abd 100644
              )
          }
          if (retryDelay == null && offline) {
-@@ -806,7 +826,12 @@ class LibraryViewModel(
-         val downloadedCollectionSongIds: Map<String, List<String>>,
+@@ -819,7 +839,12 @@ class LibraryViewModel(
+         val playlistCounts: String,
      )
  
 -    private suspend fun loadLocal(requested: Set<LocalLibraryCollection>) {

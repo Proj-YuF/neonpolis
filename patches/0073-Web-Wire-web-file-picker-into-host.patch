@@ -1,7 +1,7 @@
-From d74088f7d96360b62cb977aaa3a341efe15bff23 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 21:45:21 +0000
-Subject: [PATCH 073/123] [Web] Wire web file picker into host
+Subject: [PATCH 073/127] [Web] Wire web file picker into host
 
 The web host had no file-picker actual, so playlist
 cover pick/save, statistics export, font import, log
@@ -122,7 +122,7 @@ index 2bbb0047d..b6496ce1f 100644
 +    return usage to (quota - usage).coerceAtLeast(0)
  }
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index f4f19e6a3..0a31b251d 100644
+index 567c172cd..2aa0c3ac7 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -28,6 +28,8 @@
@@ -159,7 +159,7 @@ index f4f19e6a3..0a31b251d 100644
      return;
    }
    if (url.origin === self.location.origin) {
-@@ -357,17 +368,17 @@ async function fontFirst(request) {
+@@ -352,17 +363,17 @@ async function fontFirst(request) {
  async function serveOpfsFile(request, url, prefix, directory) {
    const id = decodeURIComponent(url.pathname.slice(prefix.length));
    if (!id || id.includes("/") || id.includes("..")) {

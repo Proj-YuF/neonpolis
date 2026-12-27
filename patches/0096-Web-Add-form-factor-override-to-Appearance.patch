@@ -1,4 +1,4 @@
-From b595663338eceebb997bcb1d6063c36dc67e5eae Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:45:13 +0000
 Subject: [PATCH 096/127] [Web] Add form factor override to Appearance
@@ -49,10 +49,10 @@ index 6e79f997f..faac5d275 100644
 +    <string name="form_factor_automotive">Automotive</string>
  </resources>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index c95e83b42..927c8c057 100644
+index ebc479570..914d67875 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5512,6 +5512,12 @@
+@@ -5542,6 +5542,12 @@
      <!-- Translators: Supporting text beneath the multiline song titles switch in appearance settings. -->
      <string name="multiline_song_titles_description">Allow long song titles in lists to wrap up to 3 lines instead of truncating</string>
      <string name="force_bottom_navbar">Force bottom navigation bar</string>
@@ -66,10 +66,10 @@ index c95e83b42..927c8c057 100644
      <string name="density_huge">Huge (175%)</string>
      <string name="density_extra_large">Extra large (150%)</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 21a84db8c..e950d3044 100644
+index 9a49675fc..0852673fb 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -115,6 +115,7 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
+@@ -119,6 +119,7 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
  import com.metrolist.shared.constants.FloatingNavBarKey
  import com.metrolist.shared.constants.FloatingTopBarKey
  import com.metrolist.shared.constants.ForceBottomNavBarKey
@@ -77,7 +77,7 @@ index 21a84db8c..e950d3044 100644
  import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
  import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
  import com.metrolist.shared.constants.GridItemSizeKey
-@@ -514,6 +515,7 @@ class Settings(
+@@ -518,6 +519,7 @@ class Settings(
      var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
      var multilineSongTitles by preference(MultilineSongTitlesKey, false)
      var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
@@ -86,10 +86,10 @@ index 21a84db8c..e950d3044 100644
      var floatingNavBar by preference(FloatingNavBarKey, false)
      var floatingTopBar by preference(FloatingTopBarKey, false)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 0eb83cb4e..51c0f931f 100644
+index addd27e94..56bf30e16 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -279,6 +279,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
+@@ -281,6 +281,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
  import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
  import com.metrolist.shared.ui.navigation.imeOverlaysContent
  import com.metrolist.shared.ui.navigation.rememberImeBottomInset
@@ -97,7 +97,7 @@ index 0eb83cb4e..51c0f931f 100644
  import com.metrolist.shared.ui.navigation.resolve
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
-@@ -939,7 +940,7 @@ fun MobileApp(
+@@ -942,7 +943,7 @@ fun MobileApp(
      val miniPlayerFocusRequester = remember { FocusRequester() }
      val adaptiveLayout =
          currentAdaptiveLayout(
