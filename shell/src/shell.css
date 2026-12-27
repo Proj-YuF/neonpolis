@@ -1,0 +1,516 @@
+/* External stylesheet, so the CSP needs no
+   'unsafe-inline' for the shell. Loaded under a
+   build-versioned URL deploy stamps and the
+   service worker precaches with the shell scripts,
+   bundle, and Wasm. */
+/* Bundled Google Sans Flex (SIL OFL 1.1, fonts/OFL.txt):
+   same files the Compose typography loads, so the shell and
+   the app share one default family. No runtime font CDN. */
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("fonts/GoogleSansFlex-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("fonts/GoogleSansFlex-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("fonts/GoogleSansFlex-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("fonts/GoogleSansFlex-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+/*
+   Colour values from labs/gb/styles/color token sheets. */
+:root {
+  color-scheme: light dark;
+  --md-sys-color-primary: light-dark(#6750a4, #d0bcff);
+  --md-sys-color-primary-container: light-dark(#eaddff, #4f378b);
+  --md-sys-color-on-primary-container: light-dark(#21005d, #eaddff);
+  --md-sys-color-secondary-container: light-dark(#e8def8, #4a4458);
+  --md-sys-color-on-secondary-container: light-dark(#1d192b, #e8def8);
+  --md-sys-color-surface: light-dark(#fef7ff, #141218);
+  --md-sys-color-surface-bright: light-dark(#fef7ff, #3b383e);
+  --md-sys-color-surface-container: light-dark(#f3edf7, #211f26);
+  --md-sys-color-surface-container-highest: light-dark(#e6e0e9, #36343b);
+  --md-sys-color-on-surface: light-dark(#1d1b20, #e6e0e9);
+  --md-sys-color-on-surface-variant: light-dark(#49454f, #cac4d0);
+  --md-sys-color-outline-variant: light-dark(#cac4d0, #49454f);
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Paint the root surface instead of the
+   browser default: any strip the layout viewport does not
+   cover (standalone launch, keyboard up, rotation settling)
+   paints surface instead of white or black. */
+html,
+body {
+  touch-action: none;
+  margin: 0;
+  width: 100dvw;
+  height: 100dvh;
+  background: var(--md-sys-color-surface);
+  overscroll-behavior: none;
+}
+/* The root stays unsized by script. Compose Web derives
+   the scene and canvas backing size from #root.clientWidth,
+   which includes padding, but CSS displays the canvas at
+   the content-box size, so safe-area padding on the root
+   would offset taps against the unpadded size: every tap
+   scaled toward the top-left, worse toward the far edges.
+   Sizing from visualViewport is the same class of bug: on
+   iPad Safari standalone launches and rotations it can lag
+   the layout viewport, leaving the root a stale-orientation
+   sized box with uncovered strips at the sides. Safe-area
+   padding therefore belongs to the loading shell below (plain
+   DOM, removed at boot), not to the canvas root. The app
+   consumes the insets inside the canvas instead, through
+   Compose's browser window insets (Main.kt). */
+#root {
+  touch-action: none;
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+/* ComposeViewport sizes its host element at 100%; pin it to the dynamic
+   viewport so the canvas tracks the layout viewport exactly. */
+#root > compose-component {
+  width: 100dvw;
+  height: 100dvh;
+}
+/* In fullscreen, the fullscreen box
+   alone sizes the canvas there. The dvw/dvh pin above can lag
+   a rotation in fullscreen, leaving the scene at the old
+   orientation's height with a dead strip below it; 100% of
+   the fullscreen box is the screen in either orientation. */
+#root:fullscreen,
+#root:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+}
+#root:fullscreen > compose-component,
+#root:-webkit-full-screen > compose-component {
+  width: 100%;
+  height: 100%;
+}
+/* Shell mirrors MobileApp chrome + HomeLoadingPlaceholder geometry 1:1 (dp = px). */
+#shell {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  z-index: 1;
+  display: flex;
+  background: var(--md-sys-color-surface);
+  overscroll-behavior: none;
+  overflow: hidden;
+  font-family: "Google Sans Flex", Roboto, system-ui, sans-serif;
+}
+#shell .rail {
+  display: none;
+  flex: none;
+  width: 96px;
+  flex-direction: column;
+  align-items: center;
+  background: var(--md-sys-color-surface-container);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+}
+#shell .rail .menu {
+  width: 48px;
+  height: 48px;
+  margin: 4px 0;
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+#shell .rail .items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+#shell .rail .item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+#shell .rail .ind {
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+#shell .rail .item.sel .ind {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#shell .rail .lab {
+  width: 36px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--md-sys-color-surface-container-highest);
+}
+#shell .main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-right: env(safe-area-inset-right, 0px);
+}
+#shell .top {
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: var(--md-sys-color-surface-container);
+  padding: env(safe-area-inset-top, 0px) 4px 0 16px;
+}
+#shell .top .title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+#shell .top .acts {
+  margin-left: auto;
+  display: flex;
+}
+#shell .top .act {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+#shell .scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#shell .content {
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#shell .block {
+  background: var(--md-sys-color-surface-container-highest);
+  flex: none;
+  position: relative;
+  overflow: hidden;
+}
+#shell .block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--md-sys-color-surface) 45%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #shell .block::after {
+    animation: none;
+  }
+}
+#shell .chips {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 18px;
+  overflow: hidden;
+}
+#shell .chips .block {
+  height: 32px;
+  border-radius: 16px;
+}
+#shell .shelf {
+  padding: 0 16px 16px;
+  overflow: hidden;
+}
+#shell .shelf.carousel {
+  padding-right: 0;
+}
+#shell .stitle {
+  height: 50px;
+  display: flex;
+  align-items: center;
+}
+#shell .stitle .block {
+  width: 168px;
+  height: 22px;
+  border-radius: 8px;
+}
+#shell .row {
+  display: flex;
+  gap: 6px;
+}
+#shell .row + .row {
+  margin-top: 6px;
+}
+#shell .tile {
+  border-radius: 12px;
+  aspect-ratio: 1;
+}
+#shell .spacer30 {
+  height: 30px;
+}
+#shell .citem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+#shell .citem .tile {
+  width: 100%;
+}
+#shell .citem .l1 {
+  width: 85%;
+  height: 14px;
+  border-radius: 7px;
+  margin-top: 2px;
+}
+#shell .citem .l2 {
+  width: 55%;
+  height: 12px;
+  border-radius: 6px;
+}
+#shell .nav {
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  flex: none;
+  background: var(--md-sys-color-surface);
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+#shell .nav .item {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+#shell .nav .ind {
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+#shell .nav .item.sel .ind {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#shell svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+#load-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: min(320px, calc(100dvw - 32px));
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: "Google Sans Flex", Roboto, system-ui, sans-serif;
+  transition: opacity 0.3s ease;
+}
+#load-card.fade {
+  opacity: 0;
+  pointer-events: none;
+}
+html.load-card-off #load-card {
+  display: none;
+}
+#load-card .t {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+#load-card .row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#load-card .bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--md-sys-color-surface-container-highest);
+  margin-top: 12px;
+  overflow: hidden;
+}
+#load-card .fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: var(--md-sys-color-primary);
+  transition: width 0.2s ease;
+}
+#load-card .err {
+  display: none;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-sys-color-on-surface);
+}
+#load-card.stalled .err {
+  display: block;
+}
+#load-card button {
+  margin-top: 8px;
+  border: 0;
+  border-radius: 20px;
+  padding: 10px 24px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-surface-bright);
+  font:
+    500 14px "Google Sans Flex",
+    Roboto,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  #load-card,
+  #load-card .fill {
+    transition: none;
+  }
+}
+@media (min-width: 600px) {
+  #shell .rail {
+    display: flex;
+  }
+  #shell .nav {
+    display: none;
+  }
+}
+@media (min-width: 840px) {
+  #shell .content {
+    max-width: 1400px;
+    gap: 16px;
+  }
+  #shell .shelf {
+    padding: 0 24px 24px;
+  }
+  #shell .shelf.carousel {
+    padding-right: 0;
+  }
+  #shell .stitle {
+    height: 60px;
+  }
+  #shell .carousel .row {
+    gap: 12px;
+  }
+}
+
+#titlebar-drag {
+  position: fixed;
+  left: env(titlebar-area-x, 0);
+  top: env(titlebar-area-y, 0);
+  width: env(titlebar-area-width, 0);
+  height: env(titlebar-area-height, 0);
+  app-region: drag;
+  z-index: 3;
+  pointer-events: none;
+}
+#titlebar-no-drag {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+#titlebar-no-drag .hole {
+  position: fixed;
+  app-region: no-drag;
+  pointer-events: none;
+}
+#error-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: min(320px, calc(100dvw - 32px));
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: "Google Sans Flex", Roboto, system-ui, sans-serif;
+  box-shadow: 0 8px 32px rgb(0 0 0/0.35);
+}
+#error-card .t {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+#error-card .row {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 4px;
+}
+#error-card button {
+  margin-top: 12px;
+  border: 0;
+  border-radius: 20px;
+  padding: 10px 24px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-surface-bright);
+  font:
+    500 14px "Google Sans Flex",
+    Roboto,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+#error-card button.dismiss {
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  margin-left: 8px;
+}
