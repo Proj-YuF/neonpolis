@@ -1,4 +1,4 @@
-From 292b19490a8c504aa6552b5c4a9f724069803670 Mon Sep 17 00:00:00 2001
+From da800083378666dfc72515bec428265d3be661b6 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
 Subject: [PATCH 067/123] [Shell] Track pending update in shell
@@ -168,7 +168,7 @@ index 2e270005d..b5c86ed49 100644
    document.addEventListener('visibilitychange',function(){
      if(document.visibilityState==='visible')check();
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index dd9f92089..eded764de 100644
+index 645c0942e..567c172cd 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -211,11 +211,19 @@ function typeMatches(url, response) {

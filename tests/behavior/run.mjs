@@ -572,7 +572,12 @@ const browserChecks = [
         return send("text/plain", current + "\n");
       if (url.pathname === "/sw.js")
         return send("text/javascript", stamp(ctx.swText, current));
-      if (url.pathname === "/" || url.pathname === "/index.html")
+      if (url.pathname === "/index.html") {
+        res.writeHead(302, { location:
+          `/?__v=${url.searchParams.get("__v") || current}` });
+        return res.end();
+      }
+      if (url.pathname === "/")
         return send("text/html", index(current));
       if (url.pathname === "/shell-head.js")
         return send("text/javascript", stamp(headText, current));
@@ -633,6 +638,12 @@ const browserChecks = [
         if (!ready) await sleep(500);
       }
       assert(ready, "build A worker never precached the shell");
+      await p.reload(
+        { waitUntil: "domcontentloaded", timeout: 30000 })
+        .catch(() => {});
+      assert(await waitBoot(buildA, 15000),
+        "reload under the build A worker failed instead " +
+        "of serving its cached shell");
       current = buildB;
       await p.reload(
         { waitUntil: "domcontentloaded", timeout: 30000 })

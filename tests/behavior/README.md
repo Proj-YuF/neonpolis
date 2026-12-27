@@ -126,7 +126,10 @@ Smoke tier (about a minute against live):
   land on B instead of stalling on the loading shell.
   Regression source: the old worker served the new
   index network-first, then refused the new boot scripts
-  as superseded, so the update check never ran.
+  as superseded, so the update check never ran. The
+  fixture redirects `/index.html` like Pages, so serving
+  that redirected cached response for a navigation,
+  which Chrome refuses, also fails the check.
 - `nav.cold-deep-link-library` — cold `#library` seeds the
   library tab instead of booting home and rewriting the URL.
 - `nav.tabs-and-fragments` — tapping Search/Library/Home

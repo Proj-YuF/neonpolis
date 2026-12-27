@@ -1,4 +1,4 @@
-From 8122a38db021afcffe6963e87435ea2ecea023b4 Mon Sep 17 00:00:00 2001
+From bb9d12a526b93126a619e1531718929a766b41c0 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 18:06:18 +0000
 Subject: [PATCH 115/127] [Web] Fix contributor avatars and URL-safe base64
@@ -125,7 +125,7 @@ index 000000000..7553f1f84
 +    return Base64.Default.decode(padded)
 +}
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 6e5129f58..acddd2c81 100644
+index 395d563dc..055d36387 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
 @@ -1,47 +1,3 @@
