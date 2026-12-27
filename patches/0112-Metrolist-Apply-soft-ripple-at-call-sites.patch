@@ -1,7 +1,7 @@
-From 68a7440bdb07716c3a074ab88d900cbc6c7845f7 Mon Sep 17 00:00:00 2001
+From 70766d738d724024c6510a407529544566fb8e6c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 00:43:05 +0000
-Subject: [PATCH 112/123] [Metrolist] Apply soft ripple at call sites
+Subject: [PATCH 112/127] [Metrolist] Apply soft ripple at call sites
 
 Press feedback was the stock Compose ripple, hover and
 focus feedback varied by component, and the focus outline
@@ -97,18 +97,18 @@ index 897aa5ed9..d09c49d82 100644
                              onClick = { item.onClick?.invoke() },
                          )
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
-index be7a83a4e..f2c7171bb 100755
+index ebbc0a382..f1a89688b 100755
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/theme/Theme.kt
-@@ -21,6 +21,7 @@ import com.metrolist.desktop.utils.DesktopFontManager
- import com.metrolist.desktop.utils.MatugenColors
+@@ -22,6 +22,7 @@ import com.metrolist.desktop.utils.MatugenColors
+ import com.metrolist.shared.platform.PlatformCapabilities
  import com.metrolist.shared.settings.FontOption
  import com.metrolist.shared.settings.Settings
 +import com.metrolist.shared.ui.components.SoftRippleProvider
  import com.metrolist.shared.ui.theme.MetrolistTypography
  import com.metrolist.shared.ui.theme.currentAppLocaleList
  import kotlinx.coroutines.Dispatchers
-@@ -102,7 +103,7 @@ fun MetrolistTheme(
+@@ -103,7 +104,7 @@ fun MetrolistTheme(
              shapes = MaterialTheme.shapes,
              typography = AppTypography(),
              motionScheme = MotionScheme.expressive(),
@@ -456,7 +456,7 @@ index 66f0457c9..cc88625fa 100644
                          haptics.toggle(it)
                          onCheckedChange(it)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
-index 413b36a4b..c605d7754 100644
+index d3f37d4d7..6a24bc6bd 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 @@ -61,7 +61,6 @@ import androidx.compose.material3.TopAppBarDefaults
@@ -467,7 +467,7 @@ index 413b36a4b..c605d7754 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.LaunchedEffect
-@@ -113,6 +112,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
+@@ -114,6 +113,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
  import com.metrolist.shared.ui.components.SwipeBackLayout
  import com.metrolist.shared.ui.components.focusOutline
  import com.metrolist.shared.ui.components.singleLineMarquee
@@ -475,7 +475,7 @@ index 413b36a4b..c605d7754 100644
  import com.metrolist.shared.ui.equalizer.MetroEqScreen
  import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
  import com.metrolist.shared.ui.icons.MetrolistIcons
-@@ -1039,8 +1039,8 @@ internal fun SettingsNavigationRow(
+@@ -1045,8 +1045,8 @@ internal fun SettingsNavigationRow(
                  .then(focusModifier(shape))
                  .clip(shape)
                  .background(containerColor)
@@ -486,7 +486,7 @@ index 413b36a4b..c605d7754 100644
                  .padding(horizontal = 16.dp, vertical = 16.dp),
          verticalAlignment = Alignment.CenterVertically,
      ) {
-@@ -1207,7 +1207,7 @@ private fun SettingsItemRow(
+@@ -1213,7 +1213,7 @@ private fun SettingsItemRow(
                      .heightIn(min = 72.dp)
                      .clip(shape)
                      .background(background)
@@ -495,7 +495,7 @@ index 413b36a4b..c605d7754 100644
                      .then(
                          if (item.control == SettingsControl.SWITCH && item.checked != null) {
                              Modifier.toggleable(
-@@ -1215,7 +1215,7 @@ private fun SettingsItemRow(
+@@ -1221,7 +1221,7 @@ private fun SettingsItemRow(
                                  enabled = interactive,
                                  role = Role.Switch,
                                  interactionSource = interactionSource,
@@ -504,7 +504,7 @@ index 413b36a4b..c605d7754 100644
                                  onValueChange = {
                                      haptics.toggle(it)
                                      item.onCheckedChange?.invoke(it)
-@@ -1226,7 +1226,7 @@ private fun SettingsItemRow(
+@@ -1232,7 +1232,7 @@ private fun SettingsItemRow(
                              Modifier.clickable(
                                  enabled = interactive,
                                  interactionSource = interactionSource,

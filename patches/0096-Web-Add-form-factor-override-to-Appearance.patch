@@ -1,7 +1,7 @@
-From 4a12f4aa18d82ad01295ea7bc715e6ec4cecc69b Mon Sep 17 00:00:00 2001
+From b595663338eceebb997bcb1d6063c36dc67e5eae Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:45:13 +0000
-Subject: [PATCH 096/123] [Web] Add form factor override to Appearance
+Subject: [PATCH 096/127] [Web] Add form factor override to Appearance
 
 Appearance gains Auto, Touch, Desktop, TV and Automotive. Auto infers from Client Hints with a matchMedia fallback on web, and the choice switches layout at runtime through AdaptiveFormFactor.
 
@@ -49,14 +49,14 @@ index 6e79f997f..faac5d275 100644
 +    <string name="form_factor_automotive">Automotive</string>
  </resources>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index c95e83b42..eef9b89bd 100644
+index c95e83b42..927c8c057 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
 @@ -5512,6 +5512,12 @@
      <!-- Translators: Supporting text beneath the multiline song titles switch in appearance settings. -->
      <string name="multiline_song_titles_description">Allow long song titles in lists to wrap up to 3 lines instead of truncating</string>
      <string name="force_bottom_navbar">Force bottom navigation bar</string>
-+    <string name="form_factor">Form factor</string>
++    <string name="form_factor">App layout style</string>
 +    <string name="form_factor_description">Layout style for this device. Auto detects it from the browser or device.</string>
 +    <string name="form_factor_touch">Touch</string>
 +    <string name="form_factor_desktop">Desktop</string>

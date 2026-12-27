@@ -1,7 +1,7 @@
-From 929ca72522dec2d85db4c4b8388bdaaeaba96bc2 Mon Sep 17 00:00:00 2001
+From 854ab0f812f6a70ecf1ecb7f305adb33bf0e26bf Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
-Subject: [PATCH 104/123] [Shell] Check for updates via version.txt build hash
+Subject: [PATCH 104/127] [Shell] Check for updates via version.txt build hash
 
 Deploy stamps one build hash into version.txt, the shell,
 and the service worker. The shell fetches version.txt past
@@ -22,7 +22,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 1a08e5cad..b5cf2c302 100644
+index 1b276c2b2..4c10fddc3 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -227,6 +227,9 @@ private external fun installPromptState(): Int

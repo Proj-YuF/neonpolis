@@ -1,4 +1,4 @@
-From 1415585a85dce8774840b9d1193395f098bc4172 Mon Sep 17 00:00:00 2001
+From 56bb69a05e22191b9255e7b133834a47b7088cfa Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 18:38:38 +0000
 Subject: [PATCH 124/127] [Proxy] Read Last.fm through the proxy on web
@@ -32,8 +32,8 @@ Assisted-By: Meta
  .../shared/api/lastfm/LastFmPhotoCache.kt     |   3 +-
  .../shared/api/lastfm/LastFmReads.kt          |  47 +++++
  .../shared/api/proxy/ProxyContract.kt         |  68 +++++++
- .../shared/platform/PlatformCapabilities.kt   |   2 +
- .../metrolist/shared/ui/mobile/MobileApp.kt   |   4 +-
+ .../shared/platform/PlatformCapabilities.kt   |   1 +
+ .../metrolist/shared/ui/mobile/MobileApp.kt   |   3 +-
  .../ui/settings/SharedIntegrationsScreen.kt   | 158 ++++++++-------
  .../shared/ui/wrapped/WrappedScreen.kt        |   5 +-
  .../shared/viewmodels/AboutArtistViewModel.kt |   5 +-
@@ -42,7 +42,7 @@ Assisted-By: Meta
  .../shared/platform/PlatformCapabilities.kt   |   1 +
  .../shared/api/lastfm/LastFmReads.web.kt      | 141 +++++++++++++
  .../platform/PlatformCapabilities.web.kt      |   1 +
- 18 files changed, 696 insertions(+), 151 deletions(-)
+ 18 files changed, 694 insertions(+), 151 deletions(-)
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/LastFmProxy.kt
  create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/LastFmProxyTest.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.kt
@@ -615,31 +615,22 @@ index d0285c8b0..188f998fc 100644
 +    val listens: List<LastFmListenDto> = emptyList(),
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-index 7103c4234..7da10b17b 100644
+index 5f16f9968..cf1bd4a72 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -30,6 +30,8 @@ expect object PlatformCapabilities {
-     val bluetoothResume: Boolean
+@@ -40,6 +40,7 @@ expect object PlatformCapabilities {
+     val matugen: Boolean
  
-     val discordPresence: Boolean
-+
+     val miniplayer: Boolean
 +    val scrobbling: Boolean
  }
  
  class UnsupportedFeatureException(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 7287fc599..765557c05 100644
+index aadcd0b81..485709b0c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -210,6 +210,7 @@ import com.metrolist.shared.model.toSongItem
- import com.metrolist.shared.musiclink.MusicLinkTarget
- import com.metrolist.shared.musiclink.PendingPlaylistImport
- import com.metrolist.shared.musiclink.parseExternalMusicLink
-+import com.metrolist.shared.platform.PlatformCapabilities
- import com.metrolist.shared.playback.LocalPlayerSession
- import com.metrolist.shared.playback.PlaybackSnackbarEvents
- import com.metrolist.shared.playback.SleepTimerState
-@@ -2420,7 +2421,8 @@ fun MobileApp(
+@@ -2433,7 +2433,8 @@ fun MobileApp(
              }
              PopupVisibility(
                  visible =
@@ -650,7 +641,7 @@ index 7287fc599..765557c05 100644
              ) {
                  AlertDialog(
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index 83418bea4..bf8109da2 100644
+index 226a124ec..93b08d7d4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 @@ -634,86 +634,92 @@ private fun buildIntegrationsRegistry(
@@ -821,7 +812,7 @@ index 83418bea4..bf8109da2 100644
 +
      }
  
-     host.deviceConnect?.let { builder.deviceConnectPage(it) }
+     if (PlatformCapabilities.deviceConnect) host.deviceConnect?.let { builder.deviceConnectPage(it) }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
 index 8243338b8..3b3aa847d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/wrapped/WrappedScreen.kt
@@ -1013,13 +1004,13 @@ index 000000000..241db0f3b
 +    ): Result<List<LastFmListen>> = LastFM.getListeningHistory(GlobalYouTube.client, user, sinceMs, untilMs)
 +}
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-index d15e3f9a6..178670b09 100644
+index 3605e70c7..62f210b91 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
-@@ -18,4 +18,5 @@ actual object PlatformCapabilities {
-     actual val crashReporting: Boolean = true
-     actual val bluetoothResume: Boolean = true
-     actual val discordPresence: Boolean = true
+@@ -23,4 +23,5 @@ actual object PlatformCapabilities {
+     actual val audioNormalization: Boolean = true
+     actual val matugen: Boolean = true
+     actual val miniplayer: Boolean = true
 +    actual val scrobbling: Boolean = true
  }
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/lastfm/LastFmReads.web.kt
@@ -1170,13 +1161,13 @@ index 000000000..27a344e30
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
-index 6a508c05d..659e70787 100644
+index 095d4d76a..aa42e4e9d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.web.kt
-@@ -16,4 +16,5 @@ actual object PlatformCapabilities {
-     actual val crashReporting: Boolean = false
-     actual val bluetoothResume: Boolean = false
-     actual val discordPresence: Boolean = false
+@@ -29,4 +29,5 @@ actual object PlatformCapabilities {
+     actual val audioNormalization: Boolean = false
+     actual val matugen: Boolean = false
+     actual val miniplayer: Boolean = false
 +    actual val scrobbling: Boolean = false
  }
 -- 

@@ -1,4 +1,4 @@
-From f255aa6154b87c1e5ecfa590e97d9d986f116d71 Mon Sep 17 00:00:00 2001
+From 444881e6a1793f30e87656cfcd8ea529a8fa9e19 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 18:39:01 +0000
 Subject: [PATCH 125/127] [Web] Guard against soft-lock with an error card
@@ -27,7 +27,7 @@ Assisted-By: Meta
  3 files changed, 101 insertions(+), 1 deletion(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 1a08e5cad..cbe9df306 100644
+index 1b276c2b2..b08a086c6 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -73,6 +73,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints

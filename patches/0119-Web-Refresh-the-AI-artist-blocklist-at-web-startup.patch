@@ -1,7 +1,7 @@
-From 8eb079de820e2b06df16cca53a6cf038f75b5260 Mon Sep 17 00:00:00 2001
+From f0a4cc1db5089b8ff060f0698c2b2965bc7af06d Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:28:24 +0000
-Subject: [PATCH 119/123] [Web] Refresh the AI artist blocklist at web startup
+Subject: [PATCH 119/127] [Web] Refresh the AI artist blocklist at web startup
 
 Android and iOS refresh the AI artist blocklist when
 the app starts. The web host never did, so its cache
@@ -22,7 +22,7 @@ Assisted-By: Meta
  1 file changed, 3 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b5cf2c302..1a08e5cad 100644
+index 4c10fddc3..1b276c2b2 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -227,9 +227,6 @@ private external fun installPromptState(): Int

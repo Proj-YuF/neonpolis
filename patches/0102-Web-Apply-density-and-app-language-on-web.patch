@@ -1,7 +1,7 @@
-From 9d2d53116d0e11d41f50e0fcc0fdec2e3f214cf2 Mon Sep 17 00:00:00 2001
+From f95587a042c76378743610a77d5920c4923a6fb7 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 01:36:35 +0000
-Subject: [PATCH 102/123] [Web] Apply density and app language on web
+Subject: [PATCH 102/127] [Web] Apply density and app language on web
 
 The Appearance display-density choice and the Content app
 language choice persisted (the language did not: the web
@@ -33,10 +33,10 @@ Assisted-By: Meta
  4 files changed, 110 insertions(+), 26 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 60fee614e..7287fc599 100644
+index aadd365c9..aadcd0b81 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -330,10 +330,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
+@@ -331,10 +331,10 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
  import com.metrolist.shared.ui.settings.SharedSettingsHost
  import com.metrolist.shared.ui.settings.SharedSettingsScreen
  import com.metrolist.shared.ui.settings.applyIosAppLanguage
@@ -49,10 +49,10 @@ index 60fee614e..7287fc599 100644
  import com.metrolist.shared.ui.theme.MetrolistTheme
  import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 7e3781913..fef4db468 100644
+index 906f53627..9ae6b97a3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-@@ -914,8 +914,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
+@@ -907,8 +907,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                      switch(
                          id = "disableAnimatedArtworkOnMobileData",
                          title = stringResource(Res.string.disable_animated_artwork_on_mobile_data),
