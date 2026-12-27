@@ -3,23 +3,23 @@
 Every behaviour the pre-rewrite shell had, and where it
 is enforced. Reviewed before push, tests enforce after.
 
-- [ ] Cold open heals to the new build automatically
-- [ ] Mid-session update prompts, never force-reloads
-- [ ] Load card only on first cold start or updating
-- [ ] Skeleton otherwise, no load card flash
-- [ ] Skeleton matches tab, detail, and player routes
-- [ ] Skeleton matches inferred form factor
-- [ ] Load card shows elapsed, resources, bytes, percent
-- [ ] Stall retry appears after 30 seconds
-- [ ] Error card with Reload and Dismiss, no reporting
-- [ ] Theme tokens apply pre-paint from saved theme
-- [ ] Seed handoff: no default-scheme frame on cold start
-- [ ] Install prompt captured before bundle boots
-- [ ] Window Controls Overlay title bar and no-drag holes
-- [ ] Service worker precaches every asset atomically
-- [ ] serveShell matches "/" before "/index.html"
-- [ ] Old worker with new build boots, regression test
-- [ ] Offline reload works
-- [ ] Sqlite worker OPFS contract unchanged
-- [ ] Hashed assets immutable, stable names no-cache
-- [ ] Source map at /sm/<version>-shell.map
+- [x] Cold open heals to the new build automatically
+- [x] Mid-session update prompts, never force-reloads
+- [x] Load card only on first cold start or updating
+- [x] Skeleton otherwise, no load card flash
+- [x] Skeleton matches tab, detail, and player routes
+- [x] Skeleton matches inferred form factor
+- [x] Load card shows elapsed, resources, bytes, percent
+- [x] Stall retry appears after 30 seconds
+- [x] Error card with Reload and Dismiss, no reporting
+- [x] Theme tokens apply pre-paint from saved theme
+- [x] Seed handoff: no default-scheme frame on cold start
+- [x] Install prompt captured before bundle boots
+- [x] Window Controls Overlay title bar and no-drag holes
+- [x] Service worker precaches every asset atomically
+- [x] serveShell matches "/" before "/index.html"
+- [x] Old worker with new build boots, regression test
+- [x] Offline reload works
+- [x] Sqlite worker OPFS contract unchanged
+- [x] Hashed assets immutable, stable names no-cache
+- [x] Source map at /sm/<version>-shell.map

@@ -42,6 +42,9 @@ for (const route of ["home", "search", "library", "player"]) {
       ["touch", { width: 412, height: 915 }],
       ["desktop", { width: 1280, height: 800 }]]) {
     const page = await browser.newPage({ viewport });
+    // Hold the bundle back so the skeleton is what renders.
+    await page.route("**/neonpolis.js*", (r) => r.abort());
+    await page.route("**/*.wasm", (r) => r.abort());
     await page.goto(`${base}/#/${route}`);
     await page.waitForTimeout(600);
     await page.screenshot({
