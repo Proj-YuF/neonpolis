@@ -1,11 +1,19 @@
 # Rebasing the patch series onto a new upstream commit
 
 This is the fixed procedure for moving the patch series from
-one pinned upstream commit to a newer one. Follow it in
-order, whether the work is done by hand or by an agent. The
-point is that every rebase runs the same steps, the same
-checks, and the same feedback loop, so results do not depend
-on who or what ran it.
+one pinned upstream commit to a newer one. The mechanics are
+deterministic scripts, following the Turrim architecture
+(github.com/Proj-YuF/Turrim): pins in the Justfile, one work
+directory per rebase, conflicts resolved only there, export
+swaps patches and pin together. No Turrim code is vendored;
+the implementation is scripts/rebase-series.sh, and every
+recipe also runs directly as a script subcommand when no
+just binary is available.
+
+Judgement enters only where it must: conflict resolution,
+gate fixes, and the report. Everything else is a command
+with a checked result, so a trivial rebase costs no tokens
+and no wild goose chases.
 
 Nothing in this procedure pushes or deploys. Push and deploy
 are separate decisions with their own approval.
@@ -13,15 +21,21 @@ are separate decisions with their own approval.
 ## Terms
 
 - Pin: the upstream commit the series currently sits on. It
-  is recorded in compose.sh, README.md, and
-  patches/README.md.
-- Tip: the newer upstream commit being rebased onto.
-- Composed tree: a scratch checkout of upstream with every
-  patch applied in order, one commit per patch. All rebase
-  work happens there, never in this repository.
+  lives in the Justfile as metrolist_pin. README.md and
+  patches/README.md carry copies; compose.sh reads the
+  Justfile directly.
+- Tip: the newer upstream commit being rebased onto, always
+  a full 40 character SHA. Short hashes do not fetch
+  reliably on every machine.
+- Work directory: .work/rebase-metrolist, a partial clone
+  (blob:none) where the series replays onto the tip, one
+  commit per patch. All conflict work happens there, never
+  in this repository and never in patch files by hand.
 - Introducing patch: the earliest patch that introduced the
   code a fix touches. Fixes fold there, per AGENTS.md.
-- Gate: the compile and test tasks in compose.sh --verify.
+- Gate: the compile and test tasks in compose.sh --verify,
+  run on a machine with enough memory for the Gradle and
+  Kotlin daemons.
 
 ## 0. Record the starting state
 
@@ -29,55 +43,50 @@ Write down, before touching anything:
 
 - This repository's HEAD, branch, and working tree status.
   Untracked files that predate the rebase stay untouched.
-- The patch count: the number of files in patches/.
-- The pin and the tip, as full hashes. Short hashes do not
-  fetch reliably on every machine.
-- The upstream range size: the commit count in pin..tip.
+- The patch count and the pin: `just check-pins` prints
+  both and verifies every pin copy agrees.
 
-Check the range size.
+## 1. Classify the upstream range
 
 ```sh
-git rev-list --count <pin>..<tip>
+just classify metrolist <tip>
 ```
 
-Read the upstream commits in the range. Note the ones that
-touch seams this series owns: interfaces the series extracts,
-expect declarations, settings, backup, playback, and any
-dead-code removal. Dead-code removal is the usual source of
-breakage, because code that is dead upstream can be live
-here through the proxy or a shim.
+This prints the commit count in pin..tip, split into
+translation-only, seam-touching, and other, then lists every
+non-translation commit with SEAM marking the ones that touch
+files our patches also touch. Read the seam-touching commits
+before rebasing. Note dead-code removal especially: code that
+is dead upstream can be live here through the proxy or a
+shim, and that is the usual source of breakage.
 
-## 1. Compose the current series
-
-Compose the series at the current pin into a scratch tree.
+## 2. Replay the series onto the tip
 
 ```sh
-./compose.sh <scratch-dir>
+just rebase metrolist <tip>
 ```
 
-Confirm the composed tree has one commit per patch and a
-clean working tree. Record the composed tip hash. This tree
-is the rebase input; the patch files are not edited by hand.
+The script fetches the pin and tip, pre-applies the series
+cleanly at the pin in the work directory, then resets to
+the tip, initializes metroproto at the gitlink the tip
+records, and applies patches in filename order with
+git am --3way, one patch at a time. The pre-pass is load
+bearing: --3way builds a fake ancestor from the blobs patch
+index lines name, and intermediate patch blobs exist only
+after the old series has been applied once in that object
+store. A patch upstream absorbed drops out and
+the count change is reported. State lives in
+.work/rebase-metrolist/.git/neonpolis-replay.
 
-## 2. Rebase onto the tip
-
-Fetch the tip into the composed tree, branch, and rebase
-the whole series onto it.
+A conflict stops the script and names the patch and the
+conflicted files. Resolve in the work directory only, stage
+the resolution, and continue:
 
 ```sh
-git fetch <upstream-remote> <tip>
+just rebase-continue metrolist
 ```
 
-```sh
-git checkout -b rebase-<short-tip>
-```
-
-```sh
-git rebase --onto <tip> <pin>
-```
-
-Resolve each conflict in the patch where it stops. Rules
-for resolution, in order:
+Resolution rules, in order:
 
 1. Upstream behaviour wins for upstream features. Take the
    upstream side, then re-apply the seam this series needs:
@@ -103,12 +112,20 @@ for resolution, in order:
    marker found in patch N is fixed in patch N, even if a
    later patch used to clean it up.
 
-Do not add a catch-all fix patch on top. Do not fix
-upstream warnings. There is no warnings patch.
+Because each patch is its own commit while it applies, a
+resolution folds into the introducing patch by construction.
+Do not add a catch-all fix patch on top. Do not fix upstream
+warnings. There is no warnings patch.
+
+To abandon a rebase and delete its work directory:
+
+```sh
+just rebase-abort metrolist
+```
 
 ## 3. Keep a conflict log
 
-Keep one plain-text log outside the composed tree for the
+Keep one plain-text log outside the work directory for the
 whole rebase. One line per conflict or fix:
 
 ```text
@@ -122,15 +139,17 @@ not happen.
 
 ## 4. Fast checks before building
 
-Run these after the rebase completes and after every fix
-batch. They are seconds, not minutes, and they catch the
-classes of error a full build reports one at a time.
-
-Check for conflict markers in the tip tree.
-
 ```sh
-git grep -n '^<<<<<<< \|^>>>>>>> ' -- .
+just marker-scan metrolist
+just changed-patches metrolist
 ```
+
+The marker scan covers every patch commit, not only the
+tip, because every patch must build at its own point in the
+series. Changed-patches lists patches whose diff changed
+during the replay, by patch-id, so context-only movement
+does not count. That list drives the per-patch gate in
+step 6.
 
 Sweep common code for JVM-only dispatchers. Common code
 uses the platform dispatcher seam, never Dispatchers.IO.
@@ -152,36 +171,24 @@ com/metrolist/desktop/ui \
 
 Check that names upstream removed are really gone, and that
 names the series needs still exist. One grep per name from
-the step 0 reading list.
-
-```sh
-grep -rn '<removed-name>' shared/src desktopApp/src \
-  webApp/src --include='*.kt'
-```
-
-### Language server pre-check
+the step 1 reading list.
 
 Where a Kotlin language server is available, run it over
-the composed tree before the first build and after each
-fix batch, and treat its diagnostics as the fast check for
-unresolved references, missing actuals, signature changes,
-and unused imports. It reports many errors at once, where
-the compiler stops at the first failing task.
-
-The language server is a pre-check, not a gate. It does not
-replace any build below, and a clean language server result
-never skips a gate. Where no language server is available,
-the grep sweeps above plus the incremental build loop in
-step 5 are the substitute, in that order.
+the work directory before the first build and after each
+fix batch. It reports many errors at once, where the
+compiler stops at the first failing task. It is a pre-check,
+not a gate, and a clean result never skips a gate.
 
 ## 5. Tip gate feedback loop
 
-Builds run on a machine with enough memory for the Gradle
-and Kotlin daemons. Bound the build so it cannot OOM the
-machine: one worker, Gradle heap 8 GB, Kotlin daemon heap
-6 GB.
+Sync the work directory to the build machine as a git bundle
+of tip..HEAD. It is small, carries exact commits, and
+verifies itself. Verify a checksum after any chunked
+transfer, and delete the old build log before each run so a
+watcher never reads a stale result.
 
-Run the full gate at the composed tip.
+Bound the build so it cannot OOM the machine: one worker,
+Gradle heap 8 GB, Kotlin daemon heap 6 GB.
 
 ```sh
 ./gradlew --max-workers=1 \
@@ -199,16 +206,16 @@ The loop, repeated until the gate is green:
 
 1. Read the first failing task and its first error only.
    Later errors in the same log are usually fallout.
-2. Find the root cause in the composed tree. Compare
-   against the upstream tip version of the file and
-   against the old composed tip, in that order. Most
-   failures are one of: a removed upstream declaration the
-   series used, a changed upstream signature, a new expect
-   with no actual, a JVM-only type in cross-linked code, or
-   a missing import after a conflict resolution.
+2. Find the root cause in the work directory. Compare
+   against the upstream tip version of the file and against
+   the old composed tip, in that order. Most failures are
+   one of: a removed upstream declaration the series used, a
+   changed upstream signature, a new expect with no actual,
+   a JVM-only type in cross-linked code, or a missing import
+   after a conflict resolution.
 3. Fix at the tip first, as an uncommitted working-tree
    change. Do not amend patches during the loop; folding is
-   step 6, done once, with the full fix list known.
+   step 7, done once, with the full fix list known.
 4. Log the fix with its fold target: the introducing patch
    number, decided now while the cause is fresh.
 5. Re-run the gate. Incremental compiles make later rounds
@@ -218,60 +225,15 @@ The loop, repeated until the gate is green:
    unknown at a time; a batch of guesses hides which fix
    worked.
 
-Syncing the composed tree to the build machine: prefer a
-git bundle of pin..HEAD over a tarball. It is small, it
-carries exact commits, and it verifies itself. Small fix
-patches sync as a single diff file applied on top of a
-clean checkout. Verify a checksum after any chunked
-transfer, and delete the old build log before each run so
-a watcher never reads a stale result.
-
 Record warnings from the green run. Warnings that exist
 upstream or predate the rebase stay. A warning introduced
 by a series patch is a gate failure; its fix folds into
-that patch in step 6.
+that patch in step 7.
 
-## 6. Fold tip fixes into introducing patches
+## 6. Per-patch build gate, changed patches only
 
-With the tip green, fold every uncommitted fix into its
-introducing patch in one interactive rebase pass over
-tip..HEAD, with an edit stop at each patch named in the
-conflict log.
-
-At each stop, apply only the fixes logged for that patch,
-amend, and continue. A fix that does not apply cleanly at
-its stop because a later patch overlaps the same hunks is
-the one documented exemption in AGENTS.md: say so, and
-fold at the next rebase.
-
-After folding, the working tree is clean, the patch count
-is unchanged unless a patch legitimately emptied, and the
-tip tree is byte-identical to the green tip from step 5.
-Verify that identity before continuing.
-
-```sh
-git diff <green-tip> HEAD --stat
-```
-
-An empty diff is required. Anything else means a fix was
-lost or duplicated in folding.
-
-## 7. Marker scan over every patch
-
-Scan every commit in the series, not only the tip. Every
-patch tree must be marker-free, because every patch must
-build at its own point in the series.
-
-```sh
-for c in $(git rev-list --reverse <tip>..HEAD); do
-  git grep -l '^<<<<<<< ' "$c" -- . && echo "markers in $c"
-done
-```
-
-## 8. Per-patch build gate
-
-Check out each commit in order on the build machine and
-build what exists at that point:
+Check out each changed patch commit from step 4, in order,
+on the build machine, and build what exists at that point:
 
 - Always: :shared:compileKotlinDesktop.
 - When webApp/ exists: :shared:compileKotlinWasmJs and
@@ -280,62 +242,91 @@ build what exists at that point:
 - When desktopApp/ exists: :desktopApp:compileKotlinJvm.
 
 Initialize the metroproto submodule at the commit each
-checkout records before building. Run offline with the
-same worker and heap bounds as step 5. Log one line per
-patch: index, hash, exit code, warning count, subject.
-Stop at the first failure.
+checkout records before building. Run offline with the same
+worker and heap bounds as step 5. Log one line per patch:
+index, hash, exit code, warning count, subject. Stop at the
+first failure. A failure is fixed in that patch, by the same
+loop as step 5, and the gate restarts from that patch.
 
-A per-patch failure is fixed in that patch, by the same
-loop as step 5, then the per-patch gate restarts from that
-patch. Fixes here fold immediately; there is no second
-folding pass.
+Unchanged patches keep their previous per-patch result:
+their diff is identical, only its context moved. When the
+patch count changed, pairing by order is unsafe and every
+patch counts as changed.
 
-Early patches have no web target; the desktop compile is
-the meaningful gate there. The final report states which
-tasks ran for which patch range.
+## 7. Fold tip fixes into introducing patches
 
-## 9. Export patches and bump the pin
-
-Export the series as patch files and replace patches/.
+With the tip green, fold every uncommitted fix into its
+introducing patch. Commit each fix as a fixup of its target
+patch subject, then autosquash:
 
 ```sh
-git format-patch <tip>..HEAD -o <export-dir>
+git commit --fixup=<target-patch-commit>
+GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <tip>
 ```
 
-Confirm the exported count matches the series count.
-Update the pin in compose.sh, README.md, and
-patches/README.md, and regenerate the patch catalogue in
-patches/README.md if subjects or filenames changed.
+A fix that does not apply cleanly at its target because a
+later patch overlaps the same hunks is the one documented
+exemption in AGENTS.md: say so, and fold at the next rebase.
 
-Commit in this repository in Gerrit style, lines at or
-under 72 characters, with the Assisted-By trailer and a
-generated Change-Id. The pin bump is its own commit and
-says why, per AGENTS.md. Leave pre-existing untracked
-files untracked.
+After folding, the working tree is clean and the tip tree
+is byte-identical to the green tip from step 5. Verify that
+identity before continuing. An empty diff is required.
+
+```sh
+git diff <green-tip> HEAD --stat
+```
+
+Re-run the marker scan after folding.
+
+## 8. Export patches and bump the pin
+
+```sh
+just export-patches metrolist
+```
+
+Export refuses to run until the replay is fully applied,
+the work directory is clean, and the marker scan passes. It
+format-patches the series with stable zero-commit headers,
+preserves current filenames in order when the patch count
+holds (legacy duplicate numbers included), and renumbers
+the whole series when the count changed. Before touching
+patches/, it applies the exported files onto the tip in a
+clean tree and requires the same tree as the rebased HEAD.
+Then it swaps patches/, updates the pin in the Justfile,
+README.md, and patches/README.md, regenerates the patch
+catalogue, and verifies every pin copy agrees. The old
+patch files stay backed up under .work/.
+
+Export never commits. Commit in this repository in Gerrit
+style, lines at or under 72 characters, with the
+Assisted-By trailer and a generated Change-Id. The series
+is one commit; the pin bump is its own commit and says why,
+per AGENTS.md. Leave pre-existing untracked files
+untracked.
 
 Do not push. Do not deploy.
 
-## 10. Fresh compose verification
+## 9. Fresh compose verification
 
 Compose from the exported patches at the new pin into a
-clean tree and confirm the composed HEAD content matches
-the rebased tip.
+clean tree and confirm it matches the rebased tip.
 
 ```sh
-./compose.sh <clean-dir>
+./compose.sh .work/compose-verify
 ```
 
-Run the gate on the fresh compose if the per-patch gate
-did not already cover the tip with the same tasks.
+Run the gate on the fresh compose if the per-patch gate did
+not already cover the tip with the same tasks.
 
-## 11. Report
+## 10. Report
 
 Report only when every gate above is green:
 
 - New tip hash and patch count.
+- Classification counts from step 1.
 - Conflicts and fold locations, from the conflict log.
-- Gate results: tip gate tasks, per-patch gate result,
-  warnings result.
+- Gate results: tip gate tasks, per-patch gate result over
+  the changed list, warnings result.
 - Push and deploy effect: what each would change, stating
   plainly that neither was done.
 - Open questions, few and short, in their own section.

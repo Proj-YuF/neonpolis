@@ -30,7 +30,10 @@ spikes/07-ios-background-audio/app/audio/*.wav
 *.wasm
 sqlite3-bundler-friendly-*.mjs
 
-# Upstream clones are pinned in README.md, never vendored
+# Rebase and checkout work directories (scripts/rebase-series.sh)
+.work/
+
+# Upstream clones are pinned in the Justfile, never vendored
 repo/
 innertubex/
 navigation3-browser/

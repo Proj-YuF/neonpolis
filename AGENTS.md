@@ -83,6 +83,11 @@ Rules for anyone, human or agent, working in this repository.
 ## Upstream pins
 
 - Upstream projects are pinned, not vendored.
-- Pins live in README.md. Clone upstream separately.
+- The Metrolist pin lives in the Justfile. README.md and
+  patches/README.md carry copies that export updates and
+  `just check-pins` verifies. Clone upstream separately.
 - Do not copy upstream trees into this repository.
 - Bump a pin in its own commit and say why.
+- Rebasing follows REBASE.md: `just classify`, `just
+  rebase`, resolve conflicts only in the work directory,
+  `just export-patches`. Never edit patch files by hand.

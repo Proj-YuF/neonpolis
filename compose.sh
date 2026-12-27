@@ -3,9 +3,16 @@
 # commit plus patches/*.patch, applied in order with git am.
 set -euo pipefail
 
-PIN="446f238827b996b88b984d92fb397efce3dfc9f3"
-REMOTE="${METROLIST_REMOTE:-https://github.com/MetrolistGroup/Metrolist.git}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The pin lives in the Justfile, one locked line. Read it
+# directly so composing never needs a just binary.
+PIN="$(sed -n 's/^metrolist_pin := "\([0-9a-f]\{40\}\)"$/\1/p' \
+    "$SCRIPT_DIR/Justfile")"
+if [ -z "$PIN" ]; then
+    echo "error: no metrolist_pin in $SCRIPT_DIR/Justfile" >&2
+    exit 1
+fi
+REMOTE="${METROLIST_REMOTE:-https://github.com/MetrolistGroup/Metrolist.git}"
 PATCH_DIR="$SCRIPT_DIR/patches"
 
 usage() {

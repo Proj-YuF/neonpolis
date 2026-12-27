@@ -151,6 +151,9 @@ package names, and other internal identifiers.
 ## Upstream pins
 
 These are recorded, not vendored. Clone them separately.
+The Metrolist pin's source of truth is the Justfile; the
+copy below is updated by `just export-patches` and verified
+by `just check-pins`. See REBASE.md.
 
 - Metrolist: 446f238827b996b88b984d92fb397efce3dfc9f3
   https://github.com/MetrolistGroup/Metrolist
@@ -166,10 +169,13 @@ These are recorded, not vendored. Clone them separately.
 - compose.sh. Clones or fetches the pinned Metrolist commit
   into a target directory, initializes the metroproto
   submodule at the recorded commit, and applies patches/
-  in order.
+  in order. The pin is read from the Justfile.
   `./compose.sh --help` shows usage; `--verify` also runs
   the desktop compile/test gate.
-- patches/. The numbered patchset, currently 0001-0057.
+- Justfile and scripts/rebase-series.sh. Deterministic
+  checkout, classify, rebase, and export for the patch
+  series. See REBASE.md.
+- patches/. The numbered patchset.
   patches/README.md lists each patch and its purpose,
   the numbering rules, the gate evidence, and the known
   limits.
