@@ -542,15 +542,16 @@ const browserChecks = [
     const buildA = "aaaaaaaaaaaaaaaa";
     const buildB = "bbbbbbbbbbbbbbbb";
     let current = buildA;
+    // Minified shell: stamp by replacing the build hash
+    // wherever it appears, and shrink the precache array
+    // (the string array holding /index.html) to the shell.
     const stamp = (text, build) => text
-      .replace(/const BUILD_HASH = "[^"]*"/,
-        `const BUILD_HASH = "${build}"`)
-      .replace(/window\.__BUILD_HASH__="[^"]*"/,
-        `window.__BUILD_HASH__="${build}"`)
-      .replace(/const ASSET_URLS = \[[\s\S]*?\n\];/,
-        "const ASSET_URLS = [\n" +
-        `  "/shell-head.js?__v=${build}",\n` +
-        `  "/neonpolis.js?__v=${build}",\n];`);
+      .split(ctx.version).join(build)
+      .replace(/\[(?:["'`][^"'`]+["'`],?)+\]/g,
+        (array) => array.includes(".wasm")
+          ? `["/shell-head.js?__v=${build}",` +
+            `"/neonpolis.js?__v=${build}"]`
+          : array);
     assert(stamp(ctx.swText, buildA).includes(buildA) &&
       stamp(headText, buildA).includes(buildA),
       "could not stamp the two-build fixture");
