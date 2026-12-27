@@ -91,3 +91,6 @@ Rules for anyone, human or agent, working in this repository.
 - Rebasing follows REBASE.md: `just classify`, `just
   rebase`, resolve conflicts only in the work directory,
   `just export-patches`. Never edit patch files by hand.
+  Agents use the skill at
+  .agents/skills/rebase-patch-series/SKILL.md for any
+  pin bump, rebase, patch replay, or patch export.

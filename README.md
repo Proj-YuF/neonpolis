@@ -174,7 +174,8 @@ by `just check-pins`. See REBASE.md.
   the desktop compile/test gate.
 - Justfile and scripts/rebase-series.sh. Deterministic
   checkout, classify, rebase, and export for the patch
-  series. See REBASE.md.
+  series. See REBASE.md. Agents follow
+  .agents/skills/rebase-patch-series/SKILL.md.
 - patches/. The numbered patchset.
   patches/README.md lists each patch and its purpose,
   the numbering rules, the gate evidence, and the known
