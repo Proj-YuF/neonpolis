@@ -1,4 +1,4 @@
-From 47b3a9a89cf5b67bae05ad20b035eb3c48fa01aa Mon Sep 17 00:00:00 2001
+From 292b19490a8c504aa6552b5c4a9f724069803670 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Sat, 19 Dec 2026 19:52:32 +0000
 Subject: [PATCH 067/123] [Shell] Track pending update in shell
@@ -30,12 +30,12 @@ hash.
 Assisted-By: Meta
 
 ---
- webApp/src/wasmJsMain/resources/shell-head.js | 79 ++++++++++---------
- webApp/src/wasmJsMain/resources/sw.js         | 33 +++++++-
- 2 files changed, 73 insertions(+), 39 deletions(-)
+ webApp/src/wasmJsMain/resources/shell-head.js | 83 ++++++++++---------
+ webApp/src/wasmJsMain/resources/sw.js         | 41 ++++++++-
+ 2 files changed, 82 insertions(+), 42 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/resources/shell-head.js b/webApp/src/wasmJsMain/resources/shell-head.js
-index 2e270005d..8743d5944 100644
+index 2e270005d..b5c86ed49 100644
 --- a/webApp/src/wasmJsMain/resources/shell-head.js
 +++ b/webApp/src/wasmJsMain/resources/shell-head.js
 @@ -1,13 +1,3 @@
@@ -103,7 +103,7 @@ index 2e270005d..8743d5944 100644
        });
      });
    }
-@@ -176,31 +166,44 @@ window.addEventListener('appinstalled',function(){
+@@ -176,32 +166,47 @@ window.addEventListener('appinstalled',function(){
      }).catch(purgeAndReload);
      return true;
    }
@@ -159,15 +159,19 @@ index 2e270005d..8743d5944 100644
 +      window.__metrolistUpdateCheckFailed=true;
 +    });
    }
+-  check();
 +  window.__metrolistCheckForUpdate=function(){check(true);};
-   check();
++  navigator.serviceWorker.register('/sw.js')
++    .catch(function(){})
++    .then(function(){check();});
    setInterval(check,15*60*1000);
    document.addEventListener('visibilitychange',function(){
+     if(document.visibilityState==='visible')check();
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 9ecbc3ca6..f4f19e6a3 100644
+index dd9f92089..eded764de 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -214,11 +214,19 @@ function typeMatches(url, response) {
+@@ -211,11 +211,19 @@ function typeMatches(url, response) {
    if (url.pathname.endsWith(".wasm")) return type === "application/wasm";
    if (url.pathname.endsWith(".js") ||
        url.pathname.endsWith(".mjs")) return type.includes("javascript");
@@ -188,8 +192,8 @@ index 9ecbc3ca6..f4f19e6a3 100644
    return true;
  }
  
-@@ -239,6 +247,19 @@ async function networkFirst(request) {
-   }
+@@ -230,6 +238,19 @@ async function serveShell(request) {
+   });
  }
  
 +async function deployedBuildHash() {
@@ -208,7 +212,7 @@ index 9ecbc3ca6..f4f19e6a3 100644
  async function cacheFirst(request) {
    const url = new URL(request.url);
    const precache = await caches.open(PRECACHE);
-@@ -257,10 +278,20 @@ async function cacheFirst(request) {
+@@ -248,19 +269,33 @@ async function cacheFirst(request) {
    }
    const stable =
      url.pathname.startsWith("/composeResources/") ||
@@ -217,18 +221,33 @@ index 9ecbc3ca6..f4f19e6a3 100644
      url.pathname.endsWith(".mjs") ||
      url.pathname.endsWith(".json") ||
      url.pathname.endsWith(".webmanifest");
++  let superseded = false;
 +  if (stable && !cached && BUILD_HASH !== "dev") {
 +    const deployed = await deployedBuildHash();
 +    if (deployed && deployed !== BUILD_HASH) {
++      superseded = true;
 +      for (const client of await self.clients.matchAll()) {
 +        client.postMessage({ type: "UPDATE_PENDING", target: deployed });
 +      }
-+      return new Response("build superseded", { status: 503 });
++      if (url.pathname.startsWith("/composeResources/")) {
++        return new Response("build superseded", { status: 503 });
++      }
 +    }
 +  }
    const bypassHttpCache = cached || stable;
    let fetchRequest = request;
-   if (stable && BUILD_HASH !== "dev") {
+-  if (stable && BUILD_HASH !== "dev") {
++  if (stable && BUILD_HASH !== "dev" && !url.searchParams.has("__v")) {
+     const versioned = new URL(request.url);
+     versioned.searchParams.set("__v", BUILD_HASH);
+     fetchRequest = new Request(versioned, request);
+   }
+   const response = await fetch(fetchRequest, { cache: bypassHttpCache ? "no-store" : "default", referrerPolicy: "no-referrer" });
+-  if (response.ok && request.method === "GET" && typeMatches(url, response)) {
++  if (!superseded && response.ok && request.method === "GET" && typeMatches(url, response)) {
+     const cache = await caches.open(RUNTIME);
+     cache.put(request, response.clone());
+   }
 -- 
 2.43.0
 

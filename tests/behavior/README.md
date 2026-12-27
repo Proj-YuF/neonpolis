@@ -120,6 +120,13 @@ Smoke tier (about a minute against live):
   so a superseded build never slices next-build strings),
   and the shell exposes its update state and manual
   check.
+- `update.old-worker-new-build-boots` — two-build fixture
+  with the real shell scripts: install build A, swap the
+  served build to B, reload, and the app must boot and
+  land on B instead of stalling on the loading shell.
+  Regression source: the old worker served the new
+  index network-first, then refused the new boot scripts
+  as superseded, so the update check never ran.
 - `nav.cold-deep-link-library` — cold `#library` seeds the
   library tab instead of booting home and rewriting the URL.
 - `nav.tabs-and-fragments` — tapping Search/Library/Home

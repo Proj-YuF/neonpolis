@@ -533,6 +533,121 @@ const browserChecks = [
     return `active SW, all ${ctx.precache.length} assets ` +
       `precached, caches ${state.names.join(",")}`;
   }],
+  ["update.old-worker-new-build-boots", "smoke", async () => {
+    if (!ctx.version)
+      ctx.version = (await getText("/version.txt")).text.trim();
+    if (!ctx.swText) ctx.swText = (await getText("/sw.js")).text;
+    const headText =
+      (await getText(`/shell-head.js?__v=${ctx.version}`)).text;
+    const buildA = "aaaaaaaaaaaaaaaa";
+    const buildB = "bbbbbbbbbbbbbbbb";
+    let current = buildA;
+    const stamp = (text, build) => text
+      .replace(/const BUILD_HASH = "[^"]*"/,
+        `const BUILD_HASH = "${build}"`)
+      .replace(/window\.__BUILD_HASH__="[^"]*"/,
+        `window.__BUILD_HASH__="${build}"`)
+      .replace(/const ASSET_URLS = \[[\s\S]*?\n\];/,
+        "const ASSET_URLS = [\n" +
+        `  "/shell-head.js?__v=${build}",\n` +
+        `  "/neonpolis.js?__v=${build}",\n];`);
+    assert(stamp(ctx.swText, buildA).includes(buildA) &&
+      stamp(headText, buildA).includes(buildA),
+      "could not stamp the two-build fixture");
+    const index = (build) =>
+      "<!doctype html><html><head>" +
+      `<script src="shell-head.js?__v=${build}"></script>` +
+      '</head><body><div id="shell">Loading neonpolis</div>' +
+      `<script src="neonpolis.js?__v=${build}"></script>` +
+      "</body></html>";
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url, "http://localhost");
+      const send = (type, body) => {
+        res.writeHead(200, { "content-type": type,
+          "cache-control": "no-store",
+          "content-length": Buffer.byteLength(body) });
+        res.end(body);
+      };
+      if (url.pathname === "/version.txt")
+        return send("text/plain", current + "\n");
+      if (url.pathname === "/sw.js")
+        return send("text/javascript", stamp(ctx.swText, current));
+      if (url.pathname === "/" || url.pathname === "/index.html")
+        return send("text/html", index(current));
+      if (url.pathname === "/shell-head.js")
+        return send("text/javascript", stamp(headText, current));
+      if (url.pathname === "/neonpolis.js")
+        return send("text/javascript",
+          `window.__bootBuild="${current}";` +
+          "if('serviceWorker' in navigator)" +
+          "navigator.serviceWorker.register('/sw.js');");
+      if (url.pathname === "/manifest.webmanifest")
+        return send("application/json", "{}");
+      if (url.pathname.endsWith(".png"))
+        return send("image/png", "x");
+      if (url.pathname.endsWith(".ttf"))
+        return send("font/ttf", "x");
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("not found");
+    });
+    await new Promise((resolve) =>
+      server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const fresh = await launchProfile("profile-old-worker", {
+      viewport: VIEW, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 1 });
+    try {
+      const p = fresh.pages()[0] || await fresh.newPage();
+      const booted = async (build) => {
+        try {
+          return await p.evaluate((want) =>
+            window.__BUILD_HASH__ === want &&
+            window.__bootBuild === want, build);
+        } catch { return false; }
+      };
+      const waitBoot = async (build, timeoutMs) => {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          if (await booted(build)) return true;
+          await sleep(250);
+        }
+        return false;
+      };
+      await p.goto(base + "/",
+        { waitUntil: "domcontentloaded", timeout: 30000 });
+      assert(await waitBoot(buildA, 15000),
+        "fixture build A never booted");
+      let ready = false;
+      for (let i = 0; i < 60 && !ready; i++) {
+        ready = await p.evaluate(async (build) => {
+          const reg = await navigator.serviceWorker
+            .getRegistration("/");
+          if (!reg?.active || !navigator.serviceWorker.controller)
+            return false;
+          const cache = await caches.open(
+            `metrolist-precache-${build}`);
+          return !!(await cache.match("/index.html")) &&
+            !!(await cache.match(`/shell-head.js?__v=${build}`)) &&
+            !!(await cache.match(`/neonpolis.js?__v=${build}`));
+        }, buildA).catch(() => false);
+        if (!ready) await sleep(500);
+      }
+      assert(ready, "build A worker never precached the shell");
+      current = buildB;
+      await p.reload(
+        { waitUntil: "domcontentloaded", timeout: 30000 })
+        .catch(() => {});
+      assert(await waitBoot(buildB, 30000),
+        "old worker plus new build stalled instead of " +
+        "booting and landing on the new build");
+      return "old worker served its shell, update landed " +
+        "on the new build";
+    } finally {
+      await fresh.close();
+      server.closeAllConnections?.();
+      server.close();
+    }
+  }],
   ["offline.first-visit-then-offline", "smoke", async () => {
     // The reported failure: visit once online, go offline,
     // and the site does not work at all. A fresh profile

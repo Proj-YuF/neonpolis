@@ -1,4 +1,4 @@
-From 854ab0f812f6a70ecf1ecb7f305adb33bf0e26bf Mon Sep 17 00:00:00 2001
+From d77e48a67a7d234fd60395c2ffa582ce92094490 Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 17:41:09 +0000
 Subject: [PATCH 104/127] [Shell] Check for updates via version.txt build hash
@@ -16,9 +16,9 @@ Assisted-By: Meta
 ---
  .../wasmJsMain/kotlin/com/metrolist/web/Main.kt  |  3 +++
  webApp/src/wasmJsMain/resources/index.html       | 16 ++++++++++++++++
- webApp/src/wasmJsMain/resources/sw.js            |  8 --------
+ webApp/src/wasmJsMain/resources/sw.js            |  5 -----
  webApp/src/wasmJsMain/resources/version.txt      |  1 +
- 4 files changed, 20 insertions(+), 8 deletions(-)
+ 4 files changed, 20 insertions(+), 5 deletions(-)
  create mode 100644 webApp/src/wasmJsMain/resources/version.txt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
@@ -91,19 +91,16 @@ index 5ef6540ca..d7801a825 100644
        });
      }).catch(function(){});
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
-index 75d02f366..a462f697c 100644
+index c47e42ddb..6e5129f58 100644
 --- a/webApp/src/wasmJsMain/resources/sw.js
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -205,14 +205,6 @@ self.addEventListener("fetch", (event) => {
+@@ -205,11 +205,6 @@ self.addEventListener("fetch", (event) => {
    if (url.origin === self.location.origin) {
      if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
      if (url.pathname === "/version.txt") return;
--    // Shell documents are network-first: a cache-first shell
--    // pins the client to the build that precached it, and a
--    // broken shell cannot surface its own update prompt.
 -    if (event.request.mode === "navigate" ||
 -        url.pathname === "/" || url.pathname === "/index.html") {
--      event.respondWith(networkFirst(event.request));
+-      event.respondWith(serveShell(event.request));
 -      return;
 -    }
      event.respondWith(cacheFirst(event.request));

@@ -1,4 +1,4 @@
-From 1aac7cb6222ca5556ec301ae6b61d33c70205877 Mon Sep 17 00:00:00 2001
+From faa4a2da8b17d761efc3273d40015d4d722a938c Mon Sep 17 00:00:00 2001
 From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:17:54 +0000
 Subject: [PATCH 022/123] [Shell] Add service worker and OPFS downloads
@@ -24,9 +24,9 @@ Assisted-By: Meta
  .../kotlin/com/metrolist/web/Main.kt          | 100 ++++++-
  .../kotlin/com/metrolist/web/WebDownloads.kt  | 165 +++++++++++
  .../metrolist/web/WebPlaybackController.kt    |   3 +-
- webApp/src/wasmJsMain/resources/index.html    | 245 +++++++++++++++
- webApp/src/wasmJsMain/resources/sw.js         | 280 ++++++++++++++++++
- 5 files changed, 785 insertions(+), 8 deletions(-)
+ webApp/src/wasmJsMain/resources/index.html    | 245 ++++++++++++++++
+ webApp/src/wasmJsMain/resources/sw.js         | 271 ++++++++++++++++++
+ 5 files changed, 776 insertions(+), 8 deletions(-)
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
  create mode 100644 webApp/src/wasmJsMain/resources/sw.js
 
@@ -639,10 +639,10 @@ index 9fe3a6138..3895440ec 100644
  </html>
 diff --git a/webApp/src/wasmJsMain/resources/sw.js b/webApp/src/wasmJsMain/resources/sw.js
 new file mode 100644
-index 000000000..9fc6fc4f8
+index 000000000..ff6c4d0b2
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/resources/sw.js
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,271 @@
 +// Metrolist service worker.
 +//
 +// Cache classes (DESIGN PWA rules):
@@ -759,12 +759,9 @@ index 000000000..9fc6fc4f8
 +  if (url.origin === self.location.origin) {
 +    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) return;
 +    if (url.pathname === "/version.txt") return;
-+    // Shell documents are network-first: a cache-first shell
-+    // pins the client to the build that precached it, and a
-+    // broken shell cannot surface its own update prompt.
 +    if (event.request.mode === "navigate" ||
 +        url.pathname === "/" || url.pathname === "/index.html") {
-+      event.respondWith(networkFirst(event.request));
++      event.respondWith(serveShell(event.request));
 +      return;
 +    }
 +    event.respondWith(cacheFirst(event.request));
@@ -787,21 +784,15 @@ index 000000000..9fc6fc4f8
 +  return true;
 +}
 +
-+async function networkFirst(request) {
-+  try {
-+    const response = await fetch(request, { cache: "no-store", referrerPolicy: "no-referrer" });
-+    if (response.ok && request.method === "GET") {
-+      const cache = await caches.open(PRECACHE);
-+      cache.put(request, response.clone());
-+    }
-+    return response;
-+  } catch (e) {
-+    const cache = await caches.open(PRECACHE);
-+    const cached = await cache.match(request) ||
-+      await cache.match("/index.html");
-+    if (cached) return cached;
-+    throw e;
-+  }
++async function serveShell(request) {
++  const cache = await caches.open(PRECACHE);
++  const cached = await cache.match("/index.html") ||
++    await cache.match("/");
++  if (cached) return cached;
++  return fetch(request, {
++    cache: "no-store",
++    referrerPolicy: "no-referrer",
++  });
 +}
 +
 +async function cacheFirst(request) {
