@@ -9,8 +9,13 @@
 #   CLOUDFLARE_ACCOUNT_ID  account that owns the project
 # Secrets are environment variables in every step. Never
 # put their values in this file.
+# DISABLED 2026-12-27: runs keep failing on memory and
+# compute limits, so this workflow is manual-only and
+# pushes trigger nothing. Deploys are local through
+# deploy/cloudflare-pages/deploy.sh. To re-enable, add
+# "push" back to the event list below.
 when:
-  - event: ["push", "manual"]
+  - event: ["manual"]
     branch: ["main"]
 
 # Nixery, not microvm: the microvm alpine image is a

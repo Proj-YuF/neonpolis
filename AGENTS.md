@@ -74,11 +74,12 @@ Rules for anyone, human or agent, working in this repository.
   the lock releases if a holder dies.
 - Never run wrangler pages deploy directly, and never
   bypass or delete the lock file to jump the queue.
-- The Tangled Spindle workflow is disabled
-  (.tangled/workflows/deploy.yml.disabled): its runs
-  keep failing on memory and compute limits. Deploys
-  are local through deploy.sh until it is re-enabled
-  by renaming the file back to deploy.yml.
+- The Tangled Spindle workflow is disabled: its
+  trigger is manual-only, pushes run nothing, because
+  its runs keep failing on memory and compute limits.
+  Spindle reads every file in .tangled/workflows
+  regardless of extension, renaming does not disable
+  it. Deploys are local through deploy.sh.
 
 ## Upstream pins
 
