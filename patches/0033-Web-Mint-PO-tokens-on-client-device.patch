@@ -1,0 +1,334 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:05:17 +0000
+Subject: [PATCH 033/117] [Web] Mint PO tokens on client device
+
+PO tokens are minted on the client device only; the proxy
+never mints. The device-mint spike proved tokens minted
+outside the proxy egress are accepted by server SABR
+(protection status 1 past 1 MiB, 4 of 4 runs).
+
+The web client mints in a sandboxed iframe on its own
+origin, where the relaxed CSP BotGuard needs lives; the
+app origin gains only a frame-src for that origin and
+its script-src stays strict. postMessage is origin-,
+source-, and id-checked in both directions. The proxy
+issues the visitor the player token is bound to, since
+the browser cannot fetch one cross-origin, and the
+client supplies visitor-bound and video-bound tokens
+with the player request.
+
+A retryable failure, including SABR rejecting the
+supplied tokens, retries once with a rotated visitor and
+freshly minted tokens. Mint failure on the device backs
+off; playback then fails with the proxy typed attestation
+error. Tokens are never logged or persisted, and their
+DTOs redact toString. No device SABR and no InnerTube
+WASM: collection stays server-side.
+
+Assisted-By: Meta
+---
+ .../metrolist/shared/api/ProxyMusicService.kt |  74 ++++++--
+ .../com/metrolist/shared/web/DevicePoMint.kt  | 178 ++++++++++++++++++
+ 2 files changed, 238 insertions(+), 14 deletions(-)
+ create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
+
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+index 22cea6b3f..1d24e472d 100644
+--- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
+@@ -66,6 +66,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
+ import com.metrolist.shared.api.proxy.SubscribeChannelRequest
+ import com.metrolist.shared.api.proxy.UnlikeVideoRequest
+ import com.metrolist.shared.api.proxy.ValueResponse
++import com.metrolist.shared.api.proxy.VisitorDataRequest
++import com.metrolist.shared.api.proxy.VisitorDataResponse
+ import com.metrolist.shared.model.AccountInfo
+ import com.metrolist.shared.model.PlaylistSharing
+ import com.metrolist.shared.utils.PlaylistInvite
+@@ -92,6 +94,8 @@ import com.metrolist.shared.model.SearchSummaryPage
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+ import com.metrolist.shared.platform.UnsupportedFeatureException
++import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.web.DevicePoMinter
+ import com.metrolist.shared.web.WebLocalStorage
+ import com.metrolist.shared.web.jsNavigatorLanguage
+ import com.metrolist.shared.youtube.playback.WebPlaybackResource
+@@ -762,26 +766,67 @@ class ProxyMusicService(
+      * browser can decode (Opus where supported, AAC for
+      * Safari), per the download/stream format ruling.
+      */
++    private var mintVisitorData: String? = null
++    private var mintVisitorAtMs: Long = 0L
++
++    private suspend fun fetchMintVisitor(): String? {
++        val cached = mintVisitorData
++        val nowMs = Clock.System.now().toEpochMilliseconds()
++        if (cached != null && nowMs - mintVisitorAtMs < MINT_VISITOR_MAX_AGE_MS) {
++            return cached
++        }
++        val response =
++            postPath<VisitorDataResponse, VisitorDataRequest>(
++                "/api/attestation/visitor",
++                VisitorDataRequest(),
++            )
++        mintVisitorData = response.visitorData
++        mintVisitorAtMs = nowMs
++        return response.visitorData
++    }
++
+     suspend fun resolveWebPlayback(videoId: String): WebPlaybackResource {
+-        val request =
+-            PlayerRequest(
+-                videoId,
+-                formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
+-                quality = Settings.shared.audioQuality.lowercase(),
++        // PO tokens are minted on this device only; the proxy
++        // never mints. A retryable failure, including SABR
++        // rejecting the supplied tokens, retries once with a
++        // rotated visitor and freshly minted tokens.
++        suspend fun attempt(rotateVisitor: Boolean): WebPlaybackResource? {
++            if (rotateVisitor) {
++                mintVisitorData = null
++                mintVisitorAtMs = 0L
++            }
++            val suppliedTokens =
++                DevicePoMinter.mint(videoId) { fetchMintVisitor() }
++                    ?: return null
++            return postPath(
++                "/api/player",
++                PlayerRequest(
++                    videoId,
++                    formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
++                    quality = Settings.shared.audioQuality.lowercase(),
++                    poTokens = suppliedTokens,
++                ),
+             )
+-        return try {
+-            postPath("/api/player", request)
++        }
++        try {
++            attempt(rotateVisitor = false)?.let { return it }
+         } catch (e: ProxyException) {
+-            // A transient gateway or attestation failure
+-            // (502 and friends) must not park playback on
+-            // unavailable: resolve once more after a beat.
+-            // Non-retryable failures surface at once. This
+-            // is the same attested SABR resolve, retried;
+-            // there is no progressive fallback.
+             if (!e.retryable) throw e
+             delay(RESOLVE_RETRY_DELAY_MS)
+-            postPath("/api/player", request)
++            attempt(rotateVisitor = true)?.let { return it }
++            throw e
+         }
++        // Minting failed and is backing off; ask the proxy
++        // anyway so playback fails with its typed attestation
++        // error instead of a local mint error.
++        return postPath(
++            "/api/player",
++            PlayerRequest(
++                videoId,
++                formatPreference = if (jsCanPlayOpus()) "opus" else "aac",
++                quality = Settings.shared.audioQuality.lowercase(),
++            ),
++        )
+     }
+ 
+     override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
+@@ -1247,6 +1292,7 @@ class ProxyMusicService(
+         const val HELLO_BACKOFF_START_MS = 5_000L
+         const val HELLO_BACKOFF_MAX_MS = 60_000L
+         const val RESOLVE_RETRY_DELAY_MS = 1_000L
++        const val MINT_VISITOR_MAX_AGE_MS = 6 * 60 * 60 * 1_000L
+         val GATEWAY_FAILURE_STATUSES = setOf(502, 503, 504)
+     }
+ }
+diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
+new file mode 100644
+index 000000000..03ad69a9b
+--- /dev/null
++++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
+@@ -0,0 +1,178 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.shared.web
++
++import com.metrolist.shared.api.proxy.SuppliedPoTokens
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlin.js.JsString
++import kotlin.js.toJsString
++import kotlin.time.Clock
++
++object DevicePoMinter {
++    const val MINT_ORIGIN: String = "https://neonpolis-po.yuri.foundation"
++
++    private const val MINT_TIMEOUT_MS: Double = 10_000.0
++    private const val FAILURE_BACKOFF_MS: Long = 5 * 60 * 1_000L
++
++    private val mutex = Mutex()
++    private var disabledUntilMs: Long = 0L
++
++    suspend fun mint(
++        videoId: String,
++        fetchVisitor: suspend () -> String?,
++    ): SuppliedPoTokens? =
++        mutex.withLock {
++            if (Clock.System.now().toEpochMilliseconds() < disabledUntilMs) {
++                return@withLock null
++            }
++            val startedMs = Clock.System.now().toEpochMilliseconds()
++            val tokens =
++                try {
++                    val visitorData = fetchVisitor()?.takeIf { it.isNotBlank() }
++                        ?: return@withLock fail("no visitor")
++                    val answer =
++                        jsCallbackResult { callback ->
++                            jsMintInFrame(
++                                MINT_ORIGIN.toJsString(),
++                                videoId.toJsString(),
++                                visitorData.toJsString(),
++                                MINT_TIMEOUT_MS,
++                                callback,
++                            )
++                        }
++                    parseMintAnswer(answer, visitorData)
++                } catch (error: CancellationException) {
++                    throw error
++                } catch (_: Exception) {
++                    null
++                }
++            if (tokens == null) {
++                fail("mint failed")
++            } else {
++                jsConsoleInfo(
++                    (
++                        "device PO mint ok elapsedMs=" +
++                            (Clock.System.now().toEpochMilliseconds() - startedMs)
++                        ).toJsString(),
++                )
++                tokens
++            }
++        }
++
++    private fun fail(reason: String): SuppliedPoTokens? {
++        disabledUntilMs =
++            Clock.System.now().toEpochMilliseconds() + FAILURE_BACKOFF_MS
++        jsConsoleWarn(
++            (
++                "device PO mint unavailable ($reason)"
++                ).toJsString(),
++        )
++        return null
++    }
++
++    private fun parseMintAnswer(
++        answer: String,
++        visitorData: String,
++    ): SuppliedPoTokens? {
++        val lines = answer.split('\n')
++        if (lines.size != 3 || lines[0] != "ok") return null
++        val playerToken = lines[1]
++        val streamingToken = lines[2]
++        if (!isTokenShaped(playerToken) || !isTokenShaped(streamingToken)) {
++            return null
++        }
++        return SuppliedPoTokens(
++            visitorData = visitorData,
++            playerToken = playerToken,
++            streamingToken = streamingToken,
++        )
++    }
++
++    private fun isTokenShaped(value: String): Boolean =
++        value.length in 16..4096 && value.all { it.code in 0x21..0x7e }
++}
++
++@JsFun(
++    """(mintOrigin, videoId, visitorData, timeoutMs, callback) => {
++        let finished = false;
++        let timer = null;
++        let sent = false;
++        const id = (window.crypto && crypto.randomUUID)
++            ? crypto.randomUUID()
++            : String(Date.now()) + '-' + Math.random();
++        let iframe = window.__neonpolisMintFrame || null;
++        const cleanup = () => {
++            window.removeEventListener('message', onMessage);
++            if (timer !== null) clearTimeout(timer);
++        };
++        const finish = (value) => {
++            if (finished) return;
++            finished = true;
++            cleanup();
++            callback(value);
++        };
++        const send = () => {
++            if (sent || !iframe || !iframe.contentWindow) return;
++            sent = true;
++            iframe.contentWindow.postMessage(
++                { type: 'neonpolis-mint', version: 1, id: id,
++                  videoId: videoId, visitorData: visitorData },
++                mintOrigin);
++        };
++        const onMessage = (event) => {
++            if (event.origin !== mintOrigin) return;
++            if (!iframe || event.source !== iframe.contentWindow) return;
++            const data = event.data;
++            if (!data || typeof data !== 'object' || data.version !== 1) return;
++            if (data.type === 'neonpolis-mint-ready') {
++                window.__neonpolisMintReady = true;
++                send();
++            } else if (data.type === 'neonpolis-minted' && data.id === id) {
++                if (typeof data.playerToken === 'string' &&
++                    typeof data.streamingToken === 'string') {
++                    finish('ok\n' + data.playerToken + '\n' + data.streamingToken);
++                } else {
++                    finish('err:malformed');
++                }
++            } else if (data.type === 'neonpolis-mint-error' && data.id === id) {
++                finish('err:mint');
++            }
++        };
++        window.addEventListener('message', onMessage);
++        timer = setTimeout(() => {
++            if (iframe) {
++                iframe.remove();
++                if (window.__neonpolisMintFrame === iframe) {
++                    window.__neonpolisMintFrame = null;
++                    window.__neonpolisMintReady = false;
++                }
++            }
++            finish('err:timeout');
++        }, timeoutMs);
++        if (!iframe || !iframe.isConnected) {
++            window.__neonpolisMintReady = false;
++            iframe = document.createElement('iframe');
++            iframe.sandbox = 'allow-scripts allow-same-origin';
++            iframe.src = mintOrigin + '/';
++            iframe.title = '';
++            iframe.setAttribute('aria-hidden', 'true');
++            iframe.tabIndex = -1;
++            iframe.referrerPolicy = 'no-referrer';
++            iframe.style.cssText = 'position:fixed;width:1px;height:1px;' +
++                'opacity:0;pointer-events:none;border:0;left:0;bottom:0';
++            window.__neonpolisMintFrame = iframe;
++            document.body.appendChild(iframe);
++        } else if (window.__neonpolisMintReady) {
++            send();
++        }
++    }""",
++)
++private external fun jsMintInFrame(
++    mintOrigin: JsString,
++    videoId: JsString,
++    visitorData: JsString,
++    timeoutMs: Double,
++    callback: (JsString) -> Unit,
++)
+-- 
+2.43.0
+

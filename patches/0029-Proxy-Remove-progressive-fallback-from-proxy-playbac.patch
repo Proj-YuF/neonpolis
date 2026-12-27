@@ -1,0 +1,630 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 19:55:28 +0000
+Subject: [PATCH 029/117] [Proxy] Remove progressive fallback from proxy
+ playback
+
+Progressive fallback was not authorized. Attested SABR is
+the only playback path in the proxy, and PO tokens are
+minted on the client device, never by the proxy.
+
+Resolve with allowProgressive=false and SABR first, fail
+with sabr_attestation_required when a resolution does not
+produce an attested SABR profile, and hand out the media
+path only after collection answers protection status 1.
+Delete the tokenless progressive re-resolve, the direct-URL
+range serving, and the progressive-only branch; media
+entries are SABR collections only, ranges past a failed
+collection return the collection error instead of
+unattested bytes, and the resource token supplier is
+plumbed into collection so a supplied streaming token can
+answer attestation demand part-way through a track. Always
+attach the streaming token supplier and strip the
+bootstrap player token so collection uses the supplied
+streaming token.
+
+Add a proxy Containerfile: the installDist output on
+Debian with the Temurin JDK and CA certificates. It
+carries no browser and no Node, because the proxy never
+mints tokens.
+
+Assisted-By: Meta
+---
+ proxy/Containerfile                           |  26 ++
+ .../main/kotlin/com/metrolist/proxy/Main.kt   |  69 ++++-
+ .../main/kotlin/com/metrolist/proxy/Media.kt  | 252 ++++--------------
+ .../youtube/playback/SabrStreamingToken.kt    |  73 +++++
+ 4 files changed, 215 insertions(+), 205 deletions(-)
+ create mode 100644 proxy/Containerfile
+
+diff --git a/proxy/Containerfile b/proxy/Containerfile
+new file mode 100644
+index 000000000..aa31b0f33
+--- /dev/null
++++ b/proxy/Containerfile
+@@ -0,0 +1,26 @@
++# Proxy image: the installDist output on Debian with the
++# Temurin JDK. PO tokens are minted on the client device and
++# supplied with the player request, so the image carries no
++# browser and no Node. There is no progressive fallback:
++# without supplied tokens the proxy fails playback clearly.
++#
++# Build from the repository root:
++#   ./gradlew :proxy:installDist
++#   podman build -f proxy/Containerfile \
++#     -t localhost/metrolist-web:<rev> proxy/build/install/proxy
++FROM docker.io/library/eclipse-temurin:25-jdk AS jdk
++
++FROM docker.io/library/debian:trixie-slim
++COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
++ENV JAVA_HOME=/opt/java/openjdk \
++    PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++RUN apt-get update \
++    && apt-get install -y --no-install-recommends ca-certificates \
++    && rm -rf /var/lib/apt/lists/*
++WORKDIR /app
++COPY . /app/
++RUN useradd -u 10001 -m app && mkdir -p /data && chown -R app:app /app /data
++USER 10001
++ENV PORT=8080 WEB_ROOT=/app/web HOME=/data
++EXPOSE 8080
++ENTRYPOINT ["/app/bin/proxy"]
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index df406b351..27e90caeb 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -70,6 +70,7 @@ import com.metrolist.shared.model.PodcastPage
+ import com.metrolist.shared.model.isVideoSong
+ import com.metrolist.shared.youtube.playback.AudioQuality
+ import com.metrolist.shared.youtube.playback.ContentHints
++import com.metrolist.shared.youtube.playback.PlaybackResource
+ import com.metrolist.shared.youtube.playback.WebPlaybackResource
+ import kotlinx.coroutines.flow.firstOrNull
+ import kotlinx.coroutines.flow.drop
+@@ -277,7 +278,12 @@ fun main() {
+                 guarded(call, "player", RateClass.PLAYER) { ctx ->
+                     val request = receiveOrBad<PlayerRequest>(call)
+                     requireField(request.videoId, "videoId")
+-                    val resource =
++                    // Attested SABR only: resolve and collect
++                    // once, and hand out the media path only
++                    // when SABR answers protection status 1.
++                    // Rejection fails clearly; there is no
++                    // progressive fallback.
++                    val (resource, mediaUrl, expiresAtMs) =
+                         ctx.session.withCookie(ctx.cookie) {
+                             resolvePlayer(ctx.session, request)
+                     // Attested SABR only: resolve and collect
+@@ -288,8 +294,24 @@ fun main() {
+                     val attested =
+                         resolveAttested(ctx.requireSession(), request.videoId, ctx.cookie, media) { identity ->
+                             resolvePlayer(identity, request)
++                            val resolved = resolvePlayer(ctx.session, request)
++                            val minted = media.mint(resolved)
++                            if (!media.awaitAttested(minted.entry)) {
++                                System.err.println(
++                                    "[proxy] attestation rejected " +
++                                        "video=${request.videoId}",
++                                )
++                                media.discard(minted.entry)
++                                throw ProxyException(
++                                    HttpStatusCode.BadGateway,
++                                    "sabr_attestation_required",
++                                    retryable = true,
++                                    message =
++                                        "SABR attestation was rejected",
++                                )
++                            }
++                            Triple(resolved, minted.mediaUrl, minted.expiresAtMs)
+                         }
+-                    val (mediaUrl, expiresAtMs) = media.mint(resource)
+                     call.respond(
+                         WebPlaybackResource(
+                             videoId = resource.videoId,
+@@ -1056,20 +1078,32 @@ private suspend fun resolvePlayer(
+                 throw badRequest("unknown formatPreference")
+             }
+         }
+-    // Progressive only: SABR collection demands attestation
+-    // part-way through many tracks (protection status 2 after
+-    // roughly the first megabyte), which turned every later
+-    // range request into a 502, and the resolver still prefers
+-    // SABR when it is merely allowed. A direct URL serves
+-    // ranges upstream instead. HLS is not served.
++    // Attested SABR is the only playback path. SABR collection
++    // demands a page-bound PO token part-way through many tracks
++    // (protection status 2 after roughly the first megabyte).
++    // There is no progressive or direct-URL fallback: without
++    // attestation resolution fails clearly instead of serving
++    // an unattested stream. HLS is not served.
+     val hints =
+-        ContentHints(sabrFirst = false).withStreamCapabilities(
++        ContentHints(
++            sabrFirst = true,
++        ).withStreamCapabilities(
+             allowHls = false,
+-            allowSabr = false,
++            allowSabr = true,
+             allowBoundedRange = true,
+-            allowProgressive = true,
++            allowProgressive = false,
+         )
+-    val resource = session.streamResolver.resolve(request.videoId, hints, quality)
++    // refresh, not resolve: the resolver caches resources, and
++    // a cached resource carries the same rejected token, so a
++    // retry must re-resolve under a fresh identity with
++    // freshly supplied tokens.
++    val resource = session.streamResolver.refresh(request.videoId, hints, quality)
++    System.err.println(
++        "[proxy] resolved video=${request.videoId} profile=${resource.profileId} " +
++            "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
++            "bootstrapTokenBytes=${resource.sabrBootstrap?.poToken?.size ?: 0} " +
++            "tokenSupplier=${resource.sabrTokenSupplier != null} mime=${resource.mimeType}",
++    )
+     val isHls =
+         resource.sabrBootstrap == null &&
+             (
+@@ -1083,5 +1117,16 @@ private suspend fun resolvePlayer(
+             message = "HLS streams are not supported by this proxy",
+         )
+     }
++    val bootstrap = resource.sabrBootstrap
++    if (bootstrap == null ||
++        (bootstrap.poToken == null && resource.sabrTokenSupplier == null)
++    ) {
++        throw ProxyException(
++            HttpStatusCode.BadGateway,
++            "sabr_attestation_required",
++            retryable = true,
++            message = "stream did not resolve to an attested SABR profile",
++        )
++    }
+     resource
+ }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+index 08c72496e..317c7889f 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -8,10 +8,6 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
+ import io.ktor.client.HttpClient
+ import io.ktor.client.engine.cio.CIO
+ import io.ktor.client.plugins.HttpTimeout
+-import io.ktor.client.request.header
+-import io.ktor.client.request.prepareGet
+-import io.ktor.client.request.prepareHead
+-import io.ktor.client.statement.bodyAsChannel
+ import io.ktor.http.ContentType
+ import io.ktor.http.HttpHeaders
+ import io.ktor.http.HttpStatusCode
+@@ -19,7 +15,6 @@ import io.ktor.server.application.ApplicationCall
+ import io.ktor.server.response.header
+ import io.ktor.server.response.respond
+ import io.ktor.server.response.respondBytes
+-import io.ktor.utils.io.readAvailable
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+@@ -27,6 +22,7 @@ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.cancelAndJoin
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withTimeoutOrNull
+ import java.security.MessageDigest
+@@ -49,23 +45,6 @@ private const val MEDIA_ABANDONED_MS: Long = 5 * 60 * 1000L
+ private const val MEDIA_MAX_ENTRIES: Int = 512
+ private const val MAX_MEDIA_TOKEN_CHARS: Int = 512
+ 
+-/**
+- * Signed media tokens and the SABR segment cache.
+- *
+- * A token is `base64url(payload).base64url(mac)` where the
+- * payload binds a random entry id, the video id, and an
+- * expiry; the MAC is HMAC-SHA256 under a per-process secret
+- * (or one derived from the configured secret), verified in
+- * constant time. Token lifetime is the lesser of a fixed cap
+- * and the upstream resource expiry.
+- *
+- * SABR entries collect from the start of the track only: a
+- * mid-track SABR session demands attestation the proxy
+- * cannot provide, so seeks are served from bytes already
+- * collected, waiting a bounded time for collection to reach
+- * the requested offset. Direct-URL entries forward capped
+- * range requests upstream instead.
+- */
+ @OptIn(ExperimentalSabrApi::class)
+ class MediaStore(
+     secret: String?,
+@@ -141,9 +120,6 @@ class MediaStore(
+         val videoId: String,
+         val mimeType: String?,
+         @Volatile var totalBytes: Long?,
+-        val bootstrap: SabrBootstrap?,
+-        val directUrl: String?,
+-        val directHeaders: Map<String, String>,
+         val bootstrap: SabrBootstrap,
+         val tokenSupplier: (suspend () -> ByteArray?)?,
+         val expiresAtMs: Long,
+@@ -156,6 +132,12 @@ class MediaStore(
+         @Volatile
+         var completed: Boolean = false
+ 
++        @Volatile
++        var lastProtectionStatus: Int? = null
++
++        @Volatile
++        var protectionRequiredResponses: Int = 0
++
+         @Volatile
+         var failure: ProxyException? = null
+ 
+@@ -191,22 +173,36 @@ class MediaStore(
+         }
+     }
+ 
+-    /** Mint a media path for [resource]; starts SABR collection. */
+-    fun mint(resource: PlaybackResource): Pair<String, Long> {
+-        val bootstrap = resource.sabrBootstrap
+-        val directUrl =
+-            if (bootstrap == null) {
+-                resource.url.takeIf {
+-                    it.startsWith("https://", ignoreCase = true) ||
+-                        it.startsWith("http://", ignoreCase = true)
+-                } ?: throw ProxyException(
+-                    HttpStatusCode.BadGateway,
+-                    "stream_resolve_failed",
+-                    retryable = true,
+-                    message = "could not resolve a playable stream",
+-                )
+-            } else {
+-                null
++    fun mint(
++        resource: PlaybackResource,
++        onAttestationFailure: (suspend () -> Unit)? = null,
++    ): Minted {
++        val bootstrap =
++            resource.sabrBootstrap ?: throw ProxyException(
++                HttpStatusCode.BadGateway,
++                "sabr_attestation_required",
++                retryable = true,
++                message = "stream did not resolve to an attested SABR profile",
++            )
++        if (bootstrap.poToken == null && resource.sabrTokenSupplier == null) {
++            throw ProxyException(
++                HttpStatusCode.ServiceUnavailable,
++                "sabr_attestation_unavailable",
++                message =
++                    "SABR attestation unavailable: no PO token or " +
++                        "token supplier on the resolved stream",
++            )
++        }
++        val tokenSupplier =
++            resource.sabrTokenSupplier?.let { supplier ->
++                suspend {
++                    supplier().also { token ->
++                        System.err.println(
++                            "[proxy] sabr token supplier video=${resource.videoId} " +
++                                "tokenBytes=${token?.size ?: 0}",
++                        )
++                    }
++                }
+             }
+         val now = System.currentTimeMillis()
+         val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
+@@ -221,20 +217,15 @@ class MediaStore(
+                 mimeType = bootstrap.mimeType,
+                 totalBytes = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
+                 bootstrap = bootstrap,
+-                directUrl = directUrl,
+-                directHeaders = resource.headers,
+                 tokenSupplier = tokenSupplier,
+                 expiresAtMs = expiresAtMs,
+             )
+         entries[id] = entry
+-        if (bootstrap != null) {
+-            entry.collector = scope.launch { collect(entry, bootstrap) }
+-        }
++        entry.collector = scope.launch { collect(entry, bootstrap, onAttestationFailure) }
+         evictOverBudget(except = entry)
+         evictOverEntryCap(except = entry)
+         val payload = "v1|$id|${resource.videoId}|${expiresAtMs / 1000}"
+         val token = "${b64(payload.encodeToByteArray())}.${b64(mac(payload))}"
+-        return "/media/$token" to expiresAtMs
+         return Minted("/media/$token", expiresAtMs, entry)
+     }
+ 
+@@ -287,16 +278,31 @@ class MediaStore(
+     private suspend fun collect(
+         entry: MediaEntry,
+         bootstrap: SabrBootstrap,
++        onAttestationFailure: (suspend () -> Unit)? = null,
+     ) {
+         var attestationRequired = false
+         try {
+             SabrAudioStream(
+                 httpClient,
+-                bootstrap,
++                if (entry.tokenSupplier != null) {
++                    bootstrap.copy(poToken = null)
++                } else {
++                    bootstrap
++                },
+                 logger = MetrolistInnerTubeLogger,
+-                tokenSupplier = null,
++                tokenSupplier = entry.tokenSupplier,
+                 onResponse = { diagnostics ->
++                    diagnostics.protectionStatus?.let { status ->
++                        entry.lastProtectionStatus = status
++                        if (status == 2) entry.protectionRequiredResponses++
++                    }
+                     if (diagnostics.protectionStatus == 2) attestationRequired = true
++                    System.err.println(
++                        "[proxy] sabr response video=${entry.videoId} " +
++                            "request=${diagnostics.requestNumber} " +
++                            "protection=${diagnostics.protectionStatus} " +
++                            "playerTimeMs=${diagnostics.requestPlayerTimeMs}",
++                    )
+                 },
+             ).chunks().collect { chunk ->
+                 appendChunk(entry, chunk.startRange, chunk.data)
+@@ -305,7 +311,6 @@ class MediaStore(
+             val available = entry.availableBytes.value
+             val expected = entry.totalBytes
+             if (available == 0L || (expected != null && expected != available)) {
+-                entry.failure =
+                 if (attestationRequired) onAttestationFailure?.invoke()
+                 fail(
+                     entry,
+@@ -319,12 +324,14 @@ class MediaStore(
+             } else {
+                 entry.totalBytes = available
+                 entry.completed = true
++                System.err.println(
++                    "[proxy] sabr collection complete video=${entry.videoId} bytes=$available",
++                )
+             }
+         } catch (error: CancellationException) {
+             throw error
+         } catch (error: Exception) {
+             logFailure("media", "collect:${entry.videoId}", error)
+-            entry.failure =
+             if (attestationRequired ||
+                 error.message.orEmpty().contains("attestation", ignoreCase = true)
+             ) {
+@@ -449,11 +456,7 @@ class MediaStore(
+         entry.lastAccessMs = System.currentTimeMillis()
+         entry.readers.incrementAndGet()
+         try {
+-            if (entry.bootstrap != null) {
+-                serveCached(call, entry, headOnly)
+-            } else {
+-                serveDirect(call, entry, headOnly)
+-            }
++            serveCached(call, entry, headOnly)
+         } finally {
+             entry.readers.decrementAndGet()
+             entry.lastAccessMs = System.currentTimeMillis()
+@@ -566,141 +569,4 @@ class MediaStore(
+         }
+     }
+ 
+-    private suspend fun serveDirect(
+-        call: ApplicationCall,
+-        entry: MediaEntry,
+-        headOnly: Boolean,
+-    ) {
+-        val url =
+-            entry.directUrl ?: throw ProxyException(
+-                HttpStatusCode.BadGateway,
+-                "stream_resolve_failed",
+-                retryable = true,
+-                message = "could not resolve a playable stream",
+-            )
+-        val range = parseRange(call.request.headers[HttpHeaders.Range])
+-        var total = entry.totalBytes
+-        var start: Long
+-        var requestedEnd: Long?
+-        if (range.suffix != null) {
+-            if (total == null) {
+-                total =
+-                    httpClient
+-                        .prepareHead(url) {
+-                            entry.directHeaders.forEach { (name, value) -> header(name, value) }
+-                        }.execute { response ->
+-                            response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+-                        }
+-                entry.totalBytes = total
+-            }
+-            val knownTotal =
+-                total ?: throw ProxyException(
+-                    HttpStatusCode.ServiceUnavailable,
+-                    "upstream_network",
+-                    retryable = true,
+-                    message = "media length not known yet; retry",
+-                )
+-            if (range.suffix <= 0 || knownTotal <= 0) throw rangeNotSatisfiable(knownTotal)
+-            start = (knownTotal - range.suffix).coerceAtLeast(0)
+-            requestedEnd = knownTotal - 1
+-        } else {
+-            start = range.start
+-            requestedEnd = range.end
+-        }
+-        if (total != null && start >= total) {
+-            call.response.header(HttpHeaders.ContentRange, "bytes */$total")
+-            throw rangeNotSatisfiable(total)
+-        }
+-        var end = minOf(requestedEnd ?: Long.MAX_VALUE, start + MEDIA_RANGE_CAP_BYTES - 1)
+-        if (total != null) end = minOf(end, total - 1)
+-        val contentType =
+-            entry.mimeType?.substringBefore(";")?.let {
+-                runCatching { ContentType.parse(it) }.getOrNull()
+-            } ?: ContentType.Application.OctetStream
+-
+-        if (headOnly) {
+-            call.response.header(HttpHeaders.AcceptRanges, "bytes")
+-            call.response.header(
+-                HttpHeaders.ContentRange,
+-                "bytes $start-$end/${total?.toString() ?: "*"}",
+-            )
+-            call.response.header(HttpHeaders.ContentLength, (end - start + 1).toString())
+-            call.respond(HttpStatusCode.PartialContent)
+-            return
+-        }
+-
+-        val bytes =
+-            httpClient
+-                .prepareGet(url) {
+-                    entry.directHeaders.forEach { (name, value) -> header(name, value) }
+-                    header(HttpHeaders.Range, "bytes=$start-$end")
+-                }.execute { response ->
+-                    when (response.status) {
+-                        HttpStatusCode.PartialContent, HttpStatusCode.OK -> {
+-                            val channel = response.bodyAsChannel()
+-                            // An upstream that ignores Range answers
+-                            // 200 from byte zero; skip to the start.
+-                            var skip = if (response.status == HttpStatusCode.OK) start else 0L
+-                            val wanted = (end - start + 1).toInt()
+-                            val buffer = ByteArray(wanted)
+-                            var filled = 0
+-                            val scratch = ByteArray(64 * 1024)
+-                            while (filled < wanted) {
+-                                val read = channel.readAvailable(scratch, 0, scratch.size)
+-                                if (read < 0) break
+-                                var from = 0
+-                                if (skip > 0) {
+-                                    val skipped = minOf(skip, read.toLong()).toInt()
+-                                    skip -= skipped
+-                                    from = skipped
+-                                }
+-                                val take = minOf(read - from, wanted - filled)
+-                                if (take > 0) {
+-                                    scratch.copyInto(buffer, filled, from, from + take)
+-                                    filled += take
+-                                }
+-                            }
+-                            buffer.copyOf(filled)
+-                        }
+-
+-                        HttpStatusCode.RequestedRangeNotSatisfiable -> {
+-                            throw rangeNotSatisfiable(total)
+-                        }
+-
+-                        HttpStatusCode.TooManyRequests -> {
+-                            throw ProxyException(
+-                                HttpStatusCode.TooManyRequests,
+-                                "rate_limited",
+-                                retryable = true,
+-                                message = "upstream rate limit; retry later",
+-                            )
+-                        }
+-
+-                        else -> {
+-                            throw ProxyException(
+-                                HttpStatusCode.BadGateway,
+-                                "upstream_http",
+-                                retryable = response.status.value >= 500,
+-                                message = "upstream request failed",
+-                            )
+-                        }
+-                    }
+-                }
+-        if (bytes.isEmpty()) {
+-            entry.failure?.let { throw it }
+-            throw ProxyException(
+-                HttpStatusCode.BadGateway,
+-                "upstream_network",
+-                retryable = true,
+-                message = "media fetch returned no bytes",
+-            )
+-        }
+-        val actualEnd = start + bytes.size - 1
+-        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+-        call.response.header(
+-            HttpHeaders.ContentRange,
+-            "bytes $start-$actualEnd/${total?.toString() ?: "*"}",
+-        )
+-        call.respondBytes(bytes, contentType, HttpStatusCode.PartialContent)
+-    }
+ }
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
+index e69de29bb..9a9cf0c76 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
++++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/SabrStreamingToken.kt
+@@ -0,0 +1,73 @@
++package com.metrolist.shared.youtube.playback
++
++import com.metrolist.innertubex.InnerTube
++import com.metrolist.innertubex.extraction.PoTokenResult
++import com.metrolist.innertubex.extraction.TokenProvider
++import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
++import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
++import com.metrolist.innertubex.sabr.SabrBootstrap
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlin.io.encoding.Base64
++
++// Providers that switch routes must check the client requirements before reading either cache.
++internal interface RouteAwareTokenProvider : TokenProvider {
++    override fun supportsPoTokenKinds(kinds: Set<PoTokenProviderKind>): Boolean = kinds.any { it in capabilities.providers }
++
++}
++
++internal fun sabrStreamingTokenSupplier(
++    bootstrap: SabrBootstrap,
++    profileId: String,
++    innerTube: InnerTube,
++    provider: TokenProvider?,
++): (suspend () -> ByteArray?)? {
++    if (provider == null) return null
++    val manifest = PlaybackClientCatalog.findManifest(profileId.substringBefore("__")) ?: return null
++    // Native tokenless profiles have no declared web-token rule; try page attestation and let rejection recover.
++    val kinds =
++        manifest.poTokens.gvs.providers
++            .ifEmpty { setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION) }
++    if (!provider.supportsPoTokenKinds(kinds)) return null
++    val session = innerTube.sessionSnapshot()
++    val mintMutex = Mutex()
++    return supplier@{
++        mintMutex.withLock {
++            if (innerTube.sessionSnapshot().generation != session.generation || !provider.supportsPoTokenKinds(kinds)) {
++                return@supplier null
++            }
++            val visitor =
++                bootstrap.tokenVisitorData?.takeIf(String::isNotBlank)
++                    ?: session.visitorData?.takeIf(String::isNotBlank)
++                    ?: innerTube.fetchFreshVisitorData(session)
++                    ?: return@supplier null
++
++            fun isCurrent(): Boolean =
++                innerTube.sessionSnapshot().generation == session.generation ||
++                    (session.visitorData.isNullOrBlank() && innerTube.sessionSnapshotWithVisitorData(session, visitor) != null)
++            if (!isCurrent()) return@supplier null
++            val cookie = session.cookie.takeIf { manifest.request.cookies }
++            val result =
++                if (provider is RouteAwareTokenProvider) {
++                    provider.getPoToken(bootstrap.videoId, visitor, cookie, kinds)
++                } else {
++                    provider.peekCachedPoToken(bootstrap.videoId, visitor, cookie)
++                        ?: provider.getPoToken(bootstrap.videoId, visitor, cookie)
++                }
++            if (!isCurrent() || result?.visitorData != visitor) return@supplier null
++            val token = result.streamingDataToken
++            if (token.isBlank() || token.length > 21848) return@supplier null
++            val standard = token.replace('-', '+').replace('_', '/')
++            Base64
++                .decode(standard.padEnd(standard.length + (4 - standard.length % 4) % 4, '='))
++                .takeIf { it.isNotEmpty() && it.size <= 16 * 1024 }
++        }
++    }
++}
++
++private fun TokenProvider.supportsPoTokenKinds(kinds: Set<PoTokenProviderKind>): Boolean =
++    if (this is RouteAwareTokenProvider) {
++        supportsPoTokenKinds(kinds)
++    } else {
++        kinds.any { it in capabilities.providers }
++    }
+-- 
+2.43.0
+

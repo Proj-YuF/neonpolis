@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 00:37:22 +0000
+Subject: [PATCH 067/117] [Metrolist] Move foreign library import to common
+
+Move foreign library import into common code so both
+synchronous and asynchronous database drivers can use it.
+Adapt the existing archive readers to the suspend API.
+
+Assisted-By: Meta
+---
+ .../shared/backup/ForeignLibraryImport.kt     | 31 +++++++------------
+ 1 file changed, 12 insertions(+), 19 deletions(-)
+ rename shared/src/{nonWebMain => commonMain}/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt (96%)
+
+diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
+similarity index 96%
+rename from shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
+rename to shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
+index e75fbaf92..8af32860b 100644
+--- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/backup/ForeignLibraryImport.kt
+@@ -50,7 +50,7 @@ import kotlin.time.Instant
+ 
+ private const val FOREIGN_HISTORY_SOURCE = "FOREIGN_IMPORT"
+ 
+-fun SQLiteConnection.detectForeignLibraryFamily(): ForeignLibraryFamily? = detectFamily(foreignTableColumns())
++suspend fun SQLiteConnection.detectForeignLibraryFamily(): ForeignLibraryFamily? = detectFamily(foreignTableColumns())
+ 
+ private fun detectFamily(tables: Map<String, Set<String>>): ForeignLibraryFamily? {
+     fun has(
+@@ -84,9 +84,9 @@ private fun detectFamily(tables: Map<String, Set<String>>): ForeignLibraryFamily
+     }
+ }
+ 
+-fun SQLiteConnection.readForeignLibrary(): ForeignLibrary = readForeignLibraryOrNull() ?: throw UnsupportedForeignLibraryException()
++suspend fun SQLiteConnection.readForeignLibrary(): ForeignLibrary = readForeignLibraryOrNull() ?: throw UnsupportedForeignLibraryException()
+ 
+-internal fun SQLiteConnection.readForeignLibraryOrNull(): ForeignLibrary? {
++internal suspend fun SQLiteConnection.readForeignLibraryOrNull(): ForeignLibrary? {
+     execSQL("PRAGMA query_only = ON")
+     val tables = foreignTableColumns()
+     return when (detectFamily(tables)) {
+@@ -99,7 +99,7 @@ internal fun SQLiteConnection.readForeignLibraryOrNull(): ForeignLibrary? {
+     }
+ }
+ 
+-private fun SQLiteConnection.readInnerTune(tables: Map<String, Set<String>>): ForeignLibrary {
++private suspend fun SQLiteConnection.readInnerTune(tables: Map<String, Set<String>>): ForeignLibrary {
+     val artists = mutableMapOf<String, MutableList<ForeignArtist>>()
+     if ("song_artist_map" in tables && "artist" in tables) {
+         rows(
+@@ -269,14 +269,13 @@ private enum class ViMusicNames(
+     ),
+ }
+ 
+-private fun SQLiteConnection.readViMusic(
++private suspend fun SQLiteConnection.readViMusic(
+     n: ViMusicNames,
+     tables: Map<String, Set<String>>,
+ ): ForeignLibrary {
+     val family = if (n == ViMusicNames.KREATE) ForeignLibraryFamily.KREATE else ForeignLibraryFamily.VIMUSIC
+     val artists = mutableMapOf<String, MutableList<ForeignArtist>>()
+     if (n.songArtistMap.lowercase() in tables && n.artist.lowercase() in tables) {
+-        // The map has no position column; insertion order is the source's display order.
+         rows(
+             "SELECT m.${n.songId} AS songId, a.id AS id, a.name AS name FROM ${n.songArtistMap} m " +
+                 "JOIN ${n.artist} a ON a.id = m.${n.artistId} ORDER BY m.rowid",
+@@ -295,7 +294,6 @@ private fun SQLiteConnection.readViMusic(
+     val songs =
+         rows("SELECT * FROM ${n.song}") { row ->
+             val id = row.text("id") ?: return@rows null
+-            // RiMusic and Kreate store -1 as a dislike marker; only positive timestamps are likes.
+             val likedAt = row.long(n.likedAt)?.takeIf { it > 0 }
+             ForeignSong(
+                 id = id,
+@@ -334,7 +332,6 @@ private fun SQLiteConnection.readViMusic(
+                 browseId = browseId,
+                 songIds = members[id].orEmpty(),
+                 isEditable = editable != false,
+-                // ViMusic has no editable column and keeps every playlist, even YouTube imports, as a local copy.
+                 localCopy = editable == null,
+                 sourceLocalId = id?.toString()?.takeIf { editable == null || browseId == null },
+                 thumbnailUrl = row.text("thumbnail").remoteArtwork(),
+@@ -360,8 +357,7 @@ private fun SQLiteConnection.readViMusic(
+     )
+ }
+ 
+-private fun SQLiteConnection.readKreate3(): ForeignLibrary {
+-    // All profiles share the catalog. Only the most recently activated profile owns the imported library.
++private suspend fun SQLiteConnection.readKreate3(): ForeignLibrary {
+     val userId =
+         rows("SELECT id FROM user ORDER BY active_since DESC, last_seen DESC, id LIMIT 1") { it.text("id") }.firstOrNull()
+             ?: throw UnsupportedForeignLibraryException()
+@@ -440,7 +436,7 @@ private fun SQLiteConnection.readKreate3(): ForeignLibrary {
+             ForeignPlay(row.text("song_id").orEmpty(), row.long("created_at") ?: 0, (row.long("time_spent") ?: 0) * 1000)
+         }
+ 
+-    fun saved(
++    suspend fun saved(
+         table: String,
+         date: String,
+     ) = rows(
+@@ -470,7 +466,7 @@ private fun SQLiteConnection.readKreate3(): ForeignLibrary {
+     )
+ }
+ 
+-private fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): ForeignLibrary {
++private suspend fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): ForeignLibrary {
+     val songs =
+         rows("SELECT * FROM song") { row ->
+             val id = row.text("videoId") ?: return@rows null
+@@ -495,7 +491,6 @@ private fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): Fo
+                 explicit = row.long("isExplicit") == 1L,
+                 liked = liked,
+                 likedAt = row.long("favoriteAt").takeIf { liked },
+-                // song.totalPlayTime is a play counter, not milliseconds; history comes from playback_event instead.
+             )
+         }.filterNotNull()
+     val members = mutableMapOf<Long, MutableList<String>>()
+@@ -576,7 +571,7 @@ private fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): Fo
+     return ForeignLibrary(ForeignLibraryFamily.SIMPMUSIC, songs, localPlaylists + savedPlaylists, plays, artists, albums)
+ }
+ 
+-private fun SQLiteConnection.readPrism(): ForeignLibrary {
++private suspend fun SQLiteConnection.readPrism(): ForeignLibrary {
+     val plays =
+         rows("SELECT songId, timestamp, playedMs FROM play_events ORDER BY timestamp, id") { row ->
+             ForeignPlay(row.text("songId").orEmpty(), row.long("timestamp") ?: 0, row.long("playedMs") ?: 0)
+@@ -617,7 +612,7 @@ private fun SQLiteConnection.readPrism(): ForeignLibrary {
+     return ForeignLibrary(ForeignLibraryFamily.PRISM, songs, emptyList(), plays, emptyList(), emptyList())
+ }
+ 
+-private fun SQLiteConnection.bookmarks(
++private suspend fun SQLiteConnection.bookmarks(
+     tables: Map<String, Set<String>>,
+     table: String,
+     nameColumn: String,
+@@ -730,7 +725,6 @@ suspend fun MusicDatabase.importForeignLibrary(
+                 }
+             val existing =
+                 if (remoteId == null) {
+-                    // A name match alone cannot establish which profile owns a playlist.
+                     val legacyName = name.takeIf { library.profileId == null }
+                     val samePlaylist =
+                         ownId?.let { dao.findPlaylistEntity(it) }
+@@ -922,7 +916,6 @@ private fun Long.timestamp(): LocalDateTime = Instant.fromEpochMilliseconds(this
+ private fun ForeignPlaylist.importSourceId(library: ForeignLibrary): String? {
+     val id = sourceLocalId ?: return null
+     val family = library.family
+-    // Numeric row IDs can recur in unrelated databases.
+     val numericRowId =
+         family == ForeignLibraryFamily.VIMUSIC || family == ForeignLibraryFamily.SIMPMUSIC || family == ForeignLibraryFamily.KREATE
+     val key =
+@@ -955,7 +948,7 @@ private fun jsonStrings(text: String?): List<String?> =
+             }.getOrNull()
+         }.orEmpty()
+ 
+-private fun SQLiteConnection.foreignTableColumns(): Map<String, Set<String>> {
++private suspend fun SQLiteConnection.foreignTableColumns(): Map<String, Set<String>> {
+     val names =
+         rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") { it.text("name").orEmpty() }
+     return names.associate { name ->
+@@ -975,7 +968,7 @@ private class ForeignRow(
+     fun long(column: String): Long? = index(column)?.let(statement::getLong)
+ }
+ 
+-private fun <T> SQLiteConnection.rows(
++private suspend fun <T> SQLiteConnection.rows(
+     sql: String,
+     userId: String? = null,
+     map: (ForeignRow) -> T,
+-- 
+2.43.0
+

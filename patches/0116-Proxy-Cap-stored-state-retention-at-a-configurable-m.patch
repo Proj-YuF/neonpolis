@@ -1,0 +1,189 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:39:24 +0000
+Subject: [PATCH 116/117] [Proxy] Cap stored-state retention at a configurable
+ max
+
+All proxy state is in memory with lifetimes of minutes
+to hours, but nothing stated or enforced a maximum.
+Add PROXY_RETENTION_MAX_DAYS, default 30, as the one
+retention config value, and clamp session idle time,
+continuation handles, media entries, and rate-limit
+buckets to it. The default binds nothing today; no
+current lifetime is shortened.
+
+Assisted-By: Meta
+---
+ .../main/kotlin/com/metrolist/proxy/Main.kt   | 18 ++++++++---
+ .../main/kotlin/com/metrolist/proxy/Media.kt  |  7 +++-
+ .../kotlin/com/metrolist/proxy/RateLimit.kt   |  5 +--
+ .../kotlin/com/metrolist/proxy/Retention.kt   | 32 +++++++++++++++++++
+ .../com/metrolist/proxy/RetentionTest.kt      | 31 ++++++++++++++++++
+ 5 files changed, 86 insertions(+), 7 deletions(-)
+ create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/Retention.kt
+ create mode 100644 proxy/src/test/kotlin/com/metrolist/proxy/RetentionTest.kt
+
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+index 164cbc4b3..1afaebc85 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Main.kt
+@@ -139,12 +139,22 @@ private class RequestContext(
+ fun main() {
+     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
+     val host = System.getenv("HOST") ?: "0.0.0.0"
+-    val sessions = SessionRegistry()
+-    val handles = HandleStore()
+-    val media = MediaStore(System.getenv("PROXY_MEDIA_SECRET"))
++    val retention = RetentionConfig.fromEnv()
++    val sessions =
++        SessionRegistry(idleTtlMs = retention.clampMs(2 * 60 * 60 * 1000L))
++    val handles = HandleStore(ttlMs = retention.clampMs(30 * 60 * 1000L))
++    val media =
++        MediaStore(
++            System.getenv("PROXY_MEDIA_SECRET"),
++            retentionCapMs = retention.maxMs,
++        )
+     val lastFm = LastFmProxy.fromEnv()
+     val rateConfig = RateLimitConfig.fromEnv()
+-    val limiter = RateLimiter(rateConfig)
++    val limiter =
++        RateLimiter(
++            rateConfig,
++            idleEvictMs = retention.clampMs(RateLimiter.IDLE_EVICT_MS),
++        )
+ 
+     fun context(
+         call: ApplicationCall,
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+index 317c7889f..33506374a 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Media.kt
+@@ -51,6 +51,7 @@ class MediaStore(
+     private val budgetBytes: Long = MEDIA_BUDGET_BYTES,
+     sweepIntervalMs: Long = MEDIA_SWEEP_INTERVAL_MS,
+     private val failedGraceMs: Long = MEDIA_FAILED_GRACE_MS,
++    private val retentionCapMs: Long = Long.MAX_VALUE,
+ ) {
+     private val secretKey: ByteArray =
+         if (secret.isNullOrBlank()) {
+@@ -207,7 +208,11 @@ class MediaStore(
+         val now = System.currentTimeMillis()
+         val upstreamExpiryMs = resource.expiresAt?.toEpochMilliseconds()
+         val expiresAtMs =
+-            minOf(now + MEDIA_TOKEN_CAP_MS, upstreamExpiryMs ?: Long.MAX_VALUE)
++            minOf(
++                now + MEDIA_TOKEN_CAP_MS,
++                now + retentionCapMs,
++                upstreamExpiryMs ?: Long.MAX_VALUE,
++            )
+                 .coerceAtLeast(now + 60_000L)
+         val id = b64(ByteArray(16).also { random.nextBytes(it) })
+         val entry =
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
+index 26c7b92cd..3331d6f39 100644
+--- a/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/RateLimit.kt
+@@ -69,6 +69,7 @@ class RateLimiter(
+     private val config: RateLimitConfig = RateLimitConfig(),
+     private val nowMs: () -> Long = System::currentTimeMillis,
+     private val maxKeys: Int = 10_000,
++    private val idleEvictMs: Long = IDLE_EVICT_MS,
+ ) {
+     private class Bucket(
+         var tokens: Double,
+@@ -196,7 +197,7 @@ class RateLimiter(
+         val iterator = buckets.entries.iterator()
+         while (iterator.hasNext()) {
+             val entry = iterator.next()
+-            if (now - entry.value.updatedMs > IDLE_EVICT_MS) iterator.remove()
++            if (now - entry.value.updatedMs > idleEvictMs) iterator.remove()
+         }
+         while (buckets.size >= maxKeys) {
+             val oldest = buckets.entries.minByOrNull { it.value.updatedMs } ?: break
+@@ -204,7 +205,7 @@ class RateLimiter(
+         }
+     }
+ 
+-    private companion object {
++    companion object {
+         const val IDLE_EVICT_MS = 10 * 60_000L
+     }
+ }
+diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Retention.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Retention.kt
+new file mode 100644
+index 000000000..7dd118a71
+--- /dev/null
++++ b/proxy/src/main/kotlin/com/metrolist/proxy/Retention.kt
+@@ -0,0 +1,32 @@
++package com.metrolist.proxy
++
++/**
++ * One retention maximum for everything the proxy stores.
++ * All proxy state is in memory (sessions, continuation
++ * handles, media entries, rate-limit buckets) and every
++ * current lifetime is minutes to hours, so the default
++ * 30-day cap binds nothing today. It exists so the
++ * operator can lower the maximum in one place, and so
++ * no future store can quietly outlive the policy.
++ */
++data class RetentionConfig(
++    val maxDays: Long = DEFAULT_MAX_DAYS,
++) {
++    val maxMs: Long = maxDays * 24 * 60 * 60 * 1000L
++
++    /** The shorter of a store's own lifetime and the cap. */
++    fun clampMs(lifetimeMs: Long): Long = minOf(lifetimeMs, maxMs)
++
++    companion object {
++        const val DEFAULT_MAX_DAYS: Long = 30
++
++        fun fromEnv(env: (String) -> String? = System::getenv): RetentionConfig {
++            val days =
++                env("PROXY_RETENTION_MAX_DAYS")
++                    ?.toLongOrNull()
++                    ?.takeIf { it > 0 }
++                    ?: DEFAULT_MAX_DAYS
++            return RetentionConfig(maxDays = days)
++        }
++    }
++}
+diff --git a/proxy/src/test/kotlin/com/metrolist/proxy/RetentionTest.kt b/proxy/src/test/kotlin/com/metrolist/proxy/RetentionTest.kt
+new file mode 100644
+index 000000000..7ba2ce1dd
+--- /dev/null
++++ b/proxy/src/test/kotlin/com/metrolist/proxy/RetentionTest.kt
+@@ -0,0 +1,31 @@
++package com.metrolist.proxy
++
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++class RetentionTest {
++    @Test
++    fun defaultCapIsThirtyDays() {
++        val config = RetentionConfig.fromEnv { null }
++        assertEquals(30L, config.maxDays)
++        // Current lifetimes are minutes to hours; the
++        // default cap must not shorten any of them.
++        assertEquals(2 * 60 * 60 * 1000L, config.clampMs(2 * 60 * 60 * 1000L))
++    }
++
++    @Test
++    fun configuredCapClampsLongerLifetimes() {
++        val config = RetentionConfig.fromEnv { name ->
++            if (name == "PROXY_RETENTION_MAX_DAYS") "1" else null
++        }
++        assertEquals(24 * 60 * 60 * 1000L, config.clampMs(7 * 24 * 60 * 60 * 1000L))
++    }
++
++    @Test
++    fun invalidCapFallsBackToDefault() {
++        for (value in listOf("0", "-3", "soon", "")) {
++            val config = RetentionConfig.fromEnv { value }
++            assertEquals(30L, config.maxDays)
++        }
++    }
++}
+-- 
+2.43.0
+

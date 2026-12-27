@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:15:17 +0000
+Subject: [PATCH 104/117] [Metrolist] Log home load failures with their
+ exception
+
+Home showed its error state with no exception anywhere
+in the console: homeRequestResult logged "completed" in
+a finally block on failure too, and the loadHomeData
+catch converted the exception to a UI error without
+logging it. A failing home load was undiagnosable from
+outside.
+
+homeRequestResult now logs the request name and the
+exception before returning the failure, and loadHomeData
+logs the exception it converts to the error state.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt     | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+index f8765df05..f5277d670 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+@@ -241,6 +241,7 @@ internal suspend fun <T> homeRequestResult(
+         } catch (error: CancellationException) {
+             throw error
+         } catch (error: Exception) {
++            Logger.e(HOME_LOG_TAG, "$requestName failed", error)
+             Result.failure(error)
+         } finally {
+             Logger.d(HOME_LOG_TAG, "$requestName completed elapsedMs=${startedAt.elapsedNow().inWholeMilliseconds}")
+@@ -1141,6 +1142,7 @@ class HomeViewModel(
+                             )
+                         }
+                     } catch (e: Exception) {
++                        Logger.e(HOME_LOG_TAG, "home load failed", e)
+                         val errorMessage = e.toYouTubeRequestError()
+                         quickPicksRebuildMutex.withLock {
+                             if (generation != contentLoadGeneration ||
+-- 
+2.43.0
+

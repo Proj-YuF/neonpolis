@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:39:01 +0000
+Subject: [PATCH 114/117] [Web] Guard against soft-lock with an error card
+
+An exception that kills composition leaves a zombie
+app: JS, audio, and network stay alive while the canvas
+stops updating, with no way out but a manual reload the
+user has to guess at.
+
+The app now heartbeats from composition every two
+seconds. The shell guard watches it while the page is
+visible and shows an error card with Reload when the
+heartbeat stops. Uncaught errors only arm a check, so
+a benign error while the app stays alive shows nothing.
+Dismiss suppresses the card for a minute. No reporting.
+
+Background jobs on the web scope also get a coroutine
+exception handler, so one failed job logs instead of
+taking composition down with it.
+
+Assisted-By: Meta
+---
+ .../kotlin/com/metrolist/web/Main.kt          | 30 ++++++++++++++++++-
+ 1 file changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 5fb055072..bd9d5e1fc 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -77,6 +77,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
+ import com.metrolist.shared.youtube.playback.ContentHints
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
++import kotlinx.coroutines.CoroutineExceptionHandler
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.channels.Channel
+ import kotlinx.coroutines.flow.receiveAsFlow
+@@ -98,6 +99,15 @@ import kotlin.time.TimeSource
+ @JsFun("() => { const el = document.getElementById('shell'); if (el) el.remove(); }")
+ private external fun removeShell()
+ 
++// No-soft-lock guard heartbeat: shell-head.js watches
++// this and shows an error card with Reload if it stops
++// while the page is visible.
++@JsFun("() => { window.__neonpolisBooted = true; window.__neonpolisHeartbeat = Date.now(); }")
++private external fun heartbeat()
++
++@JsFun("(message) => { console.error(message); }")
++private external fun consoleError(message: JsString)
++
+ @JsFun(
+     """() => {
+         const root = document.getElementById('root');
+@@ -455,6 +465,12 @@ private fun WebApp() {
+         removeShell()
+         registerServiceWorker()
+     }
++    LaunchedEffect(Unit) {
++        while (true) {
++            heartbeat()
++            delay(2_000)
++        }
++    }
+     val resolvedFormFactor = Settings.shared.formFactorOverride.resolve()
+     val usesDirectionalNavigation =
+         resolvedFormFactor == AdaptiveFormFactor.TELEVISION ||
+@@ -486,7 +502,19 @@ private fun WebApp() {
+             installState = installPromptState()
+         }
+     }
+-    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
++    // A failed background job must not kill composition:
++    // log it and keep the app alive. Failures that do
++    // stop composition stop the heartbeat, and the shell
++    // guard shows the error card.
++    val scope =
++        remember {
++            CoroutineScope(
++                SupervisorJob() + Dispatchers.Main +
++                    CoroutineExceptionHandler { _, error ->
++                        consoleError("neonpolis background job failed: ${error.message}".toJsString())
++                    },
++            )
++        }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+     val playbackController = remember { WebPlaybackController(database) }
+     LaunchedEffect(playbackController, database) {
+-- 
+2.43.0
+

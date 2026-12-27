@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:41:09 +0000
+Subject: [PATCH 095/117] [Shell] Check for updates via version.txt build hash
+
+Deploy stamps one build hash into version.txt, the shell,
+and the service worker. The shell fetches version.txt past
+every cache on load, every 15 minutes, and when the tab
+becomes visible. A mismatch updates the service worker and
+surfaces the existing prompt, which applies on restart and
+never interrupts playback. Per-build cache names give an
+accepted update clean caches; artwork survives.
+
+
+Assisted-By: Meta
+---
+ webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 5fb055072..67ed2f2c3 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -231,6 +231,9 @@ private external fun installPromptState(): Int
+         if (!prompt) return;
+         window.__metrolistInstallPrompt = null;
+         prompt.prompt();
++        const worker = window.__metrolistSwWaiting;
++        if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
++        else window.location.reload();
+     }""",
+ )
+ private external fun promptInstall()
+-- 
+2.43.0
+

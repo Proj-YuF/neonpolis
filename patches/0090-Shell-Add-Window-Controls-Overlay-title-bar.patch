@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 09:05:46 +0000
+Subject: [PATCH 090/117] [Shell] Add Window Controls Overlay title bar
+
+Opt in via display_override, drag strip with
+app-region only, no-drag holes for Compose
+title-bar controls, geometry bridge into caption
+insets.
+
+Assisted-By: Meta
+---
+ .../metrolist/desktop/ui/components/TopBar.kt | 28 +++++++++++++++++--
+ .../desktop/utils/DesktopUiPlatform.kt        |  4 +++
+ .../desktop/utils/DesktopUtilsShim.kt         | 11 ++++++++
+ 3 files changed, 40 insertions(+), 3 deletions(-)
+
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+index 71b087d64..e1f023c31 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/TopBar.kt
+@@ -43,6 +43,9 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.widthIn
++import androidx.compose.ui.layout.boundsInWindow
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+@@ -81,6 +84,7 @@ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.SideEffect
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.rememberUpdatedState
+@@ -141,6 +145,7 @@ import com.metrolist.desktop.storage.downloadQueueSummary
+ import com.metrolist.desktop.ui.layouts.AccountMenu
+ import com.metrolist.desktop.ui.layouts.LayoutUtils
+ import com.metrolist.desktop.utils.WindowDragHandle
++import com.metrolist.desktop.utils.reportTitleBarNoDragRects
+ import com.metrolist.desktop.window.DesktopWindowScope
+ import com.metrolist.desktop.window.asComposeWindowScope
+ import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
+@@ -720,6 +725,23 @@ private fun TitleBarLayout(
+     startSpacing: Dp = 0.dp,
+ ) {
+     val captionInsets = LocalCaptionBarInsets.current
++    // Interactive title-bar groups punch no-drag holes in the
++    // Window Controls Overlay drag strip on web; no-op on desktop.
++    val density = LocalDensity.current.density
++    val noDragRects = remember { mutableStateOf(mapOf<String, String>()) }
++    SideEffect {
++        reportTitleBarNoDragRects(noDragRects.value.values.joinToString(";"))
++    }
++    fun Modifier.noDragHole(key: String): Modifier =
++        onGloballyPositioned { coordinates ->
++            val bounds = coordinates.boundsInWindow()
++            val rect =
++                listOf(bounds.left, bounds.top, bounds.width, bounds.height)
++                    .joinToString(",") { (it / density).toString() }
++            if (noDragRects.value[key] != rect) {
++                noDragRects.value = noDragRects.value + (key to rect)
++            }
++        }
+     val trafficLightInset =
+         if (OsUtil.isMac && !Settings.shared.enableSystemWindowFrame && !UiState.isNativeFullscreen) 78.dp else 0.dp
+     // The title bar draws its own background, so provide the content color a Material surface would.
+@@ -729,16 +751,16 @@ private fun TitleBarLayout(
+                 listOf(
+                     {
+                         Row(
+-                            modifier = Modifier.fillMaxHeight(),
++                            modifier = Modifier.fillMaxHeight().noDragHole("start"),
+                             horizontalArrangement = Arrangement.spacedBy(startSpacing),
+                             verticalAlignment = Alignment.CenterVertically,
+                             content = start,
+                         )
+                     },
+-                    { Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { center() } },
++                    { Box(Modifier.fillMaxHeight().noDragHole("center"), contentAlignment = Alignment.Center) { center() } },
+                     {
+                         Row(
+-                            modifier = Modifier.fillMaxHeight(),
++                            modifier = Modifier.fillMaxHeight().noDragHole("end"),
+                             verticalAlignment = Alignment.CenterVertically,
+                             content = end,
+                         )
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
+index 6373350c2..f7c0a12e5 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/utils/DesktopUiPlatform.kt
+@@ -16,6 +16,10 @@ import java.util.Locale
+ // boundary so the same UI files compile for web with
+ // shim implementations of these signatures.
+ 
++// Window Controls Overlay no-drag holes are a web shell
++// concern; desktop window dragging is native.
++internal fun reportTitleBarNoDragRects(rectsCsv: String) = Unit
++
+ internal fun resizePointerIcon(): PointerIcon =
+     PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))
+ 
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
+index bfd99c7cd..cf6a55e04 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/desktop/utils/DesktopUtilsShim.kt
+@@ -161,6 +161,17 @@ internal suspend fun storeDesktopCollectionCover(
+ 
+ internal fun resizePointerIcon(): PointerIcon = PointerIcon.Default
+ 
++@JsFun(
++    "(csv) => { if (!window.__setTitlebarNoDragRects) return; " +
++        "const rects = csv ? csv.split(';').map((r) => { const p = r.split(',').map(Number); " +
++        "return { x: p[0], y: p[1], width: p[2], height: p[3] }; }) : []; " +
++        "window.__setTitlebarNoDragRects(rects); }",
++)
++private external fun jsSetTitlebarNoDragRects(csv: JsString)
++
++internal fun reportTitleBarNoDragRects(rectsCsv: String) =
++    jsSetTitlebarNoDragRects(rectsCsv.toJsString())
++
+ @JsFun(
+     "(epochMs) => new Intl.DateTimeFormat(undefined, " +
+         "{ dateStyle: 'short', timeStyle: 'short' }).format(new Date(epochMs))",
+-- 
+2.43.0
+

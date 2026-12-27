@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:03:35 +0000
+Subject: [PATCH 098/117] [Brand] Rebrand shell and domains to neonpolis
+
+The downstream client cannot carry the Metrolist name
+in its branding or URLs. It is neonpolis now: the app
+name, every locale string that names the app, the
+shell title, description, and loading text, the PWA
+manifest name and description, and the bundle file
+name, now neonpolis.js. The logos are unchanged.
+
+Package names, storage keys, database names, and other
+internal identifiers keep their names, so existing
+installs keep their data and the update path keeps
+working. Upstream attribution stays where it is
+factual: the About repository and licence links, the
+translation credits, and the faraday registry source.
+The lyrics user agent names neonpolis.
+
+Deploy-side names move with it in the patch repo: the
+canonical domain, Pages project, and API hostname take
+neonpolis names, and the pre-rebrand hostnames redirect
+to the canonical domain. Those hosts must exist before
+the next deploy; nothing here deploys.
+
+Assisted-By: Meta
+
+---
+ .../com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt    | 2 +-
+ webApp/build.gradle.kts                                         | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
+index 4e406d2d5..68768536f 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LimusicLyricsProvider.kt
+@@ -22,7 +22,7 @@ internal class LimusicLyricsProvider(
+             httpClient
+                 .prepareGet("https://lyrics.limusic.app/v1/lyrics/$videoId") {
+                     expectMissingLyrics()
+-                    header("User-Agent", "Metrolist (https://github.com/MetrolistGroup/Metrolist)")
++                    header("User-Agent", "neonpolis")
+                 }.readLyricsText() ?: return null
+         return limusicToMlx(body, videoId, title, artist, isVideoContext)
+     }
+diff --git a/webApp/build.gradle.kts b/webApp/build.gradle.kts
+index 30bbdb04f..abe6c6d4a 100644
+--- a/webApp/build.gradle.kts
++++ b/webApp/build.gradle.kts
+@@ -25,7 +25,7 @@ kotlin {
+     wasmJs {
+         browser {
+             commonWebpackConfig {
+-                outputFileName = "metrolist.js"
++                outputFileName = "neonpolis.js"
+             }
+         }
+         binaries.executable()
+-- 
+2.43.0
+

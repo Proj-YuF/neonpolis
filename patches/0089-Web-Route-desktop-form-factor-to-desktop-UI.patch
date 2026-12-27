@@ -1,0 +1,592 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ParasailNumerous <305966967+ParasailNumerous@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 09:05:46 +0000
+Subject: [PATCH 089/117] [Web] Route desktop form factor to desktop UI
+
+DESKTOP form factor renders the cross-linked
+desktop root, other form factors keep MobileApp.
+PlayerState binds to the web playback controller
+and database in Main.
+
+Assisted-By: Meta
+---
+ .../desktop/storage/SongCacheManager.kt       |   4 +-
+ .../com/metrolist/desktop/ui/DesktopRoot.kt   | 250 ++++++++++++++++++
+ .../kotlin/com/metrolist/web/Main.kt          | 121 +++++----
+ .../metrolist/web/WindowControlsOverlay.kt    |  62 +++++
+ 4 files changed, 385 insertions(+), 52 deletions(-)
+ create mode 100644 desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
+ create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
+
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
+index b3f4e3090..6ea1f987c 100644
+--- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/SongCacheManager.kt
+@@ -27,7 +27,7 @@ import com.metrolist.shared.playback.ffmpeg.CapturedPlaybackStream
+ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
+ import com.metrolist.shared.playback.playbackAudioQuality
+ import com.metrolist.shared.settings.Settings
+-import com.metrolist.shared.state.GlobalYouTube
++import com.metrolist.shared.state.GlobalInnerTube
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+ import com.metrolist.shared.storage.audioCacheBudget
+ import com.metrolist.shared.utils.PortableMode
+@@ -515,7 +515,7 @@ object SongCacheManager {
+     internal fun mixCapture(songId: String) =
+         getSessionPreCachedResource(
+             songId,
+-            sessionFingerprint = GlobalYouTube.innerTube.sessionSnapshot().playbackSessionIdentityFingerprint(),
++            sessionFingerprint = GlobalInnerTube.instance.sessionSnapshot().playbackSessionIdentityFingerprint(),
+         )
+ 
+     fun getSessionPreCachedResource(
+diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
+new file mode 100644
+index 000000000..c864af369
+--- /dev/null
++++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/DesktopRoot.kt
+@@ -0,0 +1,250 @@
++package com.metrolist.desktop.ui
++
++import androidx.compose.animation.core.MutableTransitionState
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Snackbar
++import androidx.compose.material3.Surface
++import androidx.compose.foundation.layout.BoxScope
++import androidx.compose.ui.Alignment
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.key
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalClipboard
++import com.metrolist.desktop.state.app.AppState
++import com.metrolist.desktop.state.app.UiState
++import com.metrolist.desktop.state.app.DesktopNavigation
++import com.metrolist.desktop.state.content.LibraryState
++import com.metrolist.desktop.state.playback.PlayerState
++import com.metrolist.desktop.ui.components.FullscreenPlayerView
++import com.metrolist.desktop.ui.components.DesktopPlayerVisibility
++import com.metrolist.desktop.ui.components.TokenLoginDialog
++import com.metrolist.desktop.ui.components.UpdateArtworkTheme
++import com.metrolist.desktop.ui.layouts.ExpressLayout
++import com.metrolist.desktop.ui.layouts.FocusedLayout
++import com.metrolist.desktop.ui.screens.DesktopOnboarding
++import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
++import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
++import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
++import com.metrolist.desktop.ui.theme.MetrolistTheme
++import com.metrolist.desktop.window.DesktopWindowScope
++import com.metrolist.shared.settings.AppLayout
++import com.metrolist.shared.settings.Settings
++import com.metrolist.shared.settings.defaultOpenTabRoot
++import com.metrolist.shared.settings.defaultOpenTabScreen
++import com.metrolist.shared.settings.desktopDefaultOpenTab
++import com.metrolist.shared.ui.YouTubeSyncSnackbar
++import com.metrolist.shared.ui.components.LoadingScreen
++import com.metrolist.shared.ui.components.LocalDownloadedSongIds
++import com.metrolist.shared.ui.components.PlaylistSaveFeedback
++import com.metrolist.shared.ui.components.PlaylistSnackbarHost
++import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
++import com.metrolist.shared.ui.navigation.LocalNavigator
++import com.metrolist.shared.ui.navigation.NavigationContentProvider
++import com.metrolist.shared.ui.navigation.Navigator
++import com.metrolist.shared.ui.navigation.Screen
++import com.metrolist.shared.ui.navigation.rememberNavigationState
++import com.metrolist.shared.ui.playback.KeyboardShortcutLayer
++import com.metrolist.shared.ui.playback.LocalPlaybackController
++import com.metrolist.shared.ui.playback.PlaybackController
++import com.metrolist.shared.ui.screens.SupportPrompt
++import com.metrolist.shared.ui.components.PopupVisibility
++
++// Desktop form factor root, mirrors the desktop
++// window content without window or tray.
++@Composable
++fun DesktopWindowScope.DesktopRoot(
++    playbackController: PlaybackController,
++    toggleFullscreen: () -> Unit,
++    deepLinks: kotlinx.coroutines.flow.Flow<String> =
++        kotlinx.coroutines.flow.emptyFlow(),
++    onRouteFragmentChanged: (String, Boolean) -> Unit = { _, _ -> },
++) {
++    val clipboard = LocalClipboard.current
++    DisposableEffect(clipboard) {
++        AppState.bindClipboard(clipboard)
++        onDispose { AppState.unbindClipboard(clipboard) }
++    }
++    val startRoute =
++        remember {
++            when (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab())) {
++                "SEARCH" -> Screen.Search
++                "LIBRARY" -> Screen.Library
++                else -> Screen.Home
++            }
++        }
++    val topLevelRoutes =
++        remember {
++            setOf(
++                Screen.Home,
++                Screen.Search,
++                Screen.Library,
++                Screen.History,
++                Screen.Statistics,
++                Screen.ListenTogether,
++            )
++        }
++    val navigationState =
++        rememberNavigationState(
++            startRoute,
++            topLevelRoutes,
++            initialDestination = remember { defaultOpenTabScreen(Settings.shared.desktopDefaultOpenTab()) },
++        )
++    val navigator = remember(navigationState) { Navigator(navigationState) }
++    DisposableEffect(navigator) {
++        DesktopNavigation.bind(navigator)
++        onDispose { DesktopNavigation.unbind(navigator) }
++    }
++    LaunchedEffect(deepLinks) {
++        deepLinks.collect { callback ->
++            val path = callback.removePrefix("metrolist://").substringBefore('?').trim('/')
++            when {
++                path == "home" -> navigator.navigateToRoot(Screen.Home)
++                path == "search" -> navigator.navigateToRoot(Screen.Search)
++                path == "library" -> navigator.navigateToRoot(Screen.Library)
++                path == "player" -> PlayerState.enterExpanded()
++                path == "watch" -> {
++                    val videoId =
++                        callback.substringAfter("v=", "").substringBefore('&')
++                            .takeIf(String::isNotBlank)
++                    if (videoId != null) PlayerState.playFromId(videoId)
++                }
++            }
++        }
++    }
++    LaunchedEffect(navigator.state.currentRoute, PlayerState.isExpanded) {
++        val fragment =
++            if (PlayerState.isExpanded) {
++                "player"
++            } else {
++                when (navigator.state.currentRoute) {
++                    Screen.Search -> "search"
++                    Screen.Library -> "library"
++                    else -> "home"
++                }
++            }
++        onRouteFragmentChanged(
++            fragment,
++            !PlayerState.isExpanded &&
++                navigator.state.currentRoute == navigator.state.topLevelRoute,
++        )
++    }
++    val downloadStates = LibraryState.downloadStates
++    val downloadedSongIds =
++        remember(downloadStates) {
++            downloadStates.filterValues { it == com.metrolist.desktop.storage.DownloadState.DOWNLOADED }.keys
++        }
++    NavigationContentProvider(
++        LocalNavigator provides navigator,
++        LocalNavigationContainerState provides navigator.state.containers,
++        LocalPlaybackController provides playbackController,
++        LocalDownloadedSongIds provides downloadedSongIds,
++    ) {
++        KeyboardShortcutLayer(
++            controller = playbackController,
++            onSearch = { UiState.showFloatingSearch = !UiState.showFloatingSearch },
++            onToggleExpanded = { PlayerState.toggleExpandedMode() },
++            onToggleFullscreen = toggleFullscreen,
++        ) {
++            DesktopRootContent(toggleFullscreen)
++        }
++    }
++}
++
++@Composable
++private fun DesktopWindowScope.DesktopRootContent(toggleFullscreen: () -> Unit) {
++    MetrolistTheme {
++        val colorScheme = MaterialTheme.colorScheme
++        var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
++        if (!onboardingComplete) {
++            DesktopOnboarding { _, openLogin ->
++                Settings.shared.desktopOnboardingComplete = true
++                if (openLogin) {
++                    UiState.showSignIn = true
++                    UiState.showSwitchChannel = false
++                }
++                onboardingComplete = true
++            }
++            return@MetrolistTheme
++        }
++        UpdateArtworkTheme()
++        SupportPrompt()
++        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
++        val playerVisibility = remember { MutableTransitionState(isExpandedPlayerVisible) }
++        playerVisibility.targetState = isExpandedPlayerVisible
++        var settingsFullyVisible by remember { mutableStateOf(false) }
++        Box(
++            Modifier
++                .fillMaxSize()
++                .background(colorScheme.background),
++        ) {
++            if (UiState.showIntegrationsSettings) {
++                IntegrationsOverlay(colorScheme)
++            }
++            PopupVisibility(visible = UiState.showLogViewer) {
++                ApplicationLogsDialog(onDismiss = { UiState.showLogViewer = false })
++            }
++            PopupVisibility(visible = UiState.showTokenLogin) {
++                TokenLoginDialog(
++                    onDismiss = { UiState.showTokenLogin = false },
++                    onSaved = {
++                        UiState.showTokenLogin = false
++                        UiState.appRefreshKey++
++                    },
++                )
++            }
++            key(UiState.appRefreshKey) {
++                when (Settings.shared.appLayout) {
++                    AppLayout.COMFORTABLE,
++                    AppLayout.EXPRESS,
++                    -> ExpressLayout({}, toggleFullscreen) { requestFocus() }
++
++                    AppLayout.DYNAMIC,
++                    AppLayout.FOCUSED,
++                    -> FocusedLayout({}, toggleFullscreen) { requestFocus() }
++                }
++            }
++            DesktopPlayerVisibility(visible = isExpandedPlayerVisible, visibleState = playerVisibility) {
++                FullscreenPlayerView(
++                    seedColor = UiState.seedColor,
++                    toggleFullscreen = toggleFullscreen,
++                    onBackgroundFocusChanged = {},
++                )
++            }
++            if (UiState.isRefreshingApp) {
++                Surface(
++                    modifier = Modifier.fillMaxSize(),
++                    color = colorScheme.surface.copy(alpha = 0.94f),
++                ) {
++                    LoadingScreen()
++                }
++            }
++            PopupVisibility(visible = UiState.showSettings, onFullyVisible = { settingsFullyVisible = it }) {
++                SettingsOverlay(colorScheme)
++            }
++            YouTubeSyncSnackbar(AppState.snackbarHostState)
++            PlaylistSaveFeedback(AppState.snackbarHostState)
++            PlaylistSnackbarHost(
++                AppState.snackbarHostState,
++                modifier = Modifier.align(Alignment.BottomCenter),
++            ) { data ->
++                Snackbar(
++                    snackbarData = data,
++                    containerColor = colorScheme.inverseSurface,
++                    contentColor = colorScheme.inverseOnSurface,
++                    actionColor = colorScheme.inversePrimary,
++                    actionContentColor = colorScheme.inversePrimary,
++                    dismissActionContentColor = colorScheme.inverseOnSurface,
++                )
++            }
++        }
++    }
++}
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+index 4d15a3b7f..777ae9c54 100644
+--- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
+@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.window.ComposeViewport
+ import com.github.terrakok.navigation3.browser.HierarchicalBrowserNavigation
+-import com.github.terrakok.navigation3.browser.buildBrowserHistoryFragment
+ import coil3.BitmapImage
+ import coil3.ImageLoader
+ import coil3.PlatformContext
+@@ -58,12 +57,19 @@ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.SongMetadataState
+ import com.metrolist.shared.state.contentCountryCodes
++import com.metrolist.desktop.state.playback.PlayerState
++import com.metrolist.desktop.ui.DesktopRoot
++import com.metrolist.desktop.window.WebDesktopWindowScope
+ import com.metrolist.shared.ui.mobile.MobileApp
+ import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
+ import com.metrolist.shared.ui.navigation.resolve
+ import com.metrolist.shared.ui.settings.SettingsChoice
++import com.metrolist.shared.ui.settings.SettingsPageId
+ import com.metrolist.shared.ui.theme.ThemeColorExtractor
+ import com.metrolist.shared.ui.theme.getGradientColors
++import com.metrolist.shared.utils.ArtworkSizingInterceptor
++import com.metrolist.shared.web.applyPendingWebRestore
++import com.metrolist.shared.web.discardWebRestoreRollback
+ import com.metrolist.shared.utils.artworkColors
+ import com.metrolist.shared.viewmodels.PlayerArtworkColors
+ import com.metrolist.shared.viewmodels.PlayerPlatformServices
+@@ -352,11 +358,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+ @OptIn(ExperimentalCoilApi::class)
+ private fun configureImageLoader() {
+     SingletonImageLoader.setSafe { context: PlatformContext ->
+-        ImageLoader
+-            .Builder(context)
+-            .components {
+-                add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
+-            }.build()
++        lateinit var loader: ImageLoader
++        loader =
++            ImageLoader
++                .Builder(context)
++                .components {
++                    add(ArtworkSizingInterceptor { loader })
++                    add(
++                        KtorNetworkFetcherFactory(
++                            httpClient = {
++                                io.ktor.client.HttpClient {
++                                    install(
++                                        io.ktor.client.plugins.api.createClientPlugin("StripCacheControl") {
++                                            onRequest { request, _ ->
++                                                request.headers.remove(io.ktor.http.HttpHeaders.CacheControl)
++                                            }
++                                        },
++                                    )
++                                }
++                            },
++                            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
++                        ),
++                    )
++                }.build()
++        loader
+     }
+ }
+ 
+@@ -414,15 +439,11 @@ fun main() {
+     startBrowserNetworkMonitor()
+     configureImageLoader()
+     startWebKoin()
+-    ComposeViewport(viewportContainerId = "root") {
+-        WebApp()
+     applyPendingWebRestore {
+         ComposeViewport(
+             viewportContainerId = "root",
+             configure = { enableBrowserWindowInsets = true },
+         ) {
+-    applyPendingWebRestore {
+-        ComposeViewport(viewportContainerId = "root") {
+             WebApp()
+         }
+     }
+@@ -453,26 +474,6 @@ private fun WebApp() {
+             }
+         }
+     }
+-    var updateReady by remember { mutableStateOf(false) }
+-    val resolvedFormFactor = Settings.shared.formFactorOverride.resolve()
+-    val usesDirectionalNavigation =
+-        resolvedFormFactor == AdaptiveFormFactor.TELEVISION ||
+-            resolvedFormFactor == AdaptiveFormFactor.AUTOMOTIVE
+-    LaunchedEffect(usesDirectionalNavigation) {
+-        setDirectionalCanvasRefocus(usesDirectionalNavigation)
+-        if (usesDirectionalNavigation) {
+-            // The canvas exists from the first frame, but
+-            // the boot focus sync can blur it back to the
+-            // body after the first focus lands, so keep
+-            // refocusing while focus is outside the app
+-            // for the first seconds instead of stopping at
+-            // the first success.
+-            repeat(50) {
+-                focusComposeCanvas()
+-                delay(100)
+-            }
+-        }
+-    }
+     var updateState by remember { mutableStateOf(readWebUpdateState()) }
+     var installState by remember { mutableStateOf(0) }
+     var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+@@ -488,6 +489,9 @@ private fun WebApp() {
+     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+     val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
+     val playbackController = remember { WebPlaybackController(database) }
++    LaunchedEffect(playbackController, database) {
++        PlayerState.bind(playbackController, database)
++    }
+     LaunchedEffect(database) {
+         SongLikeState.recoverDatabaseLikes(database)
+         launch {
+@@ -498,12 +502,21 @@ private fun WebApp() {
+             }
+         }
+         SongMetadataState.bind(database, scope)
++        launch {
++            try {
++                BlockedContent.refreshAiSlopBlocklist()
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Throwable) {
++                // An unavailable blocklist must not cancel the composition.
++            }
++        }
+         // File, index, and database row can disagree after
+         // eviction or a download from before records existed.
+-        val _ = runCatching { reconcileDownloads(database) }
++        val _ = runCatching<Unit> { reconcileDownloads(database) }
+         // The database opened, so a restore rollback copy from
+         // the previous load is no longer needed.
+-        val _ = runCatching { discardWebRestoreRollback() }
++        val _ = runCatching<Unit> { discardWebRestoreRollback() }
+     }
+     val listenTogetherManager = remember(playbackController) {
+         val monotonicOrigin = TimeSource.Monotonic.markNow()
+@@ -589,7 +602,23 @@ private fun WebApp() {
+             applyHash(initialHash)
+         }
+     }
+-    MobileApp(
++    if (resolvedFormFactor == AdaptiveFormFactor.DESKTOP) {
++        val desktopScope = remember { WebDesktopWindowScope() }
++        WindowControlsOverlayInsets {
++        with(desktopScope) {
++            DesktopRoot(
++                playbackController = playbackController,
++                toggleFullscreen = { toggleBrowserFullscreen() },
++                deepLinks = remember(deepLinks) { deepLinks.receiveAsFlow() },
++                onRouteFragmentChanged = { fragment, isRoot ->
++                    routeFragment.value = fragment
++                    atRootDestination.value = isRoot
++                    replaceFragment(fragment.toJsString(), isRoot)
++                },
++            )
++        }
++        }
++    } else MobileApp(
+         database = database,
+         playbackController = playbackController,
+         listenTogetherManager = listenTogetherManager,
+@@ -612,7 +641,7 @@ private fun WebApp() {
+         },
+         rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
+         touchExplorationEnabled = false,
+-        resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
++        resolveAndPlayVideo = { playbackController.resolveAndPlayVideo(it) },
+         systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
+         systemLanguage = languageTag.substringBefore('-'),
+         contentLanguageChoices = languageChoices,
+@@ -628,20 +657,8 @@ private fun WebApp() {
+             }.getOrDefault(emptyList())
+             downloadSongs(database, songs)
+         },
+-        onRemovePlaylistDownloads = { _, ids -> removeDownloads(ids) },
+-        oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
+-        onRouteFragmentChanged = { fragment ->
+-            routeFragment.value = fragment
+-            replaceFragment(fragment.toJsString())
+-        },
+-        iosSettingsPageContent = { _, _ -> },
+         onRemovePlaylistDownloads = { _, ids -> removeDownloads(database, ids) },
+         oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
+-        onRouteFragmentChanged = { fragment ->
+-        topBarActions = {
+-            WebDownloadIndicator { song ->
+-                scope.launch { downloadSongs(database, listOf(song)) }
+-            }
+         topBarActions = { onOpenDownloads ->
+             WebDownloadIndicator(onOpenDownloads)
+         },
+@@ -674,10 +691,6 @@ private fun WebApp() {
+         iosSettingsPageContent = { page, onDownloads ->
+             when (page) {
+                 SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
+-        iosSettingsPageContent = { page, onDownloads ->
+-            when (page) {
+-                SettingsPageId.STORAGE -> WebStorageSettingsPage(onDownloads)
+-                SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage()
+                 SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage(database)
+                 else -> {}
+             }
+@@ -697,3 +710,11 @@ private fun WebApp() {
+     )
+     }
+ }
++
++@JsFun(
++    "() => { if (document.fullscreenElement) { document.exitFullscreen(); } " +
++        "else { const el = document.getElementById('root') || document.documentElement; " +
++        "const request = el.requestFullscreen || el.webkitRequestFullscreen; " +
++        "if (request) { const p = request.call(el); if (p && p.catch) p.catch(() => {}); } } }",
++)
++private external fun toggleBrowserFullscreen()
+diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
+new file mode 100644
+index 000000000..1a8a44c4b
+--- /dev/null
++++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WindowControlsOverlay.kt
+@@ -0,0 +1,62 @@
++@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
++
++package com.metrolist.web
++
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.unit.dp
++import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
++import androidx.compose.runtime.CompositionLocalProvider
++import kotlin.js.JsString
++
++@JsFun(
++    "() => { const a = window.__titlebarArea; " +
++        "return a && a.visible ? [a.x, a.y, a.width, a.height, window.innerWidth].join(',') : ''; }",
++)
++private external fun titlebarAreaCsv(): JsString
++
++@JsFun(
++    "(callback) => { const handler = () => callback(); " +
++        "window.addEventListener('titlebarareachange', handler); " +
++        "window.__titlebarAreaHandler = handler; }",
++)
++private external fun onTitlebarAreaChange(callback: () -> Unit)
++
++@JsFun(
++    "() => { if (window.__titlebarAreaHandler) " +
++        "window.removeEventListener('titlebarareachange', window.__titlebarAreaHandler); }",
++)
++private external fun offTitlebarAreaChange()
++
++// Window Controls Overlay geometry into caption
++// insets, so the desktop title bar leaves room for
++// the browser window controls.
++@Composable
++fun WindowControlsOverlayInsets(content: @Composable () -> Unit) {
++    var area by remember { mutableStateOf(titlebarAreaCsv().toString()) }
++    DisposableEffect(Unit) {
++        onTitlebarAreaChange { area = titlebarAreaCsv().toString() }
++        onDispose { offTitlebarAreaChange() }
++    }
++    val parts = area.split(',').mapNotNull { it.toDoubleOrNull() }
++    val insets =
++        if (parts.size == 5) {
++            val right = (parts[4] - (parts[0] + parts[2])).coerceAtLeast(0.0)
++            WindowInsets(
++                left = parts[0].dp,
++                top = parts[1].dp,
++                right = right.dp,
++                bottom = 0.dp,
++            )
++        } else {
++            WindowInsets(0.dp)
++        }
++    CompositionLocalProvider(LocalCaptionBarInsets provides insets) {
++        content()
++    }
++}
+-- 
+2.43.0
+
