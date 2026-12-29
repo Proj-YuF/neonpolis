@@ -31,10 +31,10 @@ Assisted-By: Meta
  2 files changed, 24 insertions(+), 11 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index d85c1bcd7..696a99f72 100644
+index bb98e2cbb..fc5d59325 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -538,10 +538,16 @@ fun MobileApp(
+@@ -541,10 +541,16 @@ fun MobileApp(
              if (isEmpty()) add(MobileRoute.EasterEgg)
          }
      val defaultTab =
@@ -55,7 +55,7 @@ index d85c1bcd7..696a99f72 100644
          }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
      val selectedTabState = remember { mutableStateOf(defaultTab) }
      var selectedTab by selectedTabState
-@@ -551,7 +557,9 @@ fun MobileApp(
+@@ -554,7 +560,9 @@ fun MobileApp(
              mutableStateListOf<MobileRouteEntry>().apply {
                  if (initialSettingsPage != null) {
                      add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))
@@ -67,10 +67,10 @@ index d85c1bcd7..696a99f72 100644
                  }
              }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index cf53c0e11..bda204967 100644
+index f76e73164..58374203b 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -386,13 +386,16 @@ private fun WebApp() {
+@@ -387,13 +387,16 @@ private fun WebApp() {
      // reports its current route fragment; the binding writes
      // it on back-stack changes and replaceFragment covers
      // tab switches, which never change stack depth.
@@ -91,7 +91,7 @@ index cf53c0e11..bda204967 100644
      val deepLinks = remember { Channel<String>(Channel.BUFFERED) }
      fun applyHash(
          hash: String,
-@@ -426,8 +429,10 @@ private fun WebApp() {
+@@ -427,8 +430,10 @@ private fun WebApp() {
          }
          // Deep links apply after the history binding, never by
          // seeding a non-root initial state (spike 03 rule 4).
@@ -105,5 +105,5 @@ index cf53c0e11..bda204967 100644
      MobileApp(
          database = database,
 -- 
-2.43.0
+2.47.3
 

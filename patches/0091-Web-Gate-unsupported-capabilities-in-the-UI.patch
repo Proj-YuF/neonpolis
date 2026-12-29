@@ -318,10 +318,10 @@ index 48a852d8b..e1e02c9c0 100644
      if (PlayerState.isListenTogetherGuest()) return false
      if (Settings.shared.hideVideoSongs || !Settings.shared.musicVideoPlaybackEnabled) return false
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerContentComponents.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerContentComponents.kt
-index 6d9914d13..ebb2d3f0f 100644
+index c1ca430f4..bfecbbcba 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerContentComponents.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/components/PlayerContentComponents.kt
-@@ -107,6 +107,7 @@ import com.metrolist.shared.model.RepeatMode
+@@ -108,6 +108,7 @@ import com.metrolist.shared.model.RepeatMode
  import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.previewAspectRatio
  import com.metrolist.shared.model.previewThumbnailUrl
@@ -329,7 +329,7 @@ index 6d9914d13..ebb2d3f0f 100644
  import com.metrolist.shared.settings.PlayerBackgroundStyle
  import com.metrolist.shared.settings.PlayerThumbnailStyle
  import com.metrolist.shared.settings.PlayerType
-@@ -589,9 +590,11 @@ private fun secondaryOverflow(
+@@ -593,9 +594,11 @@ private fun secondaryOverflow(
          listOfNotNull(
              SecondaryAction.SHUFFLE.takeIf { !isGuest },
              SecondaryAction.REPEAT.takeIf { !isGuest && !isClassic },
@@ -343,7 +343,7 @@ index 6d9914d13..ebb2d3f0f 100644
              SecondaryAction.FULLSCREEN,
          )
      val slot = buttonHeight + 8.dp + ButtonGroupDefaults.ConnectedSpaceBetween
-@@ -719,7 +722,12 @@ private fun PlayerSecondaryButtons(
+@@ -724,7 +727,12 @@ private fun PlayerSecondaryButtons(
                  null
              },
          isSubtitleActive = PlayerState.isSubtitleActive,
@@ -862,18 +862,18 @@ index db16303c0..3831a7226 100644
          // The service answers unknown IDs with all-zero counts.
          if (votes.deleted || votes.viewCount <= 0) return null
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectManager.kt
-index b1132646c..e4f7fab83 100644
+index 74c6be215..53bb76cd0 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/deviceconnect/DeviceConnectManager.kt
-@@ -12,6 +12,7 @@
- package com.metrolist.shared.deviceconnect
+@@ -13,6 +13,7 @@ package com.metrolist.shared.deviceconnect
  
  import androidx.compose.runtime.snapshotFlow
+ import com.metrolist.shared.network.QuietHttpFailures
 +import com.metrolist.shared.platform.PlatformCapabilities
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.utils.WHITESPACE_REGEX
-@@ -250,6 +251,7 @@ class DeviceConnectManager
+@@ -254,6 +255,7 @@ class DeviceConnectManager
          private val playbackPeers = mutableSetOf<String>()
  
          suspend fun enable(context: Any?) {
@@ -881,7 +881,7 @@ index b1132646c..e4f7fab83 100644
              settings.deviceConnectEnabled = true
              enableRuntime(context)
          }
-@@ -258,6 +260,7 @@ class DeviceConnectManager
+@@ -262,6 +264,7 @@ class DeviceConnectManager
              context: Any?,
              canUseLocalNetwork: Boolean = true,
          ) {
@@ -889,7 +889,7 @@ index b1132646c..e4f7fab83 100644
              if (!settings.deviceConnectEnabled) return
              if (!canUseLocalNetwork) {
                  stateMutex.withLock {
-@@ -286,6 +289,7 @@ class DeviceConnectManager
+@@ -290,6 +293,7 @@ class DeviceConnectManager
              changedPort: Int? = null,
          ) {
              lifecycleMutex.withLock {
@@ -1107,10 +1107,10 @@ index a6550d765..bc10237b7 100644
              if (pairedDevices.isNotEmpty()) {
                  var defaultDeviceId by Settings.shared::deviceConnectDefaultDeviceId
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
-index f715af350..be41c9354 100644
+index 181a0ea39..9115bfeae 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/DesktopPlayerConnectedButtonGroup.kt
-@@ -84,6 +84,7 @@ import com.metrolist.shared.generated.resources.subtitles
+@@ -101,6 +101,7 @@ import com.metrolist.shared.generated.resources.subtitles
  import com.metrolist.shared.generated.resources.video_viewer
  import com.metrolist.shared.generated.resources.volume
  import com.metrolist.shared.model.RepeatMode
@@ -1118,7 +1118,7 @@ index f715af350..be41c9354 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.ui.icons.MetrolistIcons
  import com.metrolist.shared.ui.navigation.navigationPopupSource
-@@ -180,7 +181,7 @@ fun DesktopPlayerConnectedButtonGroup(
+@@ -203,7 +204,7 @@ fun DesktopPlayerConnectedButtonGroup(
          )
      val rightActions =
          listOfNotNull(
@@ -1127,7 +1127,7 @@ index f715af350..be41c9354 100644
                  PlayerControlAction(
                      MetrolistIcons.Outlined.Devices,
                      stringResource(Res.string.device_connect_title),
-@@ -190,9 +191,9 @@ fun DesktopPlayerConnectedButtonGroup(
+@@ -214,9 +215,9 @@ fun DesktopPlayerConnectedButtonGroup(
              },
              onCastClick
                  ?.takeIf {
@@ -1139,9 +1139,9 @@ index f715af350..be41c9354 100644
                  PlayerControlAction(
                      MetrolistIcons.Filled.Movie,
                      stringResource(Res.string.video_viewer),
-@@ -204,7 +205,7 @@ fun DesktopPlayerConnectedButtonGroup(
-             onSubtitleClick?.let {
-                 PlayerControlAction(MetrolistIcons.Default.ClosedCaption, stringResource(Res.string.subtitles), it, isSubtitleActive)
+@@ -235,7 +236,7 @@ fun DesktopPlayerConnectedButtonGroup(
+                     shortcut = stringResource(Res.string.shortcut_key_subtitles),
+                 )
              },
 -            onMiniplayerClick?.let {
 +            onMiniplayerClick?.takeIf { PlatformCapabilities.miniplayer }?.let {
@@ -1149,7 +1149,7 @@ index f715af350..be41c9354 100644
                      MetrolistIcons.Filled.PictureInPicture,
                      stringResource(if (showMiniplayer) Res.string.close_miniplayer else Res.string.open_miniplayer),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
-index 9da26ce7f..438b5af3c 100644
+index bcfe40ae4..bc9fc22af 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerConnectedButtonGroup.kt
 @@ -40,6 +40,7 @@ import com.metrolist.shared.generated.resources.sleep_timer
@@ -1188,7 +1188,7 @@ index 9da26ce7f..438b5af3c 100644
                      icon = MetrolistIcons.Filled.Movie,
                      contentDescription = stringResource(Res.string.video_viewer),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SendspinPairingDialog.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SendspinPairingDialog.kt
-index 0b382c05a..84e06604d 100644
+index 9731222c4..ec9753651 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SendspinPairingDialog.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/SendspinPairingDialog.kt
 @@ -52,6 +52,7 @@ import com.metrolist.shared.generated.resources.sendspin_show_code
@@ -1248,10 +1248,10 @@ index 045981434..6b959d473 100644
      var importError by remember { mutableStateOf<StringResource?>(null) }
      val pickFile =
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-index 869d85402..9bb18e8c3 100644
+index de8448659..054069961 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/listentogether/ListenTogetherScreen.kt
-@@ -132,6 +132,7 @@ import com.metrolist.shared.generated.resources.clear
+@@ -135,6 +135,7 @@ import com.metrolist.shared.generated.resources.clear
  import com.metrolist.shared.generated.resources.connect
  import com.metrolist.shared.generated.resources.copy_logs
  import com.metrolist.shared.generated.resources.edit
@@ -1259,7 +1259,7 @@ index 869d85402..9bb18e8c3 100644
  import com.metrolist.shared.generated.resources.invalid_room_code
  import com.metrolist.shared.generated.resources.join_room
  import com.metrolist.shared.generated.resources.kick_user
-@@ -259,6 +260,7 @@ import com.metrolist.shared.listentogether.network.RoomState
+@@ -262,6 +263,7 @@ import com.metrolist.shared.listentogether.network.RoomState
  import com.metrolist.shared.listentogether.network.TrackInfo
  import com.metrolist.shared.listentogether.network.UserInfo
  import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
@@ -1267,7 +1267,7 @@ index 869d85402..9bb18e8c3 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.ui.components.AlertDialog
  import com.metrolist.shared.ui.components.Dialog
-@@ -306,6 +308,11 @@ fun ListenTogetherScreen(
+@@ -309,6 +311,11 @@ fun ListenTogetherScreen(
      onDebugUpload: (() -> Unit)? = null,
      initialRoomCode: String? = null,
  ) {
@@ -1279,7 +1279,7 @@ index 869d85402..9bb18e8c3 100644
      if (!Settings.shared.listenTogetherEnabled) {
          LaunchedEffect(Unit) { onNavigateBack?.invoke() }
          return
-@@ -471,6 +478,11 @@ fun ListenTogetherSettingsScreen(
+@@ -474,6 +481,11 @@ fun ListenTogetherSettingsScreen(
      onNavigateToLogs: () -> Unit,
      bottomInset: Dp = 0.dp,
  ) {
@@ -1291,7 +1291,7 @@ index 869d85402..9bb18e8c3 100644
      if (manager == null) {
          ListenTogetherUnavailable(onNavigateBack, bottomInset)
          return
-@@ -533,8 +545,16 @@ internal fun listenTogetherSettingsPage(
+@@ -536,8 +548,16 @@ internal fun listenTogetherSettingsPage(
              mainSwitch(
                  id = "listenTogetherEnabled",
                  title = stringResource(Res.string.listen_together),
@@ -1310,7 +1310,7 @@ index 869d85402..9bb18e8c3 100644
                  onCheckedChange = manager::setEnabled,
              )
          }
-@@ -2487,6 +2507,7 @@ private fun ListenTogetherTextDialog(
+@@ -2502,6 +2522,7 @@ private fun ListenTogetherTextDialog(
  private fun ListenTogetherUnavailable(
      onNavigateBack: (() -> Unit)?,
      bottomInset: Dp,
@@ -1318,7 +1318,7 @@ index 869d85402..9bb18e8c3 100644
  ) {
      SettingsSubScreen(
          title = stringResource(Res.string.listen_together),
-@@ -2494,7 +2515,16 @@ private fun ListenTogetherUnavailable(
+@@ -2509,7 +2530,16 @@ private fun ListenTogetherUnavailable(
          bottomInset = bottomInset,
      ) {
          SettingsSubScreenGroup {
@@ -1435,7 +1435,7 @@ index 72dc9fdaa..7c67aa615 100644
          onClick = onOpen,
      )
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 3f6f78def..2ccdf8cde 100644
+index e7df50dbc..baaa95d98 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 @@ -211,6 +211,7 @@ import com.metrolist.shared.model.toSongItem
@@ -1446,7 +1446,7 @@ index 3f6f78def..2ccdf8cde 100644
  import com.metrolist.shared.playback.LocalPlayerSession
  import com.metrolist.shared.playback.PlaybackSnackbarEvents
  import com.metrolist.shared.playback.SleepTimerState
-@@ -471,7 +472,9 @@ fun MobileApp(
+@@ -472,7 +473,9 @@ fun MobileApp(
      var playerSheetCoversSnackbars by remember { mutableStateOf(false) }
      HiddenHomeItemsSnackbar(snackbarHostState)
      UnavailableSongSnackbar(snackbarHostState)
@@ -1457,7 +1457,7 @@ index 3f6f78def..2ccdf8cde 100644
      LaunchedEffect(snackbarHostState) {
          PlaybackSnackbarEvents.messages.collect { snackbarHostState.showSnackbar(it) }
      }
-@@ -754,7 +757,11 @@ fun MobileApp(
+@@ -757,7 +760,11 @@ fun MobileApp(
      }
  
      fun open(route: MobileRoute) {
@@ -1470,7 +1470,7 @@ index 3f6f78def..2ccdf8cde 100644
          setPlayerVisible(false)
          cancelVideoLookup()
          containers.pendingPopup = null
-@@ -1200,15 +1207,6 @@ fun MobileApp(
+@@ -1203,15 +1210,6 @@ fun MobileApp(
                                              )
                                          }
                                      }
@@ -1486,7 +1486,7 @@ index 3f6f78def..2ccdf8cde 100644
                                      Box {
                                          val updatePending = stringResource(Res.string.update_pending)
                                          IconButton(
-@@ -1748,16 +1746,18 @@ fun MobileApp(
+@@ -1753,16 +1751,18 @@ fun MobileApp(
                              }
  
                              is MobileRoute.ListenTogether -> {
@@ -1515,7 +1515,7 @@ index 3f6f78def..2ccdf8cde 100644
                              }
  
                              MobileRoute.Integrations -> {
-@@ -1784,8 +1784,12 @@ fun MobileApp(
+@@ -1789,8 +1789,12 @@ fun MobileApp(
                                                      )
                                                  },
                                              onMessage = onSwipeFeedback,
@@ -1652,7 +1652,7 @@ index 280ab2396..67dff23b5 100644
                              Key.F -> onToggleFullscreen()
                              Key.Slash -> onSearch()
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index 294f05864..906f53627 100644
+index a03eba735..c9b217da6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -1812,8 +1812,8 @@ index 294f05864..906f53627 100644
  private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSettingsHost) {
 +    if (!PlatformCapabilities.videoPlayback) return
      val settings = Settings.shared
-     val musicVideoQualityChoices =
-         MusicVideoQuality.entries.map { quality ->
+     switch(
+         id = "musicVideoPlaybackEnabled",
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
 index edd26500f..de4b2c125 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/DeviceConnectSettings.kt
@@ -1984,7 +1984,7 @@ index 5e4b4d7fb..081483c36 100644
          SettingsPageId.ANDROID_AUTO,
          stringResource(Res.string.android_auto_title),
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-index a5d3e2f43..a06693f8b 100644
+index 56762a275..0b0f6867e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 @@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
@@ -1995,7 +1995,7 @@ index a5d3e2f43..a06693f8b 100644
  import com.metrolist.shared.playback.automix.Automix
  import com.metrolist.shared.settings.KeepScreenOnMode
  import com.metrolist.shared.settings.LoudnessLevel
-@@ -76,27 +77,29 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+@@ -77,27 +78,29 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
          icon = MetrolistIcons.Outlined.PlayArrow,
          tone = SettingsTone.ROSE,
      ) {
@@ -2046,7 +2046,7 @@ index a5d3e2f43..a06693f8b 100644
              }
          }
  
-@@ -244,7 +247,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+@@ -246,7 +249,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                          host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, rounded)
                      }
                  }
@@ -2055,7 +2055,7 @@ index a5d3e2f43..a06693f8b 100644
                      val playbackPitchSemitones = playbackPitchToSemitones(settings.playbackPitch)
                      inlineSlider(
                          id = "playbackPitch",
-@@ -263,28 +266,30 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+@@ -265,28 +268,30 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
              }
          }
          group("sound", stringResource(Res.string.settings_sound)) {
@@ -2145,7 +2145,7 @@ index 384f2d92c..161c3d7c3 100644
              }
          }
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
-index 10eb23a84..bd72cfb20 100644
+index 64da32e63..a6cafa425 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedIntegrationsScreen.kt
 @@ -205,7 +205,7 @@ fun SharedIntegrationsScreen(
@@ -2199,7 +2199,7 @@ index 10eb23a84..bd72cfb20 100644
          ).toTypedArray(),
      )
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
-index aec71dd09..39f693e3c 100644
+index fab26ae91..ac82203f5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SharedSettingsScreen.kt
 @@ -106,6 +106,7 @@ import androidx.compose.ui.unit.TextUnit
@@ -2425,10 +2425,10 @@ index cb37a5f76..7e008ea46 100644
  @Composable
  fun VideoContextMenu(
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 777ae9c54..5fb055072 100644
+index 6acc1a454..a4173aec2 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -639,7 +639,7 @@ private fun WebApp() {
+@@ -640,7 +640,7 @@ private fun WebApp() {
          onSavePlaylistCover = { playlist, bytes, uploadToYouTube ->
              savePlaylistCover(database, playlist, bytes, uploadToYouTube)
          },
@@ -2438,10 +2438,10 @@ index 777ae9c54..5fb055072 100644
          resolveAndPlayVideo = { playbackController.resolveAndPlayVideo(it) },
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 82caeb8fc..34085a04b 100644
+index aa1db7dca..dcf736299 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -2,24 +2,24 @@
+@@ -2,16 +2,16 @@
  
  package com.metrolist.web
  
@@ -2460,8 +2460,9 @@ index 82caeb8fc..34085a04b 100644
 +import com.metrolist.shared.model.RepeatMode
 +import com.metrolist.shared.model.SongItem
  import com.metrolist.shared.model.buildRadioQueueRecommendations
+ import com.metrolist.shared.model.isLive
  import com.metrolist.shared.model.isPodcast
- import com.metrolist.shared.model.selectRadioQueueChip
+@@ -19,8 +19,8 @@ import com.metrolist.shared.model.selectRadioQueueChip
  import com.metrolist.shared.playback.MusicQueueEntry
  import com.metrolist.shared.playback.MusicQueueState
  import com.metrolist.shared.playback.PauseOnMuteController
@@ -2471,7 +2472,7 @@ index 82caeb8fc..34085a04b 100644
  import com.metrolist.shared.playback.SleepTimerController
  import com.metrolist.shared.playback.SleepTimerPlayer
  import com.metrolist.shared.playback.playbackCrossfadeDurationMs
-@@ -34,6 +34,10 @@ import com.metrolist.shared.ui.playback.PlaybackController
+@@ -35,6 +35,10 @@ import com.metrolist.shared.ui.playback.PlaybackController
  import com.metrolist.shared.ui.playback.PlaybackError
  import com.metrolist.shared.ui.playback.PlaybackUiState
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -2482,7 +2483,7 @@ index 82caeb8fc..34085a04b 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -46,16 +50,11 @@ import kotlinx.coroutines.flow.StateFlow
+@@ -47,16 +51,11 @@ import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.launch
@@ -2501,7 +2502,7 @@ index 82caeb8fc..34085a04b 100644
  
  @JsFun(
      """() => {
-@@ -249,9 +248,9 @@ class WebPlaybackController(
+@@ -250,9 +249,9 @@ class WebPlaybackController(
      private var incomingLoudnessDb: Double? = null
      private var incomingPerceptualLoudnessDb: Double? = null
      private var silentPolls = 0
@@ -2514,7 +2515,7 @@ index 82caeb8fc..34085a04b 100644
      private val mutableState =
          MutableStateFlow(
              PlaybackUiState(
-@@ -361,6 +360,7 @@ class WebPlaybackController(
+@@ -364,6 +363,7 @@ class WebPlaybackController(
                  override fun setSleepTimerGain(gain: Float) {
                      sleepTimerGain = gain
                      applyVolume()
@@ -2522,7 +2523,7 @@ index 82caeb8fc..34085a04b 100644
                  }
              },
          )
-@@ -412,7 +412,7 @@ class WebPlaybackController(
+@@ -415,7 +415,7 @@ class WebPlaybackController(
          val normalization =
              playbackNormalizationGain(
                  loudnessDb,
@@ -2531,7 +2532,7 @@ index 82caeb8fc..34085a04b 100644
                  settings.loudnessLevel,
                  perceptualLoudnessDb,
              )
-@@ -423,6 +423,16 @@ class WebPlaybackController(
+@@ -426,6 +426,16 @@ class WebPlaybackController(
          )
      }
  
@@ -2548,7 +2549,7 @@ index 82caeb8fc..34085a04b 100644
      private fun poll() {
          when (takeMediaAction().toString()) {
              "play" -> audioPlay(audio)
-@@ -684,7 +694,7 @@ class WebPlaybackController(
+@@ -687,7 +697,7 @@ class WebPlaybackController(
          val normalization =
              playbackNormalizationGain(
                  incomingLoudnessDb,
@@ -2557,7 +2558,7 @@ index 82caeb8fc..34085a04b 100644
                  settings.loudnessLevel,
                  incomingPerceptualLoudnessDb,
              )
-@@ -1106,6 +1116,10 @@ class WebPlaybackController(
+@@ -1109,6 +1119,10 @@ class WebPlaybackController(
      }
  
      private fun onEnded() {
@@ -2568,7 +2569,7 @@ index 82caeb8fc..34085a04b 100644
          val current = mutableState.value
          when {
              current.repeatMode == RepeatMode.ONE -> {
-@@ -1410,7 +1424,7 @@ class WebPlaybackController(
+@@ -1413,7 +1427,7 @@ class WebPlaybackController(
      }
  
      override fun setPlaybackVolume(volume: Float) {
@@ -2624,5 +2625,5 @@ index 63ae00f19..827aef067 100644
  fun WebStorageSettingsPage(
      database: MusicDatabase,
 -- 
-2.43.0
+2.47.3
 

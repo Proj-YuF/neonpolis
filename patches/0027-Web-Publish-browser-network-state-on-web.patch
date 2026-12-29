@@ -27,7 +27,7 @@ Assisted-By: Meta
  1 file changed, 26 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ae3fa29f5..866da525d 100644
+index 72b638221..f6837ee20 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -54,6 +54,8 @@ import com.metrolist.shared.viewmodels.PlayerArtworkColors
@@ -39,7 +39,7 @@ index ae3fa29f5..866da525d 100644
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.SupervisorJob
-@@ -198,6 +200,29 @@ private fun configureImageLoader() {
+@@ -199,6 +201,29 @@ private fun configureImageLoader() {
      }
  }
  
@@ -69,7 +69,7 @@ index ae3fa29f5..866da525d 100644
  private fun startWebKoin() {
      startKoin {
          modules(
-@@ -226,6 +251,7 @@ private fun startWebKoin() {
+@@ -227,6 +252,7 @@ private fun startWebKoin() {
  }
  
  fun main() {
@@ -78,5 +78,5 @@ index ae3fa29f5..866da525d 100644
      startWebKoin()
      ComposeViewport(viewportContainerId = "root") {
 -- 
-2.43.0
+2.47.3
 

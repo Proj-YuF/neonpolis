@@ -28,10 +28,10 @@ Assisted-By: Meta
  1 file changed, 42 insertions(+), 2 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index ff51b93bd..086353beb 100644
+index 2bd83a8fc..b340a024f 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -186,6 +186,10 @@ class WebPlaybackController(
+@@ -187,6 +187,10 @@ class WebPlaybackController(
      private var generation = 0L
      private var sourceIsDownload = false
      private var downloadFallbackTried = false
@@ -42,7 +42,7 @@ index ff51b93bd..086353beb 100644
      private var sleepTimerGain = 1f
      private var originalQueue: List<SongItem> = emptyList()
      private var loudnessDb: Double? = null
-@@ -534,8 +538,13 @@ class WebPlaybackController(
+@@ -537,8 +541,13 @@ class WebPlaybackController(
      // its index entry (eviction between reconciliations, a
      // torn write). Drop the index entry so the next play
      // does not repeat the failure, and fall back to the
@@ -58,7 +58,7 @@ index ff51b93bd..086353beb 100644
      private fun onAudioError(song: SongItem) {
          val playGeneration = generation
          if (sourceIsDownload && !downloadFallbackTried) {
-@@ -564,6 +573,34 @@ class WebPlaybackController(
+@@ -567,6 +576,34 @@ class WebPlaybackController(
              }
              return
          }
@@ -93,7 +93,7 @@ index ff51b93bd..086353beb 100644
          // Auto-skip-next-on-error: move on instead of parking
          // on the unavailable song, when a next song exists.
          val current = mutableState.value
-@@ -678,6 +715,9 @@ class WebPlaybackController(
+@@ -681,6 +718,9 @@ class WebPlaybackController(
              (song.album?.name ?: "").toJsString(),
              (song.thumbnail ?: "").toJsString(),
          )
@@ -104,5 +104,5 @@ index ff51b93bd..086353beb 100644
              val url = downloadedFileName(song.id)?.let { "/downloads/$it" }
                  ?: runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
 -- 
-2.43.0
+2.47.3
 

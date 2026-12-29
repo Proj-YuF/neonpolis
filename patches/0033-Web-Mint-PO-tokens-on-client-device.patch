@@ -34,7 +34,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/web/DevicePoMint.kt
 
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 22cea6b3f..1d24e472d 100644
+index fc197606e..92c2a1515 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -66,6 +66,8 @@ import com.metrolist.shared.api.proxy.StartRadioRequest
@@ -137,7 +137,7 @@ index 22cea6b3f..1d24e472d 100644
      }
  
      override suspend fun getStreamUrl(videoId: String): String? = resolveWebPlayback(videoId).mediaUrl
-@@ -1247,6 +1292,7 @@ class ProxyMusicService(
+@@ -1253,6 +1298,7 @@ class ProxyMusicService(
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
          const val RESOLVE_RETRY_DELAY_MS = 1_000L
@@ -330,5 +330,5 @@ index 000000000..03ad69a9b
 +    callback: (JsString) -> Unit,
 +)
 -- 
-2.43.0
+2.47.3
 

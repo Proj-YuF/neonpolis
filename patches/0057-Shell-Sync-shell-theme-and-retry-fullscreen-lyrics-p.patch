@@ -170,10 +170,10 @@ index 16884a0fd..85cd32602 100644
 +        "\"outlineVariant\":\"${outlineVariant.toShellHex()}\"" +
 +        "}"
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index 5882308f7..effd11b82 100644
+index bffb75763..9399df557 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -203,3 +203,160 @@ internal external fun jsObserveImeHeight(cb: (Double) -> Unit): JsAny
+@@ -209,3 +209,160 @@ internal external fun jsObserveImeHeight(cb: (Double) -> Unit): JsAny
  
  @JsFun("(unsubscribe) => unsubscribe()")
  internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
@@ -335,5 +335,5 @@ index 5882308f7..effd11b82 100644
 +@JsFun("(unsubscribe) => unsubscribe()")
 +internal external fun jsStopLyricsFullscreenSync(unsubscribe: JsAny)
 -- 
-2.43.0
+2.47.3
 

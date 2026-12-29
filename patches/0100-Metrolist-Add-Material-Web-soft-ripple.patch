@@ -198,7 +198,7 @@ index 21227fb49..000000000
 -    }
 -}
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
-index d0430b442..92ddfc0db 100644
+index c707b9561..353a82df6 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlayerControls.kt
 @@ -45,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
@@ -209,7 +209,7 @@ index d0430b442..92ddfc0db 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.runtime.ProvidedValue
-@@ -299,6 +298,7 @@ fun PlayerControlColors(
+@@ -300,6 +299,7 @@ fun PlayerControlColors(
              },
      ) {
          CompositionLocalProvider(
@@ -217,7 +217,7 @@ index d0430b442..92ddfc0db 100644
              LocalPlayerDarkBackdrop provides darkBackdrop,
              *values,
              content = content,
-@@ -775,7 +775,33 @@ private fun PlayerPrimaryControlButton(
+@@ -776,7 +776,33 @@ private fun PlayerPrimaryControlButton(
      val rippleAlpha = configuration?.rippleAlpha ?: RippleDefaults.RippleAlpha
      val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
      val rippleColor = rememberUpdatedState(configuration?.color?.takeOrElse { contentColor } ?: contentColor)
@@ -252,7 +252,7 @@ index d0430b442..92ddfc0db 100644
      CompositionLocalProvider(LocalRippleConfiguration provides null) {
          FilledTonalButton(
              onClick = onClick,
-@@ -792,7 +818,7 @@ private fun PlayerPrimaryControlButton(
+@@ -793,7 +819,7 @@ private fun PlayerPrimaryControlButton(
                      modifier =
                          Modifier
                              .fillMaxSize()
@@ -261,7 +261,7 @@ index d0430b442..92ddfc0db 100644
                              .then(if (configuration != null) Modifier.indication(interactionSource, indication) else Modifier),
                      horizontalArrangement = Arrangement.Center,
                      verticalAlignment = Alignment.CenterVertically,
-@@ -901,7 +927,7 @@ fun PlayerLikeShareButtons(
+@@ -902,7 +928,7 @@ fun PlayerLikeShareButtons(
                                      .combinedClickable(
                                          hapticFeedbackEnabled = false,
                                          interactionSource = shareInteractionSource,
@@ -683,5 +683,5 @@ index 000000000..fa65c2d6f
 +private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 +private val EmphasizedEasing = CubicBezierEasing(0.3f, 0f, 0f, 1f)
 -- 
-2.43.0
+2.47.3
 

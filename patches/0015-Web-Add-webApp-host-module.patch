@@ -29,10 +29,10 @@ Assisted-By: Meta
  .../metrolist/shared/api/ProxyMusicService.kt |  11 +
  .../shared/api/lyrics/ProxyLyricsFetcher.kt   |  62 +++
  webApp/build.gradle.kts                       |  40 ++
- .../kotlin/com/metrolist/web/Main.kt          | 255 ++++++++++++
+ .../kotlin/com/metrolist/web/Main.kt          | 256 ++++++++++++
  .../web/WebListenTogetherPlayback.kt          |  53 +++
  .../metrolist/web/WebPlaybackController.kt    | 370 ++++++++++++++++++
- 8 files changed, 794 insertions(+), 1 deletion(-)
+ 8 files changed, 795 insertions(+), 1 deletion(-)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/ProxyLyricsFetcher.kt
  create mode 100644 webApp/build.gradle.kts
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
@@ -73,7 +73,7 @@ index c3d22e1f7..ca24dd045 100644
  include(":opusDecoder")
  include(":androidApp")
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index ff4fcdbda..bfa0b43f2 100644
+index b2ce41151..622b1041d 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -33,6 +33,7 @@ import com.metrolist.shared.api.proxy.GetSongWatchInformationRequest
@@ -224,10 +224,10 @@ index 000000000..9a593afb4
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 new file mode 100644
-index 000000000..402055b6f
+index 000000000..eadb89d9d
 --- /dev/null
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,256 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.web
@@ -353,6 +353,7 @@ index 000000000..402055b6f
 +        album: String?,
 +        durationMs: Long?,
 +        primaryArtist: String?,
++        videoId: String?,
 +    ): String? = null
 +
 +    override fun musicVideoCanvasHints(song: SongItem): ContentHints = song.toContentHints()
@@ -919,5 +920,5 @@ index 000000000..8228238a6
 +    }
 +}
 -- 
-2.43.0
+2.47.3
 

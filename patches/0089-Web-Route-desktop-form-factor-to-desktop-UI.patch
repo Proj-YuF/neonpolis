@@ -297,7 +297,7 @@ index 000000000..c864af369
 +    }
 +}
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 4d15a3b7f..777ae9c54 100644
+index bb09700b6..6acc1a454 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
@@ -328,7 +328,7 @@ index 4d15a3b7f..777ae9c54 100644
  import com.metrolist.shared.utils.artworkColors
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
-@@ -352,11 +358,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
+@@ -353,11 +359,30 @@ private class WebPlayerPlatformServices : PlayerPlatformServices {
  @OptIn(ExperimentalCoilApi::class)
  private fun configureImageLoader() {
      SingletonImageLoader.setSafe { context: PlatformContext ->
@@ -364,7 +364,7 @@ index 4d15a3b7f..777ae9c54 100644
      }
  }
  
-@@ -414,15 +439,11 @@ fun main() {
+@@ -415,15 +440,11 @@ fun main() {
      startBrowserNetworkMonitor()
      configureImageLoader()
      startWebKoin()
@@ -380,7 +380,7 @@ index 4d15a3b7f..777ae9c54 100644
              WebApp()
          }
      }
-@@ -453,26 +474,6 @@ private fun WebApp() {
+@@ -454,26 +475,6 @@ private fun WebApp() {
              }
          }
      }
@@ -407,7 +407,7 @@ index 4d15a3b7f..777ae9c54 100644
      var updateState by remember { mutableStateOf(readWebUpdateState()) }
      var installState by remember { mutableStateOf(0) }
      var storage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-@@ -488,6 +489,9 @@ private fun WebApp() {
+@@ -489,6 +490,9 @@ private fun WebApp() {
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
      val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
      val playbackController = remember { WebPlaybackController(database) }
@@ -417,7 +417,7 @@ index 4d15a3b7f..777ae9c54 100644
      LaunchedEffect(database) {
          SongLikeState.recoverDatabaseLikes(database)
          launch {
-@@ -498,12 +502,21 @@ private fun WebApp() {
+@@ -499,12 +503,21 @@ private fun WebApp() {
              }
          }
          SongMetadataState.bind(database, scope)
@@ -441,7 +441,7 @@ index 4d15a3b7f..777ae9c54 100644
      }
      val listenTogetherManager = remember(playbackController) {
          val monotonicOrigin = TimeSource.Monotonic.markNow()
-@@ -589,7 +602,23 @@ private fun WebApp() {
+@@ -590,7 +603,23 @@ private fun WebApp() {
              applyHash(initialHash)
          }
      }
@@ -466,7 +466,7 @@ index 4d15a3b7f..777ae9c54 100644
          database = database,
          playbackController = playbackController,
          listenTogetherManager = listenTogetherManager,
-@@ -612,7 +641,7 @@ private fun WebApp() {
+@@ -613,7 +642,7 @@ private fun WebApp() {
          },
          rememberMetroEqProfilePicker = { onPicked -> rememberWebMetroEqProfilePicker(onPicked) },
          touchExplorationEnabled = false,
@@ -475,7 +475,7 @@ index 4d15a3b7f..777ae9c54 100644
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
          systemLanguage = languageTag.substringBefore('-'),
          contentLanguageChoices = languageChoices,
-@@ -628,20 +657,8 @@ private fun WebApp() {
+@@ -629,20 +658,8 @@ private fun WebApp() {
              }.getOrDefault(emptyList())
              downloadSongs(database, songs)
          },
@@ -496,7 +496,7 @@ index 4d15a3b7f..777ae9c54 100644
          topBarActions = { onOpenDownloads ->
              WebDownloadIndicator(onOpenDownloads)
          },
-@@ -674,10 +691,6 @@ private fun WebApp() {
+@@ -675,10 +692,6 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -507,7 +507,7 @@ index 4d15a3b7f..777ae9c54 100644
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage(database)
                  else -> {}
              }
-@@ -697,3 +710,11 @@ private fun WebApp() {
+@@ -698,3 +711,11 @@ private fun WebApp() {
      )
      }
  }
@@ -588,5 +588,5 @@ index 000000000..1a8a44c4b
 +    }
 +}
 -- 
-2.43.0
+2.47.3
 

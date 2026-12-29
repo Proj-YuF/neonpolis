@@ -36,7 +36,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebUpdatesPage.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ab72f9b51..1a53b6529 100644
+index c9dfdeaa0..4d8dcee37 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,7 +4,6 @@ package com.metrolist.web
@@ -115,7 +115,7 @@ index ab72f9b51..1a53b6529 100644
  // 0: standalone, so the installed app is running.
  // 1: a captured beforeinstallprompt waits. 2: iOS
  // Safari, which never fires that event, so the app
-@@ -356,14 +347,34 @@ private fun WebApp() {
+@@ -357,14 +348,34 @@ private fun WebApp() {
          registerServiceWorker()
      }
      var updateReady by remember { mutableStateOf(false) }
@@ -152,7 +152,7 @@ index ab72f9b51..1a53b6529 100644
              installState = installPromptState()
          }
      }
-@@ -537,6 +548,14 @@ private fun WebApp() {
+@@ -538,6 +549,14 @@ private fun WebApp() {
              atRootDestination.value = isRoot
              replaceFragment(fragment.toJsString(), isRoot)
          },
@@ -167,7 +167,7 @@ index ab72f9b51..1a53b6529 100644
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
-@@ -557,43 +576,5 @@ private fun WebApp() {
+@@ -558,43 +577,5 @@ private fun WebApp() {
              }
          },
      )
@@ -569,5 +569,5 @@ index 000000000..500e80b9e
 +    }
 +}
 -- 
-2.43.0
+2.47.3
 

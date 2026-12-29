@@ -41,10 +41,10 @@ Assisted-By: Meta
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/ui/player/LyricsFullscreen.web.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 7c4a82c97..e647905a0 100644
+index ae2dbe36e..41b74a1ff 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -2561,6 +2561,11 @@ fun MobileApp(
+@@ -2570,6 +2570,11 @@ fun MobileApp(
                              PlayerScreen(
                                  viewModel = playerViewModel,
                                  bottomSheetState = sheetState,
@@ -74,10 +74,10 @@ index 000000000..018ccc628
 +    onExit: () -> Unit,
 +)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 923aa7dc8..9cb2f3bc3 100644
+index d83fe1355..59f03a250 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1695,6 +1695,14 @@ fun PlayerScreen(
+@@ -1760,6 +1760,14 @@ fun PlayerScreen(
                      viewModel.setLyricsExpanded(false)
                  }
              }
@@ -148,10 +148,10 @@ index 000000000..d05f3bacc
 +    }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index effd11b82..085addb2c 100644
+index 9399df557..bcadae770 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -337,6 +337,15 @@ internal external fun jsSetScreenWakeLock(want: Boolean)
+@@ -343,6 +343,15 @@ internal external fun jsSetScreenWakeLock(want: Boolean)
                const p = request.call(el, { navigationUI: 'hide' });
                if (p && p.catch) p.catch(() => plain());
              } catch { plain(); }
@@ -168,5 +168,5 @@ index effd11b82..085addb2c 100644
          }
        } else if ((!enabled || !expanded) && fsElement() && state.entered) {
 -- 
-2.43.0
+2.47.3
 

@@ -41,10 +41,10 @@ Assisted-By: Meta
  3 files changed, 66 insertions(+), 3 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 62c9bd0a4..40948c4ca 100644
+index 468567532..d367d7bd1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -398,7 +398,16 @@ fun MobileApp(
+@@ -399,7 +399,16 @@ fun MobileApp(
      // Host-supplied top app bar actions, before the
      // built-in ones. The web host puts its downloads
      // indicator here; other hosts leave it empty.
@@ -62,7 +62,7 @@ index 62c9bd0a4..40948c4ca 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -1009,7 +1018,7 @@ fun MobileApp(
+@@ -1012,7 +1021,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -71,7 +71,7 @@ index 62c9bd0a4..40948c4ca 100644
                                      if (Settings.shared.devtoolsUnlocked) {
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
-@@ -1468,6 +1477,10 @@ fun MobileApp(
+@@ -1473,6 +1482,10 @@ fun MobileApp(
                                  }
                              }
  
@@ -82,7 +82,7 @@ index 62c9bd0a4..40948c4ca 100644
                              MobileRoute.History -> {
                                  MobileHistoryScreen(
                                      bottomContentPadding = playerContentPadding,
-@@ -1876,6 +1889,10 @@ fun MobileApp(
+@@ -1881,6 +1894,10 @@ fun MobileApp(
                              is MobileRoute.SongCollection -> {
                                  MobileSongCollectionScreen(
                                      bottomContentPadding = playerContentPadding,
@@ -93,7 +93,7 @@ index 62c9bd0a4..40948c4ca 100644
                                      onDownload = downloadSongs,
                                      onRemoveDownloads = removeDownloads,
                                      onAddToPlaylist = playlistWorkflow::select,
-@@ -1961,6 +1978,10 @@ fun MobileApp(
+@@ -1968,6 +1985,10 @@ fun MobileApp(
                                  } else if (route.id.isLikedMusicPlaylistId()) {
                                      MobileSongCollectionScreen(
                                          bottomContentPadding = playerContentPadding,
@@ -105,18 +105,18 @@ index 62c9bd0a4..40948c4ca 100644
                                          onRemoveDownloads = removeDownloads,
                                          onAddToPlaylist = playlistWorkflow::select,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
-index 473906762..a6e105154 100644
+index 4ee762983..1303561f4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt
-@@ -419,6 +419,7 @@ internal fun MobileSongCollectionScreen(
-     onSwipeFeedback: (String) -> Unit,
+@@ -420,6 +420,7 @@ internal fun MobileSongCollectionScreen(
+     onSongSwipeFeedback: (String) -> Unit,
      modifier: Modifier = Modifier,
      bottomContentPadding: Dp = 0.dp,
 +    downloadQueuePanel: (@Composable () -> Unit)? = null,
  ) {
      val scope = rememberCoroutineScope()
      var showAddSong by remember(localPlaylistId) { mutableStateOf(false) }
-@@ -987,7 +988,14 @@ internal fun MobileSongCollectionScreen(
+@@ -988,7 +989,14 @@ internal fun MobileSongCollectionScreen(
                  onReorderFinished = { playlistReorder.commit { onSwipeFeedback(errorText) } },
                  aboveOrderControls =
                      if (isStoredCollection && downloadFilter != null) {
@@ -199,5 +199,5 @@ index c911bc289..efefbc397 100644
              MobileRoute.Wrapped -> Screen.Wrapped
              MobileRoute.Integrations -> Screen.Integrations
 -- 
-2.43.0
+2.47.3
 

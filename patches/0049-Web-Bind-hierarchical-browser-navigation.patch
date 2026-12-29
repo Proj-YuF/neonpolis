@@ -52,7 +52,7 @@ index f8eeb3f06..51fb703ff 100644
                  implementation(libs.kotlinx.datetime)
                  implementation(libs.kotlinx.serialization.json)
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 7bbcf2e81..47c36e516 100644
+index 49330527e..5f4f238ce 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
@@ -74,7 +74,7 @@ index 7bbcf2e81..47c36e516 100644
  @JsFun("() => navigator.language || ''")
  private external fun navigatorLanguage(): JsString
  
-@@ -329,7 +334,25 @@ private fun WebApp() {
+@@ -330,7 +335,25 @@ private fun WebApp() {
              .map { code -> SettingsChoice(code, regionDisplayName(code.toJsString()).toString()) }
              .sortedBy(SettingsChoice::label)
      }
@@ -101,5 +101,5 @@ index 7bbcf2e81..47c36e516 100644
          database = database,
          playbackController = playbackController,
 -- 
-2.43.0
+2.47.3
 

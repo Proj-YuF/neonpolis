@@ -42,7 +42,7 @@ Assisted-By: Meta
  .../state/playback/DesktopPlaybackLibrary.kt  |   5 +-
  .../desktop/ui/screens/PlaylistScreen.kt      |   7 +-
  .../metrolist/shared/api/BrowsePageLoader.kt  |   4 +-
- .../com/metrolist/shared/api/MusicService.kt  | 536 ++++++++++++++++
+ .../com/metrolist/shared/api/MusicService.kt  | 547 ++++++++++++++++
  .../metrolist/shared/api/PlaybackTracking.kt  |  49 ++
  .../com/metrolist/shared/api/PlaylistPage.kt  |   4 +-
  .../com/metrolist/shared/api/SessionState.kt  |  17 +
@@ -50,9 +50,9 @@ Assisted-By: Meta
  .../shared/api/YouTubeBrowseOperations.kt     |   6 +-
  .../shared/api/YouTubePlaybackTracking.kt     |  49 +-
  .../shared/api/YouTubePlaylistMembership.kt   |  10 -
- .../metrolist/shared/api/YouTubeRepository.kt | 588 +++++++++++-------
+ .../metrolist/shared/api/YouTubeRepository.kt | 592 +++++++++++-------
  .../com/metrolist/shared/db/HistoryStats.kt   |   2 +-
- .../com/metrolist/shared/db/HistoryStore.kt   |  13 +-
+ .../com/metrolist/shared/db/HistoryStore.kt   |  23 +-
  .../com/metrolist/shared/db/PlaylistSync.kt   |  11 +-
  .../shared/db/UploadedLibrarySync.kt          |   8 +-
  .../com/metrolist/shared/model/ItemsPage.kt   |   7 +
@@ -62,7 +62,7 @@ Assisted-By: Meta
  .../shared/playlist/PlaylistMembership.kt     |   4 +-
  .../shared/playlist/PlaylistMutations.kt      |  41 +-
  .../metrolist/shared/playlist/PlaylistSave.kt |  10 +-
- .../playlistimport/PlaylistImportManager.kt   |   9 +-
+ .../playlistimport/PlaylistImportManager.kt   |  11 +-
  .../metrolist/shared/settings/AiSongLabels.kt |   6 +-
  .../metrolist/shared/state/AlbumLikeState.kt  |   8 +-
  .../shared/state/ArtistSubscribeState.kt      |  10 +-
@@ -85,13 +85,13 @@ Assisted-By: Meta
  .../shared/playback/IosPlaybackController.kt  |   4 +-
  .../shared/playlist/PlaylistCoverStorage.kt   |   4 +-
  .../benchmark/PlaybackBenchmarkRunner.kt      |  16 +-
- 52 files changed, 1250 insertions(+), 488 deletions(-)
+ 52 files changed, 1266 insertions(+), 499 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/api/PlaybackTracking.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/model/ItemsPage.kt
 
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AutomotiveMediaLibrary.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AutomotiveMediaLibrary.kt
-index a079b9cd9..b611062d8 100644
+index 9bfbadda3..108945f7c 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AutomotiveMediaLibrary.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AutomotiveMediaLibrary.kt
 @@ -12,8 +12,8 @@ import com.metrolist.android.R
@@ -116,7 +116,7 @@ index a079b9cd9..b611062d8 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.ExperimentalCoroutinesApi
-@@ -342,7 +347,7 @@ internal class AutomotiveMediaLibrary(
+@@ -340,7 +345,7 @@ internal class AutomotiveMediaLibrary(
      private val context: Context,
      private val database: MusicDatabase,
      private val cachedSongIds: suspend (Set<String>) -> Set<String>,
@@ -388,10 +388,10 @@ index eff795bee..a43d79dce 100644
      val token = if (shelfIndex >= 0) current.sections[shelfIndex].continuation!! else current.continuation ?: return current
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
 new file mode 100644
-index 000000000..620598296
+index 000000000..d92972645
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/MusicService.kt
-@@ -0,0 +1,536 @@
+@@ -0,0 +1,547 @@
 +package com.metrolist.shared.api
 +
 +import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
@@ -814,6 +814,11 @@ index 000000000..620598296
 +
 +    suspend fun getSongMetadataForImport(videoId: String): SongItem? = null
 +
++    suspend fun getSongMetadataInLanguage(
++        videoId: String,
++        language: String,
++    ): SongItem? = null
++
 +    suspend fun onlinePlaylistMembership(
 +        playlistId: String,
 +        videoId: String,
@@ -822,6 +827,12 @@ index 000000000..620598296
 +    fun checkPlaylistSession(session: PlaybackTrackingSession)
 +
 +    suspend fun playlistSongCounts(playlistId: String): Map<String, Int>
++
++    suspend fun addSongsToPlaylist(
++        playlistId: String,
++        videoIds: List<String>,
++        session: PlaybackTrackingSession,
++    ): Result<Unit>
 +
 +    suspend fun addToPlaylistLocked(
 +        playlistId: String,
@@ -1298,7 +1309,7 @@ index 66842083c..17dc6fda1 100644
      complete: Boolean,
      online: Boolean,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 27a3483a9..6479236e8 100644
+index d2192e5a1..0b9c17e37 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,9 +3,8 @@ package com.metrolist.shared.api
@@ -1328,7 +1339,7 @@ index 27a3483a9..6479236e8 100644
  import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
  import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
  import com.metrolist.shared.model.PlaylistItem
-@@ -219,7 +220,7 @@ data class SongWatchInformation(
+@@ -216,7 +217,7 @@ data class SongWatchInformation(
      val description: String? = null,
  )
  
@@ -1337,7 +1348,7 @@ index 27a3483a9..6479236e8 100644
      val authenticated: Boolean,
      val succeededIds: List<String>,
  )
-@@ -324,7 +325,7 @@ class YouTubeRepository(
+@@ -321,7 +322,7 @@ class YouTubeRepository(
      private val databaseProvider: () -> MusicDatabase? = { null },
      private val offlineSongAvailabilityProvider: () -> OfflineSongAvailability? = { null },
      private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -1346,7 +1357,7 @@ index 27a3483a9..6479236e8 100644
      companion object {
          private const val TAG = "YouTubeRepository"
          private const val UPLOAD_TRACKS_BROWSE_ID = "FEmusic_library_privately_owned_tracks"
-@@ -335,10 +336,6 @@ class YouTubeRepository(
+@@ -332,10 +333,6 @@ class YouTubeRepository(
          val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg", "opus")
      }
  
@@ -1357,7 +1368,7 @@ index 27a3483a9..6479236e8 100644
      private val playlistMembership = YouTubePlaylistMembership(nowMs)
      private val playlistEdits =
          YouTubePlaylistEdits(
-@@ -355,13 +352,13 @@ class YouTubeRepository(
+@@ -352,13 +349,13 @@ class YouTubeRepository(
          databaseProvider()?.removeUnavailableRemotePlaylist(id)
      }
  
@@ -1374,7 +1385,7 @@ index 27a3483a9..6479236e8 100644
          val requestSession = innerTube.sessionSnapshot()
  
          fun failed() {
-@@ -438,7 +435,7 @@ class YouTubeRepository(
+@@ -433,7 +430,7 @@ class YouTubeRepository(
          return AccountMenu(body, rejection = "signed-out response".takeIf { signedOut })
      }
  
@@ -1383,7 +1394,7 @@ index 27a3483a9..6479236e8 100644
          var status: Int? = null
          val requestSession = innerTube.sessionSnapshot()
          return try {
-@@ -511,6 +508,34 @@ class YouTubeRepository(
+@@ -506,6 +503,34 @@ class YouTubeRepository(
          }
      }
  
@@ -1418,7 +1429,7 @@ index 27a3483a9..6479236e8 100644
      private suspend fun readAccountBrowse(
          session: InnerTube.SessionSnapshot,
          endpoint: String,
-@@ -573,40 +598,42 @@ class YouTubeRepository(
+@@ -568,40 +593,42 @@ class YouTubeRepository(
  
      private val browseOperations = YouTubeBrowseOperations(innerTube) { recheckRejectedAuthentication(it) }
  
@@ -1482,7 +1493,7 @@ index 27a3483a9..6479236e8 100644
          val requestSession = innerTube.sessionSnapshot()
          if (!innerTube.hasSapCookieAuth(requestSession)) return LibraryItemsResult(emptyList(), complete = true)
          val results =
-@@ -714,7 +741,7 @@ class YouTubeRepository(
+@@ -709,7 +736,7 @@ class YouTubeRepository(
          }
      }
  
@@ -1491,7 +1502,7 @@ index 27a3483a9..6479236e8 100644
  
      private class UploadRefresh(
          val session: InnerTube.SessionSnapshot,
-@@ -727,9 +754,9 @@ class YouTubeRepository(
+@@ -722,9 +749,9 @@ class YouTubeRepository(
  
      private fun invalidateUploadedSongs() = synchronized(uploadRefreshLock) { uploadRefresh = null }
  
@@ -1504,7 +1515,7 @@ index 27a3483a9..6479236e8 100644
      ): Result<List<SongItem>> {
          if (limit != null) return loadLibraryUploadSongs(limit)
          val session = innerTube.sessionSnapshot()
-@@ -843,9 +870,9 @@ class YouTubeRepository(
+@@ -838,9 +865,9 @@ class YouTubeRepository(
              Result.failure(e)
          }
  
@@ -1516,7 +1527,7 @@ index 27a3483a9..6479236e8 100644
      ): List<SongItem>? {
          var processed: List<SongItem>? = null
          repeat(UPLOAD_PROCESSING_POLLS) {
-@@ -864,7 +891,7 @@ class YouTubeRepository(
+@@ -859,7 +886,7 @@ class YouTubeRepository(
              ?.loadOfflineArtist(channelId, offlineSongAvailabilityProvider()?.songIds())
              ?.let(BlockedContent::filterArtistPage) ?: ArtistPageResult(emptyMap())
  
@@ -1525,7 +1536,7 @@ index 27a3483a9..6479236e8 100644
          val requestSession = innerTube.sessionSnapshot()
          if (!PlaybackNetworkStateStore.current.connected || ArtistEntity.isUnlinkedId(channelId)) return offlineArtist(channelId)
          var failureStage = "artist_browse"
-@@ -895,10 +922,10 @@ class YouTubeRepository(
+@@ -890,10 +917,10 @@ class YouTubeRepository(
          }
      }
  
@@ -1539,7 +1550,7 @@ index 27a3483a9..6479236e8 100644
      ): List<SongItem> =
          try {
              val artistPage = page ?: getArtist(channelId)
-@@ -921,19 +948,24 @@ class YouTubeRepository(
+@@ -916,19 +943,24 @@ class YouTubeRepository(
              emptyList()
          }
  
@@ -1566,7 +1577,7 @@ index 27a3483a9..6479236e8 100644
      ): Result<Map<String, List<YTItem>>> =
          try {
              val initial = getPlaylistPageData(playlistId, applyContentFilters, useLocalCache)
-@@ -946,7 +978,7 @@ class YouTubeRepository(
+@@ -941,7 +973,7 @@ class YouTubeRepository(
              Result.failure(error)
          }
  
@@ -1575,7 +1586,7 @@ index 27a3483a9..6479236e8 100644
          playlistId: String,
          applyContentFilters: Boolean = true,
          useLocalCache: Boolean = false,
-@@ -964,7 +996,7 @@ class YouTubeRepository(
+@@ -959,7 +991,7 @@ class YouTubeRepository(
                          if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
                          emptyList(),
                          emptySet(),
@@ -1584,7 +1595,7 @@ index 27a3483a9..6479236e8 100644
                          isOffline = true,
                      )
                  }
-@@ -1013,7 +1045,7 @@ class YouTubeRepository(
+@@ -1008,7 +1040,7 @@ class YouTubeRepository(
                  if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
                  parsed.continuationBranches.toList(),
                  emptySet(),
@@ -1593,7 +1604,7 @@ index 27a3483a9..6479236e8 100644
                  continuation = PlaylistContinuation(response.responseContext?.get("visitorData").primitiveText()),
                  membershipSnapshot = membershipSnapshot,
                  hasPlaylistHeader = YouTubePlaylistParser.hasPlaylistHeader(response),
-@@ -1044,24 +1076,15 @@ class YouTubeRepository(
+@@ -1039,24 +1071,15 @@ class YouTubeRepository(
                  if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
                  emptyList(),
                  emptySet(),
@@ -1621,7 +1632,7 @@ index 27a3483a9..6479236e8 100644
      ): PlaylistSuggestions? {
          val session = previous?.session?.let(::currentPageSession) ?: innerTube.sessionSnapshot()
          return try {
-@@ -1114,20 +1137,25 @@ class YouTubeRepository(
+@@ -1109,20 +1132,25 @@ class YouTubeRepository(
              val songs = (shelf["contents"] ?: shelf["items"]).asArray().orEmpty().mapNotNull { parseItem(it.asObject()) as? SongItem }
              val reloadToken = shelf.playlistSuggestionReloadToken()
              requireCurrentSession(session)
@@ -1651,7 +1662,7 @@ index 27a3483a9..6479236e8 100644
              return initial.copy(pending = emptyList())
          }
          val sections = linkedMapOf<String, MutableList<YTItem>>()
-@@ -1146,9 +1174,9 @@ class YouTubeRepository(
+@@ -1141,9 +1169,9 @@ class YouTubeRepository(
              }
      }
  
@@ -1663,7 +1674,7 @@ index 27a3483a9..6479236e8 100644
      ): Flow<PlaylistPage> =
          flow {
              var page = initial
-@@ -1159,15 +1187,15 @@ class YouTubeRepository(
+@@ -1154,15 +1182,15 @@ class YouTubeRepository(
              }
          }
  
@@ -1682,7 +1693,7 @@ index 27a3483a9..6479236e8 100644
          var page = getPlaylistPageData(playlistId, applyContentFilters = false)
          while (page.songs.isEmpty() && page.hasMore) {
              page = continuePlaylistPage(page, applyContentFilters = false)
-@@ -1175,9 +1203,9 @@ class YouTubeRepository(
+@@ -1170,9 +1198,9 @@ class YouTubeRepository(
          return page
      }
  
@@ -1694,7 +1705,7 @@ index 27a3483a9..6479236e8 100644
      ): PlaylistPage {
          if (!page.hasMore) return page
          val delta = loadPlaylistPage(page, applyContentFilters)
-@@ -1201,13 +1229,19 @@ class YouTubeRepository(
+@@ -1196,13 +1224,19 @@ class YouTubeRepository(
          page: PlaylistPage,
          applyContentFilters: Boolean,
      ): PlaylistPage {
@@ -1717,7 +1728,7 @@ index 27a3483a9..6479236e8 100644
                          ?: loadUnfilteredPlaylistPage(requestPage).also { page.continuation.delta = it }
                  }
              if (applyContentFilters) delta.copy(sections = BlockedContent.filterItemSections(delta.sections)) else delta
-@@ -1220,7 +1254,7 @@ class YouTubeRepository(
+@@ -1215,7 +1249,7 @@ class YouTubeRepository(
      private suspend fun loadUnfilteredPlaylistPage(page: PlaylistPage): PlaylistPage {
          val branch = page.pending.firstOrNull() ?: return page
          val voteRevision = SongLikeState.voteObservationRevision()
@@ -1726,7 +1737,7 @@ index 27a3483a9..6479236e8 100644
          val response =
              try {
                  innerTube.browse(
-@@ -1235,14 +1269,14 @@ class YouTubeRepository(
+@@ -1230,14 +1264,14 @@ class YouTubeRepository(
                  Logger.w(TAG, "Playlist continuation failed type=${e::class.simpleName}")
                  throw e
              }
@@ -1743,7 +1754,7 @@ index 27a3483a9..6479236e8 100644
                      voteRevision,
                      onAuthenticationRejected = { recheckRejectedAuthentication(it) },
                  ),
-@@ -1262,7 +1296,7 @@ class YouTubeRepository(
+@@ -1257,7 +1291,7 @@ class YouTubeRepository(
                          if (it.sectionTitle == null) it.copy(sectionTitle = branch.sectionTitle) else it
                      }
              ).distinctBy { it.token }.filterNot { it.token in seen }
@@ -1752,7 +1763,7 @@ index 27a3483a9..6479236e8 100644
          return page.copy(
              sections = sections,
              pending = pending,
-@@ -1271,42 +1305,44 @@ class YouTubeRepository(
+@@ -1266,42 +1300,44 @@ class YouTubeRepository(
          )
      }
  
@@ -1808,7 +1819,7 @@ index 27a3483a9..6479236e8 100644
      ): Boolean = videoId in loadPlaylistMembership(playlistId, videoId, allowOfflineFallback).ids
  
      private fun rememberPlaylistMembership(
-@@ -1358,7 +1394,7 @@ class YouTubeRepository(
+@@ -1353,7 +1389,7 @@ class YouTubeRepository(
      private val podcastCacheLock = SynchronizedObject()
      private val podcastFirstPages = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Pair<Long, PodcastPage>>()
  
@@ -1817,7 +1828,7 @@ index 27a3483a9..6479236e8 100644
          var session = innerTube.sessionSnapshot()
          return { initial ->
              flow {
-@@ -1381,10 +1417,10 @@ class YouTubeRepository(
+@@ -1376,10 +1412,10 @@ class YouTubeRepository(
          return withContext(responseDecodeDispatcher) { repositoryJson.decodeFromJsonElement<BrowseResponse>(raw) }
      }
  
@@ -1831,7 +1842,7 @@ index 27a3483a9..6479236e8 100644
      ): Flow<PodcastPage> =
          flow {
              var session = innerTube.sessionSnapshot()
-@@ -1453,15 +1489,15 @@ class YouTubeRepository(
+@@ -1448,15 +1484,15 @@ class YouTubeRepository(
              }
          }
  
@@ -1850,7 +1861,7 @@ index 27a3483a9..6479236e8 100644
      ): PodcastPage? {
          val session = innerTube.sessionSnapshot()
          return try {
-@@ -1491,7 +1527,7 @@ class YouTubeRepository(
+@@ -1486,7 +1522,7 @@ class YouTubeRepository(
          }
      }
  
@@ -1859,7 +1870,7 @@ index 27a3483a9..6479236e8 100644
          try {
              if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
              val page =
-@@ -1505,7 +1541,7 @@ class YouTubeRepository(
+@@ -1500,7 +1536,7 @@ class YouTubeRepository(
              emptyList()
          }
  
@@ -1868,7 +1879,7 @@ index 27a3483a9..6479236e8 100644
          require(innerTube.hasSapCookieAuth()) { "YouTube Music sign-in is required" }
          val result = getAllBrowseItems("FEmusic_library_non_music_audio_list", includeRecommendations = false)
          check(result.complete) { "Podcast library pagination ended before the final page" }
-@@ -1514,7 +1550,7 @@ class YouTubeRepository(
+@@ -1509,7 +1545,7 @@ class YouTubeRepository(
              .distinctBy { it.id }
      }
  
@@ -1877,7 +1888,7 @@ index 27a3483a9..6479236e8 100644
          try {
              val items =
                  getPlaylist("SE")
-@@ -1528,7 +1564,7 @@ class YouTubeRepository(
+@@ -1523,7 +1559,7 @@ class YouTubeRepository(
              emptyList()
          }
  
@@ -1886,7 +1897,7 @@ index 27a3483a9..6479236e8 100644
          require(innerTube.hasSapCookieAuth()) { "YouTube Music sign-in is required" }
          // YouTube omits contents for an empty Episodes for later list.
          val result = getAllBrowseItems("VLSE", includeRecommendations = false, missingContentsIsEmpty = true)
-@@ -1543,7 +1579,7 @@ class YouTubeRepository(
+@@ -1538,7 +1574,7 @@ class YouTubeRepository(
              }.distinctBy { it.id }
      }
  
@@ -1895,7 +1906,7 @@ index 27a3483a9..6479236e8 100644
          podcastId: String,
          saved: Boolean,
      ): Boolean =
-@@ -1566,7 +1602,12 @@ class YouTubeRepository(
+@@ -1561,7 +1597,12 @@ class YouTubeRepository(
              false
          }
  
@@ -1909,7 +1920,7 @@ index 27a3483a9..6479236e8 100644
          feedbackToken: String,
          podcastId: String? = null,
      ): Result<Unit> =
-@@ -1589,16 +1630,16 @@ class YouTubeRepository(
+@@ -1584,16 +1625,16 @@ class YouTubeRepository(
              Result.failure(e)
          }
  
@@ -1930,7 +1941,7 @@ index 27a3483a9..6479236e8 100644
      ): Result<String?> =
          try {
              val videoId = episodeId.removePrefix("MPED")
-@@ -1650,9 +1691,9 @@ class YouTubeRepository(
+@@ -1645,9 +1686,9 @@ class YouTubeRepository(
              Result.failure(e)
          }
  
@@ -1942,7 +1953,7 @@ index 27a3483a9..6479236e8 100644
      ): List<YTItem> =
          try {
              val result = getAllBrowseItems(browseId, params)
-@@ -1664,10 +1705,10 @@ class YouTubeRepository(
+@@ -1659,10 +1700,10 @@ class YouTubeRepository(
              emptyList()
          }
  
@@ -1956,7 +1967,7 @@ index 27a3483a9..6479236e8 100644
      ): Flow<AlbumPage> =
          flow {
              var session = innerTube.sessionSnapshot()
-@@ -1691,7 +1732,7 @@ class YouTubeRepository(
+@@ -1686,7 +1727,7 @@ class YouTubeRepository(
              emit(refreshed ?: throw IllegalStateException())
          }
  
@@ -1965,7 +1976,7 @@ index 27a3483a9..6479236e8 100644
          val requestSession = innerTube.sessionSnapshot()
          currentPageSession(requestSession)
          if (!PlaybackNetworkStateStore.current.connected) return null
-@@ -1715,10 +1756,10 @@ class YouTubeRepository(
+@@ -1710,10 +1751,10 @@ class YouTubeRepository(
          }
      }
  
@@ -1979,7 +1990,7 @@ index 27a3483a9..6479236e8 100644
      ): AlbumPage? = loadAlbum(albumId, loadAllPages, applyContentFilters, allowOfflineFallback = true, innerTube.sessionSnapshot())
  
      private suspend fun loadAlbum(
-@@ -1770,7 +1811,7 @@ class YouTubeRepository(
+@@ -1765,7 +1806,7 @@ class YouTubeRepository(
                              mapOf("Tracks" to response.uploadShelfObjects().flatMap { parseUploadedSongItems(it["contents"].asArray()) }),
                          pending = parsed.continuationBranches.map { it.copy(sectionTitle = "Tracks") },
                          seen = emptySet(),
@@ -1988,7 +1999,7 @@ index 27a3483a9..6479236e8 100644
                          album = albumItem,
                          continuation = PlaylistContinuation(response.responseContext?.get("visitorData").primitiveText()),
                      )
-@@ -1826,13 +1867,13 @@ class YouTubeRepository(
+@@ -1821,13 +1862,13 @@ class YouTubeRepository(
          }
      }
  
@@ -2004,7 +2015,7 @@ index 27a3483a9..6479236e8 100644
              album = page.album,
          )
      }
-@@ -1845,7 +1886,7 @@ class YouTubeRepository(
+@@ -1840,7 +1881,7 @@ class YouTubeRepository(
              ?.mapNotNull { parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject) as? SongItem }
              .orEmpty()
  
@@ -2013,7 +2024,7 @@ index 27a3483a9..6479236e8 100644
          val requestSession = innerTube.sessionSnapshot()
          return try {
              val response =
-@@ -1894,9 +1935,9 @@ class YouTubeRepository(
+@@ -1889,9 +1930,9 @@ class YouTubeRepository(
          }
      }
  
@@ -2025,7 +2036,7 @@ index 27a3483a9..6479236e8 100644
      ): List<YTItem> {
          if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query)
          return readSearch(recordSearchHistory) { searchOperations.search(query, recordSearchHistory) } ?: searchOffline(query)
-@@ -1912,9 +1953,9 @@ class YouTubeRepository(
+@@ -1907,9 +1948,9 @@ class YouTubeRepository(
          )
      }
  
@@ -2037,7 +2048,7 @@ index 27a3483a9..6479236e8 100644
      ): SearchSummaryPage {
          val wasConnected = PlaybackNetworkStateStore.current.connected
          val remote =
-@@ -1937,23 +1978,23 @@ class YouTubeRepository(
+@@ -1932,23 +1973,23 @@ class YouTubeRepository(
          )
      }
  
@@ -2068,7 +2079,7 @@ index 27a3483a9..6479236e8 100644
          feedbackTokens: List<String>,
          session: SessionState,
      ) = withSearchHistorySession(resolveCurrentSession(session)) { it.removeSearchHistoryItems(feedbackTokens) }
-@@ -1988,18 +2029,18 @@ class YouTubeRepository(
+@@ -1983,18 +2024,18 @@ class YouTubeRepository(
          }
      }
  
@@ -2094,7 +2105,7 @@ index 27a3483a9..6479236e8 100644
      ): SearchResultPage {
          check(allowOfflineFallback || PlaybackNetworkStateStore.current.connected) { "Network unavailable for track resolution" }
          val wasConnected = PlaybackNetworkStateStore.current.connected
-@@ -2035,7 +2076,7 @@ class YouTubeRepository(
+@@ -2030,7 +2071,7 @@ class YouTubeRepository(
          return SearchResultPage(local, onlineSearchFailed = wasConnected, onlineSearchError = remote?.onlineSearchError)
      }
  
@@ -2103,7 +2114,7 @@ index 27a3483a9..6479236e8 100644
          try {
              val response =
                  innerTube
-@@ -2053,7 +2094,37 @@ class YouTubeRepository(
+@@ -2048,7 +2089,37 @@ class YouTubeRepository(
              emptyList()
          }
  
@@ -2142,7 +2153,7 @@ index 27a3483a9..6479236e8 100644
          try {
              // WEB can omit video details, so retain the ANDROID metadata fallback.
              val webResponse =
-@@ -2101,7 +2172,7 @@ class YouTubeRepository(
+@@ -2096,7 +2167,7 @@ class YouTubeRepository(
              null
          }
  
@@ -2151,7 +2162,7 @@ index 27a3483a9..6479236e8 100644
          videoId: String,
          languageTag: String,
      ): SongWatchInformation? {
-@@ -2181,27 +2252,47 @@ class YouTubeRepository(
+@@ -2176,27 +2247,47 @@ class YouTubeRepository(
          }
      }
  
@@ -2211,7 +2222,7 @@ index 27a3483a9..6479236e8 100644
              return SongVoteBatchResult(
                  authenticated = false,
                  succeededIds = emptyList(),
-@@ -2225,7 +2316,13 @@ class YouTubeRepository(
+@@ -2220,7 +2311,13 @@ class YouTubeRepository(
          return SongVoteBatchResult(authenticated = true, succeededIds = succeeded)
      }
  
@@ -2226,7 +2237,7 @@ index 27a3483a9..6479236e8 100644
          try {
              invalidateUploadedSongs()
              runSongVote { innerTube.deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX, entityId) }
-@@ -2266,7 +2363,7 @@ class YouTubeRepository(
+@@ -2261,7 +2358,7 @@ class YouTubeRepository(
          return true
      }
  
@@ -2235,7 +2246,7 @@ index 27a3483a9..6479236e8 100644
          fileName: String,
          contentLength: Long,
          content: () -> ByteReadChannel,
-@@ -2328,33 +2425,40 @@ class YouTubeRepository(
+@@ -2323,33 +2420,40 @@ class YouTubeRepository(
              },
          )
  
@@ -2287,7 +2298,7 @@ index 27a3483a9..6479236e8 100644
          playbackTrackingUrl: String,
          clientPlaybackNonce: String,
          currentMediaTime: String,
-@@ -2369,7 +2473,7 @@ class YouTubeRepository(
+@@ -2364,7 +2468,7 @@ class YouTubeRepository(
              playbackSession,
          )
  
@@ -2296,7 +2307,7 @@ index 27a3483a9..6479236e8 100644
          watchtimeTrackingUrl: String,
          clientPlaybackNonce: String,
          startTimes: String,
-@@ -2392,7 +2496,7 @@ class YouTubeRepository(
+@@ -2387,7 +2491,7 @@ class YouTubeRepository(
              playbackSession,
          )
  
@@ -2305,7 +2316,7 @@ index 27a3483a9..6479236e8 100644
  
      private data class CachedPlaylistCount(
          val resolvedAt: Long,
-@@ -2403,9 +2507,9 @@ class YouTubeRepository(
+@@ -2398,9 +2502,9 @@ class YouTubeRepository(
  
      private val playlistCounts = mutableMapOf<Pair<InnerTube.SessionSnapshot, String>, CachedPlaylistCount>()
  
@@ -2317,7 +2328,7 @@ index 27a3483a9..6479236e8 100644
      ): List<YTItem> =
          coroutineScope {
              val requestSession = innerTube.sessionSnapshot()
-@@ -2456,7 +2560,7 @@ class YouTubeRepository(
+@@ -2451,7 +2555,7 @@ class YouTubeRepository(
              }
          }
  
@@ -2326,7 +2337,7 @@ index 27a3483a9..6479236e8 100644
          val session = innerTube.sessionSnapshot()
          return try {
              val result = getPlaylistLibraryResult(session)
-@@ -2569,9 +2673,9 @@ class YouTubeRepository(
+@@ -2564,9 +2668,9 @@ class YouTubeRepository(
              }
          }
  
@@ -2338,7 +2349,7 @@ index 27a3483a9..6479236e8 100644
          val session = innerTube.sessionSnapshot()
          check(innerTube.hasSapCookieAuth(session))
          val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
-@@ -2588,7 +2692,7 @@ class YouTubeRepository(
+@@ -2583,7 +2687,7 @@ class YouTubeRepository(
          return album
      }
  
@@ -2347,7 +2358,7 @@ index 27a3483a9..6479236e8 100644
          playlistId: String,
          saved: Boolean,
      ): Result<Unit> = playlistEdits.setPlaylistSaved(playlistId, saved)
-@@ -2657,7 +2761,7 @@ class YouTubeRepository(
+@@ -2652,7 +2756,7 @@ class YouTubeRepository(
          }
      }
  
@@ -2356,7 +2367,7 @@ index 27a3483a9..6479236e8 100644
          val snapshot = LibraryBookmarkMutations.capture()
          return playlistEdits.createPlaylist(title).onSuccess { id ->
              if (innerTube.sessionSnapshot() == snapshot.session) {
-@@ -2666,68 +2770,76 @@ class YouTubeRepository(
+@@ -2661,69 +2765,77 @@ class YouTubeRepository(
          }
      }
  
@@ -2455,12 +2466,22 @@ index 27a3483a9..6479236e8 100644
 +            addToPlaylistLocked(playlistId, videoId, allowDuplicate, notifyChange, session ?: playbackTrackingSession()).map { }
          }
  
+     /** Adds up to 100 different songs with one request. YouTube accepts or rejects them together. */
+-    internal suspend fun addSongsToPlaylist(
++    override suspend fun addSongsToPlaylist(
+         playlistId: String,
+         videoIds: List<String>,
+         session: PlaybackTrackingSession,
+@@ -2735,7 +2847,7 @@ class YouTubeRepository(
+             }
+         }
+ 
 -    internal suspend fun addToPlaylistLocked(
 +    override suspend fun addToPlaylistLocked(
          playlistId: String,
          videoId: String,
          allowDuplicate: Boolean,
-@@ -2739,15 +2851,15 @@ class YouTubeRepository(
+@@ -2747,15 +2859,15 @@ class YouTubeRepository(
              addPlaylistBatchLocked(playlistId, listOf(videoId), allowDuplicate, notifyChange, session).getOrThrow().singleOrNull()
          }
  
@@ -2480,7 +2501,7 @@ index 27a3483a9..6479236e8 100644
                  if (it.isFailure && it.exceptionOrNull() !is PlaylistSongAlreadyPresentException) {
                      playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
                  }
-@@ -2758,23 +2870,23 @@ class YouTubeRepository(
+@@ -2766,23 +2878,23 @@ class YouTubeRepository(
              throw error
          }
  
@@ -2509,7 +2530,7 @@ index 27a3483a9..6479236e8 100644
  
      private suspend fun editPlaylistMembership(
          playlistId: String,
-@@ -2810,13 +2922,13 @@ class YouTubeRepository(
+@@ -2818,13 +2930,13 @@ class YouTubeRepository(
      private val counterpartCacheLock = SynchronizedObject()
      private val counterpartCache = LinkedHashMap<Pair<Long, String>, CachedCounterpart>()
  
@@ -2525,7 +2546,7 @@ index 27a3483a9..6479236e8 100644
          synchronized(counterpartCacheLock) {
              counterpartCache.entries.removeAll { (_, entry) ->
                  entry.counterpart.sourceVideoId == videoId || entry.counterpart.targetVideoId == videoId
-@@ -2917,25 +3029,31 @@ class YouTubeRepository(
+@@ -2925,25 +3037,31 @@ class YouTubeRepository(
          }
      }
  
@@ -2564,7 +2585,7 @@ index 27a3483a9..6479236e8 100644
  
          val session = innerTube.sessionSnapshot()
          val firstPage = parseRadioQueueResponse(nextResponse(videoId, session = session))
-@@ -2966,16 +3084,16 @@ class YouTubeRepository(
+@@ -2974,16 +3092,16 @@ class YouTubeRepository(
          return page.withoutHiddenFeedSongs(seedId = videoId)
      }
  
@@ -2584,7 +2605,7 @@ index 27a3483a9..6479236e8 100644
          val page = parseRadioQueueResponse(nextResponse(continuation = continuation))
          return page.withoutHiddenFeedSongs(seedId = null)
      }
-@@ -2987,9 +3105,9 @@ class YouTubeRepository(
+@@ -2995,9 +3113,9 @@ class YouTubeRepository(
          return copy(songs = songs.filterNot { (if (it.id == seedId) seed else feed).isBlocked(it) })
      }
  
@@ -2596,7 +2617,7 @@ index 27a3483a9..6479236e8 100644
      ): MusicVideoCounterpart? {
          val session = innerTube.sessionSnapshot()
          if (params == null) {
-@@ -3003,7 +3121,7 @@ class YouTubeRepository(
+@@ -3011,7 +3129,7 @@ class YouTubeRepository(
          }
      }
  
@@ -2605,7 +2626,7 @@ index 27a3483a9..6479236e8 100644
          return try {
              if (ArtistEntity.isUnlinkedId(channelId)) {
                  // Without a channel there is no artist radio, so start from one of the stored songs.
-@@ -3033,9 +3151,9 @@ class YouTubeRepository(
+@@ -3041,9 +3159,9 @@ class YouTubeRepository(
          }
      }
  
@@ -2617,16 +2638,25 @@ index 27a3483a9..6479236e8 100644
          try {
              offlineSongMetadata(listOf(videoId)).singleOrNull()?.takeIf { it.id == videoId && !it.isUnavailable }
          } catch (error: CancellationException) {
-@@ -3045,7 +3163,7 @@ class YouTubeRepository(
-             null
+@@ -3054,7 +3172,7 @@ class YouTubeRepository(
          }
+ 
+     /** Reads a song's names in another language through a signed-out session, without changing the app's content language. */
+-    internal suspend fun getSongMetadataInLanguage(
++    override suspend fun getSongMetadataInLanguage(
+         videoId: String,
+         language: String,
+     ): SongItem? {
+@@ -3067,7 +3185,7 @@ class YouTubeRepository(
+         }
+     }
  
 -    internal suspend fun getSongMetadataForImport(videoId: String): SongItem? =
 +    override suspend fun getSongMetadataForImport(videoId: String): SongItem? =
          getSongsMetadata(listOf(videoId), throwOnFailure = true).firstOrNull()
  
      suspend fun getSongsMetadata(videoIds: List<String>): List<SongItem> = getSongsMetadata(videoIds, throwOnFailure = false)
-@@ -3059,6 +3177,8 @@ class YouTubeRepository(
+@@ -3081,6 +3199,8 @@ class YouTubeRepository(
              check(!throwOnFailure || offline.size == videoIds.size) { "Network unavailable for track resolution" }
              return offline
          }
@@ -2635,7 +2665,7 @@ index 27a3483a9..6479236e8 100644
          val session = innerTube.sessionSnapshot()
          return try {
              videoIds.distinct().chunked(50).flatMap { ids ->
-@@ -3104,7 +3224,7 @@ class YouTubeRepository(
+@@ -3126,7 +3246,7 @@ class YouTubeRepository(
          return videoIds.distinct().mapNotNull { songs[it]?.toSongItem() }
      }
  
@@ -2644,7 +2674,7 @@ index 27a3483a9..6479236e8 100644
          if (song.isLocal || song.isUploaded || song.isPodcast || song.album?.id.isAlbumBrowseId()) return song.album
          val session = innerTube.sessionSnapshot()
          return try {
-@@ -3121,7 +3241,7 @@ class YouTubeRepository(
+@@ -3143,7 +3263,7 @@ class YouTubeRepository(
          }
      }
  
@@ -2653,7 +2683,7 @@ index 27a3483a9..6479236e8 100644
          return try {
              val response = nextResponse(videoId = videoId)
  
-@@ -3186,9 +3306,9 @@ class YouTubeRepository(
+@@ -3208,9 +3328,9 @@ class YouTubeRepository(
          }
      }
  
@@ -2665,7 +2695,7 @@ index 27a3483a9..6479236e8 100644
          channelId: String,
          subscribe: Boolean,
      ): Boolean =
-@@ -3207,7 +3327,7 @@ class YouTubeRepository(
+@@ -3229,7 +3349,7 @@ class YouTubeRepository(
              false
          }
  
@@ -2674,7 +2704,7 @@ index 27a3483a9..6479236e8 100644
          val session = innerTube.sessionSnapshot()
          val response =
              innerTube
-@@ -3217,7 +3337,7 @@ class YouTubeRepository(
+@@ -3239,7 +3359,7 @@ class YouTubeRepository(
          return YouTubePlaylistParser.microformatThumbnail(response)
      }
  
@@ -2684,10 +2714,10 @@ index 27a3483a9..6479236e8 100644
              val response =
                  innerTube
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStats.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStats.kt
-index 3dafc8bcd..b29d3ae05 100644
+index 7a5fcd10f..d546131a7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStats.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStats.kt
-@@ -884,7 +884,7 @@ private fun MusicDatabase.visibleSongStats(
+@@ -913,7 +913,7 @@ private fun MusicDatabase.visibleSongStats(
  ): Flow<Map<String, Long>> =
      combine(
          changes,
@@ -2697,29 +2727,25 @@ index 3dafc8bcd..b29d3ae05 100644
      ) { _, _, _ ->
          withHistoryStatExclusions {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStore.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStore.kt
-index c170629fc..078ab8d1a 100644
+index be005a716..463cb09b2 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStore.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/db/HistoryStore.kt
-@@ -2,7 +2,8 @@ package com.metrolist.shared.db
+@@ -1,11 +1,10 @@
+ package com.metrolist.shared.db
  
  import androidx.room3.RoomRawQuery
- import com.metrolist.shared.api.YouTubeHistoryEntry
--import com.metrolist.shared.api.YouTubeRepository
 +import com.metrolist.shared.api.MusicService
 +import com.metrolist.shared.api.PlaybackTrackingSession
+ import com.metrolist.shared.api.YouTubeHistoryEntry
+-import com.metrolist.shared.api.YouTubeRepository
+-import com.metrolist.shared.api.YouTubeRepository.PlaybackTrackingSession
+-import com.metrolist.shared.auth.isDelegationInstallationOf
+-import com.metrolist.shared.auth.isVisitorPublicationOf
++import com.metrolist.shared.api.isContinuationOf
+ import com.metrolist.shared.auth.requestDelegatedSessionResolution
  import com.metrolist.shared.db.daos.HistoryRow
  import com.metrolist.shared.db.entities.Event
- import com.metrolist.shared.db.entities.HistoryProvenance
-@@ -80,7 +81,7 @@ fun localUtcOffsetMinutes(epochMs: Long): Int =
- 
- private val historySyncMutex = Mutex()
- private var lastHistorySyncMs = 0L
--private var lastHistorySyncSession: YouTubeRepository.PlaybackTrackingSession? = null
-+private var lastHistorySyncSession: PlaybackTrackingSession? = null
- private var lastHistorySyncDatabase: MusicDatabase? = null
- 
- private fun Long.historyDay(): LocalDate =
-@@ -255,12 +256,12 @@ suspend fun MusicDatabase.refreshYouTubeHistory(
+@@ -261,11 +260,11 @@ suspend fun MusicDatabase.refreshYouTubeHistory(
  ): HistorySyncOutcome = refreshYouTubeHistory(GlobalYouTubeRepository.instance, parseDate)
  
  internal suspend fun MusicDatabase.syncYouTubeHistory(
@@ -2728,22 +2754,44 @@ index c170629fc..078ab8d1a 100644
      parseDate: (String, Long, String) -> RemoteHistoryDate? = ::parseYouTubeHistoryDate,
  ): Boolean = refreshYouTubeHistory(repository, parseDate) == HistorySyncOutcome.UPDATED
  
+-private suspend inline fun YouTubeRepository.withHistorySession(
++private suspend inline fun MusicService.withHistorySession(
+     block: (PlaybackTrackingSession) -> HistorySyncOutcome,
+ ): HistorySyncOutcome =
+     historySyncMutex.withLock {
+@@ -275,9 +274,7 @@ private suspend inline fun YouTubeRepository.withHistorySession(
+         } catch (error: CancellationException) {
+             currentCoroutineContext().ensureActive()
+             val current = playbackTrackingSession()
+-            if (!current.snapshot.isDelegationInstallationOf(session.snapshot) &&
+-                !current.snapshot.isVisitorPublicationOf(session.snapshot)
+-            ) {
++            if (current.session == session.session || !current.session.isContinuationOf(session.session)) {
+                 throw error
+             }
+             block(current)
+@@ -285,17 +282,17 @@ private suspend inline fun YouTubeRepository.withHistorySession(
+     }
+ 
  private suspend fun MusicDatabase.refreshYouTubeHistory(
 -    repository: YouTubeRepository,
 +    repository: MusicService,
      parseDate: (String, Long, String) -> RemoteHistoryDate?,
  ): HistorySyncOutcome =
-     historySyncMutex.withLock {
-@@ -268,7 +269,7 @@ private suspend fun MusicDatabase.refreshYouTubeHistory(
-         val session = repository.playbackTrackingSession()
-         val accountKey = repository.playbackReportingAccountKey(session) ?: return@withLock HistorySyncOutcome.SKIPPED
+     repository.withHistorySession { session ->
+         if (!repository.isHistorySyncEnabled()) return@withHistorySession HistorySyncOutcome.SKIPPED
+-        if (session.snapshot.delegatedSessionId == null && repository === GlobalYouTubeRepository.instance) {
++        if (session.session.delegatedSessionId == null && repository === GlobalYouTubeRepository.instance) {
+             requestDelegatedSessionResolution()
+         }
+         val accountKey = repository.playbackReportingAccountKey(session) ?: return@withHistorySession HistorySyncOutcome.SKIPPED
          val now = Clock.System.now().toEpochMilliseconds()
 -        if (lastHistorySyncDatabase === this && lastHistorySyncSession?.snapshot == session.snapshot &&
 +        if (lastHistorySyncDatabase === this && lastHistorySyncSession?.session == session.session &&
              now - lastHistorySyncMs < 5 * 60_000L
          ) {
-             return@withLock HistorySyncOutcome.SKIPPED
-@@ -286,7 +287,7 @@ private suspend fun MusicDatabase.refreshYouTubeHistory(
+             return@withHistorySession HistorySyncOutcome.SKIPPED
+@@ -313,7 +310,7 @@ private suspend fun MusicDatabase.refreshYouTubeHistory(
          val dates = mutableMapOf<String, RemoteHistoryDate?>()
          val entries =
              result.entries.map { entry ->
@@ -3272,7 +3320,7 @@ index d4fde3bb0..18cccaca3 100644
      remote: String,
      songIds: Set<String>?,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
-index 8fc90efe6..b874c955e 100644
+index 62fe8679d..4c36ccce4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/playlistimport/PlaylistImportManager.kt
 @@ -2,8 +2,8 @@ package com.metrolist.shared.playlistimport
@@ -3286,9 +3334,9 @@ index 8fc90efe6..b874c955e 100644
  import com.metrolist.shared.api.playlistSongOccurrences
  import com.metrolist.shared.db.MusicDatabase
  import com.metrolist.shared.db.entities.ArtistEntity
-@@ -25,6 +25,9 @@ import com.metrolist.shared.model.artworkExplicitness
- import com.metrolist.shared.model.toEntity
+@@ -26,6 +26,9 @@ import com.metrolist.shared.model.toEntity
  import com.metrolist.shared.playlist.PlaylistChanges
+ import com.metrolist.shared.settings.BlockedContent
  import com.metrolist.shared.state.SongLikeState
 +import kotlin.math.abs
 +import kotlin.time.Clock
@@ -3296,7 +3344,12 @@ index 8fc90efe6..b874c955e 100644
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.NonCancellable
  import kotlinx.coroutines.async
-@@ -44,7 +47,7 @@ import kotlin.time.Duration.Companion.milliseconds
+@@ -40,12 +43,10 @@ import kotlinx.datetime.LocalDateTime
+ import kotlinx.datetime.TimeZone
+ import kotlinx.datetime.toLocalDateTime
+ import org.jetbrains.compose.resources.getString
+-import kotlin.time.Clock
+-import kotlin.time.Duration.Companion.milliseconds
  
  class PlaylistImportManager(
      private val database: MusicDatabase,
@@ -3807,7 +3860,7 @@ index 2d2799784..85bea35e0 100644
      private val artistId: String? = null,
  ) {
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index a50840649..8a23164e9 100644
+index 1a2a5d530..e8fb238c3 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 @@ -1,7 +1,7 @@
@@ -3817,9 +3870,9 @@ index a50840649..8a23164e9 100644
 -import com.metrolist.shared.api.YouTubeRepository
 +import com.metrolist.shared.api.MusicService
  import com.metrolist.shared.auth.YouTubeSyncState
- import com.metrolist.shared.constants.AlbumFilter
- import com.metrolist.shared.constants.ArtistFilter
-@@ -200,7 +200,7 @@ class LibraryViewModel(
+ import com.metrolist.shared.auth.isVisitorPublicationOf
+ import com.metrolist.shared.auth.requestDelegatedSessionResolution
+@@ -204,7 +204,7 @@ class LibraryViewModel(
      private val scope: CoroutineScope,
      private val database: MusicDatabase? = null,
      private val downloadedSongIds: Flow<Set<String>>? = null,
@@ -3828,7 +3881,7 @@ index a50840649..8a23164e9 100644
      private val downloadedSongDates: Flow<Map<String, Long>>? = null,
      private val syncRetryDelays: List<Duration> = LIBRARY_SYNC_RETRY_DELAYS,
  ) {
-@@ -1426,7 +1426,7 @@ class LibraryViewModel(
+@@ -1433,7 +1433,7 @@ class LibraryViewModel(
  }
  
  internal suspend fun loadPodcastLibrary(
@@ -3884,7 +3937,7 @@ index bf418f5bf..3993c7537 100644
      private val json = Json { ignoreUnknownKeys = true }
      private val _uiState = MutableStateFlow(SearchUiState())
 diff --git a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt b/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
-index b7f1c856a..6c25bed8c 100644
+index 393f3ba40..370d4aabe 100644
 --- a/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 +++ b/shared/src/commonTest/kotlin/com/metrolist/shared/api/HomePageParsingTest.kt
 @@ -215,7 +215,7 @@ class HomePageParsingTest {
@@ -3950,7 +4003,7 @@ index c3705ebd1..be6045dc4 100644
      private val requests = mutableListOf<String>()
      private var failContinuation = false
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
-index 16e91da4f..520079dcc 100644
+index 22cf7f348..d09b6eb21 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 @@ -2,7 +2,7 @@ package com.metrolist.shared.playback
@@ -4039,5 +4092,5 @@ index 44021d5c4..97c6aa5cc 100644
  
  class PlaybackBenchmarkRunner(
 -- 
-2.43.0
+2.47.3
 

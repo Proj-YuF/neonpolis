@@ -92,12 +92,12 @@ Assisted-By: Meta
  .../youtube/extraction/models/ContentHints.kt |   7 +
  .../youtube/playback/DefaultStreamResolver.kt |  25 ++-
  .../MetrolistPlayerConfigRepository.kt        |   0
- .../playback/PlaybackDiagnosticDetails.kt     |  72 +++++++
+ .../playback/PlaybackDiagnosticDetails.kt     |  71 +++++++
  .../youtube/playback/PlaybackTrackingData.kt  |   0
  .../youtube/playback/StreamTypeConverters.kt  |  73 +++++++
  .../playback/WebPlaybackResourceMapping.kt    |  29 +++
  .../youtube/strategy/ClientHealthTracker.kt   |   2 +-
- 64 files changed, 745 insertions(+), 296 deletions(-)
+ 64 files changed, 744 insertions(+), 296 deletions(-)
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/platform/PlatformCapabilities.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/IncompleteAudioDownloadException.kt
  create mode 100644 shared/src/commonMain/kotlin/com/metrolist/shared/playback/SabrFailure.kt
@@ -135,7 +135,7 @@ index 75dda6150..509234c6e 100644
  import com.metrolist.innertubex.sabr.SabrVideoVariant
  import com.metrolist.innertubex.sabr.findSabrProtocolException
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
-index 6117b7c79..73f7db411 100644
+index 2a56b97a8..0ab5cb7eb 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidPlayerPlatformServices.kt
 @@ -18,7 +18,7 @@ import com.metrolist.android.ui.player.canvasCacheIdentity
@@ -148,7 +148,7 @@ index 6117b7c79..73f7db411 100644
  import com.metrolist.shared.api.artwork.DirectCanvasProvider
  import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AudioCacheManager.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AudioCacheManager.kt
-index baab0bdd1..cc44829c2 100644
+index fc227f2d8..6cbc5bf26 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AudioCacheManager.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AudioCacheManager.kt
 @@ -23,7 +23,7 @@ import coil3.decode.BlackholeDecoder
@@ -203,7 +203,7 @@ index 6a8c1fdcc..a257c3e9e 100644
          // Media3 wraps stuck playback in ERROR_CODE_TIMEOUT, outside its source-error range.
          ?: stuckPlayerCause()?.let {
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
-index 38b9c185e..b2720bbb5 100644
+index f6ee50486..c81f22098 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/MusicService.kt
 @@ -169,6 +169,7 @@ import com.metrolist.shared.settings.Settings
@@ -223,7 +223,7 @@ index 38b9c185e..b2720bbb5 100644
      private val tokenProvider: TokenProvider by inject()
      private val audioCacheManager: AudioCacheManager by inject()
      private val musicVideoResolver: MusicVideoResolver by inject()
-@@ -3960,7 +3961,7 @@ class MusicService :
+@@ -3961,7 +3962,7 @@ class MusicService :
                  Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID ||
                  Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID
              ) {
@@ -289,7 +289,7 @@ index 4c060a445..cd5c3332f 100644
  
  internal suspend fun selectDesktopPlaybackResource(
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
-index a1b08d652..bad5907b7 100644
+index 69f0312b0..554b55aea 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/playback/PlayerState.kt
 @@ -19,8 +19,6 @@ import com.metrolist.desktop.storage.DownloadManager
@@ -301,7 +301,7 @@ index a1b08d652..bad5907b7 100644
  import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
  import com.metrolist.shared.BuildConfig
  import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
-@@ -123,6 +121,7 @@ import com.metrolist.shared.settings.BlockedContent
+@@ -124,6 +122,7 @@ import com.metrolist.shared.settings.BlockedContent
  import com.metrolist.shared.settings.MixedPlaylists
  import com.metrolist.shared.settings.ResumeOnOpenMode
  import com.metrolist.shared.settings.Settings
@@ -309,7 +309,7 @@ index a1b08d652..bad5907b7 100644
  import com.metrolist.shared.state.GlobalYouTube
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.state.PodcastLibrary
-@@ -133,6 +132,8 @@ import com.metrolist.shared.ui.sound.MetroEasterEggState
+@@ -134,6 +133,8 @@ import com.metrolist.shared.ui.sound.MetroEasterEggState
  import com.metrolist.shared.utils.Logger
  import com.metrolist.shared.utils.XdgUtils
  import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -318,7 +318,7 @@ index a1b08d652..bad5907b7 100644
  import com.metrolist.shared.youtube.playback.JvmPlaybackNetworkMonitor
  import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
  import com.metrolist.shared.youtube.playback.PlaybackEventKind
-@@ -2532,7 +2533,7 @@ object PlayerState {
+@@ -2545,7 +2546,7 @@ object PlayerState {
                      scope.launch {
                          dependenciesReady.await()
                          sessionReady.await()
@@ -327,7 +327,7 @@ index a1b08d652..bad5907b7 100644
                          for (songId in selection.upcomingSongIds) {
                              if (currentTrack?.id != selection.currentSongId || Settings.shared.audioQuality != selection.audioQuality) {
                                  return@launch
-@@ -3602,7 +3603,7 @@ object PlayerState {
+@@ -3620,7 +3621,7 @@ object PlayerState {
                              SongCacheManager.getSessionPreCachedResource(
                                  song.id,
                                  playbackAudioQuality(),
@@ -337,10 +337,10 @@ index a1b08d652..bad5907b7 100644
                          } else {
                              null
 diff --git a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
-index c39080b0e..407451810 100644
+index 937fb172a..184fe5038 100644
 --- a/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
 +++ b/desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/storage/DownloadManager.kt
-@@ -39,6 +39,7 @@ import com.metrolist.shared.utils.XdgUtils
+@@ -38,6 +38,7 @@ import com.metrolist.shared.utils.XdgUtils
  import com.metrolist.shared.utils.moveReplacing
  import com.metrolist.shared.youtube.extraction.models.toContentHints
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -725,7 +725,7 @@ index 000000000..e7800470e
 +
 +private const val CPN_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index 94979144e..362adaa94 100644
+index 23b2afaaf..82679bd81 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 @@ -8,8 +8,6 @@ import coil3.annotation.ExperimentalCoilApi
@@ -1459,7 +1459,7 @@ index 87e5b05a8..8aab930b8 100644
  import com.metrolist.shared.youtube.playback.StreamResolver
  import io.ktor.client.request.headers
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
-index 520079dcc..07b13a611 100644
+index d09b6eb21..692588ac4 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlaybackController.kt
 @@ -1,7 +1,6 @@
@@ -1487,7 +1487,7 @@ index 520079dcc..07b13a611 100644
  import com.metrolist.shared.youtube.playback.PlaybackEventLog
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 diff --git a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlayerPlatformServices.kt b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlayerPlatformServices.kt
-index f86f7fe2a..a66ba214a 100644
+index 7bf78b45a..3c8dc10e6 100644
 --- a/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlayerPlatformServices.kt
 +++ b/shared/src/iosMain/kotlin/com/metrolist/shared/playback/IosPlayerPlatformServices.kt
 @@ -5,7 +5,6 @@ import coil3.PlatformContext
@@ -1655,7 +1655,7 @@ index 97c6aa5cc..c3be7651f 100644
  data class PlaybackBenchmarkEnvironment(
      val httpClient: HttpClient,
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
-index 9999198a2..2df8f8420 100644
+index 07832610c..b5c2f5109 100644
 --- a/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt
 @@ -3,7 +3,7 @@ package com.metrolist.shared.api
@@ -1998,10 +1998,10 @@ rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/M
 rename to shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/MetrolistPlayerConfigRepository.kt
 diff --git a/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
 new file mode 100644
-index 000000000..ff82066cf
+index 000000000..47dfe651b
 --- /dev/null
 +++ b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackDiagnosticDetails.kt
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,71 @@
 +@file:JvmName("PlaybackDiagnosticDetailsDirect")
 +
 +package com.metrolist.shared.youtube.playback
@@ -2073,7 +2073,6 @@ index 000000000..ff82066cf
 +        put("sapisid", presenceLabel(session.sapisid))
 +    }
 +}
-+
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt b/shared/src/nonWebMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt
 similarity index 100%
 rename from shared/src/commonMain/kotlin/com/metrolist/shared/youtube/playback/PlaybackTrackingData.kt
@@ -2214,5 +2213,5 @@ index 2683cf3df..a5a1fdf02 100644
  import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
  import kotlinx.atomicfu.locks.SynchronizedObject
 -- 
-2.43.0
+2.47.3
 

@@ -43,10 +43,10 @@ Assisted-By: Meta
  delete mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index afd0996d3..7bbcf2e81 100644
+index dbc3d9b33..49330527e 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -370,6 +370,20 @@ private fun WebApp() {
+@@ -371,6 +371,20 @@ private fun WebApp() {
              WebDownloadIndicator { song ->
                  scope.launch { downloadSongs(database, listOf(song)) }
              }
@@ -816,5 +816,5 @@ index 031e94efc..96da9b870 100644
              val parts = result.removePrefix("ok:").split(":")
              val file =
 -- 
-2.43.0
+2.47.3
 

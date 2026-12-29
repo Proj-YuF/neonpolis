@@ -24,10 +24,10 @@ Assisted-By: Meta
  1 file changed, 22 insertions(+), 6 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 19120513e..12f107a4c 100644
+index c49124893..ad0674db0 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -59,12 +59,6 @@ import kotlin.js.JsString
+@@ -60,12 +60,6 @@ import kotlin.js.JsString
  import kotlin.js.toJsString
  import kotlin.random.Random
  
@@ -40,7 +40,7 @@ index 19120513e..12f107a4c 100644
  
  @JsFun(
      """() => {
-@@ -74,6 +68,7 @@ import kotlin.random.Random
+@@ -75,6 +69,7 @@ import kotlin.random.Random
              try { navigator.audioSession.type = 'playback'; } catch (e) {}
              window.__metrolistAudio = a;
              window.__metrolistAction = '';
@@ -48,7 +48,7 @@ index 19120513e..12f107a4c 100644
              if ('mediaSession' in navigator) {
                  const set = (name, action) => {
                      try { navigator.mediaSession.setActionHandler(name, () => { window.__metrolistAction = action; }); } catch (e) {}
-@@ -81,6 +76,15 @@ import kotlin.random.Random
+@@ -82,6 +77,15 @@ import kotlin.random.Random
                  set('play', 'play'); set('pause', 'pause'); set('stop', 'stop');
                  set('nexttrack', 'next'); set('previoustrack', 'previous');
                  set('seekbackward', 'seekback'); set('seekforward', 'seekforward');
@@ -64,7 +64,7 @@ index 19120513e..12f107a4c 100644
              }
          }
          return window.__metrolistAudio;
-@@ -215,6 +219,12 @@ private external fun mediaSessionClear()
+@@ -216,6 +220,12 @@ private external fun mediaSessionClear()
  private external fun takeMediaAction(): JsString
  
  class WebPlaybackController : PlaybackController {
@@ -77,7 +77,7 @@ index 19120513e..12f107a4c 100644
  @Serializable
  private data class WebQueueCheckpoint(
      val queue: List<SongItem>,
-@@ -428,6 +438,12 @@ class WebPlaybackController(
+@@ -431,6 +441,12 @@ class WebPlaybackController(
              "previous" -> skipToPrevious()
              "seekback" -> seekTo(currentPositionMs() - Settings.shared.seekDurationSeconds * 1_000L)
              "seekforward" -> seekTo(currentPositionMs() + Settings.shared.seekDurationSeconds * 1_000L)
@@ -91,5 +91,5 @@ index 19120513e..12f107a4c 100644
          val current = mutableState.value
          val currentSong = current.currentSong ?: return
 -- 
-2.43.0
+2.47.3
 

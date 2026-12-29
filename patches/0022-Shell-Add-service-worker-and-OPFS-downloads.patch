@@ -28,7 +28,7 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloads.kt
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 402055b6f..97aeb102f 100644
+index eadb89d9d..f6be78239 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -2,6 +2,7 @@
@@ -124,7 +124,7 @@ index 402055b6f..97aeb102f 100644
  @JsFun("() => navigator.language || ''")
  private external fun navigatorLanguage(): JsString
  
-@@ -176,7 +233,19 @@ fun main() {
+@@ -177,7 +234,19 @@ fun main() {
  
  @Composable
  private fun WebApp() {
@@ -145,7 +145,7 @@ index 402055b6f..97aeb102f 100644
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
      val database = remember { KoinPlatform.getKoin().get<MusicDatabase>() }
      val playbackController = remember { WebPlaybackController() }
-@@ -211,6 +280,7 @@ private fun WebApp() {
+@@ -212,6 +281,7 @@ private fun WebApp() {
              .map { code -> SettingsChoice(code, regionDisplayName(code.toJsString()).toString()) }
              .sortedBy(SettingsChoice::label)
      }
@@ -153,7 +153,7 @@ index 402055b6f..97aeb102f 100644
      MobileApp(
          database = database,
          playbackController = playbackController,
-@@ -232,12 +302,17 @@ private fun WebApp() {
+@@ -233,12 +303,17 @@ private fun WebApp() {
          contentLanguageChoices = languageChoices,
          contentCountryChoices = countryChoices,
          appLanguageChoices = languageChoices,
@@ -177,7 +177,7 @@ index 402055b6f..97aeb102f 100644
          iosSettingsPageContent = { _, _ -> },
          formatHistoryMonth = { formatHistoryMonthJs(it.toDouble()).toString() },
          loginContent = { _, onBack, _, _ ->
-@@ -252,4 +327,15 @@ private fun WebApp() {
+@@ -253,4 +328,15 @@ private fun WebApp() {
              }
          },
      )
@@ -379,5 +379,5 @@ index 8228238a6..479cd7a4b 100644
              if (url.isNullOrBlank()) {
                  mutableState.value = mutableState.value.copy(
 -- 
-2.43.0
+2.47.3
 

@@ -45,10 +45,10 @@ index 2234ed968..a7e01e4ab 100644
      suspend fun insert(snapshot: HistorySnapshot)
  
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 28456d252..19120513e 100644
+index ab8117070..c49124893 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -228,6 +228,8 @@ private data class WebQueueCheckpoint(
+@@ -229,6 +229,8 @@ private data class WebQueueCheckpoint(
  
  private val checkpointJson = Json { ignoreUnknownKeys = true }
  
@@ -57,7 +57,7 @@ index 28456d252..19120513e 100644
  class WebPlaybackController(
      private val database: MusicDatabase,
  ) : PlaybackController {
-@@ -289,9 +291,15 @@ class WebPlaybackController(
+@@ -290,9 +292,15 @@ class WebPlaybackController(
      private var originalQueue: List<SongItem> = emptyList()
      private var loudnessDb: Double? = null
      private var perceptualLoudnessDb: Double? = null
@@ -76,7 +76,7 @@ index 28456d252..19120513e 100644
      // Radio recommendations behind the queue, as on iOS:
      // a lone song bootstraps them, a finite queue defers
      // them until auto-load-more can extend it, and the
-@@ -437,7 +445,15 @@ class WebPlaybackController(
+@@ -440,7 +448,15 @@ class WebPlaybackController(
          mutablePosition.value = positionMs
          sleepTimerProgress.value = positionMs to durationMs
          if (!audioPaused(audio) && !Settings.shared.pauseListenHistory) {
@@ -93,7 +93,7 @@ index 28456d252..19120513e 100644
          }
          pauseOnMute.onVolumeChanged(
              muted = audioMuted(audio),
-@@ -565,7 +581,7 @@ class WebPlaybackController(
+@@ -568,7 +584,7 @@ class WebPlaybackController(
          val rememberModes = settings.rememberShuffleAndRepeat
          val song = checkpoint.queue[checkpoint.currentIndex]
          originalQueue = checkpoint.queue
@@ -102,7 +102,7 @@ index 28456d252..19120513e 100644
          mutableState.value = mutableState.value.copy(
              currentSong = song,
              queue = checkpoint.queue,
-@@ -876,8 +892,7 @@ class WebPlaybackController(
+@@ -879,8 +895,7 @@ class WebPlaybackController(
          crossfadeGain = 1f
          loudnessDb = incomingLoudnessDb
          perceptualLoudnessDb = incomingPerceptualLoudnessDb
@@ -112,7 +112,7 @@ index 28456d252..19120513e 100644
          generation++
          mutableState.value = current.copy(
              currentSong = next,
-@@ -932,43 +947,56 @@ class WebPlaybackController(
+@@ -935,43 +950,56 @@ class WebPlaybackController(
          return runCatching { GlobalYouTubeRepository.instance.getStreamUrl(song.id) }.getOrNull()
      }
  
@@ -196,7 +196,7 @@ index 28456d252..19120513e 100644
      private val SongItem.startsRadio: Boolean
          get() = !isPodcast && !isLocal && !id.startsWith("local_")
  
-@@ -1257,7 +1285,7 @@ class WebPlaybackController(
+@@ -1260,7 +1288,7 @@ class WebPlaybackController(
          when {
              current.repeatMode == RepeatMode.ONE -> {
                  flushHistory()
@@ -205,7 +205,7 @@ index 28456d252..19120513e 100644
                  audioSeek(audio, 0.0)
                  audioPlay(audio)
              }
-@@ -1393,9 +1421,8 @@ class WebPlaybackController(
+@@ -1396,9 +1424,8 @@ class WebPlaybackController(
                  audioPaused(audio) &&
                  !current.isLoading
          cancelCrossfade()
@@ -218,5 +218,5 @@ index 28456d252..19120513e 100644
          mutableState.value = current.copy(
              currentSong = song,
 -- 
-2.43.0
+2.47.3
 

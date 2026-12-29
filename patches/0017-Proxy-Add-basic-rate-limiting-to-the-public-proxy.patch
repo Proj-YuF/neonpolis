@@ -903,7 +903,7 @@ index 000000000..b43661bd5
 +        }
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index e29f993b5..f3baff1b1 100644
+index 226be368d..0fb0bb5fd 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -110,6 +110,7 @@ import kotlinx.coroutines.sync.withLock
@@ -935,7 +935,7 @@ index e29f993b5..f3baff1b1 100644
                  storedCookie()?.let { header(COOKIE_HEADER, it) }
                  setBody(json.encodeToString(serializer<Req>(), request))
              }
-@@ -1034,6 +1042,8 @@ class ProxyMusicService(
+@@ -1040,6 +1048,8 @@ class ProxyMusicService(
      companion object {
          const val COOKIE_STORAGE_KEY = "metrolist.cookies"
          const val COOKIE_HEADER = "X-Metrolist-Cookie"
@@ -945,5 +945,5 @@ index e29f993b5..f3baff1b1 100644
          const val HELLO_BACKOFF_MAX_MS = 60_000L
      }
 -- 
-2.43.0
+2.47.3
 

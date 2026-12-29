@@ -53,15 +53,15 @@ Assisted-By: Meta
  .../cast/sendspin/SendspinDecoder.web.kt      |  18 +++
  .../metrolist/shared/db/HistoryDate.web.kt    |   7 +
  .../metrolist/shared/db/MusicDatabase.web.kt  |  19 +++
- .../shared/deviceconnect/DeviceConnect.web.kt | 138 +++++++++++++++++
+ .../shared/deviceconnect/DeviceConnect.web.kt | 138 ++++++++++++++++
  .../shared/discord/DiscordPlatform.web.kt     |  14 ++
  .../network/ListenTogetherMessageCodec.web.kt |  29 ++++
- .../shared/network/HttpClientProvider.web.kt  |  35 +++++
+ .../shared/network/HttpClientProvider.web.kt  |  35 ++++
  .../platform/PlatformCapabilities.web.kt      |  30 ++++
  .../playback/TokenlessStreamRenewal.web.kt    |  28 ++++
  .../shared/playback/VideoPlayer.web.kt        |  46 ++++++
  .../shared/playback/automix/Automix.web.kt    |   7 +
- .../playlist/PlaylistCoverStorage.web.kt      |  69 +++++++++
+ .../playlist/PlaylistCoverStorage.web.kt      |  69 ++++++++
  .../shared/remoteapi/RemoteApiServer.web.kt   |  21 +++
  .../shared/settings/PlatformSettings.web.kt   | 119 ++++++++++++++
  .../settings/PlayerCollapseButtonDefault.kt   |   3 +
@@ -74,7 +74,7 @@ Assisted-By: Meta
  .../shared/ui/haptics/HapticFeedback.web.kt   |  19 +++
  .../shared/ui/mobile/MobileVideo.web.kt       |  31 ++++
  .../shared/ui/settings/IosSettingsHost.web.kt |  42 +++++
- .../ui/statistics/StatisticsFormatter.web.kt  |  40 +++++
+ .../ui/statistics/StatisticsFormatter.web.kt  |  39 +++++
  .../com/metrolist/shared/ui/theme/WebTheme.kt |  47 ++++++
  .../shared/ui/utils/AppDiagnostics.web.kt     |  16 ++
  .../shared/ui/utils/BlurCompat.web.kt         |  45 ++++++
@@ -83,18 +83,18 @@ Assisted-By: Meta
  .../shared/utils/BlockScreenshots.web.kt      |   6 +
  .../shared/utils/LocaleNumberFormat.web.kt    |   9 ++
  .../com/metrolist/shared/utils/Logger.web.kt  |  36 +++++
- .../shared/utils/PlatformCrypto.web.kt        |  94 ++++++++++++
- .../shared/utils/PlatformUtils.web.kt         |  44 ++++++
+ .../shared/utils/PlatformCrypto.web.kt        |  94 +++++++++++
+ .../shared/utils/PlatformUtils.web.kt         |  44 +++++
  .../shared/utils/SearchNormalization.web.kt   |  12 ++
  .../shared/utils/SystemCountry.web.kt         |  15 ++
  .../shared/utils/WebCookieUtils.web.kt        |   3 +
  .../metrolist/shared/utils/XdgUtils.web.kt    |   9 ++
- .../com/metrolist/shared/web/WebInterop.kt    | 145 ++++++++++++++++++
+ .../com/metrolist/shared/web/WebInterop.kt    | 151 ++++++++++++++++++
  .../extraction/models/ProgressiveAudio.web.kt |   3 +
  .../playback/PlaybackLogPlatform.web.kt       |  15 ++
  .../playback/SabrBootstrapHandle.web.kt       |  20 +++
  shared/src/webMain/kotlin/java/io/File.kt     |  12 ++
- 46 files changed, 1434 insertions(+)
+ 46 files changed, 1439 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/backup/PrismPreferencesXml.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/Cast.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/cast/sendspin/SendspinDecoder.web.kt
@@ -1117,10 +1117,10 @@ index 000000000..25c602e3b
 +actual fun applyIosAppLanguage(language: String) = Unit
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
 new file mode 100644
-index 000000000..f2dd11cac
+index 000000000..d00038433
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/ui/statistics/StatisticsFormatter.web.kt
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,39 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.ui.statistics
@@ -1138,8 +1138,9 @@ index 000000000..f2dd11cac
 +) {
 +    private val locale = (languageTag ?: jsNavigatorLanguage().toString()).toJs()
 +
-+    actual fun number(value: Long): String =
-+        jsFormatNumber(locale, value.toDouble()).toString()
++    actual fun number(value: Long): String = jsFormatNumber(locale, value.toDouble(), compact = false).toString()
++
++    actual fun compactNumber(value: Long): String = jsFormatNumber(locale, value.toDouble(), compact = true).toString()
 +
 +    actual fun date(value: LocalDate): String = format(value, style = 0)
 +
@@ -1147,14 +1148,12 @@ index 000000000..f2dd11cac
 +
 +    actual fun month(value: LocalDate): String = format(value, style = 2)
 +
-+    actual fun hour(value: Int): String =
-+        jsFormatDate(locale, value * 3_600_000.0, style = 3).toString()
++    actual fun hour(value: Int): String = jsFormatDate(locale, value * 3_600_000.0, style = 3).toString()
 +
 +    private fun format(
 +        value: LocalDate,
 +        style: Int,
-+    ): String =
-+        jsFormatDate(locale, value.toEpochDays() * 86_400_000.0, style).toString()
++    ): String = jsFormatDate(locale, value.toEpochDays() * 86_400_000.0, style).toString()
 +}
 +
 +internal actual fun statisticsFirstDayOfWeek(): DayOfWeek {
@@ -1629,10 +1628,10 @@ index 000000000..569901aa4
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 new file mode 100644
-index 000000000..3db7cfc74
+index 000000000..7ae84b77c
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,151 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.web
@@ -1727,11 +1726,17 @@ index 000000000..3db7cfc74
 +internal external fun jsFirstDayOfWeek(locale: JsString): Int
 +
 +@JsFun(
-+    "(locale, value) => new Intl.NumberFormat(locale || undefined).format(value)",
++    """(locale, value, compact) => {
++        const options = compact
++            ? { notation: 'compact', maximumSignificantDigits: 3, roundingMode: 'halfEven', useGrouping: true }
++            : undefined;
++        return new Intl.NumberFormat(locale || undefined, options).format(value);
++    }""",
 +)
 +internal external fun jsFormatNumber(
 +    locale: JsString,
 +    value: Double,
++    compact: Boolean,
 +): JsString
 +
 +@JsFun(
@@ -1853,5 +1858,5 @@ index 000000000..fb4228968
 +    constructor(parent: File, child: String) : this("${parent.path}/$child")
 +}
 -- 
-2.43.0
+2.47.3
 

@@ -42,7 +42,7 @@ Assisted-By: Meta
  create mode 100644 shared/src/commonTest/kotlin/com/metrolist/shared/ui/utils/LyricsBlurBoundaryTest.kt
 
 diff --git a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
-index c8b140d41..d2eb64937 100644
+index 6ba46dc21..e0b85252a 100644
 --- a/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
 +++ b/shared/src/androidMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.android.kt
 @@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
@@ -77,7 +77,7 @@ index 55df84b75..198edb4fd 100755
                  lyrics.isNotEmpty() &&
                  Settings.shared.lyricsProgressiveBlur &&
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
-index ec20aa8c4..ed1df223a 100644
+index 1d3217569..668c382ee 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/utils/BlurCompat.kt
 @@ -8,11 +8,24 @@ import androidx.compose.ui.graphics.TileMode
@@ -333,5 +333,5 @@ index 8048d3634..c17653531 100644
 +    }
 +}
 -- 
-2.43.0
+2.47.3
 

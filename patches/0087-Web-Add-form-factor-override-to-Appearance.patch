@@ -49,10 +49,10 @@ index 6e79f997f..faac5d275 100644
 +    <string name="form_factor_automotive">Automotive</string>
  </resources>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index ebc479570..914d67875 100644
+index 3dcd9381b..04cdc8618 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -5542,6 +5542,12 @@
+@@ -5557,6 +5557,12 @@
      <!-- Translators: Supporting text beneath the multiline song titles switch in appearance settings. -->
      <string name="multiline_song_titles_description">Allow long song titles in lists to wrap up to 3 lines instead of truncating</string>
      <string name="force_bottom_navbar">Force bottom navigation bar</string>
@@ -66,7 +66,7 @@ index ebc479570..914d67875 100644
      <string name="density_huge">Huge (175%)</string>
      <string name="density_extra_large">Extra large (150%)</string>
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 9a49675fc..0852673fb 100644
+index 76dae1ada..054d358a8 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 @@ -119,6 +119,7 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
@@ -77,7 +77,7 @@ index 9a49675fc..0852673fb 100644
  import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
  import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
  import com.metrolist.shared.constants.GridItemSizeKey
-@@ -518,6 +519,7 @@ class Settings(
+@@ -521,6 +522,7 @@ class Settings(
      var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
      var multilineSongTitles by preference(MultilineSongTitlesKey, false)
      var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
@@ -86,10 +86,10 @@ index 9a49675fc..0852673fb 100644
      var floatingNavBar by preference(FloatingNavBarKey, false)
      var floatingTopBar by preference(FloatingTopBarKey, false)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index addd27e94..56bf30e16 100644
+index 7a9ac7901..dbcc6d3b1 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -281,6 +281,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
+@@ -282,6 +282,7 @@ import com.metrolist.shared.ui.navigation.LocalImeBottomInset
  import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
  import com.metrolist.shared.ui.navigation.imeOverlaysContent
  import com.metrolist.shared.ui.navigation.rememberImeBottomInset
@@ -97,7 +97,7 @@ index addd27e94..56bf30e16 100644
  import com.metrolist.shared.ui.navigation.resolve
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
  import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
-@@ -942,7 +943,7 @@ fun MobileApp(
+@@ -945,7 +946,7 @@ fun MobileApp(
      val miniPlayerFocusRequester = remember { FocusRequester() }
      val adaptiveLayout =
          currentAdaptiveLayout(
@@ -136,7 +136,7 @@ index 739a2a8fb..3a7afa9dc 100644
      if (hasPointer && formFactor == AdaptiveFormFactor.TOUCH && widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED) {
          copy(formFactor = AdaptiveFormFactor.DESKTOP)
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
-index f3ac4bda3..294f05864 100644
+index 9010edbd4..a03eba735 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt
 @@ -22,6 +22,7 @@ import com.metrolist.shared.settings.AndroidRefreshRateMode
@@ -208,5 +208,5 @@ index 000000000..76b37663f
 +        else -> AdaptiveFormFactor.TOUCH
 +    }
 -- 
-2.43.0
+2.47.3
 

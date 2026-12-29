@@ -40,10 +40,10 @@ Assisted-By: Meta
  3 files changed, 94 insertions(+), 36 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index c03c17035..71f0e0716 100644
+index 4b92ffdd1..934ee95b4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-@@ -656,7 +656,11 @@ class PlayerViewModel(
+@@ -664,7 +664,11 @@ class PlayerViewModel(
          albumFetchJob =
              viewModelScope.launch {
                  val album =
@@ -57,7 +57,7 @@ index c03c17035..71f0e0716 100644
                  if (_uiState.value.currentSong?.id == song.id) {
                      _uiState.value =
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index f3baff1b1..d1218c3a0 100644
+index 0fb0bb5fd..b1c21cb75 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -100,6 +100,7 @@ import kotlinx.coroutines.CancellationException
@@ -304,7 +304,7 @@ index f3baff1b1..d1218c3a0 100644
  
      override fun cachedPlaylistMembership(
          playlistId: String,
-@@ -1003,7 +1051,7 @@ class ProxyMusicService(
+@@ -1009,7 +1057,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -313,7 +313,7 @@ index f3baff1b1..d1218c3a0 100644
  
      override suspend fun addPlaylistBatchLocked(
          playlistId: String,
-@@ -1011,7 +1059,7 @@ class ProxyMusicService(
+@@ -1017,7 +1065,7 @@ class ProxyMusicService(
          allowDuplicate: Boolean,
          notifyChange: Boolean,
          session: PlaybackTrackingSession,
@@ -322,7 +322,7 @@ index f3baff1b1..d1218c3a0 100644
  
      override suspend fun addToPlaylist(
          playlistId: String,
-@@ -1046,5 +1094,7 @@ class ProxyMusicService(
+@@ -1052,5 +1100,7 @@ class ProxyMusicService(
          const val CLIENT_HEADER = "X-Metrolist-Client"
          const val HELLO_BACKOFF_START_MS = 5_000L
          const val HELLO_BACKOFF_MAX_MS = 60_000L
@@ -354,5 +354,5 @@ index baa9ecfd4..7c55ceae2 100644
  actual fun createHttpClient(): HttpClient =
      HttpClient(Js) {
 -- 
-2.43.0
+2.47.3
 

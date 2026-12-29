@@ -46,10 +46,10 @@ Assisted-By: Meta
 
 ---
  .../shared/api/DirectMusicService.web.kt      |  26 +
- .../metrolist/shared/api/ProxyMusicService.kt | 989 ++++++++++++++++++
+ .../metrolist/shared/api/ProxyMusicService.kt | 995 ++++++++++++++++++
  .../lyrics/romanizer/GlyphmindStorage.web.kt  |   5 +
  .../lyrics/romanizer/LyricsRomanizer.web.kt   |  28 +
- 4 files changed, 1048 insertions(+)
+ 4 files changed, 1054 insertions(+)
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/DirectMusicService.web.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
  create mode 100644 shared/src/webMain/kotlin/com/metrolist/shared/api/lyrics/romanizer/GlyphmindStorage.web.kt
@@ -89,10 +89,10 @@ index 000000000..18c53813c
 +    ProxyMusicService()
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 new file mode 100644
-index 000000000..c94495f97
+index 000000000..80f5e1313
 --- /dev/null
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-@@ -0,0 +1,989 @@
+@@ -0,0 +1,995 @@
 +@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 +
 +package com.metrolist.shared.api
@@ -1033,6 +1033,12 @@ index 000000000..c94495f97
 +    override suspend fun playlistSongCounts(playlistId: String): Map<String, Int> =
 +        unsupported("Playlist management")
 +
++    override suspend fun addSongsToPlaylist(
++        playlistId: String,
++        videoIds: List<String>,
++        session: PlaybackTrackingSession,
++    ): Result<Unit> = Result.failure(UnsupportedFeatureException("Playlist management is not available on the web yet."))
++
 +    override suspend fun addToPlaylistLocked(
 +        playlistId: String,
 +        videoId: String,
@@ -1128,5 +1134,5 @@ index 000000000..bf51029ee
 +    ): String = line
 +}
 -- 
-2.43.0
+2.47.3
 

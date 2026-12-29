@@ -20,10 +20,10 @@ Assisted-By: Meta
  5 files changed, 45 insertions(+), 5 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index fcf3bc302..21f31b192 100644
+index 63743c4a6..76f492e60 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -341,6 +341,7 @@ import com.metrolist.shared.ui.theme.MdSpacing
+@@ -342,6 +342,7 @@ import com.metrolist.shared.ui.theme.MdSpacing
  import com.metrolist.shared.ui.theme.MetrolistTheme
  import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
  import com.metrolist.shared.ui.theme.resolveThemeSeedColor
@@ -31,7 +31,7 @@ index fcf3bc302..21f31b192 100644
  import com.metrolist.shared.ui.tv.TvRouteFocus
  import com.metrolist.shared.ui.tv.tvDirectionalFocus
  import com.metrolist.shared.ui.tv.tvFocusHighlight
-@@ -1004,17 +1005,19 @@ fun MobileApp(
+@@ -1007,17 +1008,19 @@ fun MobileApp(
                  ?.thumbnail
                  ?.takeIf { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
          )
@@ -149,10 +149,10 @@ index 628459252..e8e474387 100644
 +    return Color(color = 0xFF000000L or rgb)
 +}
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-index effd11b82..e6fb09920 100644
+index 9399df557..79b63f9da 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/web/WebInterop.kt
-@@ -214,6 +214,17 @@ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
+@@ -220,6 +220,17 @@ internal external fun jsUnobserveImeHeight(unsubscribe: JsAny)
  )
  internal external fun jsPublishShellTheme(json: JsString)
  
@@ -171,5 +171,5 @@ index effd11b82..e6fb09920 100644
   * Screen Wake Lock API: keeps the display awake while [want]
   * holds, for the expanded player and fullscreen lyrics under
 -- 
-2.43.0
+2.47.3
 

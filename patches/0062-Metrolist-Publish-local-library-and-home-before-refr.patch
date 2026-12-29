@@ -75,10 +75,10 @@ index 0e56674c4..f8765df05 100644
  internal fun homeContentForCurrentSelection(
      currentState: HomeViewModel.HomeUiState,
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-index b1bb15e57..f47a8af7e 100644
+index 75afeb57e..551bfb14c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/LibraryViewModel.kt
-@@ -71,6 +71,8 @@ import kotlinx.coroutines.flow.map
+@@ -75,6 +75,8 @@ import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.receiveAsFlow
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.launch
@@ -87,7 +87,7 @@ index b1bb15e57..f47a8af7e 100644
  import kotlinx.coroutines.withContext
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.datetime.LocalDateTime
-@@ -398,6 +400,13 @@ class LibraryViewModel(
+@@ -402,6 +404,13 @@ class LibraryViewModel(
  
      init {
          startInvalidationObservers()
@@ -101,7 +101,7 @@ index b1bb15e57..f47a8af7e 100644
          scope.launch {
              localActive.collectLatest { active ->
                  if (active) observeLocal()
-@@ -476,7 +485,11 @@ class LibraryViewModel(
+@@ -480,7 +489,11 @@ class LibraryViewModel(
              launch {
                  localReloads.receiveAsFlow().debounce(100.milliseconds).collect {
                      localReloadNeeded = false
@@ -114,7 +114,7 @@ index b1bb15e57..f47a8af7e 100644
                  }
              }
              launch {
-@@ -575,8 +588,15 @@ class LibraryViewModel(
+@@ -579,8 +592,15 @@ class LibraryViewModel(
          val deletionVersion = playlistDeletionVersion
          val scanStartedAt = Clock.System.now().toEpochMilliseconds()
          val bookmarkSnapshot = LibraryBookmarkMutations.capture()
@@ -130,8 +130,8 @@ index b1bb15e57..f47a8af7e 100644
 +            }
              try {
                  val canReconcile = repository.canManagePlaylists()
-                 val musicResult = repository.getCompleteLibraryItemsResult(force = force)
-@@ -770,9 +790,9 @@ class LibraryViewModel(
+                 if (canReconcile && pageId == null) requestDelegatedSessionResolution()
+@@ -785,9 +805,9 @@ class LibraryViewModel(
          val offline = networkFailure || !PlaybackNetworkStateStore.current.connected
          _uiState.update {
              it.copy(
@@ -143,7 +143,7 @@ index b1bb15e57..f47a8af7e 100644
              )
          }
          if (retryDelay == null && offline) {
-@@ -819,7 +839,12 @@ class LibraryViewModel(
+@@ -834,7 +854,12 @@ class LibraryViewModel(
          val playlistCounts: String,
      )
  
@@ -158,5 +158,5 @@ index b1bb15e57..f47a8af7e 100644
          val remoteRevision = cachedRemoteRevision
          val accountKey = currentLibraryAccountKey()
 -- 
-2.43.0
+2.47.3
 

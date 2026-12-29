@@ -466,7 +466,7 @@ index 6ae0a7353..31f5d382f 100644
 +typealias SetEpisodeSavedResponse = ValueResponse<String>
 +typealias GetNewPodcastEpisodesResponse = List<SongItem>
 diff --git a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
-index 200dcca7f..22cea6b3f 100644
+index 1b3facc19..fc197606e 100644
 --- a/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 +++ b/shared/src/webMain/kotlin/com/metrolist/shared/api/ProxyMusicService.kt
 @@ -21,10 +21,16 @@ import com.metrolist.shared.api.proxy.GetBrowsePageDataRequest
@@ -665,5 +665,5 @@ index 200dcca7f..22cea6b3f 100644
      override suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry> = emptyList()
  
 -- 
-2.43.0
+2.47.3
 

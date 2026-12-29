@@ -32,10 +32,10 @@ Assisted-By: Meta
  2 files changed, 20 insertions(+), 4 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-index a06693f8b..fe0d0abb6 100644
+index 0b0f6867e..d5c6a71e5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/PlaybackSettingsRegistration.kt
-@@ -497,8 +497,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
+@@ -499,8 +499,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                  switch(
                      id = "resumeOnBluetoothConnect",
                      title = stringResource(Res.string.resume_on_bluetooth_connect),
@@ -78,5 +78,5 @@ index 161c3d7c3..7e8045640 100644
                          host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
                      }
 -- 
-2.43.0
+2.47.3
 

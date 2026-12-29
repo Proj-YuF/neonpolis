@@ -24,10 +24,10 @@ Assisted-By: Meta
  1 file changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-index 9cb2f3bc3..1a499246d 100644
+index 59f03a250..c419994c5 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt
-@@ -1511,8 +1511,10 @@ fun PlayerScreen(
+@@ -1576,8 +1576,10 @@ fun PlayerScreen(
      val compactLyrics =
          useTwoPanesOnLargePortrait && uiState.isLyricsVisible &&
              with(LocalDensity.current) {
@@ -41,5 +41,5 @@ index 9cb2f3bc3..1a499246d 100644
          LocalPlayerAppColorScheme provides playerAppColorScheme,
          LocalPlayerAdaptiveBackdrop provides usesAdaptiveControls,
 -- 
-2.43.0
+2.47.3
 

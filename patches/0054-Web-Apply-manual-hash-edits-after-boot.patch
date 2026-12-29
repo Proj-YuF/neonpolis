@@ -28,7 +28,7 @@ Assisted-By: Meta
  1 file changed, 39 insertions(+), 9 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index ebf6359f4..cf53c0e11 100644
+index ee8acd5ac..f76e73164 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -157,20 +157,31 @@ private external fun replaceFragment(
@@ -70,7 +70,7 @@ index ebf6359f4..cf53c0e11 100644
  
  @JsFun("() => navigator.language || ''")
  private external fun navigatorLanguage(): JsString
-@@ -379,11 +390,24 @@ private fun WebApp() {
+@@ -380,11 +391,24 @@ private fun WebApp() {
      // its destination lambda once, so it must read .value
      // live instead of a delegated snapshot of "home".
      val routeFragment = remember { mutableStateOf("home") }
@@ -96,7 +96,7 @@ index ebf6359f4..cf53c0e11 100644
          if (path.isBlank() || path == routeFragment.value) return
          val link = when {
              path.startsWith("song=") -> "watch?v=" + path.removePrefix("song=").substringBefore("&")
-@@ -394,7 +418,12 @@ private fun WebApp() {
+@@ -395,7 +419,12 @@ private fun WebApp() {
      Box(Modifier.fillMaxSize()) {
      HierarchicalBrowserNavigation { "#${routeFragment.value}" }
      LaunchedEffect(Unit) {
@@ -110,7 +110,7 @@ index ebf6359f4..cf53c0e11 100644
          // Deep links apply after the history binding, never by
          // seeding a non-root initial state (spike 03 rule 4).
          delay(500)
-@@ -463,6 +492,7 @@ private fun WebApp() {
+@@ -464,6 +493,7 @@ private fun WebApp() {
          initialTab = initialTab,
          onRouteFragmentChanged = { fragment, isRoot ->
              routeFragment.value = fragment
@@ -119,5 +119,5 @@ index ebf6359f4..cf53c0e11 100644
          },
          iosSettingsPageContent = { page, onDownloads ->
 -- 
-2.43.0
+2.47.3
 

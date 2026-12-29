@@ -44,10 +44,10 @@ Assisted-By: Meta
  create mode 100644 webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebDownloadIndicator.kt
 
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index 933c2530a..62c9bd0a4 100644
+index f15150105..468567532 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -394,6 +394,11 @@ fun MobileApp(
+@@ -395,6 +395,11 @@ fun MobileApp(
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
      initialSettingsPage: SettingsPageId? = null,
@@ -59,7 +59,7 @@ index 933c2530a..62c9bd0a4 100644
      loginContent: @Composable (
          isSwitchingChannel: Boolean,
          onBack: () -> Unit,
-@@ -1004,6 +1009,7 @@ fun MobileApp(
+@@ -1007,6 +1012,7 @@ fun MobileApp(
                                      }
                                  },
                                  actions = {
@@ -68,7 +68,7 @@ index 933c2530a..62c9bd0a4 100644
                                          IconButton(
                                              onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index b8372f5f0..afd0996d3 100644
+index 8ae161eb7..dbc3d9b33 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -51,6 +51,13 @@ import com.metrolist.shared.state.SongMetadataState
@@ -85,7 +85,7 @@ index b8372f5f0..afd0996d3 100644
  import com.metrolist.shared.viewmodels.PlayerArtworkColors
  import com.metrolist.shared.viewmodels.PlayerPlatformServices
  import com.metrolist.shared.youtube.extraction.models.toContentHints
-@@ -359,6 +366,13 @@ private fun WebApp() {
+@@ -360,6 +367,13 @@ private fun WebApp() {
          onRemovePlaylistDownloads = { _, ids -> removeDownloads(database, ids) },
          oauthCallbackUrls = remember(deepLinks) { deepLinks.receiveAsFlow() },
          onRouteFragmentChanged = { fragment ->
@@ -655,5 +655,5 @@ index 96d658f27..031e94efc 100644
      }
      return null
 -- 
-2.43.0
+2.47.3
 

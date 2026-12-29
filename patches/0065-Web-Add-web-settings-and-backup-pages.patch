@@ -85,10 +85,10 @@ index cbf0792c5..a408f35b4 100644
  const val BACKUP_MANIFEST_ENTRY = "backup.json"
  const val BACKUP_DATABASE_ENTRY = "song.db"
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-index cf9f4e243..7c4a82c97 100644
+index b6bcbc914..ae2dbe36e 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt
-@@ -402,6 +402,7 @@ fun MobileApp(
+@@ -403,6 +403,7 @@ fun MobileApp(
      onDownloadPlaylist: suspend (String) -> Int,
      onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
      iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
@@ -96,7 +96,7 @@ index cf9f4e243..7c4a82c97 100644
      formatHistoryMonth: (Long) -> String,
      deviceConnectManager: DeviceConnectManager? = null,
      oauthCallbackUrls: Flow<String> = emptyFlow(),
-@@ -1793,6 +1794,7 @@ fun MobileApp(
+@@ -1798,6 +1799,7 @@ fun MobileApp(
                                                      description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                  ),
                                              ),
@@ -340,5 +340,5 @@ index 22c5b244a..11b51bcc4 100644
                              } catch (error: CancellationException) {
                                  throw error
 -- 
-2.43.0
+2.47.3
 

@@ -27,10 +27,10 @@ Assisted-By: Meta
  1 file changed, 134 insertions(+)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-index 72377c31c..ff51b93bd 100644
+index 2c62d2e65..2bd83a8fc 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/WebPlaybackController.kt
-@@ -22,6 +22,7 @@ import com.metrolist.shared.playback.SleepTimerController
+@@ -23,6 +23,7 @@ import com.metrolist.shared.playback.SleepTimerController
  import com.metrolist.shared.playback.SleepTimerPlayer
  import com.metrolist.shared.playback.playbackNormalizationGain
  import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
@@ -38,7 +38,7 @@ index 72377c31c..ff51b93bd 100644
  import com.metrolist.shared.settings.Settings
  import com.metrolist.shared.state.GlobalYouTubeRepository
  import com.metrolist.shared.ui.playback.PlaybackController
-@@ -36,6 +37,9 @@ import kotlinx.coroutines.flow.StateFlow
+@@ -37,6 +38,9 @@ import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.launch
@@ -48,7 +48,7 @@ index 72377c31c..ff51b93bd 100644
  import kotlin.time.Clock
  import kotlinx.datetime.TimeZone
  import kotlinx.datetime.toLocalDateTime
-@@ -153,6 +157,22 @@ private external fun mediaSessionPosition(
+@@ -154,6 +158,22 @@ private external fun mediaSessionPosition(
  private external fun takeMediaAction(): JsString
  
  class WebPlaybackController : PlaybackController {
@@ -71,7 +71,7 @@ index 72377c31c..ff51b93bd 100644
      private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
      private val audio = audioElement()
      private val mutableState = MutableStateFlow(PlaybackUiState())
-@@ -175,6 +195,9 @@ class WebPlaybackController : PlaybackController {
+@@ -176,6 +196,9 @@ class WebPlaybackController : PlaybackController {
      private var historyPlayedMs = 0L
      private var autoLoadMoreSeedId: String? = null
      private val pauseOnMute = PauseOnMuteController()
@@ -81,7 +81,7 @@ index 72377c31c..ff51b93bd 100644
      private val sleepTimerProgress = MutableStateFlow(0L to 0L)
      private val sleepTimer =
          SleepTimerController(
-@@ -231,6 +254,7 @@ class WebPlaybackController : PlaybackController {
+@@ -234,6 +257,7 @@ class WebPlaybackController : PlaybackController {
                  mutableState.value = mutableState.value.copy(sleepTimerState = timer)
              }
          }
@@ -89,7 +89,7 @@ index 72377c31c..ff51b93bd 100644
          // SponsorBlock podcast segments skip through the shared
          // observer; the setting is read live so toggling it in
          // Player settings applies to the playing song.
-@@ -307,6 +331,7 @@ class WebPlaybackController : PlaybackController {
+@@ -310,6 +334,7 @@ class WebPlaybackController : PlaybackController {
          )
          applyVolume()
          maybeAutoLoadMore()
@@ -97,7 +97,7 @@ index 72377c31c..ff51b93bd 100644
          mutableState.value = current.copy(
              isPlaying = !audioPaused(audio),
              positionMs = positionMs,
-@@ -321,6 +346,115 @@ class WebPlaybackController : PlaybackController {
+@@ -324,6 +349,115 @@ class WebPlaybackController : PlaybackController {
          )
      }
  
@@ -214,5 +214,5 @@ index 72377c31c..ff51b93bd 100644
          val service = GlobalYouTubeRepository.instance as? ProxyMusicService
          val resource = service?.let { runCatching { it.resolveWebPlayback(song.id) }.getOrNull() }
 -- 
-2.43.0
+2.47.3
 

@@ -25,9 +25,9 @@ Assisted-By: Meta
 ---
  .../com/metrolist/proxy/AttestedPlayback.kt   | 102 +++++++++++++
  .../main/kotlin/com/metrolist/proxy/Main.kt   |  10 +-
- .../com/metrolist/proxy/PlaybackIdentity.kt   | 141 ++++++++++++++++++
- .../kotlin/com/metrolist/proxy/Sessions.kt    |  56 +------
- 4 files changed, 258 insertions(+), 51 deletions(-)
+ .../com/metrolist/proxy/PlaybackIdentity.kt   | 140 ++++++++++++++++++
+ .../kotlin/com/metrolist/proxy/Sessions.kt    |  55 +------
+ 4 files changed, 256 insertions(+), 51 deletions(-)
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/AttestedPlayback.kt
  create mode 100644 proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 
@@ -184,10 +184,10 @@ index 27e90caeb..4ff659f9c 100644
              "client=${resource.clientName} sabr=${resource.sabrBootstrap != null} " +
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
 new file mode 100644
-index 000000000..c1e6be084
+index 000000000..a41046ea6
 --- /dev/null
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/PlaybackIdentity.kt
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,140 @@
 +package com.metrolist.proxy
 +
 +import com.metrolist.innertubex.InnerTube
@@ -328,9 +328,8 @@ index 000000000..c1e6be084
 +        const val CLOSE_STEP_TIMEOUT_MS = 5_000L
 +    }
 +}
-+
 diff --git a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
-index 6d7fcfc43..b5371eb52 100644
+index 6d7fcfc43..099d7d0d2 100644
 --- a/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 +++ b/proxy/src/main/kotlin/com/metrolist/proxy/Sessions.kt
 @@ -1,11 +1,6 @@
@@ -444,11 +443,6 @@ index 6d7fcfc43..b5371eb52 100644
  }
  
  class SessionRegistry(
-@@ -378,3 +337,4 @@ fun PlaylistSuggestions.toDto(
-     )
- 
- private fun MusicLocale.effective(): MusicLocale = copy(hl = if (hl.isBlank()) hl else youTubeLanguage(hl))
-+
 -- 
-2.43.0
+2.47.3
 

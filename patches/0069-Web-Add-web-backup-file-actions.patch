@@ -709,10 +709,10 @@ index 000000000..a502ee726
 +        Result.failure(ImportException(ImportErrorKey.Generic))
 +    }
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index 8bd60700c..54ea42a4a 100644
+index 5f745cb9c..2d4c25d18 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -573,6 +573,7 @@ private fun WebApp() {
+@@ -574,6 +574,7 @@ private fun WebApp() {
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(onDownloads)
                  SettingsPageId.BACKUP_RESTORE -> WebBackupRestoreSettingsPage()
@@ -1065,5 +1065,5 @@ index 11b51bcc4..63ae00f19 100644
 +
  }
 -- 
-2.43.0
+2.47.3
 

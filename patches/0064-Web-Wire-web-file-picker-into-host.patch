@@ -69,10 +69,10 @@ Assisted-By: Meta
  2 files changed, 11 insertions(+), 5 deletions(-)
 
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index da48dae5f..8bd60700c 100644
+index f9be06bf9..5f745cb9c 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-@@ -342,6 +342,8 @@ fun main() {
+@@ -343,6 +343,8 @@ fun main() {
              viewportContainerId = "root",
              configure = { enableBrowserWindowInsets = true },
          ) {
@@ -81,7 +81,7 @@ index da48dae5f..8bd60700c 100644
              WebApp()
          }
      }
-@@ -497,12 +499,13 @@ private fun WebApp() {
+@@ -498,12 +500,13 @@ private fun WebApp() {
          lyricsShareAction = { viewModel ->
              { text: String -> shareTextJs(text.toJsString()) }
          },
@@ -99,7 +99,7 @@ index da48dae5f..8bd60700c 100644
          touchExplorationEnabled = false,
          resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
          systemCountry = languageTag.substringBefore('@').substringAfter('-', "").uppercase(),
-@@ -566,6 +569,9 @@ private fun WebApp() {
+@@ -567,6 +570,9 @@ private fun WebApp() {
          iosSettingsPageContent = { page, onDownloads ->
              when (page) {
                  SettingsPageId.STORAGE -> WebStorageSettingsPage(database, onDownloads)
@@ -121,5 +121,5 @@ index 2bbb0047d..b6496ce1f 100644
 +    return usage to (quota - usage).coerceAtLeast(0)
  }
 -- 
-2.43.0
+2.47.3
 

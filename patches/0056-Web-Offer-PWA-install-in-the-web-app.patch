@@ -34,10 +34,10 @@ Assisted-By: Meta
  2 files changed, 72 insertions(+), 1 deletion(-)
 
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index f284e2007..c8c9078b8 100644
+index e62f163b8..c86606847 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -3515,6 +3515,12 @@
+@@ -3517,6 +3517,12 @@
      <!-- Updater -->
      <!-- Translators: Heading for available in the app updates. -->
      <string name="update_available_title">Update available</string>
@@ -51,7 +51,7 @@ index f284e2007..c8c9078b8 100644
      <!-- Casting -->
      <!-- Translators: Label for cast in the connected-player controls and full player. -->
 diff --git a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
-index bda204967..ab72f9b51 100644
+index 58374203b..c9dfdeaa0 100644
 --- a/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 +++ b/webApp/src/wasmJsMain/kotlin/com/metrolist/web/Main.kt
 @@ -4,6 +4,7 @@ package com.metrolist.web
@@ -109,7 +109,7 @@ index bda204967..ab72f9b51 100644
  @JsFun("() => window.location.hash || ''")
  private external fun locationHash(): JsString
  
-@@ -322,12 +356,15 @@ private fun WebApp() {
+@@ -323,12 +357,15 @@ private fun WebApp() {
          registerServiceWorker()
      }
      var updateReady by remember { mutableStateOf(false) }
@@ -126,7 +126,7 @@ index bda204967..ab72f9b51 100644
          }
      }
      val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
-@@ -520,6 +557,34 @@ private fun WebApp() {
+@@ -521,6 +558,34 @@ private fun WebApp() {
              }
          },
      )
@@ -162,5 +162,5 @@ index bda204967..ab72f9b51 100644
          // Update prompt: apply on restart, never interrupt
          // playback or downloads (DESIGN ruling 15).
 -- 
-2.43.0
+2.47.3
 
