@@ -158,10 +158,10 @@ apply_clean_at_pin() {
     local list
     list="$(mktemp)"
     patch_list > "$list"
-    # shellcheck disable=SC2046
-    am_env -C "$dir" am --keep-non-patch \
-        --committer-date-is-author-date $(cat "$list") \
-        >/dev/null
+    local patches
+    mapfile -t patches < "$list"
+    am_env -C "$dir" am --quiet --keep-non-patch \
+        --committer-date-is-author-date "${patches[@]}"
     rm -f "$list"
 }
 
@@ -202,6 +202,8 @@ cmd_classify() {
     ensure_clone "$dir"
     fetch_sha "$dir" "$PIN"
     fetch_sha "$dir" "$tip"
+    git -C "$dir" merge-base --is-ancestor "$PIN" "$tip" \
+        || die "tip does not descend from $PIN"
     local seam total translation seam_touching other
     seam="$(mktemp)"
     seam_files > "$seam"
@@ -210,6 +212,7 @@ cmd_classify() {
     report="$(mktemp)"
     local sha subject files file all_translation touches_seam
     while read -r sha subject; do
+        [ -n "$sha" ] || continue
         total=$((total + 1))
         files="$(git -C "$dir" diff-tree --no-commit-id \
             --name-only -r "$sha")"
@@ -218,7 +221,7 @@ cmd_classify() {
         while IFS= read -r file; do
             [ -n "$file" ] || continue
             is_translation_path "$file" || all_translation=0
-            if grep -qxF "$file" "$seam"; then
+            if grep -qxF -- "$file" "$seam"; then
                 touches_seam=1
             fi
         done <<EOF
@@ -254,9 +257,14 @@ EOF
     echo "Upstream $PIN..$tip"
     echo "total $total, translation-only $translation," \
         "seam-touching $seam_touching, other $other"
-    echo "Non-translation commits, SEAM marks seam files:"
-    cat "$report"
-    rm -f "$report"
+    local path="$WORK_DIR/classify-$COMPONENT.log"
+    mv "$report" "$path"
+    echo "All non-translation commits: $path"
+    sed -n '/^SEAM /p' "$path"
+    git -C "$dir" diff -U0 "$PIN" "$tip" -- '*.kt' | awk '
+        /^diff --git / { file = $NF }
+        /^[+-].*expect (fun|class|object|val|var|interface) / {print file, $0}
+    '
 }
 
 state_file() {
@@ -303,14 +311,16 @@ apply_from() {
     while [ "$index" -le "$count" ]; do
         patch="$(sed -n "${index}p" "$list")"
         write_state "$dir" "$OLD_PIN" "$NEW_PIN" "$index" applying
-        echo "Applying $index/$count $(basename "$patch")"
+        local log="$WORK_DIR/replay-$COMPONENT.log"
+        printf '\nApplying %s/%s %s\n' "$index" "$count" "${patch##*/}" >> "$log"
         if am_env -C "$dir" am --3way --keep-non-patch \
                 --empty=drop \
-                --committer-date-is-author-date "$patch"; then
+                --committer-date-is-author-date "$patch" >> "$log" 2>&1; then
             index=$((index + 1))
         else
             rm -f "$list"
-            echo "" >&2
+            tail -n 8 "$log" >&2
+            echo "Replay details: $log" >&2
             echo "Stopped at patch $index/$count:" \
                 "$(basename "$patch")" >&2
             echo "Work directory: $dir" >&2
@@ -318,9 +328,7 @@ apply_from() {
             git -C "$dir" diff --name-only --diff-filter=U >&2 \
                 || true
             echo "Resolve there, stage, then run:" >&2
-            echo "  just rebase-continue $COMPONENT" >&2
-            echo "Or give up with:" >&2
-            echo "  just rebase-abort $COMPONENT" >&2
+            echo "  scripts/rebase-series.sh continue $COMPONENT" >&2
             exit 3
         fi
     done
@@ -333,15 +341,14 @@ apply_from() {
         echo "Patch count changed: $count to $applied." \
             "Upstream absorbed the difference."
     fi
-    echo "Next: just changed-patches $COMPONENT," \
-        "just marker-scan $COMPONENT, tip gate, then" \
-        "just export-patches $COMPONENT"
+    echo "Next: scripts/rebase-series.sh fast $COMPONENT"
 }
 
 cmd_rebase() {
     require_component "${1:-}"
     local tip="${2:-}"
     require_full_sha "$tip"
+    cmd_check_pins
     [ "$tip" != "$PIN" ] || die "tip equals the current pin"
     local dir="$WORK_DIR/rebase-$COMPONENT"
     if [ -e "$dir/.git" ]; then
@@ -349,9 +356,14 @@ cmd_rebase() {
             "rebase-abort $COMPONENT first"
     fi
     ensure_clone "$dir"
+    fetch_sha "$dir" "$PIN"
     fetch_sha "$dir" "$tip"
+    git -C "$dir" merge-base --is-ancestor "$PIN" "$tip" \
+        || die "tip does not descend from $PIN"
     echo "Pre-applying series at $PIN for --3way ancestors"
     apply_clean_at_pin "$dir" "$PIN"
+    git -C "$dir" update-ref refs/rebase/old HEAD
+    : > "$WORK_DIR/replay-$COMPONENT.log"
     git -C "$dir" checkout --detach "$tip"
     git -C "$dir" reset --hard "$tip" >/dev/null
     init_metroproto "$dir" "$tip"
@@ -371,6 +383,7 @@ cmd_continue() {
                 --diff-filter=U)" ]; then
             die "unmerged files remain in $dir"
         fi
+        git -C "$dir" diff --cached --check || die "fix staged whitespace or markers"
         echo "Continuing patch $NEXT in $dir"
         if ! am_env -C "$dir" am --continue; then
             die "git am --continue failed in $dir;" \
@@ -393,65 +406,81 @@ cmd_abort() {
     echo "Deleted $dir"
 }
 
+# Scan the tip once, then inspect only commits whose diffs touch markers.
+# The full series still gets Git's whitespace check.
 cmd_markers() {
     require_component "${1:-}"
     local dir="$WORK_DIR/rebase-$COMPONENT"
-    [ -d "$dir/.git" ] || die "no rebase work directory: $dir"
     read_state "$dir"
-    local commit found=0
-    for commit in $(git -C "$dir" rev-list --reverse \
-            "$NEW_PIN..HEAD"); do
-        if git -C "$dir" grep -l '^<<<<<<< ' "$commit" \
-                -- . >/dev/null 2>&1; then
-            echo "markers in $commit" \
-                "$(git -C "$dir" log -1 --format=%s "$commit")"
-            found=1
-        fi
-    done
-    [ "$found" -eq 0 ] \
-        || die "conflict markers present in the series"
-    echo "Marker scan clean over" \
-        "$(git -C "$dir" rev-list --count "$NEW_PIN..HEAD")" \
-        "patches"
+    local log="$WORK_DIR/check-$COMPONENT.log"
+    if git -C "$dir" grep -Il '^<<<<<<<' "$NEW_PIN" -- .; then
+        die "conflict markers at upstream tip"
+    else
+        [ "$?" -eq 1 ] || die "cannot scan upstream tip"
+    fi
+    local candidates commit matches result
+    candidates="$(git -C "$dir" log --reverse --format='%H' \
+        -G '^<<<<<<<' "$NEW_PIN..HEAD" -- .)"
+    if [ -n "$candidates" ]; then
+        while IFS= read -r commit; do
+            [ -n "$commit" ] || continue
+            if matches="$(git -C "$dir" grep -n '^<<<<<<<' \
+                    "$commit" -- .)"; then
+                printf '%s\n%s\n' \
+                    "$(git -C "$dir" show -s --format='commit %h %s' "$commit")" \
+                    "$matches" >&2
+                die "conflict markers in replayed commit"
+            else
+                result=$?
+                [ "$result" -eq 1 ] || die "cannot scan commit $commit"
+            fi
+        done <<< "$candidates"
+    fi
+    if ! git -C "$dir" log --reverse --check --format='commit %h %s' \
+            "$NEW_PIN..HEAD" > "$log"; then
+        awk '/^commit / {commit=$0; next} NF && commit {print commit; commit=""} NF' \
+            "$log" | sed -n '1,16p' >&2
+        die "series check failed; see $log"
+    fi
+    local count
+    count="$(git -C "$dir" rev-list --count "$NEW_PIN..HEAD")"
+    echo "Markers and whitespace clean over $count patches"
 }
 
-# A patch changed when its patch-id changed. patch-id
-# ignores context and line numbers, so a patch that only
-# moved is unchanged and needs no per-patch build.
-cmd_changed() {
-    require_component "${1:-}"
+cmd_gate() {
+    local action="$1"
+    require_component "${2:-}"
     local dir="$WORK_DIR/rebase-$COMPONENT"
-    [ -d "$dir/.git" ] || die "no rebase work directory: $dir"
     read_state "$dir"
-    local list old_count new_count
-    list="$(mktemp)"
-    patch_list > "$list"
-    old_count="$(wc -l < "$list")"
-    new_count="$(git -C "$dir" rev-list --count "$NEW_PIN..HEAD")"
-    if [ "$old_count" -ne "$new_count" ]; then
-        rm -f "$list"
-        echo "Patch count changed: $old_count to $new_count."
-        echo "Pairing by order is unsafe; treat every patch" \
-            "as changed for the per-patch gate."
-        return 0
-    fi
-    local index=0 changed=0 commit patch old_id new_id
-    for commit in $(git -C "$dir" rev-list --reverse \
-            "$NEW_PIN..HEAD"); do
-        index=$((index + 1))
-        patch="$(sed -n "${index}p" "$list")"
-        old_id="$(git patch-id --stable < "$patch" \
-            | cut -d' ' -f1)"
-        new_id="$(git -C "$dir" show --format= "$commit" \
-            | git patch-id --stable | cut -d' ' -f1)"
-        if [ "$old_id" != "$new_id" ]; then
-            changed=$((changed + 1))
-            printf 'CHANGED %s %s\n' "$(basename "$patch")" \
-                "$(git -C "$dir" log -1 --format=%s "$commit")"
+    [ "$PHASE" = applied ] || die "resolve the replay before running $action"
+    [ "$OLD_PIN" = "$PIN" ] || die "pin changed since replay"
+    [ ! -d "$dir/.git/rebase-merge" ] || die "finish autosquash first"
+    if [ "$action" = fast ]; then
+        cmd_markers "$COMPONENT"
+        git -C "$dir" diff --check HEAD \
+            || die "working-tree whitespace check failed"
+        local dispatchers="$WORK_DIR/dispatchers-$COMPONENT.log" result
+        if git -C "$dir" grep -nE 'Dispatchers\.IO|kotlinx\.coroutines\.IO' -- \
+                'shared/src/commonMain/*.kt' \
+                'desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/*.kt' \
+                'desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state/*.kt' \
+                > "$dispatchers"; then
+            result=0
+        else
+            result=$?
         fi
-    done
-    rm -f "$list"
-    echo "Changed patches: $changed of $new_count"
+        [ "$result" -le 1 ] || die "dispatcher scan failed"
+        if grep -q '^shared/src/commonMain/' "$dispatchers"; then
+            sed -n '/^shared\/src\/commonMain\//p' "$dispatchers" >&2
+            die "JVM-only dispatcher found in common code"
+        fi
+        local desktop_hits
+        desktop_hits="$(wc -l < "$dispatchers")"
+        echo "Common-code dispatcher scan clean; $desktop_hits" \
+            "cross-linked desktop matches recorded in $dispatchers"
+        action=changed
+    fi
+    python3 "$SCRIPT_DIR/rebase-gates.py" "$action" "$dir" "$OLD_PIN" "$NEW_PIN"
 }
 
 patch_subject() {
@@ -501,6 +530,8 @@ cmd_export() {
         || die "rebase not fully applied (phase: $PHASE)"
     [ ! -d "$dir/.git/rebase-apply" ] \
         || die "git am still in progress in $dir"
+    [ ! -d "$dir/.git/rebase-merge" ] || die "finish autosquash before export"
+    [ "$PIN" = "$OLD_PIN" ] || die "pin changed since replay"
     require_clean "$dir"
     cmd_markers "$COMPONENT"
 
@@ -551,9 +582,9 @@ cmd_export() {
     exported_list="$(mktemp)"
     printf '%s\n' "$export_dir"/*.patch | LC_ALL=C sort \
         > "$exported_list"
-    # shellcheck disable=SC2046
-    am_env -C "$check_dir" am --keep-non-patch \
-        --committer-date-is-author-date $(cat "$exported_list")
+    mapfile -t exported < "$exported_list"
+    am_env -C "$check_dir" am --quiet --keep-non-patch \
+        --committer-date-is-author-date "${exported[@]}"
     rm -f "$exported_list"
     local want got
     want="$(git -C "$dir" rev-parse 'HEAD^{tree}')"
@@ -580,7 +611,7 @@ cmd_export() {
     echo "Old patch files backed up in $backup_dir"
     echo "Working tree changes are uncommitted. Commit the" \
         "series, then the pin bump, per REBASE.md."
-    git -C "$REPO_DIR" status --short | head -n 20
+    git -C "$REPO_DIR" diff --shortstat
 }
 
 cmd_check_pins() {
@@ -613,7 +644,14 @@ Commands:
   continue <component>          resume a stopped rebase
   abort <component>             delete the rebase work dir
   changed <component>           patches whose diff changed
-  markers <component>           conflict marker scan
+  markers <component>           marker and whitespace scan
+  fast <component>              check series, dispatchers and changed list
+  compile <component>           collect independent compile errors
+  tip <component>               full tip compile and test gate
+  baseline <component>          run full gate at the old composed revision
+  patches <component>           resume offline changed-patch builds
+  warm <component>              retry first pending build online, then offline
+  verify-tree <component>       compare folded HEAD to the passing tip
   export <component>            swap patches and pin copies
   check-pins                    verify pin copies agree
 
@@ -629,7 +667,7 @@ case "${1:-}" in
     rebase) shift; cmd_rebase "$@" ;;
     continue) shift; cmd_continue "$@" ;;
     abort) shift; cmd_abort "$@" ;;
-    changed) shift; cmd_changed "$@" ;;
+    changed|fast|compile|tip|baseline|patches|warm|verify-tree) cmd_gate "$@" ;;
     markers) shift; cmd_markers "$@" ;;
     export) shift; cmd_export "$@" ;;
     check-pins) cmd_check_pins ;;

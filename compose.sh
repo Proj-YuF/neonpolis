@@ -173,7 +173,8 @@ elif [ -e "$target" ] && [ -n "$(ls -A "$target")" ]; then
     echo "error: $target exists and is not a git checkout" >&2
     exit 1
 else
-    git clone "$REMOTE" "$target"
+    git -c init.defaultBranch=main \
+        -c advice.defaultBranchName=false clone --quiet "$REMOTE" "$target"
 fi
 
 # A fresh clone only carries the remote's advertised
@@ -188,7 +189,8 @@ if ! git -C "$target" cat-file -e "$PIN^{commit}" 2>/dev/null; then
     git -C "$target" fetch origin "$PIN"
 fi
 
-git -C "$target" checkout --detach "$PIN"
+git -c advice.detachedHead=false -C "$target" \
+    checkout --quiet --detach "$PIN"
 
 # Initialize metroproto at the gitlink commit the pin
 # records, before applying patches, so a fetch failure
@@ -210,10 +212,12 @@ if [ "$(git -C "$target" ls-tree "$PIN" metroproto |
         # clones by default; allow it only for this
         # operator-supplied mirror override, never for
         # the URL .gitmodules records.
-        git -c protocol.file.allow=always -C "$target" \
-            submodule update --init -- metroproto
+        git -c protocol.file.allow=always \
+            -c advice.defaultBranchName=false -C "$target" \
+            submodule update --quiet --init -- metroproto
     else
-        git -C "$target" submodule update --init -- metroproto
+        git -c advice.defaultBranchName=false -C "$target" \
+            submodule update --quiet --init -- metroproto
     fi
     if ! ls "$target"/metroproto/*.proto >/dev/null 2>&1; then
         echo "error: metroproto initialized without .proto" \
@@ -229,14 +233,29 @@ fi
 # the composed commits are then identical on every machine
 # and every run, and a caller config that signs commits or
 # installs hooks can neither fail nor alter the compose.
-GIT_COMMITTER_NAME="Metrolist Web" \
-GIT_COMMITTER_EMAIL="metrolist-web@example.invalid" \
-    git -c commit.gpgsign=false -c core.hooksPath=/dev/null \
-        -C "$target" am --keep-non-patch --committer-date-is-author-date \
-        "${patches[@]}"
+apply_log="$(mktemp "${TMPDIR:-/tmp}/metrolist-compose.XXXXXX.log")"
+if GIT_COMMITTER_NAME="Metrolist Web" \
+   GIT_COMMITTER_EMAIL="metrolist-web@example.invalid" \
+       git -c commit.gpgsign=false -c core.hooksPath=/dev/null \
+           -C "$target" am --quiet --keep-non-patch \
+           --committer-date-is-author-date "${patches[@]}" \
+           > "$apply_log" 2>&1; then
+    warning_count="$(grep -c '^warning:' "$apply_log" || true)"
+    if [ "$warning_count" -gt 0 ]; then
+        echo "Patch application warnings: $warning_count;" \
+            "details: $apply_log"
+    else
+        rm -f "$apply_log"
+    fi
+else
+    apply_status=$?
+    tail -n 12 "$apply_log" >&2
+    echo "Patch application log: $apply_log" >&2
+    exit "$apply_status"
+fi
 
-echo "Composed $target at $PIN plus ${#patches[@]} patches:"
-git -C "$target" log --oneline "$PIN..HEAD"
+echo "Composed $target at $PIN plus ${#patches[@]} patches"
+echo "HEAD $(git -C "$target" rev-parse HEAD)"
 
 if [ "$verify" -eq 1 ]; then
     echo "Running compile/test gate..."

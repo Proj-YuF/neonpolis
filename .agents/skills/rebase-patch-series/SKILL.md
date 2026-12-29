@@ -52,7 +52,11 @@ binary exists: replace `just <recipe> metrolist` with
 `scripts/rebase-series.sh <subcommand> metrolist`, where
 export-patches maps to export, changed-patches to changed,
 marker-scan to markers, rebase-continue to continue, and
-rebase-abort to abort.
+rebase-abort to abort. Gate recipes map as follows:
+fast-gate/fast, compile-errors/compile,
+baseline-gate/baseline, tip-gate/tip,
+patch-gate/patches, patch-warm/warm, and
+verify-rebase-tree/verify-tree.
 
 ### 1. Record the starting state
 
@@ -127,13 +131,18 @@ change; that is the only legitimate disappearance.
 ### 5. Fast checks
 
 ```sh
-just marker-scan metrolist
-just changed-patches metrolist
+just fast-gate metrolist
 ```
 
-Both must pass. Record the changed list; it drives the
-per-patch gate. Run the Dispatchers.IO sweeps and removed
-name greps from REBASE.md step 4 in the work directory.
+This checks markers and whitespace in the tip and every
+replayed commit, the work-tree diff, and JVM-only
+dispatchers. Common-code hits fail; cross-linked desktop
+hits are saved for review and are not automatically errors.
+The changed-patch list is saved under
+`.work/gates-metrolist/<tip>/`; use the count and file path
+from command output instead of printing the full list.
+Run removed-name greps from REBASE.md step 4 in the work
+directory.
 
 ### 6. Tip gate on the build machine
 
@@ -142,6 +151,25 @@ bundle of tip..HEAD, verify the checksum, delete the old
 build log, then run the exact Gradle command in REBASE.md
 step 5. One worker, Gradle heap 8 GB, Kotlin daemon heap
 6 GB.
+
+Capture the old-series warning baseline, then gate the tip:
+
+```sh
+just baseline-gate metrolist
+just tip-gate metrolist
+```
+
+The tip gate rejects warning messages absent from the
+baseline. Build logs and elapsed times stay under
+`.work/gates-metrolist/<tip>/`; terminal output is concise.
+If you need more compile diagnostics, use
+`just compile-errors metrolist` (`--continue`); it is not a
+substitute for the tip gate.
+
+Kotlin LSP is optional if already configured in the editor.
+Treat diagnostics as a pre-check only; do not install or
+configure a new server during the rebase, and never skip
+Gradle gates because LSP is clean.
 
 Gate loop, until green:
 
@@ -153,18 +181,26 @@ Gate loop, until green:
 4. Log the fix with its fold target patch number.
 5. Re-run the gate. Batch only understood fixes.
 
-Record the warning count from the green run and compare
-against the pre-rebase series. A new series warning is a
-gate failure; its fix folds into the introducing patch.
+A new series warning is a gate failure; its fix folds into
+the introducing patch.
 
 ### 7. Per-patch gate, changed patches only
 
-For each patch on the changed list, in order, check out
-that commit on the build machine, initialize metroproto at
-the recorded gitlink, and build what exists at that point,
-per REBASE.md step 6. Log index, hash, exit code, warning
-count, subject. Stop at the first failure, fix it in that
-patch, restart the gate from that patch.
+```sh
+just patch-gate metrolist
+```
+
+The script selects tasks from each commit's Git tree,
+initializes metroproto at that commit's gitlink, and builds
+offline. Successful SHAs are cached under
+`.work/gates-metrolist/<tip>/`; retries skip them and print
+only built/reused counts. Logs and per-patch results stay
+in that directory. Stop at the first failure, fix it in
+that patch, then rerun the same command.
+
+If dependencies are missing, use `just patch-warm metrolist`
+to warm and verify the first pending patch, then resume with
+`just patch-gate metrolist`.
 
 If the patch count changed during the replay, every patch
 counts as changed.
@@ -174,6 +210,7 @@ counts as changed.
 ```sh
 git commit --fixup=<target-patch-commit>
 GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <tip>
+just verify-rebase-tree metrolist
 git diff <green-tip> HEAD --stat
 just marker-scan metrolist
 ```
@@ -201,9 +238,9 @@ patches/ or pin copies by hand.
 ./compose.sh .work/compose-verify
 ```
 
-The composed tree must match the rebased HEAD tree. Run
-the gate on the fresh compose if the per-patch gate did
-not cover the tip with the same tasks.
+The composed tree must match the rebased HEAD tree. The tip
+gate already covers that exact tree; do not run a duplicate
+full build after the tree-identity check passes.
 
 ### 11. Commit, only within the approved scope
 
@@ -225,6 +262,8 @@ Report only when every gate is green. Include:
 - Every conflict and fold location, from the conflict log.
 - Tip gate tasks and result, per-patch gate result over
   the changed list, warnings result.
+- Gate elapsed times from
+  `.work/gates-metrolist/<tip>/timings.tsv`.
 - Commit hashes created locally.
 - Plainly: whether push and deploy were done or not done,
   and what each would change.

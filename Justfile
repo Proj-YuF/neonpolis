@@ -39,6 +39,39 @@ changed-patches component:
 marker-scan component:
     scripts/rebase-series.sh markers {{component}}
 
+# Run marker, whitespace, and dispatcher checks, then save
+# the changed-patch list without printing it into the session.
+fast-gate component:
+    scripts/rebase-series.sh fast {{component}}
+
+# Run the compile tasks together and collect independent errors.
+compile-errors component:
+    scripts/rebase-series.sh compile {{component}}
+
+# Record the old series warning inventory before comparing the tip.
+baseline-gate component:
+    scripts/rebase-series.sh baseline {{component}}
+
+# Compile and test the rebased tip and reject new warnings.
+tip-gate component:
+    scripts/rebase-series.sh tip {{component}}
+
+# Resume offline builds for changed patches; passed commits are cached.
+patch-gate component:
+    scripts/rebase-series.sh patches {{component}}
+
+# Warm Gradle caches online, then run the first pending patch offline.
+patch-warm component:
+    scripts/rebase-series.sh warm {{component}}
+
+# Confirm autosquashed HEAD is the exact tree that passed the tip gate.
+verify-rebase-tree component:
+    scripts/rebase-series.sh verify-tree {{component}}
+
+# Run the focused tests for patch selection, cache reuse, and gates.
+test-rebase-gates:
+    python3 tests/rebase-gates.test.py
+
 # Export the rebased series and update every pin copy.
 export-patches component:
     scripts/rebase-series.sh export {{component}}

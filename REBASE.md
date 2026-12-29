@@ -140,55 +140,67 @@ not happen.
 ## 4. Fast checks before building
 
 ```sh
-just marker-scan metrolist
-just changed-patches metrolist
+just fast-gate metrolist
 ```
 
-The marker scan covers every patch commit, not only the
-tip, because every patch must build at its own point in the
-series. Changed-patches lists patches whose diff changed
-during the replay, by patch-id, so context-only movement
-does not count. That list drives the per-patch gate in
-step 6.
+This runs the marker/whitespace scan, checks the current
+work-tree diff, and checks JVM-only dispatchers. Common
+code hits fail the gate. Hits in cross-linked desktop code
+are written to `.work/dispatchers-metrolist.log` for
+review; they are not automatically errors because some
+JVM-only code is valid there.
 
-Sweep common code for JVM-only dispatchers. Common code
-uses the platform dispatcher seam, never Dispatchers.IO.
-
-```sh
-grep -rn 'Dispatchers\.IO\|kotlinx\.coroutines\.IO' \
-  shared/src/commonMain --include='*.kt'
-```
-
-Sweep cross-linked desktop UI and state for the same. Those
-files compile for web, where Dispatchers.IO does not exist.
-
-```sh
-grep -rn 'Dispatchers\.IO' desktopApp/src/jvmMain/kotlin/\
-com/metrolist/desktop/ui \
-  desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/state \
-  --include='*.kt'
-```
+The marker scan checks the upstream tip once, then inspects
+only replayed commits whose diffs touch marker lines; this
+also catches a marker introduced and removed by later
+patches. `git log --check` checks whitespace over every
+replayed commit. Changed patches are identified by
+zero-context patch-id, so moving
+context does not trigger another build. The detailed list
+is saved to `.work/gates-metrolist/<tip>/changed-patches.txt`;
+the command prints its count and path rather than the full
+list. Successful gate output stays in `.work`, not in the
+agent's context.
 
 Check that names upstream removed are really gone, and that
 names the series needs still exist. One grep per name from
 the step 1 reading list.
 
-Where a Kotlin language server is available, run it over
-the work directory before the first build and after each
-fix batch. It reports many errors at once, where the
-compiler stops at the first failing task. It is a pre-check,
-not a gate, and a clean result never skips a gate.
+If Kotlin LSP is already configured in the editor, inspect
+diagnostics for the work directory before the first build
+and after each fix batch. The server is an optional
+pre-check, not a repository-managed dependency or gate:
+there is no verified standalone diagnostics command for
+this multiplatform build. A clean result never skips a
+Gradle gate. Do not spend time installing or configuring a
+new server mid-rebase.
 
 ## 5. Tip gate feedback loop
 
 Sync the work directory to the build machine as a git bundle
 of tip..HEAD. It is small, carries exact commits, and
 verifies itself. Verify a checksum after any chunked
-transfer, and delete the old build log before each run so a
-watcher never reads a stale result.
+transfer. The gate commands truncate their own logs before
+each run; for manual Gradle runs, clear the old log first so
+a watcher never reads stale output.
 
 Bound the build so it cannot OOM the machine: one worker,
 Gradle heap 8 GB, Kotlin daemon heap 6 GB.
+
+First capture the old-series baseline on the build machine,
+then gate the new tip:
+
+```sh
+just baseline-gate metrolist
+just tip-gate metrolist
+```
+
+Both use the same tasks and memory bounds. The baseline
+inventory is saved under `.work/gates-metrolist/<tip>/`.
+The tip gate compares normalized warning messages against
+that inventory and fails on any new warning. Gradle output
+and elapsed times are saved in the same directory; the
+terminal shows only the result, warning count, and log path.
 
 ```sh
 ./gradlew --max-workers=1 \
@@ -225,15 +237,26 @@ The loop, repeated until the gate is green:
    unknown at a time; a batch of guesses hides which fix
    worked.
 
-Record warnings from the green run. Warnings that exist
-upstream or predate the rebase stay. A warning introduced
-by a series patch is a gate failure; its fix folds into
-that patch in step 7.
+Warnings that exist upstream or predate the rebase stay. A
+new series warning is a gate failure; its fix folds into
+that patch in step 7. If a compile fails and collecting
+independent diagnostics would help, run
+`just compile-errors metrolist`. It uses Gradle
+`--continue` across the compile tasks; it is diagnostic
+only and does not replace the tip gate.
 
 ## 6. Per-patch build gate, changed patches only
 
-Check out each changed patch commit from step 4, in order,
-on the build machine, and build what exists at that point:
+Run the changed-patch gate on the build machine:
+
+```sh
+just patch-gate metrolist
+```
+
+It checks out each changed patch commit in order and
+selects tasks from that commit's Git tree, not directories
+left behind by a later Gradle build. It builds what exists
+at that point:
 
 - Always: :shared:compileKotlinDesktop.
 - When webApp/ exists: :shared:compileKotlinWasmJs and
@@ -241,12 +264,20 @@ on the build machine, and build what exists at that point:
 - When proxy/ exists: :proxy:compileKotlin.
 - When desktopApp/ exists: :desktopApp:compileKotlinJvm.
 
-Initialize the metroproto submodule at the commit each
-checkout records before building. Run offline with the same
-worker and heap bounds as step 5. Log one line per patch:
-index, hash, exit code, warning count, subject. Stop at the
-first failure. A failure is fixed in that patch, by the same
-loop as step 5, and the gate restarts from that patch.
+The gate initializes metroproto at each checkout's gitlink
+and builds offline with the same worker and heap bounds as
+step 5. If dependencies are missing, use
+`just patch-warm metrolist`; it warms the first pending
+patch online and then verifies it offline. Resume with
+`just patch-gate metrolist`.
+
+Passed results are cached by commit SHA under
+`.work/gates-metrolist/<tip>/`; rerunning the gate skips
+those exact commits and prints only built/reused counts.
+Logs and one-line-per-patch results (index, hash, exit
+code, warnings, duration, subject) stay in that directory.
+Stop at the first failure. Fix it in that patch and rerun;
+the same SHA is retried until it passes.
 
 Unchanged patches keep their previous per-patch result:
 their diff is identical, only its context moved. When the
@@ -273,6 +304,7 @@ is byte-identical to the green tip from step 5. Verify that
 identity before continuing. An empty diff is required.
 
 ```sh
+just verify-rebase-tree metrolist
 git diff <green-tip> HEAD --stat
 ```
 
@@ -315,8 +347,9 @@ clean tree and confirm it matches the rebased tip.
 ./compose.sh .work/compose-verify
 ```
 
-Run the gate on the fresh compose if the per-patch gate did
-not already cover the tip with the same tasks.
+The fresh compose must match the rebased tree. The tip gate
+already covers that exact tree; do not run a duplicate full
+build after the tree-identity check passes.
 
 ## 10. Report
 
