@@ -6,7 +6,7 @@ Rules for anyone, human or agent, working in this repository.
 
 - Every commit carries an Assisted-By trailer naming the assisting
   company.
-- Current form: Assisted-By: Meta
+- Use the assisting company, for example `Assisted-By: OpenAI`.
 - The trailer describes AI usage. It does not replace the author.
 
 ## Commit style
@@ -89,9 +89,9 @@ Rules for anyone, human or agent, working in this repository.
   `just check-pins` verifies. Clone upstream separately.
 - Do not copy upstream trees into this repository.
 - Bump a pin in its own commit and say why.
-- Rebasing follows REBASE.md: `just classify`, `just
-  rebase`, resolve conflicts only in the work directory,
-  `just export-patches`. Never edit patch files by hand.
+- Follow REBASE.md. Start with `just upstream-check`, then
+  `just upstream-rebase <sha>` and `just upstream-resume`.
+  Never edit patch files by hand.
   Agents use the skill at
   .agents/skills/rebase-patch-series/SKILL.md for any
   pin bump, rebase, patch replay, or patch export.

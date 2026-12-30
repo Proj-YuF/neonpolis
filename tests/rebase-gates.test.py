@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "rebase-gates.py"
 
 
@@ -31,6 +30,9 @@ class RebaseGateTests(unittest.TestCase):
         (self.repo / "gradlew").chmod(0o755)
         (self.repo / "shared").mkdir()
         (self.repo / "shared" / ".keep").write_text("shared\n")
+        (self.repo / "Header.kt").write_text(
+            "package fixture\n\nimport api.Base\n\nclass Fixture\n"
+        )
         (self.repo / "upstream.txt").write_text("pin\n")
         self.pin = self.commit("pin")
 
@@ -43,6 +45,9 @@ class RebaseGateTests(unittest.TestCase):
         self.git("update-ref", "refs/rebase/old", self.old_three)
 
         self.git("checkout", "-q", "--detach", self.pin)
+        (self.repo / "Header.kt").write_text(
+            "package fixture\n\nimport api.Base\nimport api.Upstream\n\nclass Fixture\n"
+        )
         (self.repo / "upstream.txt").write_text("new tip\n")
         self.tip = self.commit("new upstream tip")
         (self.repo / "one.txt").write_text("new one\n")
@@ -55,9 +60,7 @@ class RebaseGateTests(unittest.TestCase):
         self.gate_log = self.root / "gradle-calls.log"
 
     def git(self, *args):
-        return subprocess.check_output(
-            ["git", *args], cwd=self.repo, text=True
-        ).strip()
+        return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
 
     def commit(self, subject):
         self.git("add", "-A")
@@ -86,6 +89,7 @@ class RebaseGateTests(unittest.TestCase):
                 self.pin,
                 self.tip,
             ],
+            check=False,
             capture_output=True,
             text=True,
             env=env,
@@ -136,6 +140,122 @@ class RebaseGateTests(unittest.TestCase):
         self.assertEqual(match.returncode, 0, match.stderr)
         self.assertIn("Committed and working trees match", match.stdout)
 
+    def test_proof_requires_current_tip_and_every_changed_patch(self):
+        for action in ("baseline", "tip", "baseline", "tip"):
+            result = self.run_gate(action)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.gate_log.read_text().splitlines()
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertIn("--no-configuration-cache", call.split())
+        self.assertIn("Missing offline", self.run_gate("proof").stderr)
+        self.assertEqual(self.run_gate("patches").returncode, 0)
+        self.assertEqual(self.run_gate("proof").returncode, 0)
+        (self.repo / "untracked.kt").write_text("new input\n")
+        self.assertIn("Missing passing tip", self.run_gate("proof").stderr)
+
+    def test_unchanged_compiler_failure_is_not_retried(self):
+        wrapper = self.repo / "gradlew"
+        with wrapper.open("a") as script:
+            script.write("echo 'e: file:Fixture.kt unresolved reference'\nexit 1\n")
+        self.assertNotEqual(self.run_gate("compile").returncode, 0)
+        self.assertIn("Unchanged compiler failure", self.run_gate("compile").stderr)
+        self.assertEqual(len(self.gate_log.read_text().splitlines()), 1)
+        (self.repo / "fix.kt").write_text("new input\n")
+        self.assertNotEqual(self.run_gate("compile").returncode, 0)
+        self.assertEqual(len(self.gate_log.read_text().splitlines()), 2)
+
+    def test_structured_kotlin_warning(self):
+        self.assertEqual(self.run_gate("baseline").returncode, 0)
+        with (self.repo / "gradlew").open("a") as wrapper:
+            wrapper.write(
+                "cat <<'END'\n"
+                "Problem found: Kotlin compiler: UNUSED (id: UNUSED, in kotlin > compiler:warning)\n"
+                "  Kotlin compiler warning\n    Unused declaration\n"
+                "    Location: /tmp/source/shared/Test.kt:42\nEND\n"
+            )
+        tip = self.run_gate("tip")
+        self.assertNotEqual(tip.returncode, 0)
+        self.assertIn("Unused declaration shared/Test.kt", tip.stderr)
+
+    def test_cached_compiler_output_is_not_a_warning_baseline(self):
+        with (self.repo / "gradlew").open("a") as wrapper:
+            wrapper.write("echo '> Task :shared:compileKotlinDesktop FROM-CACHE'\n")
+        self.git("update-ref", "refs/rebase/old", self.commit("cached compiler fixture"))
+        result = self.run_gate("baseline")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Incomplete compiler warning baseline", result.stderr)
+
+    def test_pipeline_stops_for_conflict_then_exports(self):
+        outer = self.root / "outer"
+        outer.mkdir()
+        shutil.copytree(SCRIPT.parent, outer / "scripts")
+        patches = outer / "patches"
+        patches.mkdir()
+        self.git("checkout", "-q", "--detach", self.pin)
+        (self.repo / "Header.kt").write_text(
+            "package fixture\n\nimport api.Base\nimport api.Local\n\nclass Fixture\n"
+        )
+        (self.repo / "Whitespace.kt").write_text("class Example\n\n")
+        (self.repo / "upstream.txt").write_text("series edit\n")
+        commit = self.commit("series edit")
+        self.git("format-patch", "-1", commit, "-o", str(patches))
+        self.git("branch", "reviewed", self.tip)
+        (outer / "Justfile").write_text(
+            f'metrolist_pin := "{self.pin}"\nmetrolist_remote := "{self.repo}"\n'
+        )
+        (outer / "README.md").write_text(self.pin + "\n")
+        (patches / "README.md").write_text(self.pin + "\n1 patches:\n")
+        for args in (
+            ["init", "-q"],
+            ["add", "."],
+            [
+                "-c",
+                "user.name=test",
+                "-c",
+                "user.email=test@example.org",
+                "commit",
+                "-qm",
+                "fixture",
+            ],
+        ):
+            subprocess.run(["git", *args], cwd=outer, check=True)
+
+        def run(*args):
+            return subprocess.run(
+                [sys.executable, "scripts/rebase-run.py", *args],
+                cwd=outer,
+                text=True,
+                check=False,
+                capture_output=True,
+                env=dict(os.environ, GATE_LOG=str(self.gate_log)),
+            )
+
+        result = run("--tip", self.tip)
+        self.assertIn("Resolve and stage", result.stderr, result.stdout + result.stderr)
+        work = outer / ".work/rebase-metrolist"
+        self.assertIn("import api.Local\nimport api.Upstream\n", (work / "Header.kt").read_text())
+        (work / "upstream.txt").write_text("resolved\n")
+        subprocess.run(["git", "add", "upstream.txt"], cwd=work, check=True)
+        paused = run("--resume", "--fast-only")
+        self.assertEqual(paused.returncode, 0, paused.stderr)
+        self.assertEqual((work / "Whitespace.kt").read_text(), "class Example\n")
+        refused = subprocess.run(
+            ["scripts/rebase-series.sh", "export", "metrolist"],
+            cwd=outer,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn(self.pin, (outer / "Justfile").read_text())
+        result = run("--resume")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(self.tip, (outer / "Justfile").read_text())
+        self.assertEqual(
+            (outer / ".work/compose-check-metrolist/upstream.txt").read_text(), "resolved\n"
+        )
+
     def test_marker_scan_finds_intermediate_marker_removed_later(self):
         toolroot = self.root / "marker-test"
         work = toolroot / ".work" / "rebase-metrolist"
@@ -148,9 +268,7 @@ class RebaseGateTests(unittest.TestCase):
         )
 
         def git_at(*args):
-            return subprocess.check_output(
-                ["git", *args], cwd=work, text=True
-            ).strip()
+            return subprocess.check_output(["git", *args], cwd=work, text=True).strip()
 
         git_at("init", "-q")
         git_at("config", "user.name", "Gate Test")
@@ -179,6 +297,7 @@ class RebaseGateTests(unittest.TestCase):
                 "markers",
                 "metrolist",
             ],
+            check=False,
             capture_output=True,
             text=True,
         )

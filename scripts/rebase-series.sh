@@ -261,10 +261,17 @@ EOF
     mv "$report" "$path"
     echo "All non-translation commits: $path"
     sed -n '/^SEAM /p' "$path"
+    local risks="$WORK_DIR/contracts-$COMPONENT.log"
     git -C "$dir" diff -U0 "$PIN" "$tip" -- '*.kt' | awk '
         /^diff --git / { file = $NF }
-        /^[+-].*expect (fun|class|object|val|var|interface) / {print file, $0}
-    '
+        /^[+-].*expect (fun|class|object|val|var|interface) / ||
+        /^-.*(fun|interface|class|typealias) [[:alnum:]_]+/ ||
+        /^\+.*(interface |abstract fun |override fun )/ {
+            print file, substr($0, 1, 220)
+        }
+    ' > "$risks"
+    echo "Kotlin contract candidates: $(wc -l < "$risks") in $risks"
+    head -n 12 "$risks"
 }
 
 state_file() {
@@ -297,6 +304,30 @@ read_state() {
     done
 }
 
+# Rename detection can expose EOF errors that git am --whitespace=fix
+# misses. Only remove the exact blank suffix identified by Git in Kotlin.
+repair_eof() {
+    local dir="$1" index="$2" report line file start date changed=0
+    report="$(LC_ALL=C git -C "$dir" diff --check HEAD^ HEAD -- '*.kt')" || {
+        [ "$?" -eq 2 ] || die "cannot check patch $index whitespace"
+    }
+    while IFS= read -r line; do
+        [[ "$line" =~ ^([[:alnum:]_./-]+\.kt):([0-9]+):\ new\ blank\ line\ at\ EOF\.$ ]] || continue
+        file="${BASH_REMATCH[1]}"
+        start="${BASH_REMATCH[2]}"
+        [ -f "$dir/$file" ] && [ ! -L "$dir/$file" ] || continue
+        awk -v n="$start" 'NR >= n && NF {exit 1}' "$dir/$file" || continue
+        sed -i "${start},\$d" "$dir/$file"
+        git -C "$dir" add -- "$file"
+        echo "FIX $index $file removed new EOF blanks" >> "$WORK_DIR/replay-$COMPONENT.log"
+        changed=1
+    done <<< "$report"
+    if [ "$changed" -eq 1 ]; then
+        date="$(git -C "$dir" log -1 --format=%aI)"
+        GIT_COMMITTER_DATE="$date" am_env -C "$dir" commit --quiet --amend --no-edit
+    fi
+}
+
 # Apply patches from index $NEXT (1-based) in the rebase
 # work directory. A conflict stops the whole script with
 # the patch and files named. Resolution happens there,
@@ -313,9 +344,14 @@ apply_from() {
         write_state "$dir" "$OLD_PIN" "$NEW_PIN" "$index" applying
         local log="$WORK_DIR/replay-$COMPONENT.log"
         printf '\nApplying %s/%s %s\n' "$index" "$count" "${patch##*/}" >> "$log"
+        local parent
+        parent="$(git -C "$dir" rev-parse HEAD)"
         if am_env -C "$dir" am --3way --keep-non-patch \
                 --empty=drop \
                 --committer-date-is-author-date "$patch" >> "$log" 2>&1; then
+            if [ "$parent" != "$(git -C "$dir" rev-parse HEAD)" ]; then
+                repair_eof "$dir" "$index"
+            fi
             index=$((index + 1))
         else
             rm -f "$list"
@@ -329,6 +365,7 @@ apply_from() {
                 || true
             echo "Resolve there, stage, then run:" >&2
             echo "  scripts/rebase-series.sh continue $COMPONENT" >&2
+            [ -n "$(git -C "$dir" ls-files -u)" ] || die "git am failed without a merge conflict"
             exit 3
         fi
     done
@@ -339,9 +376,9 @@ apply_from() {
     echo "Rebase applied: $applied patches on $NEW_PIN"
     if [ "$applied" -ne "$count" ]; then
         echo "Patch count changed: $count to $applied." \
-            "Upstream absorbed the difference."
+            "Check the replay log for absorbed patches."
     fi
-    echo "Next: scripts/rebase-series.sh fast $COMPONENT"
+    echo "Replay log: $WORK_DIR/replay-$COMPONENT.log"
 }
 
 cmd_rebase() {
@@ -383,12 +420,13 @@ cmd_continue() {
                 --diff-filter=U)" ]; then
             die "unmerged files remain in $dir"
         fi
-        git -C "$dir" diff --cached --check || die "fix staged whitespace or markers"
+        git -C "$dir" -c core.whitespace=-blank-at-eof diff --cached --check || die "fix staged whitespace or markers"
         echo "Continuing patch $NEXT in $dir"
         if ! am_env -C "$dir" am --continue; then
             die "git am --continue failed in $dir;" \
                 "inspect there, then rebase-continue again"
         fi
+        repair_eof "$dir" "$NEXT"
         NEXT=$((NEXT + 1))
     fi
     apply_from "$dir"
@@ -534,6 +572,9 @@ cmd_export() {
     [ "$PIN" = "$OLD_PIN" ] || die "pin changed since replay"
     require_clean "$dir"
     cmd_markers "$COMPONENT"
+
+    python3 "$SCRIPT_DIR/rebase-run.py" --validate
+    cmd_gate proof "$COMPONENT"
 
     local export_dir="$WORK_DIR/export-$COMPONENT.tmp"
     rm -rf "$export_dir"

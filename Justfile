@@ -79,3 +79,12 @@ export-patches component:
 # Verify every pin copy agrees with this file.
 check-pins:
     scripts/rebase-series.sh check-pins
+
+upstream-check:
+    python3 scripts/rebase-run.py --check
+
+upstream-rebase sha:
+    python3 scripts/rebase-run.py --tip {{quote(sha)}}
+
+upstream-resume:
+    python3 scripts/rebase-run.py --resume
