@@ -54,3 +54,49 @@ delta, offline results and export proof. Identify skipped or blocked
 checks explicitly. A failed or waived check is not a verified rebase.
 Commit the series and pin separately only within the approved scope.
 Pin commits, pushes and deployments each require explicit approval.
+
+## Daily workflow
+
+- Drift: `just upstream-check`, exit 0 current, 3 drift, other
+  error. The state line carries the capped target, at most 24
+  upstream commits per run, plus drift and remaining counts
+- The upstream-rebase workflow runs daily at 11:17 UTC on a
+  dated `rebase-YYYY-MM-DD` branch against main. There is no
+  staging branch. A dispatch target override skips the cap
+- The rebase job replays and exports with `--no-gradle` only.
+  The verify workflow runs the tip gate, `just verify`, on
+  the PR and is a required check. Deploy stays manual;
+  merging to main deploys nothing
+- Clean replay, mechanical resolutions only (independent
+  import additions, EOF cleanup, listed in the PR body),
+  green verify: auto-merge squash
+- Manual conflict: red run, nothing pushed, conflict artifact
+  with the replay tree and `.work` logs, retained 14 days.
+  A red day retries fresh the next day; once a new attempt
+  succeeds, the superseded bot-only PR closes and its branch
+  is deleted
+- A rebase PR with human commits blocks new attempts and is
+  never superseded or deleted by the workflow. Agent-resolved
+  conflicts land as a human-touched PR for review, judgement
+  in the PR body, never auto-merge
+- Bot commits are authored by github-actions[bot], patches
+  and pin separate, no Assisted-By trailer. A rebase PR
+  contains only the pin and patches
+
+## Conflict resume, any agent
+
+1. Find the failed upstream-rebase run, read the summary:
+   target, drift, remaining
+2. Download the conflict artifact, extract, verify `.git`,
+   git am state, manifest, and journal are present
+3. Validate identity: fork base, pin, target SHA, patch
+   series, and failed patch match the summary; reject mismatch
+4. Resolve in the preserved tree per the decisions above,
+   fold fixes into introducing patches, stage, then resume
+   with `just upstream-resume` on a checkout of the dated
+   branch, or export with `just upstream-resume --no-gradle`
+   and let CI verify gate the PR
+5. Push the resolution to the dated branch as a human commit.
+   That blocks further daily attempts until it merges or closes
+6. Never homebrew, never push a rebase straight to main,
+   never deploy from a rebase

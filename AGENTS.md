@@ -6,16 +6,19 @@ Rules for anyone, human or agent, working in this repository.
 
 - Every commit carries an Assisted-By trailer naming the assisting
   company.
-- Use the assisting company, for example `Assisted-By: OpenAI`.
+- Use the assisting company, for example `Assisted-By: Meta`.
 - The trailer describes AI usage. It does not replace the author.
+- No AI tool as co-author, no Gerrit Change-Ids on GitHub.
+- Deterministic bot commits from the daily rebase workflow are
+  authored by github-actions[bot] and carry no Assisted-By
+  trailer, because no AI is involved in those runs.
 
 ## Commit style
 
-- Gerrit-style commits: small, one logical change per commit.
+- Small, one logical change per commit.
 - Short summary line, blank line, then explanatory paragraphs.
 - Lines stay at or under 72 characters.
-- Every commit carries a generated Change-Id footer.
-- Generate the Change-Id. Never hand-type one.
+- Comments say less, specific where it matters.
 
 ## Patch folding gate
 
@@ -29,7 +32,7 @@ Rules for anyone, human or agent, working in this repository.
   patch. Fold it in instead: edit the earlier patch's
   commit in the composed tree, drop the fixup commit,
   re-export that one patch file, and confirm the whole
-  series still applies with compose.sh. Emergency
+  series still applies with `just verify`. Emergency
   mitigations fold first too; urgency is not an exemption.
 - A stacked fix-on-fix patch is a commit-gate failure,
   not a style choice: it bloats the series and defeats
@@ -74,24 +77,53 @@ Rules for anyone, human or agent, working in this repository.
   the lock releases if a holder dies.
 - Never run wrangler pages deploy directly, and never
   bypass or delete the lock file to jump the queue.
-- The Tangled Spindle workflow is disabled: its
-  trigger is manual-only, pushes run nothing, because
-  its runs keep failing on memory and compute limits.
-  Spindle reads every file in .tangled/workflows
-  regardless of extension, renaming does not disable
-  it. Deploys are local through deploy.sh.
+- Deploys are manual and local through deploy.sh.
+  Merging to main, including a daily rebase auto-merge,
+  deploys nothing. One deployment at a time, gated
+  after every deploy.
 
-## Upstream pins
+## Upstream pins and the rebase pipeline
 
 - Upstream projects are pinned, not vendored.
 - The Metrolist pin lives in the Justfile. README.md and
   patches/README.md carry copies that export updates and
   `just check-pins` verifies. Clone upstream separately.
 - Do not copy upstream trees into this repository.
-- Bump a pin in its own commit and say why.
-- Follow REBASE.md. Start with `just upstream-check`, then
-  `just upstream-rebase <sha>` and `just upstream-resume`.
-  Never edit patch files by hand.
-  Agents use the skill at
+- Use the pipeline. Never homebrew a rebase.
+- Start with `just upstream-check`, then
+  `just upstream-rebase <sha>` and `just upstream-resume`,
+  or dispatch the upstream-rebase workflow. Never edit
+  patch files by hand. Follow REBASE.md.
+- Each daily attempt gets a dated branch,
+  `rebase-YYYY-MM-DD`, capped at 24 upstream commits.
+  A red day retries fresh the next day; once the new
+  attempt succeeds, the superseded bot-only PR closes
+  and its branch is deleted. A rebase PR with human
+  commits blocks new attempts and is never superseded
+  or deleted by the workflow.
+- Rebase PRs target main. There is no staging branch.
+  Clean replay, mechanical resolutions only, green
+  verify: auto-merge squash. Manual conflicts push
+  nothing and preserve a conflict artifact; an
+  agent-resolved PR is for review, judgement in the
+  PR body, and never auto-merges.
+- The rebase job replays and exports only. The verify
+  workflow runs the tip gate on the PR and is a
+  required check. Baseline warning comparison and
+  per-patch builds stay local gates in REBASE.md.
+- Bump a pin in its own commit and say why. Patch
+  export and pin bump are separate commits. A rebase
+  PR contains only the pin and patches; workflow,
+  AGENTS.md, and skill changes go in separate PRs.
+- Agents use the skill at
   .agents/skills/rebase-patch-series/SKILL.md for any
   pin bump, rebase, patch replay, or patch export.
+
+## Workflows
+
+- Actions pinned by full commit SHA with version
+  comment, latest version, Dependabot daily.
+- Least permission always: top-level
+  `permissions: {}`, explicit scopes per job.
+- just installs via taiki-e/install-action pinned
+  SHA, fallback none, checksum default.

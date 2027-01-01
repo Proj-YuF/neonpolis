@@ -23,10 +23,9 @@ package names, and other internal identifiers.
   distribution (`:webApp:wasmJsBrowserDistribution`);
   it refuses a development bundle, whose webpack eval
   devtool needed the `'unsafe-eval'` the CSP no longer
-  allows. The Tangled Spindle workflow builds the
-  production distribution on push to main; its build
-  is proven and its Cloudflare upload is blocked on
-  token scope. See deploy/cloudflare-pages/README.md.
+  allows. Deployment is manual through deploy.sh;
+  merging to main deploys nothing. See
+  deploy/cloudflare-pages/README.md.
 - The series runs to patch 0121 (121 patch files,
   renumbered contiguously after folding fixup patches
   into the patches they fix and splitting lump
@@ -205,9 +204,13 @@ by `just check-pins`. See REBASE.md.
 
 See AGENTS.md. In short:
 
-- Gerrit-style commits with a generated Change-Id.
+- Small, one logical change per commit. No Gerrit
+  Change-Ids on GitHub.
 - Every commit carries an Assisted-By trailer naming the assisting
-  company: Assisted-By: Meta
+  company: Assisted-By: Meta. Deterministic daily-rebase bot
+  commits are the exception.
+- The daily upstream-rebase workflow advances the Metrolist
+  pin in chunks of at most 24 commits. See REBASE.md.
 
 ## Licensing
 
