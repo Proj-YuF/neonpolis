@@ -53,10 +53,66 @@ jobs:
       - name: Runner and gate tests
         run: just test-rebase
 
-      # Tip gate: compose at the pin, compile desktop,
-      # Wasm, web host and proxy, run proxy and desktop tests
+      - name: Compose verify tree
+        run: just compose-verify
+
+      # Upstream CI desktop jobs must provide the minimal
+      # FFmpeg natives JAR before Gradle. These steps mirror
+      # the composed tree's .github/actions/desktop-ffmpeg
+      # Linux path, rooted in .work/verify-metrolist
+      - name: Restore minimal FFmpeg natives
+        id: ffmpeg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .work/verify-metrolist/dist/ffmpeg
+          key: desktop-ffmpeg-v1-Linux-X64-container-linux-x86_64-${{ hashFiles('.work/verify-metrolist/scripts/ffmpeg/**', '.work/verify-metrolist/.github/actions/desktop-ffmpeg/**', '.work/verify-metrolist/scripts/desktop-native-image/verify_linux_audio.py', '.work/verify-metrolist/shared/src/desktopTest/resources/ffmpeg/aac-140.m4a') }}
+
+      - name: Build Linux FFmpeg in the pinned baseline container
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        working-directory: .work/verify-metrolist
+        env:
+          FFMPEG_PLATFORM: linux-x86_64
+        run: |
+          set -euo pipefail
+          image="$(python3 -c 'import json; print(json.load(open("scripts/ffmpeg/config.json"))["linuxImage"])')"
+          mkdir -p dist/ffmpeg
+          docker run --rm \
+            -v "$PWD:$PWD" -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -v "$JAVA_HOME:$JAVA_HOME:ro" -w "$PWD" \
+            -e JAVA_HOME -e FFMPEG_PLATFORM -e RUNNER_TEMP \
+            -e DEBIAN_FRONTEND=noninteractive \
+            "$image" bash -euo pipefail -c '
+              export PATH="$JAVA_HOME/bin:$PATH"
+              apt-get update
+              apt-get install -y --no-install-recommends ca-certificates build-essential cmake ninja-build nasm pkg-config perl python3-pip python-is-python3 libva-dev libdrm-dev
+              python3 -m pip install meson==1.12.1
+              python3 scripts/ffmpeg/build.py check
+              python3 scripts/ffmpeg/build.py build --platform "$FFMPEG_PLATFORM" --work "$RUNNER_TEMP/ffmpeg-build"
+              python3 scripts/desktop-native-image/verify_linux_audio.py dist/ffmpeg
+            '
+
+      # Pull requests may restore caches but must not save them
+      - name: Save minimal FFmpeg natives
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .work/verify-metrolist/dist/ffmpeg
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
+
+      - name: Export FFmpeg JAR for Gradle
+        run: |
+          set -euo pipefail
+          jars=("$GITHUB_WORKSPACE"/.work/verify-metrolist/dist/ffmpeg/ffmpeg-*-linux-x86_64-*.jar)
+          if [[ ${#jars[@]} != 1 || ! -f "${jars[0]}" ]]; then
+            echo "Expected one minimal FFmpeg JAR for linux-x86_64" >&2
+            exit 1
+          fi
+          echo "METROLIST_FFMPEG_JAR=${jars[0]}" >> "$GITHUB_ENV"
+
+      # Tip gate: compile desktop, Wasm, web host and
+      # proxy, run proxy and desktop tests
       - name: Verify
-        run: just verify
+        run: just verify-gate
 
       - name: Detect shell and mint changes
         id: changes
