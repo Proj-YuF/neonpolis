@@ -143,7 +143,24 @@ def main():
         action="store_true",
         help="pause before Gradle, resume on this checkout later",
     )
+    parser.add_argument(
+        "--no-gradle",
+        action="store_true",
+        help="replay and export without Gradle; CI verify gates the result",
+    )
+    parser.add_argument(
+        "--cap",
+        type=int,
+        default=24,
+        help="most upstream commits one --check target may advance (default 24)",
+    )
     args = parser.parse_args()
+    if args.cap < 1:
+        parser.error("--cap must be at least 1")
+    if args.fast_only and args.no_gradle:
+        parser.error("--fast-only and --no-gradle exclude each other")
+    if args.no_gradle and not (args.tip or args.resume):
+        parser.error("--no-gradle needs --tip or --resume")
     work.mkdir(exist_ok=True)
     if not args.validate:
         lock = (work / "pipeline.lock").open("a")
@@ -153,20 +170,38 @@ def main():
             sys.exit("Another rebase run holds the lock")
     stage("check-pins")
     if args.check:
-        remote = re.search(
-            r'^metrolist_remote := "(.+)"', (root / "Justfile").read_text(), re.MULTILINE
-        )[1]
+        justfile = (root / "Justfile").read_text()
+        remote = re.search(r'^metrolist_remote := "(.+)"', justfile, re.MULTILINE)[1]
+        pin = re.search(r'^metrolist_pin := "([0-9a-f]{40})"$', justfile, re.MULTILINE)[1]
         tip = git(
             "ls-remote", "--exit-code", os.getenv("METROLIST_REMOTE", remote), "refs/heads/main"
         ).split()[0]
         print(tip)
+        if tip == pin:
+            (work / "review.json").write_text(json.dumps(dict(snapshot(), tip=tip)))
+            print(f"state=current pin={pin} target={pin} drift=0 remaining=0")
+            return
         stage("classify", tip)
-        (work / "review.json").write_text(json.dumps(dict(snapshot(), tip=tip)))
+        upstream = work / "upstream-metrolist"
+        commits = git("rev-list", "--reverse", f"{pin}..{tip}", cwd=upstream).splitlines()
+        drift = len(commits)
+        advance = min(args.cap, drift)
+        target = commits[advance - 1]
+        (work / "review.json").write_text(json.dumps(dict(snapshot(), tip=target)))
         print("\n".join((work / "stage-classify.log").read_text().splitlines()[:12]))
-        return
+        print(
+            f"state=drift pin={pin} target={target} "
+            f"drift={drift} advance={advance} remaining={drift - advance}"
+        )
+        sys.exit(3)
     if git("status", "--porcelain", "--", "patches", "Justfile", "README.md"):
         sys.exit("Export destinations have local changes")
-    if not args.fast_only and (not shutil.which("java") or not shutil.which("javac")):
+    if (
+        not args.fast_only
+        and not args.no_gradle
+        and not args.validate
+        and (not shutil.which("java") or not shutil.which("javac"))
+    ):
         sys.exit("Set PATH to the project JDK before starting")
     if args.tip:
         if not re.fullmatch("[0-9a-f]{40}", args.tip):
@@ -208,6 +243,17 @@ def main():
     stage("fast")
     if args.fast_only:
         print("Paused before Gradle. Resume to verify and export.")
+        return
+    if args.no_gradle:
+        stage("export", "--no-gradle")
+        event(
+            exported=git("rev-parse", "HEAD^{tree}", cwd=repo),
+            gradle="skipped, CI verify required",
+        )
+        print(
+            "Exported without Gradle. CI verify must pass before merge. "
+            f"Journal: {journal}"
+        )
         return
     pending_fold = repo / ".git/verified-fold-tree"
     if pending_fold.exists():

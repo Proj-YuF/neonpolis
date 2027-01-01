@@ -6,8 +6,8 @@
 # pin together. No code is vendored from Turrim.
 #
 # Nothing here commits in this repository, pushes, or
-# deploys. Export leaves working-tree changes for a human
-# or agent to commit in Gerrit style. See REBASE.md.
+# deploys. Export leaves working-tree changes to commit
+# as separate series and pin commits. See REBASE.md.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -574,7 +574,16 @@ cmd_export() {
     cmd_markers "$COMPONENT"
 
     python3 "$SCRIPT_DIR/rebase-run.py" --validate
-    cmd_gate proof "$COMPONENT"
+    if [ "${2:-}" = "--no-gradle" ]; then
+        # CI mode: the verify workflow gates the exported
+        # series on the PR, so local Gradle proof is absent
+        # by design, never by waiver
+        echo "Exporting without local Gradle proof; CI verify required"
+    elif [ -n "${2:-}" ]; then
+        die "unknown export option: $2"
+    else
+        cmd_gate proof "$COMPONENT"
+    fi
 
     local export_dir="$WORK_DIR/export-$COMPONENT.tmp"
     rm -rf "$export_dir"
@@ -693,7 +702,8 @@ Commands:
   patches <component>           resume offline changed-patch builds
   warm <component>              retry first pending build online, then offline
   verify-tree <component>       compare folded HEAD to the passing tip
-  export <component>            swap patches and pin copies
+  export <component> [--no-gradle]
+                                swap patches and pin copies
   check-pins                    verify pin copies agree
 
 Component: metrolist. SHA: full 40 character upstream SHA.
