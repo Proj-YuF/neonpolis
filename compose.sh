@@ -90,8 +90,8 @@ fi
 # Apply order is deterministic: plain bytewise (LC_ALL=C)
 # filename order, independent of the caller's locale. Bash
 # glob order follows LC_COLLATE, so sort explicitly. Use a
-# temp file, not process substitution: the Spindle microVM
-# has no /dev/fd, so "< <(...)" fails there.
+# temp file, not process substitution: minimal
+# environments may lack /dev/fd, where "< <(...)" fails.
 patch_list="$(mktemp)"
 printf '%s\n' "${patches[@]}" | LC_ALL=C sort > "$patch_list"
 mapfile -t patches < "$patch_list"
@@ -260,6 +260,10 @@ echo "HEAD $(git -C "$target" rev-parse HEAD)"
 if [ "$verify" -eq 1 ]; then
     echo "Running compile/test gate..."
     (cd "$target" && ./gradlew \
+        --max-workers=1 \
+        -Dorg.gradle.jvmargs=-Xmx8g \
+        -Dkotlin.daemon.jvmargs=-Xmx6g \
+        --console=plain \
         :shared:compileKotlinDesktop \
         :desktopApp:compileKotlinJvm \
         :shared:compileKotlinWasmJs \

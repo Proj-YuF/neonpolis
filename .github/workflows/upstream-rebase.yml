@@ -1,0 +1,191 @@
+name: Upstream rebase
+
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Pin target override, blank for capped drift target"
+        required: false
+
+permissions: {}
+
+concurrency: upstream-rebase
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Install just
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
+        with:
+          tool: just
+          fallback: none
+
+      # git am in the replay needs a committer identity,
+      # the runner has none
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # A rebase PR a person has pushed to is being resolved
+      # by hand. Leave it alone; bot-only PRs get superseded
+      # below. John and Muse both commit as ParasailNumerous,
+      # so any non-bot author counts as human-touched
+      - name: Check for human-touched rebase PR
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --repo "${{ github.repository }}" --state open \
+            --limit 100 --json number,headRefName,commits > open-prs.json
+          human=$(jq -r '
+            [.[] | select(.headRefName == "rebase"
+              or (.headRefName | startswith("rebase-")))
+            | select(any(.commits[].authors[];
+                .login != "github-actions[bot]"
+                and .login != "github-actions"))
+            | .number] | join(",")' open-prs.json)
+          if [ -n "$human" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Rebase PR #$human has human commits; skipping" \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Exit 0 current, 3 drift. The state line carries the
+      # capped target, at most 24 upstream commits per run
+      - name: Check drift
+        if: steps.guard.outputs.skip != 'true'
+        id: check
+        run: |
+          set +e
+          just upstream-check > drift.txt
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          cat drift.txt
+
+      - name: Rebase onto capped target
+        if: steps.check.outputs.code == '3' || inputs.target != ''
+        id: rebase
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [ -z "$TARGET" ]; then
+            TARGET=$(sed -n 's/.* target=\([0-9a-f]\{40\}\).*/\1/p' drift.txt)
+          fi
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          branch="rebase-$(date +%F)"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          git switch -C "$branch"
+          just upstream-rebase "$TARGET" --no-gradle
+          git add patches
+          git diff --cached --quiet || \
+            git commit -m "Rebase Metrolist patches onto ${TARGET:0:8}"
+          git add Justfile README.md
+          git diff --cached --quiet || \
+            git commit -m "Move Metrolist pin to ${TARGET:0:8}"
+
+      # Conflict or red replay pushes nothing. The artifact
+      # carries the replay tree and logs for hand resolution
+      - name: Preserve conflict tree
+        if: failure() && steps.rebase.outcome == 'failure'
+        run: |
+          for tree in .work/rebase-metrolist .work/upstream-metrolist; do
+            if [ -d "$tree/.git" ]; then
+              git -C "$tree" config --unset credential.helper || true
+            fi
+          done
+          files=""
+          for path in .work/rebase-metrolist \
+              .work/run-metrolist.json .work/run-metrolist.jsonl \
+              .work/conflict.diff .work/conflicts-metrolist.log \
+              .work/classify-metrolist.log \
+              .work/contracts-metrolist.log .work/review.json \
+              .work/stage-*.log drift.txt; do
+            if [ -e "$path" ]; then files="$files $path"; fi
+          done
+          tar -czf conflict-tree.tar.gz $files
+          {
+            echo "Rebase failed; nothing was pushed"
+            echo
+            cat drift.txt || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload conflict tree
+        if: failure() && steps.rebase.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conflict-tree
+          path: conflict-tree.tar.gz
+          retention-days: 14
+
+      # The rebase above already succeeded locally, so
+      # superseding here cannot strand the repo with no PR
+      # and only an artifact. Verify is dispatched on the
+      # branch because a PR opened with GITHUB_TOKEN does
+      # not trigger pull_request workflows; workflow_dispatch
+      # is the exception, and its check run lands on the
+      # branch head the PR points at
+      - name: Open PR, dispatch verify, arm auto-merge, supersede older attempts
+        if: steps.check.outputs.code == '3' || inputs.target != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.rebase.outputs.branch }}
+          TARGET: ${{ steps.rebase.outputs.target }}
+        run: |
+          gh pr list --repo "${{ github.repository }}" --state open \
+            --limit 100 --json number,headRefName > open-prs.json
+          # A same-day rerun reuses the branch name, so its PR
+          # closes before the branch is recreated
+          jq -r --arg branch "$BRANCH" \
+            '.[] | select(.headRefName == $branch) | .number' \
+            open-prs.json | while read -r number; do
+              gh pr close "$number" --delete-branch \
+                --comment "Superseded by a fresh rebase attempt today"
+            done
+          git push --force origin "$BRANCH"
+          {
+            echo "Daily rebase onto \`$TARGET\`, capped at 24"
+            echo "upstream commits per run."
+            echo
+            echo '```'
+            cat drift.txt
+            echo '```'
+            resolutions=$(jq -r '
+              select(.resolution != null
+                and .resolution != "manual review")
+              | "- patch \(.patch) `\(.file)`: \(.resolution)"' \
+              .work/run-metrolist.jsonl)
+            if [ -n "$resolutions" ]; then
+              echo
+              echo "Mechanical resolutions:"
+              echo "$resolutions"
+            fi
+          } > pr-body.md
+          gh workflow run verify.yml --ref "$BRANCH"
+          url=$(gh pr create --base main --head "$BRANCH" \
+            --title "Rebase ${BRANCH#rebase-}" --body-file pr-body.md)
+          gh pr merge "$BRANCH" --auto --squash
+          # Older bot-only attempts are out of date now
+          jq -r --arg branch "$BRANCH" \
+            '.[] | select(.headRefName == "rebase"
+              or (.headRefName | startswith("rebase-")))
+            | select(.headRefName != $branch) | .number' \
+            open-prs.json | while read -r number; do
+              gh pr close "$number" --delete-branch \
+                --comment "Superseded by $url"
+            done

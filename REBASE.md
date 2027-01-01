@@ -13,9 +13,18 @@ Check memory availability and swap pressure before a cold run.
 | Discover and review | `just upstream-check` | `python3 scripts/rebase-run.py --check` |
 | Start approved replay | `just upstream-rebase <sha>` | `python3 scripts/rebase-run.py --tip <sha>` |
 | Continue after a fix | `just upstream-resume` | `python3 scripts/rebase-run.py --resume` |
+| Tip gate at the pin | `just verify` | `./compose.sh --verify .work/verify-metrolist` |
 
 Add `--fast-only` to a Python start or resume command to pause before
 Gradle. Use `--resume` without that flag to finish verification and export.
+Add `--no-gradle` to replay and export without local Gradle proof;
+that mode exists for CI, where the verify workflow gates the PR,
+and is never a local waiver.
+
+`--check` exits 0 when current and 3 on drift. Its state line is
+machine-readable: pin, capped target, drift, advance, and remaining.
+One run advances at most 24 upstream commits, so a large backlog
+catches up in daily chunks instead of one replay.
 
 Review the full SHA, highlighted changes, affected patch features and
 scope before starting. No command commits in this repository, pushes or
@@ -127,11 +136,48 @@ Keep caches local. Archive `.work/gates-metrolist` before rerunning
 if external dependencies, toolchain contents or untracked build inputs
 changed outside the recorded inputs.
 
+## Daily workflow
+
+The upstream-rebase workflow runs daily at 11:17 UTC, and on
+dispatch with an optional target override. Each attempt uses a
+dated `rebase-YYYY-MM-DD` branch and a PR titled
+`Rebase YYYY-MM-DD` against main. There is no staging branch.
+
+The rebase job replays and exports with `--no-gradle`, commits
+patches and pin separately as github-actions[bot], dispatches
+the verify workflow on the branch, opens the PR, and arms
+squash auto-merge. Verify is dispatched rather than triggered
+by the PR because a PR opened with GITHUB_TOKEN does not
+trigger pull_request workflows. Verify runs `just verify`:
+check-pins, compose at the new pin, desktop, Wasm, web host
+and proxy compiles, proxy tests, and shared desktop tests,
+plus shell and mint checks when those paths change. It is a
+required check, so auto-merge waits for it. Baseline warning
+comparison and per-patch builds remain local gates above;
+CI runs the tip gate only.
+
+Clean replay with mechanical resolutions only, disclosed in
+the PR body, and green verify auto-merges. A manual conflict
+fails the run red, pushes nothing, and preserves the replay
+tree and `.work` logs as a conflict artifact for 14 days.
+The next day retries fresh; once a new attempt succeeds, the
+superseded bot-only PR closes and its branch is deleted. A
+rebase PR with human commits blocks new attempts entirely
+and is never superseded or deleted by the workflow. Resolve
+a conflict from the artifact per the skill, push the
+resolution to the dated branch, and that PR goes to review
+with the judgement in its body. It never auto-merges.
+
+Merging to main deploys nothing. Deployment stays manual,
+one at a time, gated after every deploy.
+
 ## Review
 
 Report the old and new revisions, counts, decisions, warning delta,
 gate outcomes and durations. Keep waivers specific to the named run.
-Never represent a waived gate as passing. Follow AGENTS.md for Gerrit
+Never represent a waived gate as passing. Follow AGENTS.md for
 commit style. Keep exported patches and the explained pin bump in
-separate commits. Obtain explicit approval for the pin commit, push
-and deployment independently.
+separate commits. A rebase PR contains only the pin and patches;
+workflow, AGENTS.md, and skill changes go in separate PRs.
+Obtain explicit approval for the pin commit, push and deployment
+independently, outside the daily workflow's own bot commits.

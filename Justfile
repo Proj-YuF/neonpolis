@@ -80,11 +80,43 @@ export-patches component:
 check-pins:
     scripts/rebase-series.sh check-pins
 
+# Discover drift and the capped target. Exit 0 current,
+# 3 drift, other error. The state line is machine-readable
 upstream-check:
     python3 scripts/rebase-run.py --check
 
-upstream-rebase sha:
-    python3 scripts/rebase-run.py --tip {{quote(sha)}}
+upstream-rebase sha *flags:
+    python3 scripts/rebase-run.py --tip {{quote(sha)}} {{flags}}
 
-upstream-resume:
-    python3 scripts/rebase-run.py --resume
+upstream-resume *flags:
+    python3 scripts/rebase-run.py --resume {{flags}}
+
+# Compose the verify tree at the pin
+compose-verify:
+    scripts/rebase-series.sh check-pins
+    ./compose.sh .work/verify-metrolist
+
+# Tip gate tasks in the composed verify tree. CI runs
+# the upstream desktop-ffmpeg action steps between
+# compose-verify and this recipe
+verify-gate:
+    cd .work/verify-metrolist && ./gradlew \
+        --max-workers=1 \
+        -Dorg.gradle.jvmargs=-Xmx8g \
+        -Dkotlin.daemon.jvmargs=-Xmx6g \
+        --console=plain \
+        :shared:compileKotlinDesktop \
+        :desktopApp:compileKotlinJvm \
+        :shared:compileKotlinWasmJs \
+        :webApp:compileKotlinWasmJs \
+        :proxy:compileKotlin \
+        :proxy:test \
+        :shared:desktopTest
+
+# Tip gate: compose at the pin, compile and test
+verify: compose-verify verify-gate
+
+# Runner and gate unit tests, no Gradle
+test-rebase:
+    python3 tests/rebase-gates.test.py
+    python3 tests/rebase-run.test.py
